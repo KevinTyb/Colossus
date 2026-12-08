@@ -11,3 +11,7 @@ local player = Players.LocalPlayer
 
 print("[Client] " .. GameConfig.Name .. " initialised")
 print("[Client] Welcome, " .. player.Name)
+
+local NetworkingExercise = require(script.Parent.Controllers.NetworkingExercise)
+
+NetworkingExercise.Start()

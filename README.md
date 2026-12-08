@@ -1,5 +1,7 @@
 # Colossus
 
+![CI](https://github.com/KevinTyb/colossus/actions/workflows/ci.yml/badge.svg)
+
 A Roblox simulation RPG centred around exploration, resource gathering, crafting, combat, and restoring ancient Colossi.
 
 Players explore distinct regions, gather resources, develop their abilities, discover companions, and awaken dormant giants to progress through the world.
@@ -82,6 +84,8 @@ Build a test place:
 ```bash
 rojo build -o /tmp/colossus-test.rbxlx
 ```
+
+bash tests/run.sh
 
 ## Engineering Principles
 

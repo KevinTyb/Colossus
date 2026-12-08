@@ -1,0 +1,40 @@
+name: Colossus CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Colossus
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install development toolchain
+        uses: paradoxum-games/setup-rokit@v3
+        with:
+          version: "1.2.0"
+
+      - name: Check formatting
+        run: stylua --check src tests
+
+      - name: Run static analysis
+        run: selene src tests
+
+      - name: Run automated tests
+        run: lune run tests/Cooldown.test.luau
+
+      - name: Verify Rojo build
+        run: rojo build -o /tmp/colossus-test.rbxlx
+
+      - name: Run automated tests
+        run: bash tests/run.sh
