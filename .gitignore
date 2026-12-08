@@ -1,0 +1,26 @@
+# Project place file
+/colossus.rbxlx
+
+# Roblox Studio lock files
+/*.rbxlx.lock
+/*.rbxl.lock
+
+sourcemap.json
+
+# Generated Rojo source map
+sourcemap.json
+
+# Roblox place and model files
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Generated dependencies
+/Packages/
+/ServerPackages/
