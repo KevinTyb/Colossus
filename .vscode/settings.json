@@ -1,4 +1,5 @@
 {
+    "files.insertFinalNewline": true,
     "[luau]": {
         "editor.defaultFormatter": "JohnnyMorganz.stylua",
         "editor.formatOnSave": true,
