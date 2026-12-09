@@ -1,6 +1,6 @@
 --!strict
 
-local Cooldown = require("../src/shared/Util/CoolDown")
+local Cooldown = require("../src/shared/Util/Cooldown")
 
 local testsPassed = 0
 

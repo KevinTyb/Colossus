@@ -30,11 +30,14 @@ jobs:
       - name: Run static analysis
         run: selene src tests
 
-      - name: Run automated tests
-        run: lune run tests/Cooldown.test.luau
-
-      - name: Verify Rojo build
-        run: rojo build -o /tmp/colossus-test.rbxlx
+      - name: Type check (strict Luau)
+        run: |
+          curl -sSfL -o /tmp/globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+          rojo sourcemap default.project.json -o sourcemap.json
+          luau-lsp analyze --definitions=/tmp/globalTypes.d.luau --sourcemap=sourcemap.json src
 
       - name: Run automated tests
         run: bash tests/run.sh
+
+      - name: Verify Rojo build
+        run: rojo build -o /tmp/colossus-test.rbxlx
