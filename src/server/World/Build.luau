@@ -107,8 +107,8 @@ function Build.folder(name: string, parent: Instance): Folder
     return folder
 end
 
--- A floating name label, visible from far away.
-function Build.label(text: string, subtitle: string, position: Vector3, parent: Instance): Part
+-- A floating name label for a location.
+function Build.label(text: string, subtitle: string, position: Vector3, parent: Instance, maxDistance: number?): Part
     local anchor = Build.part(
         "Label",
         Vector3.new(1, 1, 1),
@@ -123,7 +123,8 @@ function Build.label(text: string, subtitle: string, position: Vector3, parent: 
     local gui = Instance.new("BillboardGui")
     gui.Size = UDim2.fromOffset(320, 70)
     gui.LightInfluence = 0
-    gui.MaxDistance = 600
+    -- Short by default so far-off labels don't clutter the view.
+    gui.MaxDistance = maxDistance or 220
     gui.AlwaysOnTop = false
     gui.Parent = anchor
 

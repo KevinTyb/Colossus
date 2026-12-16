@@ -14,6 +14,7 @@ local Controllers = script.Parent:WaitForChild("Controllers")
 local AmbientController = require(Controllers:WaitForChild("AmbientController"))
 local ColossusController = require(Controllers:WaitForChild("ColossusController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
+local SprintController = require(Controllers:WaitForChild("SprintController"))
 local StateController = require(Controllers:WaitForChild("StateController"))
 
 local remotes = ReplicatedStorage:WaitForChild(Remotes.FolderName) :: Folder
@@ -22,6 +23,7 @@ StateController.start(remotes)
 HudController.start(remotes)
 ColossusController.start(remotes)
 AmbientController.start()
+SprintController.start()
 
 -- Tell the server we're listening, so it sends our state.
 local clientReady = remotes:WaitForChild(Remotes.ClientReady) :: RemoteEvent

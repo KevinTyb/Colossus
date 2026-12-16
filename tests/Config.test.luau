@@ -5,6 +5,7 @@
 local Colossi = require("../src/shared/Config/Colossi")
 local Items = require("../src/shared/Config/Items")
 local QuestItems = require("../src/shared/Config/QuestItems")
+local MovementConfig = require("../src/shared/Config/MovementConfig")
 local ResourceNodes = require("../src/shared/Config/ResourceNodes")
 local TestHelpers = require("./TestHelpers")
 
@@ -121,6 +122,12 @@ test("Every quest item has a display name and a hint", function()
         assertEqual(questItem.id, key, `Quest item stored under {key}`)
         assert(questItem.displayName ~= "" and questItem.hint ~= "", `{key} needs a name and a hint`)
     end
+end)
+
+test("Sprinting is faster than walking", function()
+    assert(MovementConfig.WalkSpeed > 0, "Walk speed must be positive")
+    assert(MovementConfig.SprintSpeed > MovementConfig.WalkSpeed, "Sprint must be faster than walking")
+    assert(table.isfrozen(MovementConfig), "MovementConfig should be frozen")
 end)
 
 TestHelpers.finish("Config")
