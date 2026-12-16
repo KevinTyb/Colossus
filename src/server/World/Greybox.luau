@@ -1,0 +1,508 @@
+--!strict
+
+--[[
+    M1 greybox of Verdant Valley, built from code.
+
+    All six environments are blocked out at art bible scale (about 1,200 x 1,600 studs),
+    with the Forgotten Grove playable: resource nodes, the abandoned workshop with the
+    Groundskeeper's core, and the placeholder Groundskeeper. The Guardian stands at full
+    height in its Basin as a silhouette (restoration comes in M4).
+
+    North is -Z. The Camp spawn faces north towards the Guardian, about 360 studs away.
+    Plain parts coloured by family, so final art can replace them location by location.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+
+local Build = require(script.Parent.Build)
+local Groundskeeper = require(script.Parent.Groundskeeper)
+local Palette = require(script.Parent.Palette)
+
+local Greybox = {}
+
+Greybox.FolderName = "Greybox"
+
+-- Location centres (ground level).
+local CAMP = Vector3.new(0, 0, 320)
+local GROVE = Vector3.new(-300, 0, 160)
+local QUARRY = Vector3.new(320, 0, 160)
+-- The Caverns entrance is a shaft in the Quarry floor; the cave volume sits beyond the east cliff.
+local CAVERNS = Vector3.new(360, 0, 120)
+local CAVE_MASS = Vector3.new(520, 0, 160)
+local BASIN = Vector3.new(0, 0, -20)
+local RUINS = Vector3.new(380, 0, -380)
+local COMPLEX = Vector3.new(-380, 0, -420)
+
+local function node(name: string, nodeType: string, size: Vector3, position: Vector3, color: Color3, parent: Instance)
+    local part = Build.onGround(name, size, position.X, position.Y, position.Z, color, parent, {
+        material = Enum.Material.Rock,
+    })
+    part:SetAttribute("NodeType", nodeType)
+    CollectionService:AddTag(part, "ResourceNode")
+    return part
+end
+
+local function tree(position: Vector3, height: number, parent: Instance)
+    Build.onGround("VV_Prop_Tree_Trunk", Vector3.new(3, height, 3), position.X, 0, position.Z, Palette.Timber, parent, {
+        material = Enum.Material.Wood,
+    })
+    Build.part(
+        "VV_Prop_Tree_Canopy",
+        Vector3.new(height * 0.8, height * 0.8, height * 0.8),
+        CFrame.new(position.X, height, position.Z),
+        Palette.LeafDeep,
+        parent,
+        { shape = Enum.PartType.Ball, material = Enum.Material.Grass }
+    )
+end
+
+local function rock(position: Vector3, size: Vector3, parent: Instance)
+    Build.onGround("VV_Prop_Rock", size, position.X, 0, position.Z, Palette.StoneMid, parent, {
+        material = Enum.Material.Slate,
+    })
+end
+
+local function wall(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance)
+    Build.part(name, size, cframe, color, parent, { material = Enum.Material.Slate })
+end
+
+local function buildGround(world: Instance)
+    local ground = Build.part(
+        "VV_Ground_Valley",
+        Vector3.new(1400, 4, 1800),
+        CFrame.new(0, -2, 0),
+        Palette.LeafMid,
+        world,
+        { material = Enum.Material.Grass }
+    )
+    ground.Locked = true
+    -- Low hills at the valley edges, so the world reads as a valley.
+    for _, hill in
+        {
+            { -720, 0, 200, 1800 },
+            { 720, 0, 200, 1800 },
+            { 0, -920, 1400, 200 },
+            { 0, 920, 1400, 200 },
+        }
+    do
+        Build.onGround(
+            "VV_Ground_Ridge",
+            Vector3.new(hill[3], 60, hill[4]),
+            hill[1],
+            0,
+            hill[2],
+            Palette.LeafDeep,
+            world,
+            { material = Enum.Material.Grass }
+        )
+    end
+end
+
+local function buildPaths(world: Instance)
+    local paths = Build.folder("Paths", world)
+    local y = 0.2
+    local routes = {
+        { CAMP, GROVE },
+        { CAMP, QUARRY },
+        { CAMP, BASIN + Vector3.new(0, 0, 140) },
+        { BASIN + Vector3.new(130, 0, 0), RUINS },
+        { BASIN + Vector3.new(-130, 0, 0), COMPLEX },
+    }
+    for i, route in routes do
+        local from = Vector3.new(route[1].X, y, route[1].Z)
+        local to = Vector3.new(route[2].X, y, route[2].Z)
+        Build.strip(`VV_Path_Main_{i}`, from, to, 12, Palette.QuarryOchre, paths)
+    end
+end
+
+local function buildCamp(world: Instance)
+    local camp = Build.folder("RestorersCamp", world)
+    Build.disc("VV_Restorer_Square", 150, 0.6, CAMP + Vector3.new(0, 0.2, 0), Palette.Plaster, camp, {
+        material = Enum.Material.Cobblestone,
+    })
+
+    local spawn = Instance.new("SpawnLocation")
+    spawn.Name = "CampSpawn"
+    spawn.Anchored = true
+    spawn.Size = Vector3.new(12, 1, 12)
+    spawn.CFrame = CFrame.lookAt(CAMP + Vector3.new(0, 1, 30), BASIN + Vector3.new(0, 1, 0))
+    spawn.Color = Palette.Brass
+    spawn.Material = Enum.Material.Metal
+    spawn.Neutral = true
+    spawn.Duration = 0
+    spawn.Parent = camp
+
+    -- Houses around the square, leaving the north side open for the view of the Guardian.
+    for i, angle in { 150, 190, 230, 270, 310, 350, 30 } do
+        local radians = math.rad(angle)
+        local x = CAMP.X + math.sin(radians) * 62
+        local z = CAMP.Z + math.cos(radians) * 62
+        local facing = CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(CAMP.X, 0, CAMP.Z))
+        local height = 14 + (i % 3) * 2
+        Build.part(
+            "VV_Restorer_House_16_A",
+            Vector3.new(16, height, 16),
+            facing + Vector3.new(0, height / 2, 0),
+            Palette.Plaster,
+            camp
+        )
+        Build.part(
+            "VV_Restorer_Roof_16_A",
+            Vector3.new(18, 3, 18),
+            facing + Vector3.new(0, height + 1.5, 0),
+            Palette.RoofRed,
+            camp
+        )
+    end
+
+    -- Workshop and a waterwheel on a small stream.
+    Build.onGround("VV_Restorer_Workshop", Vector3.new(24, 16, 16), CAMP.X - 30, 0, CAMP.Z + 70, Palette.Timber, camp)
+    Build.strip(
+        "VV_Water_Stream",
+        CAMP + Vector3.new(90, 0.3, -120),
+        CAMP + Vector3.new(90, 0.3, 160),
+        10,
+        Palette.River,
+        camp
+    )
+    local wheel = Build.part(
+        "VV_Restorer_Waterwheel_18",
+        Vector3.new(4, 18, 18),
+        CFrame.new(CAMP + Vector3.new(80, 9, 20)),
+        Palette.Timber,
+        camp,
+        { shape = Enum.PartType.Cylinder, material = Enum.Material.Wood }
+    )
+    wheel:SetAttribute("SpinSecondsPerTurn", 8)
+    Build.onGround(
+        "VV_Restorer_ExpeditionBoard",
+        Vector3.new(8, 6, 1),
+        CAMP.X + 18,
+        0,
+        CAMP.Z + 10,
+        Palette.Timber,
+        camp
+    )
+
+    Build.label("Restorer's Camp", "Safe zone · Level 1 to 10", CAMP + Vector3.new(0, 30, 0), camp)
+end
+
+local function buildGrove(world: Instance)
+    local grove = Build.folder("ForgottenGrove", world)
+    Build.disc("VV_Ground_GroveClearing", 220, 0.4, GROVE + Vector3.new(0, 0.1, 0), Palette.Soil, grove, {
+        material = Enum.Material.Ground,
+    })
+    Build.disc("VV_Ground_GroveMoss", 150, 0.4, GROVE + Vector3.new(0, 0.2, 0), Palette.Moss, grove, {
+        material = Enum.Material.Grass,
+    })
+
+    for i = 0, 13 do
+        local angle = math.rad(i * (360 / 14) + 7)
+        local radius = 100 + (i % 3) * 8
+        tree(GROVE + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius), 22 + (i % 4) * 4, grove)
+    end
+
+    -- The Groundskeeper, facing the Camp.
+    local facing = CFrame.lookAt(GROVE, Vector3.new(CAMP.X, 0, CAMP.Z))
+    Groundskeeper.build(facing, grove)
+
+    -- Resource nodes near the Groundskeeper.
+    local nodes = Build.folder("ResourceNodes", grove)
+    local iron = { Vector3.new(-40, 0, -30), Vector3.new(35, 0, -45), Vector3.new(-55, 0, 25) }
+    for i, offset in iron do
+        node(`VV_Prop_IronVein_M_{i}`, "IronVein", Vector3.new(6, 4, 5), GROVE + offset, Palette.IronRust, nodes)
+    end
+    for i, offset in { Vector3.new(50, 0, 20), Vector3.new(10, 0, 55) } do
+        node(`VV_Prop_CopperVein_M_{i}`, "CopperVein", Vector3.new(5, 4, 5), GROVE + offset, Palette.Copper, nodes)
+    end
+    for i, offset in { Vector3.new(-20, 0, 45), Vector3.new(60, 0, -10), Vector3.new(-65, 0, -5) } do
+        local pile = node(
+            `VV_Prop_ScrapPile_M_{i}`,
+            "ScrapPile",
+            Vector3.new(6, 3, 6),
+            GROVE + offset,
+            Palette.BrassShadow,
+            nodes
+        )
+        pile.Material = Enum.Material.CorrodedMetal
+    end
+
+    -- The soft crystal cluster, tucked behind rocks at the edge of the clearing (the scanner tutorial in M2).
+    local crystalSpot = GROVE + Vector3.new(-78, 0, -72)
+    for _, rockOffset in { Vector3.new(-6, 0, 4), Vector3.new(6, 0, 6), Vector3.new(0, 0, 10) } do
+        rock(crystalSpot + rockOffset, Vector3.new(8, 7, 6), grove)
+    end
+    for i, offset in { Vector3.new(-2, 0, -2), Vector3.new(3, 0, -4) } do
+        local crystal = node(
+            `VV_Prop_CrystalCluster_S_{i}`,
+            "CrystalCluster",
+            Vector3.new(2.5, 5, 2.5),
+            crystalSpot + offset,
+            Palette.TealDeep,
+            nodes
+        )
+        crystal.Material = Enum.Material.Glass
+        crystal.Transparency = 0.15
+    end
+
+    -- The abandoned workshop, where the Groundskeeper's core waits.
+    local workshop = Build.folder("AbandonedWorkshop", grove)
+    local w = GROVE + Vector3.new(80, 0, 70)
+    wall(
+        "VV_Restorer_Wall_16x8_Broken",
+        Vector3.new(16, 8, 1),
+        CFrame.new(w + Vector3.new(0, 4, -8)),
+        Palette.Timber,
+        workshop
+    )
+    wall(
+        "VV_Restorer_Wall_16x8_Broken",
+        Vector3.new(1, 8, 16),
+        CFrame.new(w + Vector3.new(-8, 4, 0)),
+        Palette.Timber,
+        workshop
+    )
+    wall(
+        "VV_Restorer_Wall_8x5_Broken",
+        Vector3.new(1, 5, 9),
+        CFrame.new(w + Vector3.new(8, 2.5, -3.5)),
+        Palette.Timber,
+        workshop
+    )
+    Build.part(
+        "VV_Restorer_Roof_Collapsed",
+        Vector3.new(12, 1, 10),
+        CFrame.new(w + Vector3.new(-2, 7, -2)) * CFrame.Angles(math.rad(12), 0, math.rad(-8)),
+        Palette.RoofRed,
+        workshop
+    )
+    Build.onGround("VV_Restorer_Workbench", Vector3.new(6, 3, 3), w.X - 3, 0, w.Z - 5, Palette.Timber, workshop)
+    local coreItem = Build.part(
+        "VV_Groundskeeper_CorePickup",
+        Vector3.new(2.2, 2.2, 2.2),
+        CFrame.new(w + Vector3.new(-3, 4.1, -5)),
+        Palette.TealDeep,
+        workshop,
+        { shape = Enum.PartType.Ball, material = Enum.Material.Glass, transparency = 0.1 }
+    )
+    coreItem:SetAttribute("QuestItemId", "GroundskeeperCore")
+    CollectionService:AddTag(coreItem, "QuestItemPickup")
+
+    Build.label("Forgotten Grove", "Level 1 to 2", GROVE + Vector3.new(0, 40, 0), grove)
+end
+
+local function buildQuarryAndCaverns(world: Instance)
+    local quarry = Build.folder("IronwoodQuarry", world)
+    Build.disc("VV_Ground_QuarryFloor", 200, 0.4, QUARRY + Vector3.new(0, 0.15, 0), Palette.QuarryOchre, quarry, {
+        material = Enum.Material.Sandstone,
+    })
+    -- Stepped cliffs on three sides; the west side opens to the Camp road.
+    for _, side in { { 0, -110, 220, 24 }, { 110, 0, 24, 220 }, { 0, 110, 120, 24 } } do
+        for step = 0, 2 do
+            local height = 8 + step * 8
+            local grow = step * 12
+            Build.onGround(
+                "VV_Ancient_Cliff_Terrace",
+                Vector3.new(
+                    side[3] + (if side[3] > side[4] then 0 else grow),
+                    height,
+                    side[4] + (if side[4] > side[3] then 0 else grow)
+                ),
+                QUARRY.X + side[1] * (1 + step * 0.11),
+                0,
+                QUARRY.Z + side[2] * (1 + step * 0.11),
+                Palette.QuarryOchre,
+                quarry,
+                { material = Enum.Material.Sandstone }
+            )
+        end
+    end
+    for i = 1, 4 do
+        local angle = math.rad(i * 80)
+        rock(QUARRY + Vector3.new(math.sin(angle) * 55, 0, math.cos(angle) * 55), Vector3.new(10, 8, 9), quarry)
+    end
+    Build.label("Ironwood Quarry", "Level 2 to 4", QUARRY + Vector3.new(0, 40, 0), quarry)
+
+    -- Luminous Caverns: a collapsed shaft in the Quarry floor, lit teal from below (sealed in M1).
+    local caverns = Build.folder("LuminousCaverns", world)
+    local shell = Build.onGround(
+        "VV_Ancient_CaveMass",
+        Vector3.new(140, 44, 200),
+        CAVE_MASS.X,
+        0,
+        CAVE_MASS.Z,
+        Palette.CaveDark,
+        caverns,
+        { material = Enum.Material.Slate }
+    )
+    shell.Transparency = 0
+    Build.part(
+        "VV_Ancient_ShaftFrame",
+        Vector3.new(20, 24, 4),
+        CFrame.new(CAVERNS + Vector3.new(0, 12, 0)) * CFrame.Angles(0, math.rad(90), 0),
+        Palette.StoneShadow,
+        caverns
+    )
+    local glow = Build.part(
+        "VV_Ancient_ShaftGlow",
+        Vector3.new(14, 18, 1),
+        CFrame.new(CAVERNS + Vector3.new(-2.5, 9, 0)) * CFrame.Angles(0, math.rad(90), 0),
+        Palette.CoreTeal,
+        caverns,
+        { material = Enum.Material.Neon, canCollide = false }
+    )
+    local light = Instance.new("PointLight")
+    light.Color = Palette.CoreTeal
+    light.Range = 30
+    light.Brightness = 3
+    light.Parent = glow
+    Build.label("Luminous Caverns", "Level 3 to 5 · entrance sealed", CAVERNS + Vector3.new(0, 34, 0), caverns)
+end
+
+local function buildBasin(world: Instance)
+    local basin = Build.folder("GuardiansBasin", world)
+    Build.disc("VV_Ground_BasinRim", 280, 0.6, BASIN + Vector3.new(0, 0.15, 0), Palette.StoneMid, basin, {
+        material = Enum.Material.Slate,
+    })
+    Build.disc("VV_Water_BasinPool", 220, 0.6, BASIN + Vector3.new(0, 0.3, 0), Palette.River, basin, {
+        material = Enum.Material.Glass,
+        transparency = 0.25,
+    })
+
+    -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
+    local guardian = Build.model("VV_Guardian_Silhouette", basin)
+    guardian.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+    local function g(name: string, size: Vector3, offset: Vector3, color: Color3?)
+        Build.part(name, size, CFrame.new(BASIN + offset), color or Palette.StoneMid, guardian, {
+            material = Enum.Material.Slate,
+        })
+    end
+    g("VV_Guardian_LegL_Broken", Vector3.new(13, 48, 14), Vector3.new(-11, 24, 0))
+    g("VV_Guardian_LegR_Broken", Vector3.new(13, 48, 14), Vector3.new(11, 24, 0))
+    g("VV_Guardian_Pelvis", Vector3.new(34, 10, 20), Vector3.new(0, 52, 0))
+    g("VV_Guardian_Torso", Vector3.new(40, 34, 26), Vector3.new(0, 74, 0))
+    g("VV_Guardian_ShoulderL", Vector3.new(14, 12, 18), Vector3.new(-26, 86, 0))
+    g("VV_Guardian_ShoulderR", Vector3.new(14, 12, 18), Vector3.new(26, 86, 0))
+    g("VV_Guardian_ArmL_Broken", Vector3.new(10, 48, 11), Vector3.new(-28, 56, 3))
+    g("VV_Guardian_ArmR_Broken", Vector3.new(10, 48, 11), Vector3.new(28, 56, 3))
+    Build.part(
+        "VV_Guardian_Head_Bowed",
+        Vector3.new(14, 13, 14),
+        CFrame.new(BASIN + Vector3.new(0, 98, 6)) * CFrame.Angles(math.rad(25), 0, 0),
+        Palette.StoneMid,
+        guardian,
+        { material = Enum.Material.Slate }
+    )
+    g("VV_Guardian_Core_Dormant", Vector3.new(8, 8, 2), Vector3.new(0, 76, 13.5), Palette.CaveMid)
+    for i, moss in { Vector3.new(-14, 90, -4), Vector3.new(10, 92, 2), Vector3.new(-6, 60, 12), Vector3.new(16, 30, 6) } do
+        Build.part(
+            `VV_Guardian_Overgrowth_{i}`,
+            Vector3.new(14, 10, 14),
+            CFrame.new(BASIN + moss),
+            Palette.Moss,
+            guardian,
+            { shape = Enum.PartType.Ball, material = Enum.Material.Grass }
+        )
+    end
+    -- The waterfall from its shoulder.
+    Build.part(
+        "VV_Water_GuardianFalls",
+        Vector3.new(6, 88, 2),
+        CFrame.new(BASIN + Vector3.new(30, 46, 10)),
+        Palette.River,
+        guardian,
+        { material = Enum.Material.Glass, transparency = 0.3, canCollide = false }
+    )
+    Build.label("Guardian's Basin", "Level 1 to 10 · the Guardian sleeps", BASIN + Vector3.new(0, 125, 0), basin)
+end
+
+local function buildRuins(world: Instance)
+    local ruins = Build.folder("SentinelRuins", world)
+    Build.disc("VV_Ground_RuinsFloor", 180, 0.4, RUINS + Vector3.new(0, 0.15, 0), Palette.StoneShadow, ruins, {
+        material = Enum.Material.Cobblestone,
+    })
+    for i = 0, 9 do
+        local angle = math.rad(i * 36)
+        local position = RUINS + Vector3.new(math.sin(angle) * 60, 0, math.cos(angle) * 60)
+        local height = 6 + (i % 3) * 5
+        Build.part(
+            "VV_Ancient_Wall_16x16_Broken",
+            Vector3.new(16, height, 2),
+            CFrame.lookAt(position, RUINS) + Vector3.new(0, height / 2, 0),
+            Palette.StoneMid,
+            ruins,
+            { material = Enum.Material.Slate }
+        )
+    end
+    for i, offset in { Vector3.new(-20, 0, 10), Vector3.new(25, 0, -15), Vector3.new(5, 0, 30) } do
+        Build.onGround(
+            `VV_Prop_SentinelWreck_{i}`,
+            Vector3.new(6, 9, 5),
+            RUINS.X + offset.X,
+            0,
+            RUINS.Z + offset.Z,
+            Palette.CorruptDusk,
+            ruins
+        )
+    end
+    Build.label("Sentinel Ruins", "Level 4 to 6", RUINS + Vector3.new(0, 34, 0), ruins)
+end
+
+local function buildComplex(world: Instance)
+    local complex = Build.folder("ResearchComplex", world)
+    local c = COMPLEX
+    Build.onGround("VV_Ancient_Complex_Hall", Vector3.new(96, 28, 72), c.X, 0, c.Z, Palette.StoneLight, complex, {
+        material = Enum.Material.Slate,
+    })
+    -- Ancient door (16 x 20) facing the Basin road, sealed for now.
+    local doorFacing = CFrame.lookAt(c, BASIN) * CFrame.new(0, 10, -37)
+    Build.part("VV_Ancient_Door_16x20_Sealed", Vector3.new(16, 20, 2), doorFacing, Palette.StoneShadow, complex)
+    local seam = Build.part(
+        "VV_Ancient_Door_Seam",
+        Vector3.new(1, 18, 0.4),
+        doorFacing * CFrame.new(0, 0, -1.2),
+        Palette.CoreTeal,
+        complex,
+        { material = Enum.Material.Neon, canCollide = false }
+    )
+    seam.CastShadow = false
+    -- The sealed descent to the Warden's Vault.
+    Build.onGround(
+        "VV_Ancient_VaultHatch_Sealed",
+        Vector3.new(20, 2, 20),
+        c.X + 60,
+        0,
+        c.Z + 20,
+        Palette.CorruptDusk,
+        complex
+    )
+    local vaultSeam = Build.onGround(
+        "VV_Corrupt_VaultSeal",
+        Vector3.new(16, 0.4, 2),
+        c.X + 60,
+        2,
+        c.Z + 20,
+        Palette.CorruptMagenta,
+        complex,
+        { material = Enum.Material.Neon }
+    )
+    vaultSeam.CastShadow = false
+    Build.label("Sealed Archive", "Level 6 to 8 · sealed", c + Vector3.new(0, 44, 0), complex)
+    Build.label("Warden's Vault", "Level 8 to 10 · below the Archive", c + Vector3.new(60, 14, 20), complex)
+end
+
+-- Builds the greybox under `parent` and returns its folder.
+function Greybox.build(parent: Instance): Folder
+    local world = Build.folder(Greybox.FolderName, parent)
+    buildGround(world)
+    buildPaths(world)
+    buildCamp(world)
+    buildGrove(world)
+    buildQuarryAndCaverns(world)
+    buildBasin(world)
+    buildRuins(world)
+    buildComplex(world)
+    return world
+end
+
+return Greybox

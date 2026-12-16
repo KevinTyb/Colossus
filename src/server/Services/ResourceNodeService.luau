@@ -1,0 +1,93 @@
+--!strict
+
+--[[
+    Makes every Part tagged "ResourceNode" minable.
+
+    A node needs a "NodeType" attribute naming a type in Shared.Config.ResourceNodes.
+    Each player has their own cooldown per node. The server checks distance, tier
+    and cooldown before adding anything.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Gathering = require(Shared.Gathering.Gathering)
+local Items = require(Shared.Config.Items)
+local ResourceNodes = require(Shared.Config.ResourceNodes)
+
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local Proximity = require(script.Parent.Proximity)
+
+local TAG = "ResourceNode"
+
+local ResourceNodeService = {}
+
+local lastMined: { [Player]: { [BasePart]: number } } = {}
+local setUp: { [BasePart]: boolean } = {}
+
+local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNodes.NodeTypeDefinition)
+    local data = PlayerDataService.getData(player)
+    if data == nil then
+        return
+    end
+
+    local times = lastMined[player]
+    if times == nil then
+        times = {}
+        lastMined[player] = times
+    end
+
+    local now = os.clock()
+    -- Measured to the closest point of the node, which is never further than the
+    -- prompt's own centre-based distance, so honest players always pass.
+    local distance = Proximity.distanceTo(player, node)
+    local capacity = PlayerDataService.getCapacity(player)
+    local ok, reason, added =
+        Gathering.mine(data.Inventory, nodeType, data.GauntletTier, times[node], now, distance, capacity)
+
+    if ok then
+        times[node] = now
+        local name = Items.get(nodeType.item).displayName
+        PlayerDataService.notify(player, `+{added} {name}`, "Success")
+        PlayerDataService.replicate(player)
+    elseif reason == "Full" then
+        local name = Items.get(nodeType.item).displayName
+        PlayerDataService.notify(player, `Your {name} storage is full ({capacity})`, "Warning")
+    elseif reason == "TierTooLow" then
+        PlayerDataService.notify(player, "Your gauntlet is not strong enough for this deposit", "Warning")
+    end
+    -- "TooFar" and "Cooldown" are ignored silently: they happen to honest players with lag.
+end
+
+local function setUpNode(instance: Instance)
+    if not instance:IsA("BasePart") or setUp[instance] then
+        return
+    end
+    local typeName = instance:GetAttribute("NodeType")
+    if not ResourceNodes.isNodeTypeId(typeName) then
+        warn(`[ResourceNodeService] {instance:GetFullName()} has an unknown NodeType: {tostring(typeName)}`)
+        return
+    end
+    local nodeType = ResourceNodes.get(typeName :: ResourceNodes.NodeTypeId)
+    setUp[instance] = true
+
+    local prompt =
+        Proximity.createPrompt(instance, "Mine", nodeType.displayName, nodeType.holdSeconds, nodeType.maxDistance)
+    prompt.Triggered:Connect(function(player: Player)
+        onTriggered(player, instance, nodeType)
+    end)
+end
+
+function ResourceNodeService.start()
+    for _, instance in CollectionService:GetTagged(TAG) do
+        setUpNode(instance)
+    end
+    CollectionService:GetInstanceAddedSignal(TAG):Connect(setUpNode)
+    Players.PlayerRemoving:Connect(function(player: Player)
+        lastMined[player] = nil
+    end)
+end
+
+return ResourceNodeService

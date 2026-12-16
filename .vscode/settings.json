@@ -7,5 +7,8 @@
         "editor.insertSpaces": true
     },
     "luau-lsp.sourcemap.enabled": true,
-    "luau-lsp.sourcemap.autogenerate": true
+    "luau-lsp.sourcemap.autogenerate": true,
+    "luau-lsp.ignoreGlobs": [
+        "**/vendor/**"
+    ]
 }

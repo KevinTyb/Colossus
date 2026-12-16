@@ -1,0 +1,49 @@
+--!strict
+
+--[[
+    Quest item definitions. Quest items are unique per player: a player holds one
+    or none. They are never stacked, traded, multiplied or affected by bonuses,
+    and they do not count against storage capacity.
+]]
+
+export type QuestItemId = "GroundskeeperCore"
+
+export type QuestItemDefinition = {
+    id: QuestItemId,
+    displayName: string,
+    description: string,
+    hint: string,
+}
+
+local function define(definition: QuestItemDefinition): QuestItemDefinition
+    return table.freeze(definition)
+end
+
+local definitions: { [QuestItemId]: QuestItemDefinition } = {
+    GroundskeeperCore = define({
+        id = "GroundskeeperCore",
+        displayName = "Groundskeeper Core",
+        description = "A dim lantern-shaped core, recovered from the abandoned workshop in the Grove.",
+        hint = "Search the abandoned workshop in the Grove.",
+    }),
+}
+
+table.freeze(definitions)
+
+local QuestItems = {}
+
+QuestItems.definitions = definitions
+
+function QuestItems.isQuestItemId(value: unknown): boolean
+    return type(value) == "string" and definitions[value :: QuestItemId] ~= nil
+end
+
+function QuestItems.get(id: QuestItemId): QuestItemDefinition
+    local definition = definitions[id]
+    if definition == nil then
+        error(`Unknown quest item id: {id}`, 2)
+    end
+    return definition
+end
+
+return table.freeze(QuestItems)
