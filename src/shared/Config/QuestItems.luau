@@ -12,6 +12,7 @@ export type QuestItemDefinition = {
     id: QuestItemId,
     displayName: string,
     description: string,
+    hint: string,
 }
 
 local function define(definition: QuestItemDefinition): QuestItemDefinition
@@ -23,6 +24,7 @@ local definitions: { [QuestItemId]: QuestItemDefinition } = {
         id = "GroundskeeperCore",
         displayName = "Groundskeeper Core",
         description = "A dim lantern-shaped core, recovered from the abandoned workshop in the Grove.",
+        hint = "Search the abandoned workshop in the Grove.",
     }),
 }
 

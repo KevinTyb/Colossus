@@ -2,10 +2,20 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = Shared:WaitForChild("Config")
-local GameConfig = require(Config:WaitForChild("GameConfig"))
+local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 
-print("[Server] " .. GameConfig.Name .. " initialised")
-print("[Server] Version: " .. GameConfig.Version)
-print("[Server] Region: " .. GameConfig.StartingRegion)
+local Services = script.Parent.Services
+local Net = require(Services.Net)
+local PlayerDataService = require(Services.PlayerDataService)
+local ResourceNodeService = require(Services.ResourceNodeService)
+local RestorationService = require(Services.RestorationService)
+local WorldService = require(Services.WorldService)
+
+-- Order matters: remotes first, then the world, then the services that use both.
+Net.start()
+WorldService.start()
+PlayerDataService.start()
+ResourceNodeService.start()
+RestorationService.start()
+
+print(`[Server] {GameConfig.Name} {GameConfig.Version} started in {GameConfig.StartingRegion}`)

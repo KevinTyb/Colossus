@@ -1,0 +1,157 @@
+--!strict
+
+--[[
+    Loads and saves each player's data with ProfileStore, and sends their state to
+    their client.
+
+    ProfileStore locks the profile to one server at a time, so a player who rejoins
+    quickly can't load stale data and duplicate items. When Studio has no API access
+    ProfileStore uses an in-memory store automatically: data then lasts only for that
+    play session. Turn on Game Settings > Security > Enable Studio Access to API Services
+    to test real saving.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+
+local Shared = ReplicatedStorage.Shared
+local Inventory = require(Shared.Inventory.Inventory)
+local InventoryConfig = require(Shared.Config.InventoryConfig)
+local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
+local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
+local Remotes = require(Shared.Net.Remotes)
+local Restoration = require(Shared.Restoration.Restoration)
+
+local Net = require(script.Parent.Net)
+
+type PlayerData = PlayerDataSchema.PlayerData
+
+-- Bump the store name only for a deliberate wipe (for example before release).
+local STORE_NAME = "PlayerData_v1"
+
+local PlayerDataService = {}
+
+local store = ProfileStore.New(STORE_NAME, PlayerDataSchema.template())
+
+type Profile = typeof(store:StartSessionAsync("", {}))
+
+local profiles: { [Player]: Profile } = {}
+local readyClients: { [Player]: boolean } = {}
+local loadedCallbacks: { (Player, PlayerData) -> () } = {}
+
+local function dataOf(profile: Profile): PlayerData
+    return (profile :: any).Data :: PlayerData
+end
+
+local function onPlayerAdded(player: Player)
+    local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
+        Cancel = function()
+            return player.Parent ~= Players
+        end,
+    })
+
+    if profile == nil then
+        -- Only happens when the server is shutting down or the player already left.
+        if player.Parent == Players then
+            player:Kick("Your data could not be loaded. Please rejoin.")
+        end
+        return
+    end
+
+    profile:AddUserId(player.UserId)
+    profile:Reconcile()
+
+    -- Replace every part of the saved data with a cleaned copy.
+    local clean = PlayerDataSchema.sanitize((profile :: any).Data)
+    local data = (profile :: any).Data
+    for key, value in clean :: { [string]: any } do
+        data[key] = value
+    end
+
+    profile.OnSessionEnd:Connect(function()
+        profiles[player] = nil
+        if player.Parent == Players then
+            player:Kick("Your data session ended. Please rejoin.")
+        end
+    end)
+
+    if player.Parent ~= Players then
+        profile:EndSession()
+        return
+    end
+
+    profiles[player] = profile
+    for _, callback in loadedCallbacks do
+        task.spawn(callback, player, dataOf(profile))
+    end
+    if readyClients[player] then
+        PlayerDataService.replicate(player)
+    end
+end
+
+local function onPlayerRemoving(player: Player)
+    readyClients[player] = nil
+    local profile = profiles[player]
+    if profile ~= nil then
+        profiles[player] = nil
+        profile:EndSession()
+    end
+end
+
+function PlayerDataService.start()
+    Net.event(Remotes.ClientReady).OnServerEvent:Connect(function(player: Player)
+        readyClients[player] = true
+        if profiles[player] ~= nil then
+            PlayerDataService.replicate(player)
+        end
+    end)
+
+    Players.PlayerAdded:Connect(onPlayerAdded)
+    Players.PlayerRemoving:Connect(onPlayerRemoving)
+    for _, player in Players:GetPlayers() do
+        task.spawn(onPlayerAdded, player)
+    end
+end
+
+-- The player's live data, or nil while it is still loading.
+function PlayerDataService.getData(player: Player): PlayerData?
+    local profile = profiles[player]
+    if profile == nil then
+        return nil
+    end
+    return dataOf(profile)
+end
+
+-- Storage capacity per item stack. Paid storage and the Carrier companion add to this later.
+function PlayerDataService.getCapacity(_player: Player): number
+    return InventoryConfig.BaseStackCapacity
+end
+
+function PlayerDataService.onLoaded(callback: (Player, PlayerData) -> ())
+    table.insert(loadedCallbacks, callback)
+end
+
+-- Sends the player's full state to their client.
+function PlayerDataService.replicate(player: Player)
+    local data = PlayerDataService.getData(player)
+    if data == nil or not readyClients[player] then
+        return
+    end
+    local snapshot: Remotes.StateSnapshot = {
+        inventory = Inventory.snapshot(data.Inventory),
+        questItems = QuestItemSet.snapshot(data.QuestItems),
+        restoration = Restoration.snapshot(data.Restoration),
+        capacity = PlayerDataService.getCapacity(player),
+        gauntletTier = data.GauntletTier,
+    }
+    Net.event(Remotes.StateChanged):FireClient(player, snapshot)
+end
+
+function PlayerDataService.notify(player: Player, text: string, kind: Remotes.NoticeKind)
+    Net.event(Remotes.Notice):FireClient(player, text, kind)
+end
+
+return PlayerDataService

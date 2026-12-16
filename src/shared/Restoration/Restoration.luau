@@ -186,6 +186,19 @@ function Restoration.awaken(
     return true, nil, granted
 end
 
+-- True if some component that is not yet restored still needs this quest item.
+-- Used so a pickup can't hand out a core that has already been installed.
+function Restoration.needsQuestItem(state: RestorationState, questItemId: QuestItems.QuestItemId): boolean
+    for colossusId: ColossusId, colossus in Colossi.definitions do
+        for _, component in colossus.components do
+            if component.questItem == questItemId and not Restoration.isRestored(state, colossusId, component.id) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 -- Deep copy, safe to send to a client.
 function Restoration.snapshot(state: RestorationState): RestorationState
     local copy: RestorationState = {}

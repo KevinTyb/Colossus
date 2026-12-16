@@ -180,4 +180,11 @@ test("sanitize keeps a genuine awakening", function()
     assert(Restoration.isAwakened(clean, "Groundskeeper"), "Awakening kept")
 end)
 
+test("The core quest item is needed until the core is installed", function()
+    local state, items, questItems = richPlayer()
+    assert(Restoration.needsQuestItem(state, "GroundskeeperCore"), "Needed before installing")
+    Restoration.restore(state, items, questItems, "Groundskeeper", "Core")
+    assert(not Restoration.needsQuestItem(state, "GroundskeeperCore"), "Not needed after installing")
+end)
+
 TestHelpers.finish("Restoration")

@@ -108,4 +108,19 @@ test("The Grove supplies every resource the Groundskeeper needs", function()
     end
 end)
 
+test("describeRequirement lists costs in item order and quest items last", function()
+    local frame = Colossi.findComponent("Groundskeeper", "Frame")
+    local core = Colossi.findComponent("Groundskeeper", "Core")
+    assert(frame ~= nil and core ~= nil, "Components exist")
+    assertEqual(Colossi.describeRequirement(frame), "10 Iron, 5 Mechanical Scrap", "Frame")
+    assertEqual(Colossi.describeRequirement(core), "Groundskeeper Core", "Core")
+end)
+
+test("Every quest item has a display name and a hint", function()
+    for key, questItem in QuestItems.definitions do
+        assertEqual(questItem.id, key, `Quest item stored under {key}`)
+        assert(questItem.displayName ~= "" and questItem.hint ~= "", `{key} needs a name and a hint`)
+    end
+end)
+
 TestHelpers.finish("Config")

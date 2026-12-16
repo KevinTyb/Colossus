@@ -30,28 +30,28 @@ export type ColossusDefinition = {
     awakeningReward: { [Items.ItemId]: number },
 }
 
-local function component(definition: ComponentDefinition): ComponentDefinition
+local function defineComponent(definition: ComponentDefinition): ComponentDefinition
     table.freeze(definition.cost)
     return table.freeze(definition)
 end
 
 local groundskeeperComponents: { ComponentDefinition } = {
-    component({
+    defineComponent({
         id = "Frame",
         displayName = "Structural Frame",
         cost = { Iron = 10, MechanicalScrap = 5 },
     }),
-    component({
+    defineComponent({
         id = "Actuator",
         displayName = "Damaged Actuator",
         cost = { Copper = 5, Iron = 5 },
     }),
-    component({
+    defineComponent({
         id = "EnergySystem",
         displayName = "Energy System",
         cost = { EnergyCrystal = 5 },
     }),
-    component({
+    defineComponent({
         id = "Core",
         displayName = "Central Core",
         cost = {},
@@ -101,6 +101,22 @@ function Colossi.findComponent(colossusId: ColossusId, componentId: string): Com
         end
     end
     return nil
+end
+
+-- A short, readable requirement such as "10 Iron, 5 Mechanical Scrap".
+function Colossi.describeRequirement(component: ComponentDefinition): string
+    local parts: { string } = {}
+    for _, itemId: Items.ItemId in Items.order do
+        local amount = component.cost[itemId]
+        if amount ~= nil then
+            table.insert(parts, `{amount} {Items.get(itemId).displayName}`)
+        end
+    end
+    local questItem: QuestItems.QuestItemId? = component.questItem
+    if questItem ~= nil then
+        table.insert(parts, QuestItems.get(questItem).displayName)
+    end
+    return table.concat(parts, ", ")
 end
 
 return table.freeze(Colossi)
