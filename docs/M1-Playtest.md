@@ -17,7 +17,7 @@ M1 exit criterion: a tester restores the placeholder Groundskeeper in under 15 m
    - Copper Vein (copper, 2 nodes): 3 Copper each
    - Scrap Pile (dark brass, 3 nodes): 2 Mechanical Scrap each
    - Soft Crystal Cluster (teal glass, hidden behind rocks at the north-west edge): 1 Energy Crystal each
-   Each node has a short personal cooldown (2 to 3 s).
+   Each node has a short personal cooldown (1 s, 2 s for crystals).
 4. Recover the **Groundskeeper Core** from the broken workbench in the abandoned workshop (north-east edge of the Grove).
 5. Repair the four components on the Groundskeeper (prompts appear on each part):
    - Structural Frame: 10 Iron, 5 Mechanical Scrap (side panel; the missing panel and leg plate return)
