@@ -13,7 +13,14 @@ local Net = {}
 local folder: Folder? = nil
 local events: { [string]: RemoteEvent } = {}
 
-local EVENT_NAMES = { Remotes.StateChanged, Remotes.Notice, Remotes.Awakened, Remotes.ClientReady }
+local EVENT_NAMES = {
+    Remotes.StateChanged,
+    Remotes.Notice,
+    Remotes.Awakened,
+    Remotes.LevelUp,
+    Remotes.ClientReady,
+    Remotes.CraftRequest,
+}
 
 function Net.start()
     if folder ~= nil then

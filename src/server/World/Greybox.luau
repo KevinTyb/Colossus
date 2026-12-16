@@ -193,6 +193,38 @@ local function buildCamp(world: Instance)
         camp
     )
 
+    -- The crafting workbench, a few steps left of the spawn so new players pass it.
+    local benchSpot = CAMP + Vector3.new(-22, 0, 22)
+    local benchFacing = CFrame.lookAt(benchSpot, Vector3.new(CAMP.X, 0, CAMP.Z + 30))
+    Build.part(
+        "VV_Restorer_Workbench_Legs",
+        Vector3.new(8, 3, 4),
+        benchFacing + Vector3.new(0, 1.5, 0),
+        Palette.Timber,
+        camp,
+        {
+            material = Enum.Material.Wood,
+        }
+    )
+    local benchTop = Build.part(
+        "VV_Restorer_Workbench_Top",
+        Vector3.new(9, 0.6, 4.6),
+        benchFacing + Vector3.new(0, 3.3, 0),
+        Palette.Brass,
+        camp,
+        { material = Enum.Material.Metal }
+    )
+    CollectionService:AddTag(benchTop, "Workbench")
+    Build.part(
+        "VV_Restorer_Workbench_Vice",
+        Vector3.new(1.6, 1.4, 1.6),
+        benchFacing * CFrame.new(-3, 4.3, 0),
+        Palette.BrassShadow,
+        camp,
+        { material = Enum.Material.Metal }
+    )
+    Build.label("Workbench", "Craft parts here", benchSpot + Vector3.new(0, 9, 0), camp, 90)
+
     Build.label("Restorer's Camp", "Safe zone · Level 1 to 10", CAMP + Vector3.new(0, 30, 0), camp)
 end
 

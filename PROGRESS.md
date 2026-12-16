@@ -7,8 +7,8 @@ Tracks milestones and hours for Verdant Valley. The hours feed the cut-line chec
 | Milestone | Planned hours | Actual hours | Status |
 | --- | --- | --- | --- |
 | M0 Foundations | 10 to 15 | 5 | Code done, art setup pending |
-| M1 Prototype: core restoration loop | 15 to 25 | 0 | Code done, playtest pending |
-| M2 First awakening slice | 25 to 35 | 0 | Not started |
+| M1 Prototype: core restoration loop | 15 to 25 | 0 | Done (16 Dec 2026) |
+| M2 First awakening slice | 25 to 35 | 0 | In progress |
 | M3 The valley: exploration and combat | 30 to 40 | 0 | Not started |
 | M4 The Guardian (cut-line check) | 30 to 40 | 0 | Not started |
 | M5 After the awakening | 15 to 20 | 0 | Not started |
@@ -42,4 +42,20 @@ Exit: a tester restores the placeholder Groundskeeper in under 15 minutes, and t
 - [x] Saving inventory and restoration state per player (ProfileStore)
 - [x] Placeholder awakening
 - [x] Greybox valley and placeholder Groundskeeper
-- [ ] Playtest in Studio against the exit criterion (see `docs/M1-Playtest.md`)
+- [x] Playtest in Studio against the exit criterion (see `docs/M1-Playtest.md`). Passed 16 Dec 2026 after the travel and mining tweaks.
+
+## M2 First awakening slice
+
+Exit: moments 1 and 2 meet their quality bar on desktop and a low-end phone. A new tester reaches the awakening in 10 to 15 minutes without help, and everything survives leaving and rejoining.
+
+- [x] Save schema v2 (XP and one-time flags) with a tested migration from M1 saves
+- [x] XP and levels 1 to 10, shown in the HUD
+- [x] Crafting rules, recipes for levels 1 to 3 and the Camp workbench
+- [x] The Groundskeeper's frame needs a crafted Reinforced Frame (teaches crafting)
+- [ ] Scanner and the Grove crystal tutorial
+- [ ] Objective tracker
+- [ ] Tier II gauntlet granted on awakening (1.5x mining)
+- [ ] First-sight camera hint
+- [ ] Personal awakening cinematic
+- [ ] Final art: Grove, Groundskeeper and its animation, Gauntlet I and II, Camp, dormant Guardian
+- [ ] Playtest on desktop and a low-end phone, plus one timed external playtest

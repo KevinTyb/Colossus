@@ -1,0 +1,39 @@
+--!strict
+
+--[[
+    Awards XP on the server and announces level-ups.
+
+    Callers award XP right after the action that earned it and then replicate state
+    as they already do, so this service never sends a state update itself.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
+local Progression = require(Shared.Progression.Progression)
+local Recipes = require(Shared.Config.Recipes)
+local Remotes = require(Shared.Net.Remotes)
+
+local Net = require(script.Parent.Net)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+
+local ProgressionService = {}
+
+function ProgressionService.award(player: Player, data: PlayerDataSchema.PlayerData, amount: number)
+    if amount < 1 then
+        return
+    end
+    local total, before, after = Progression.addXp(data.Xp, amount)
+    data.Xp = total
+    for level = before + 1, after do
+        local unlocked = Recipes.unlockedAt(level)
+        local message = if #unlocked > 0
+            then `Level {level}! New recipes: {table.concat(unlocked, ", ")}`
+            else `Level {level}!`
+        PlayerDataService.notify(player, message, "Success")
+        Net.event(Remotes.LevelUp):FireClient(player, level)
+    end
+end
+
+return ProgressionService
