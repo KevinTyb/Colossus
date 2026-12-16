@@ -73,7 +73,7 @@ local function lightCore(clone: Model)
     for _, descendant in clone:GetDescendants() do
         if descendant:IsA("BasePart") then
             local awakened = descendant:GetAttribute("AwakenedColor")
-            if descendant.Name == "VV_Groundskeeper_Core_Lantern" or typeof(awakened) == "Color3" then
+            if descendant:GetAttribute("CoreGlow") == true or typeof(awakened) == "Color3" then
                 local color = if typeof(awakened) == "Color3" then awakened else CORE_TEAL
                 descendant.Material = Enum.Material.Neon
                 TweenService:Create(descendant, TweenInfo.new(1.2), { Color = color, Transparency = 0 }):Play()

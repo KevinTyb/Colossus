@@ -41,7 +41,7 @@ Game code is managed through Git and Rojo. World geometry, terrain and unmanaged
 - `src/shared/Inventory`, `Restoration`, `Gathering`, `Crafting`, `Progression`, `Objectives`, `QuestItems`, `PlayerData` — pure game rules, no Roblox services, tested in Lune
 - `src/shared/Net/Remotes.luau` — remote event names and payload types
 - `src/server/Services` — PlayerDataService (ProfileStore saves), ResourceNodeService, RestorationService, CraftingService, ProgressionService (XP), ScannerService (reveals hidden deposits), GauntletService (the gauntlet on each hand), WorldService
-- `src/server/World` — greybox builder and the placeholder Groundskeeper
+- `src/server/World` — greybox builder, the placeholder Groundskeeper, and `GroundskeeperMesh`, which uses the final art from `ServerStorage.Art.Groundskeeper` when the place has it
 - `src/client/Controllers` — HUD with the next objective, crafting panel, scanner, first-sight camera hint, awakening cinematic, personal Colossus visuals, sprint, ambience
 - `vendor` — third-party code (ProfileStore), excluded from lint and type checks
 
