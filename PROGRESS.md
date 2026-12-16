@@ -57,5 +57,6 @@ Exit: moments 1 and 2 meet their quality bar on desktop and a low-end phone. A n
 - [x] Tier II gauntlet granted on awakening (1.5x mining)
 - [x] First-sight camera hint
 - [x] Personal awakening cinematic (on placeholder models; the art pass replaces them)
-- [ ] Final art: Grove, Groundskeeper and its animation, Gauntlet I and II, Camp, dormant Guardian
+- [x] Final art: Groundskeeper (Blender, 7,924 tris, two 1024 texture sets, imported to ServerStorage.Art)
+- [ ] Final art: Grove, Gauntlet I and II, Camp, dormant Guardian
 - [ ] Playtest on desktop and a low-end phone, plus one timed external playtest (see `docs/M2-Playtest.md`)

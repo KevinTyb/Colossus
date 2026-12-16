@@ -12,6 +12,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local GroundskeeperMesh = require(script.Parent.GroundskeeperMesh)
 local Palette = require(script.Parent.Palette)
 
 local COLOSSUS_ID = "Groundskeeper"
@@ -30,8 +31,21 @@ local function tagComponent(model: Model, primary: BasePart)
     CollectionService:AddTag(model, "ColossusComponent")
 end
 
--- Builds the Groundskeeper with its front facing along `facing` from `origin`.
+-- Builds the Groundskeeper with its front along origin's +Z. Uses the final art from
+-- ServerStorage.Art.Groundskeeper when the place has it, otherwise this placeholder.
 function Groundskeeper.build(origin: CFrame, parent: Instance): Model
+    local template = GroundskeeperMesh.template()
+    if template ~= nil then
+        local built = GroundskeeperMesh.build(template, origin, parent)
+        if built ~= nil then
+            return built
+        end
+    end
+    return Groundskeeper.buildPlaceholder(origin, parent)
+end
+
+-- The M1 part-built placeholder, used until the art is in the place (and in CI builds).
+function Groundskeeper.buildPlaceholder(origin: CFrame, parent: Instance): Model
     local root = Build.model("VV_Groundskeeper", parent)
     root:SetAttribute("ColossusId", COLOSSUS_ID)
     root.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -194,6 +208,7 @@ function Groundskeeper.build(origin: CFrame, parent: Instance): Model
     light.Enabled = false
     light.Parent = lantern
     lantern:SetAttribute("LightWhenRestored", true)
+    lantern:SetAttribute("CoreGlow", true)
     local bezel = Build.part(
         "VV_Groundskeeper_Core_Bezel",
         Vector3.new(0.6, 5.4, 5.4),
