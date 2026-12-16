@@ -241,6 +241,18 @@ test("Player flags are known and unique", function()
     assert(not PlayerFlags.isFlagId("Nope"), "Unknown flag")
 end)
 
+test("Only seen-flags can be set by the client", function()
+    assert(PlayerFlags.isClientSettable("SeenFirstSight"), "first sight")
+    assert(PlayerFlags.isClientSettable("SeenGroundskeeperAwakening"), "awakening cinematic")
+    assert(not PlayerFlags.isClientSettable("ScannerTutorialDone"), "the scan reveal is server-only")
+    assert(not PlayerFlags.isClientSettable(42), "non-strings")
+    for _, id in PlayerFlags.ids do
+        if PlayerFlags.isClientSettable(id) then
+            assert(string.sub(id, 1, 4) == "Seen", `{id} is client-settable but is not a Seen flag`)
+        end
+    end
+end)
+
 test("describeRequirement lists costs in item order and quest items last", function()
     local frame = Colossi.findComponent("Groundskeeper", "Frame")
     local core = Colossi.findComponent("Groundskeeper", "Core")

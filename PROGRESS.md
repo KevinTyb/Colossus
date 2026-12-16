@@ -55,7 +55,7 @@ Exit: moments 1 and 2 meet their quality bar on desktop and a low-end phone. A n
 - [x] Scanner and the Grove crystal tutorial
 - [x] Objective tracker
 - [x] Tier II gauntlet granted on awakening (1.5x mining)
-- [ ] First-sight camera hint
-- [ ] Personal awakening cinematic
+- [x] First-sight camera hint
+- [x] Personal awakening cinematic (on placeholder models; the art pass replaces them)
 - [ ] Final art: Grove, Groundskeeper and its animation, Gauntlet I and II, Camp, dormant Guardian
-- [ ] Playtest on desktop and a low-end phone, plus one timed external playtest
+- [ ] Playtest on desktop and a low-end phone, plus one timed external playtest (see `docs/M2-Playtest.md`)

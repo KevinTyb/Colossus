@@ -44,6 +44,9 @@ local Remotes = {
     CraftRequest = "CraftRequest",
     -- Client -> server: the player used the scanner. No arguments; the server uses their position.
     Scan = "Scan",
+    -- Client -> server: the player has seen a one-time moment (flagId: string).
+    -- Only flags in PlayerFlags.isClientSettable are accepted.
+    MarkSeen = "MarkSeen",
 }
 
 return table.freeze(Remotes)
