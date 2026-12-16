@@ -35,7 +35,7 @@ jobs:
         run: |
           curl -sSfL -o /tmp/globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
           rojo sourcemap default.project.json -o sourcemap.json
-          luau-lsp analyze --definitions=/tmp/globalTypes.d.luau --sourcemap=sourcemap.json src
+          luau-lsp analyze --definitions=/tmp/globalTypes.d.luau --sourcemap=sourcemap.json --ignore="**/vendor/**" src tests
 
       - name: Run automated tests
         run: bash tests/run.sh
