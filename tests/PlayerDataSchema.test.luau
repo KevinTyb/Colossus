@@ -115,4 +115,29 @@ test("Back-fill only runs for old saves", function()
     assertEqual(data.Xp, 3, "version 2 XP is trusted as saved")
 end)
 
+test("An awakened Groundskeeper means at least the Tier II gauntlet", function()
+    local data = PlayerDataSchema.sanitize({
+        SchemaVersion = 2,
+        GauntletTier = 1,
+        Restoration = {
+            Groundskeeper = {
+                restored = { Frame = true, Actuator = true, EnergySystem = true, Core = true },
+                awakened = true,
+            },
+        },
+    })
+    assertEqual(data.GauntletTier, 2, "raised to Tier II")
+    local higher = PlayerDataSchema.sanitize({ SchemaVersion = 2, GauntletTier = 3 })
+    assertEqual(higher.GauntletTier, 3, "never lowered")
+end)
+
+test("Without an awakening the tier is left as saved", function()
+    local data = PlayerDataSchema.sanitize({
+        SchemaVersion = 2,
+        GauntletTier = 1,
+        Restoration = { Groundskeeper = { restored = { Frame = true }, awakened = false } },
+    })
+    assertEqual(data.GauntletTier, 1, "still Tier I")
+end)
+
 TestHelpers.finish("PlayerDataSchema")

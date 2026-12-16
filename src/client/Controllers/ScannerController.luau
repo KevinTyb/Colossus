@@ -1,0 +1,351 @@
+--!strict
+
+--[[
+    The gauntlet's scanner: press Q (keyboard), Y (gamepad) or the Scan button (touch).
+
+    A scan sends a pulse out from the player, highlights nearby deposits, Colossus
+    components and quest items, and shows info cards for the closest ones. The server
+    reveals hidden deposits in range; this controller hides deposits this player
+    hasn't revealed yet, the same way ColossusController draws personal restoration.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Colossi = require(Config:WaitForChild("Colossi"))
+local Gauntlets = require(Config:WaitForChild("Gauntlets"))
+local Items = require(Config:WaitForChild("Items"))
+local PlayerFlags = require(Config:WaitForChild("PlayerFlags"))
+local QuestItems = require(Config:WaitForChild("QuestItems"))
+local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
+local ResourceNodes = require(Config:WaitForChild("ResourceNodes"))
+local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
+local ScannerConfig = require(Config:WaitForChild("ScannerConfig"))
+
+local StateController = require(script.Parent.StateController)
+
+type StateSnapshot = Remotes.StateSnapshot
+type Kind = "Resource" | "Component" | "QuestItem"
+-- `part` is measured from; `adornee` is what gets highlighted (a whole component model).
+type Found = { part: BasePart, adornee: Instance, kind: Kind, distance: number, title: string, detail: string }
+
+local ACTION = "Scan"
+local TEAL = Color3.fromHex("#3EF2D0")
+local BRASS = Color3.fromHex("#E8C27A")
+local WHITE = Color3.fromHex("#F4EBD8")
+local INK = Color3.fromHex("#2B2A33")
+local KIND_COLOURS: { [Kind]: Color3 } = { Resource = TEAL, Component = BRASS, QuestItem = WHITE }
+
+local ScannerController = {}
+
+local scanRemote: RemoteEvent? = nil
+local lastScan = -math.huge
+local activeHighlights: { Highlight } = {}
+local hiddenOriginals: { [BasePart]: number } = {}
+local cards: Frame? = nil
+local scanGeneration = 0
+
+local function rootPart(): BasePart?
+    local character = Players.LocalPlayer.Character
+    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+    if root ~= nil and root:IsA("BasePart") then
+        return root
+    end
+    return nil
+end
+
+local function isRevealed(part: Instance, state: StateSnapshot): boolean
+    local flag = part:GetAttribute("RevealFlag")
+    if not PlayerFlags.isFlagId(flag) then
+        return true
+    end
+    return state.flags[flag :: PlayerFlags.FlagId] == true
+end
+
+-- Hides deposits this player hasn't revealed, and shows them once revealed.
+local function applyHidden(state: StateSnapshot)
+    for _, node in CollectionService:GetTagged("ResourceNode") do
+        if node:IsA("BasePart") and node:GetAttribute("RevealFlag") ~= nil then
+            local revealed = isRevealed(node, state)
+            local original = hiddenOriginals[node]
+            if original == nil then
+                original = node.Transparency
+                hiddenOriginals[node] = original
+            end
+            node.Transparency = if revealed then original else 1
+            node.CanCollide = revealed
+            for _, child in node:GetChildren() do
+                if child:IsA("ProximityPrompt") then
+                    child.Enabled = revealed
+                end
+            end
+        end
+    end
+end
+
+local function describe(part: BasePart, tag: string, state: StateSnapshot): (Kind?, string, string)
+    if tag == "ResourceNode" then
+        local typeName = part:GetAttribute("NodeType")
+        if not ResourceNodes.isNodeTypeId(typeName) or not isRevealed(part, state) then
+            return nil, "", ""
+        end
+        local node = ResourceNodes.get(typeName :: ResourceNodes.NodeTypeId)
+        local yield = Gauntlets.yieldFor(node.yield, state.gauntletTier)
+        local item = Items.get(node.item).displayName
+        return "Resource", node.displayName, `{node.scanInfo} {yield} {item} per mine.`
+    elseif tag == "ColossusComponent" then
+        local colossusId = part:GetAttribute("ColossusId")
+        local componentId = part:GetAttribute("ComponentId")
+        if not Colossi.isColossusId(colossusId) or type(componentId) ~= "string" then
+            return nil, "", ""
+        end
+        local component = Colossi.findComponent(colossusId :: Colossi.ColossusId, componentId)
+        if component == nil then
+            return nil, "", ""
+        end
+        if Restoration.isRestored(state.restoration, colossusId :: Colossi.ColossusId, component.id) then
+            return "Component", component.displayName, "Repaired."
+        end
+        return "Component", component.displayName, `Damaged. Needs {Colossi.describeRequirement(component)}.`
+    elseif tag == "QuestItemPickup" then
+        local id = part:GetAttribute("QuestItemId")
+        if not QuestItems.isQuestItemId(id) or part.Transparency >= 1 then
+            return nil, "", ""
+        end
+        local questItem = QuestItems.get(id :: QuestItems.QuestItemId)
+        return "QuestItem", questItem.displayName, questItem.description
+    end
+    return nil, "", ""
+end
+
+-- A component is a Model; scan it through its primary part.
+local function scanPart(instance: Instance): BasePart?
+    if instance:IsA("BasePart") then
+        return instance
+    elseif instance:IsA("Model") then
+        return instance.PrimaryPart
+    end
+    return nil
+end
+
+local function findNearby(origin: Vector3, state: StateSnapshot): { Found }
+    local found: { Found } = {}
+    for _, tag in { "ResourceNode", "ColossusComponent", "QuestItemPickup" } do
+        for _, instance in CollectionService:GetTagged(tag) do
+            local part = scanPart(instance)
+            if part ~= nil then
+                local distance = (part.Position - origin).Magnitude
+                if distance <= ScannerConfig.Radius then
+                    local kind: Kind?, title, detail = describe(part, tag, state)
+                    if kind ~= nil then
+                        local entry: Found = {
+                            part = part,
+                            adornee = instance,
+                            kind = kind,
+                            distance = distance,
+                            title = title,
+                            detail = detail,
+                        }
+                        table.insert(found, entry)
+                    end
+                end
+            end
+        end
+    end
+    table.sort(found, function(a, b)
+        return a.distance < b.distance
+    end)
+    return found
+end
+
+local function clearHighlights()
+    for _, highlight in activeHighlights do
+        highlight:Destroy()
+    end
+    table.clear(activeHighlights)
+    local container = cards
+    if container ~= nil then
+        for _, child in container:GetChildren() do
+            if child:IsA("Frame") then
+                child:Destroy()
+            end
+        end
+    end
+end
+
+local function showCard(container: Frame, entry: Found, order: number)
+    local card = Instance.new("Frame")
+    card.LayoutOrder = order
+    card.Size = UDim2.fromOffset(300, 0)
+    card.AutomaticSize = Enum.AutomaticSize.Y
+    card.BackgroundColor3 = INK
+    card.BackgroundTransparency = 0.15
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = card
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = KIND_COLOURS[entry.kind]
+    stroke.Thickness = 2
+    stroke.Parent = card
+    local padding = Instance.new("UIPadding")
+    for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+        (padding :: any)[side] = UDim.new(0, 8)
+    end
+    padding.Parent = card
+    local text = Instance.new("TextLabel")
+    text.BackgroundTransparency = 1
+    text.Size = UDim2.fromScale(1, 0)
+    text.AutomaticSize = Enum.AutomaticSize.Y
+    text.TextWrapped = true
+    text.RichText = true
+    text.TextXAlignment = Enum.TextXAlignment.Left
+    text.Font = Enum.Font.GothamMedium
+    text.TextSize = 14
+    text.TextColor3 = WHITE
+    text.Text = `<b>{entry.title}</b>  <font color="#8A8377">{math.floor(entry.distance)} studs</font>\n{entry.detail}`
+    text.Parent = card
+    card.Parent = container
+end
+
+-- Draws highlights and cards for what's in range. Runs again if new state arrives during a scan.
+local function drawScan(state: StateSnapshot)
+    local root = rootPart()
+    if root == nil then
+        return
+    end
+    clearHighlights()
+    local found = findNearby(root.Position, state)
+    for i, entry in found do
+        if i > ScannerConfig.MaxHighlights then
+            break
+        end
+        local highlight = Instance.new("Highlight")
+        highlight.Adornee = entry.adornee
+        highlight.FillColor = KIND_COLOURS[entry.kind]
+        highlight.FillTransparency = 0.6
+        highlight.OutlineColor = KIND_COLOURS[entry.kind]
+        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.Parent = entry.part
+        table.insert(activeHighlights, highlight)
+    end
+    local container = cards
+    if container ~= nil then
+        for i = 1, math.min(#found, ScannerConfig.MaxInfoCards) do
+            showCard(container, found[i], i)
+        end
+    end
+end
+
+local function pulse(origin: Vector3)
+    local sphere = Instance.new("Part")
+    sphere.Name = "ScannerPulse"
+    sphere.Shape = Enum.PartType.Ball
+    sphere.Anchored = true
+    sphere.CanCollide = false
+    sphere.CanQuery = false
+    sphere.CanTouch = false
+    sphere.CastShadow = false
+    sphere.Material = Enum.Material.ForceField
+    sphere.Color = TEAL
+    sphere.Size = Vector3.new(4, 4, 4)
+    sphere.Position = origin
+    sphere.Parent = workspace
+    local diameter = ScannerConfig.Radius * 2
+    local grow = TweenService:Create(
+        sphere,
+        TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = Vector3.new(diameter, diameter, diameter), Transparency = 1 }
+    )
+    grow:Play()
+    grow.Completed:Connect(function()
+        sphere:Destroy()
+    end)
+end
+
+local function scan()
+    local now = os.clock()
+    local root = rootPart()
+    local state = StateController.get()
+    if now - lastScan < ScannerConfig.ClientCooldownSeconds or root == nil or state == nil then
+        return
+    end
+    lastScan = now
+    if scanRemote ~= nil then
+        scanRemote:FireServer()
+    end
+    pulse(root.Position)
+    scanGeneration += 1
+    local generation = scanGeneration
+    drawScan(state)
+    task.delay(ScannerConfig.HighlightSeconds, function()
+        if generation == scanGeneration then
+            scanGeneration += 1
+            clearHighlights()
+        end
+    end)
+end
+
+local function onAction(_name: string, inputState: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
+    if inputState == Enum.UserInputState.Begin then
+        scan()
+    end
+    return Enum.ContextActionResult.Pass
+end
+
+local function buildCards()
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "ScannerCards"
+    gui.ResetOnSpawn = false
+    gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+    local frame = Instance.new("Frame")
+    frame.Name = "Cards"
+    frame.BackgroundTransparency = 1
+    frame.AnchorPoint = Vector2.new(0, 1)
+    frame.Position = UDim2.new(0, 16, 1, -24)
+    frame.Size = UDim2.fromOffset(300, 260)
+    frame.Parent = gui
+    local layout = Instance.new("UIListLayout")
+    layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+    layout.Padding = UDim.new(0, 6)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = frame
+    cards = frame
+end
+
+function ScannerController.start(remotes: Folder)
+    scanRemote = remotes:WaitForChild(Remotes.Scan) :: RemoteEvent
+    buildCards()
+
+    ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
+    ContextActionService:SetTitle(ACTION, "Scan")
+    ContextActionService:SetPosition(ACTION, UDim2.new(1, -220, 1, -110))
+
+    local function reapply()
+        local state = StateController.get()
+        if state ~= nil then
+            applyHidden(state)
+        end
+    end
+    StateController.subscribe(function(state)
+        applyHidden(state)
+        -- A scan that just revealed a deposit should highlight it straight away.
+        if os.clock() - lastScan < ScannerConfig.HighlightSeconds and #activeHighlights > 0 then
+            drawScan(state)
+        end
+    end)
+    -- With streaming on, deposits and their prompts can arrive after the state does.
+    CollectionService:GetInstanceAddedSignal("ResourceNode"):Connect(function(instance: Instance)
+        reapply()
+        instance.ChildAdded:Connect(reapply)
+    end)
+    for _, instance in CollectionService:GetTagged("ResourceNode") do
+        instance.ChildAdded:Connect(reapply)
+    end
+end
+
+return ScannerController

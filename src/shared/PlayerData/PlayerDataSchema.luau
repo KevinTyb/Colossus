@@ -12,6 +12,7 @@
 ]]
 
 local Colossi = require("../Config/Colossi")
+local Gauntlets = require("../Config/Gauntlets")
 local Inventory = require("../Inventory/Inventory")
 local PlayerFlags = require("../Config/PlayerFlags")
 local Progression = require("../Progression/Progression")
@@ -29,7 +30,6 @@ export type PlayerData = {
 }
 
 local CURRENT_VERSION = 2
-local MAX_GAUNTLET_TIER = 3
 
 local PlayerDataSchema = {}
 
@@ -64,6 +64,18 @@ function PlayerDataSchema.restorationXp(state: Restoration.RestorationState): nu
     return xp
 end
 
+-- The highest gauntlet tier the player's awakenings grant, or 1.
+function PlayerDataSchema.awakeningTier(state: Restoration.RestorationState): number
+    local tier = 1
+    for colossusId: Colossi.ColossusId, colossus in Colossi.definitions do
+        local granted = colossus.awakeningGauntletTier
+        if granted ~= nil and Restoration.isAwakened(state, colossusId) then
+            tier = math.max(tier, granted)
+        end
+    end
+    return tier
+end
+
 -- Returns a clean PlayerData from whatever was loaded. Never errors.
 function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     local data = PlayerDataSchema.template()
@@ -76,8 +88,10 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.Restoration = Restoration.sanitize(source.Restoration)
     local tier = source.GauntletTier
     if type(tier) == "number" and tier == tier and math.floor(tier) == tier and tier >= 1 then
-        data.GauntletTier = math.min(tier, MAX_GAUNTLET_TIER)
+        data.GauntletTier = math.min(tier, Gauntlets.MaxTier)
     end
+    -- A gauntlet earned by awakening is never lost, including by M1 testers who awakened before Tier II existed.
+    data.GauntletTier = math.max(data.GauntletTier, PlayerDataSchema.awakeningTier(data.Restoration))
     data.Xp = Progression.sanitizeXp(source.Xp)
     data.Flags = PlayerFlags.sanitize(source.Flags)
 

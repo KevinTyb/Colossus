@@ -268,7 +268,7 @@ local function buildGrove(world: Instance)
         pile.Material = Enum.Material.CorrodedMetal
     end
 
-    -- The soft crystal cluster, tucked against rocks at the edge of the clearing (the scanner tutorial in M2).
+    -- The soft crystal cluster, tucked against rocks at the edge of the clearing (the scanner tutorial).
     -- The rocks sit on the outer side, so the way in from the clearing is open.
     local crystalSpot = GROVE + Vector3.new(-72, 0, -66)
     for _, rockOffset in { Vector3.new(-10, 0, -1), Vector3.new(-4, 0, -11), Vector3.new(8, 0, -9) } do
@@ -285,6 +285,8 @@ local function buildGrove(world: Instance)
         )
         crystal.Material = Enum.Material.Glass
         crystal.Transparency = 0.15
+        -- Hidden from each player until their scanner finds it (the scanner tutorial).
+        crystal:SetAttribute("RevealFlag", "ScannerTutorialDone")
     end
 
     -- The abandoned workshop, where the Groundskeeper's core waits.

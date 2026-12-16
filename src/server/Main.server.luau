@@ -6,10 +6,12 @@ local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 
 local Services = script.Parent.Services
 local CraftingService = require(Services.CraftingService)
+local GauntletService = require(Services.GauntletService)
 local Net = require(Services.Net)
 local PlayerDataService = require(Services.PlayerDataService)
 local ResourceNodeService = require(Services.ResourceNodeService)
 local RestorationService = require(Services.RestorationService)
+local ScannerService = require(Services.ScannerService)
 local WorldService = require(Services.WorldService)
 
 -- Order matters: remotes first, then the world, then the services that use both.
@@ -19,5 +21,7 @@ PlayerDataService.start()
 ResourceNodeService.start()
 RestorationService.start()
 CraftingService.start()
+GauntletService.start()
+ScannerService.start()
 
 print(`[Server] {GameConfig.Name} {GameConfig.Version} started in {GameConfig.StartingRegion}`)

@@ -4,6 +4,7 @@
     Makes every Part tagged "ResourceNode" minable.
 
     A node needs a "NodeType" attribute naming a type in Shared.Config.ResourceNodes.
+    A node with a "RevealFlag" attribute is hidden until the player's scanner reveals it.
     Each player has their own cooldown per node. The server checks distance, tier
     and cooldown before adding anything.
 ]]
@@ -15,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Gathering = require(Shared.Gathering.Gathering)
 local Items = require(Shared.Config.Items)
+local PlayerFlags = require(Shared.Config.PlayerFlags)
 local ResourceNodes = require(Shared.Config.ResourceNodes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -31,6 +33,11 @@ local setUp: { [BasePart]: boolean } = {}
 local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNodes.NodeTypeDefinition)
     local data = PlayerDataService.getData(player)
     if data == nil then
+        return
+    end
+    -- A hidden deposit can't be mined until this player's scanner has revealed it.
+    local revealFlag = node:GetAttribute("RevealFlag")
+    if PlayerFlags.isFlagId(revealFlag) and data.Flags[revealFlag :: PlayerFlags.FlagId] ~= true then
         return
     end
 

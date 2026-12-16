@@ -94,6 +94,7 @@ test("Every node type is valid", function()
         assert(node.cooldownSeconds > 0, `{key} needs a cooldown`)
         assert(node.maxDistance > 0, `{key} needs a max distance`)
         assert(node.requiredTier >= 1 and node.requiredTier <= 3, `{key} has a bad tier`)
+        assert(node.scanInfo ~= "", `{key} needs scanner info`)
         assert(table.isfrozen(node), `{key} is not frozen`)
     end
 end)
@@ -262,6 +263,10 @@ test("Sprinting is faster than walking", function()
     assert(MovementConfig.WalkSpeed > 0, "Walk speed must be positive")
     assert(MovementConfig.SprintSpeed > MovementConfig.WalkSpeed, "Sprint must be faster than walking")
     assert(table.isfrozen(MovementConfig), "MovementConfig should be frozen")
+end)
+
+test("The Groundskeeper's awakening grants the Tier II gauntlet", function()
+    assertEqual(Colossi.get("Groundskeeper").awakeningGauntletTier, 2, "Tier II")
 end)
 
 TestHelpers.finish("Config")

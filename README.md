@@ -37,12 +37,12 @@ Game code is managed through Git and Rojo. World geometry, terrain and unmanaged
 
 ### Layout
 
-- `src/shared/Config` — data: items, quest items, Colossi, resource nodes, recipes, levels, player flags
-- `src/shared/Inventory`, `Restoration`, `Gathering`, `Crafting`, `Progression`, `QuestItems`, `PlayerData` — pure game rules, no Roblox services, tested in Lune
+- `src/shared/Config` — data: items, quest items, Colossi, resource nodes, recipes, levels, gauntlet tiers, scanner, player flags
+- `src/shared/Inventory`, `Restoration`, `Gathering`, `Crafting`, `Progression`, `Objectives`, `QuestItems`, `PlayerData` — pure game rules, no Roblox services, tested in Lune
 - `src/shared/Net/Remotes.luau` — remote event names and payload types
-- `src/server/Services` — PlayerDataService (ProfileStore saves), ResourceNodeService, RestorationService, CraftingService, ProgressionService (XP), WorldService
+- `src/server/Services` — PlayerDataService (ProfileStore saves), ResourceNodeService, RestorationService, CraftingService, ProgressionService (XP), ScannerService (reveals hidden deposits), GauntletService (the gauntlet on each hand), WorldService
 - `src/server/World` — greybox builder and the placeholder Groundskeeper
-- `src/client/Controllers` — HUD, crafting panel, personal Colossus visuals, sprint, ambience
+- `src/client/Controllers` — HUD with the next objective, crafting panel, scanner, personal Colossus visuals, sprint, ambience
 - `vendor` — third-party code (ProfileStore), excluded from lint and type checks
 
 Players act through ProximityPrompts, whose events fire on the server, so clients never send items or amounts. The only client request with an argument is crafting, which names a recipe; the server checks the recipe, the player's level and items, and that they stand at a workbench. Restoration state is personal: the server owns it, and each client draws it on the shared geometry.

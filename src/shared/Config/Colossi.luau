@@ -31,6 +31,8 @@ export type ColossusDefinition = {
     components: { ComponentDefinition },
     awakeningReward: { [Items.ItemId]: number },
     awakeningXp: number,
+    -- The gauntlet tier awakening grants, if any. Awakening never lowers a player's tier.
+    awakeningGauntletTier: number?,
 }
 
 local function defineComponent(definition: ComponentDefinition): ComponentDefinition
@@ -78,6 +80,7 @@ local definitions: { [ColossusId]: ColossusDefinition } = {
         components = groundskeeperComponents,
         awakeningReward = groundskeeperReward,
         awakeningXp = 50,
+        awakeningGauntletTier = 2,
     }),
 }
 table.freeze(definitions)

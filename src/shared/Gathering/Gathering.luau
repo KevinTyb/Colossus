@@ -6,6 +6,7 @@
 ]]
 
 local Cooldown = require("../Util/Cooldown")
+local Gauntlets = require("../Config/Gauntlets")
 local Inventory = require("../Inventory/Inventory")
 local ResourceNodes = require("../Config/ResourceNodes")
 
@@ -33,7 +34,7 @@ function Gathering.canMine(
 end
 
 --[[
-    Mines the node into the inventory.
+    Mines the node into the inventory. A stronger gauntlet gives more per mine.
     Returns ok, a reason on failure, and the amount added.
     A full stack fails with "Full" and starts no cooldown, so the caller should only
     record the mining time when ok is true.
@@ -51,7 +52,7 @@ function Gathering.mine(
     if not ok then
         return false, reason, 0
     end
-    local added = Inventory.add(items, nodeType.item, nodeType.yield, capacity)
+    local added = Inventory.add(items, nodeType.item, Gauntlets.yieldFor(nodeType.yield, gauntletTier), capacity)
     if added == 0 then
         return false, "Full", 0
     end
