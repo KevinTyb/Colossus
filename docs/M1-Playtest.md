@@ -10,8 +10,8 @@ M1 exit criterion: a tester restores the placeholder Groundskeeper in under 15 m
 
 ## The loop
 
-1. Spawn in the Restorer's Camp facing north. The Guardian (110 studs) is visible about 375 studs away.
-2. Follow the west road to the **Forgotten Grove**.
+1. Spawn in the Restorer's Camp facing north. The Guardian (about 105 studs tall) is visible about 300 studs away.
+2. Follow the west road to the **Forgotten Grove** (about 14 s walking, 9 s sprinting). Hold **Left Shift** to sprint (left stick on a gamepad, the Sprint button on touch screens).
 3. Mine (hold E on the deposits):
    - Iron Vein (rust, 3 nodes): 3 Iron each
    - Copper Vein (copper, 2 nodes): 3 Copper each
@@ -32,7 +32,8 @@ The objective panel (top right) shows what each component still needs. The stora
 
 | Check | Expected |
 | --- | --- |
-| Time from spawn to awakening | Under 15 minutes (expected about 5 to 8 for someone who knows the way) |
+| Time from spawn to awakening | Under 15 minutes (about 2 to 3 for someone who knows the way) |
+| Trip between Camp and the Grove, Quarry or Basin | About 12 to 15 s walking, 8 to 9 s sprinting |
 | Leave and rejoin after repairing 2 components | The same 2 stay repaired, inventory unchanged |
 | Rejoin after awakening | Eyes glow, flowers present, no Awaken prompt, objective shows "awake" |
 | Two players (Test → Clients and Servers, 2 players) | Each sees only their own repairs on the same Groundskeeper |
@@ -45,3 +46,7 @@ The objective panel (top right) shows what each component still needs. The stora
 - Arm lift and colour changes are client-side per player; the collision shape stays the dormant one for everyone.
 - No scanner, crafting, XP or Tier II gauntlet yet (M2).
 - Caverns, Ruins and the research complex are blocked out and sealed.
+
+## Playtest log
+
+- **16 Dec 2026, first run.** Trips between areas took 16 to 24 s at walk speed and felt too long; the whole loop took 2 to 3 minutes. Fixed by packing the areas closer (Grove and Quarry about 35% nearer, spawn 300 studs from the Guardian) and adding sprint at 26.

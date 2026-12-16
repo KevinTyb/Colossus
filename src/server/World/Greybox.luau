@@ -3,12 +3,14 @@
 --[[
     M1 greybox of Verdant Valley, built from code.
 
-    All six environments are blocked out at art bible scale (about 1,200 x 1,600 studs),
+    All six environments are blocked out at art bible scale, packed into about 1,000 x 940 studs
+    so that trips between areas take about 14 s walking or 9 s sprinting (playtest, 16 Dec 2026),
     with the Forgotten Grove playable: resource nodes, the abandoned workshop with the
     Groundskeeper's core, and the placeholder Groundskeeper. The Guardian stands at full
     height in its Basin as a silhouette (restoration comes in M4).
 
-    North is -Z. The Camp spawn faces north towards the Guardian, about 360 studs away.
+    North is -Z. The Camp spawn faces north towards the Guardian, about 300 studs away
+    (inside the art bible's 250 to 400 stud first-sight range).
     Plain parts coloured by family, so final art can replace them location by location.
 ]]
 
@@ -23,15 +25,19 @@ local Greybox = {}
 Greybox.FolderName = "Greybox"
 
 -- Location centres (ground level).
-local CAMP = Vector3.new(0, 0, 320)
-local GROVE = Vector3.new(-300, 0, 160)
-local QUARRY = Vector3.new(320, 0, 160)
+local CAMP = Vector3.new(0, 0, 250)
+local GROVE = Vector3.new(-200, 0, 185)
+local QUARRY = Vector3.new(220, 0, 195)
 -- The Caverns entrance is a shaft in the Quarry floor; the cave volume sits beyond the east cliff.
-local CAVERNS = Vector3.new(360, 0, 120)
-local CAVE_MASS = Vector3.new(520, 0, 160)
+local CAVERNS = QUARRY + Vector3.new(40, 0, -40)
+local CAVE_MASS = QUARRY + Vector3.new(200, 0, 0)
 local BASIN = Vector3.new(0, 0, -20)
-local RUINS = Vector3.new(380, 0, -380)
-local COMPLEX = Vector3.new(-380, 0, -420)
+local RUINS = Vector3.new(240, 0, -280)
+local COMPLEX = Vector3.new(-240, 0, -300)
+
+-- The playable ground, and the ridges just outside it.
+local GROUND_CENTRE = Vector3.new(80, 0, 10)
+local GROUND_SIZE = Vector2.new(1000, 940)
 
 local function node(name: string, nodeType: string, size: Vector3, position: Vector3, color: Color3, parent: Instance)
     local part = Build.onGround(name, size, position.X, position.Y, position.Z, color, parent, {
@@ -69,20 +75,23 @@ end
 local function buildGround(world: Instance)
     local ground = Build.part(
         "VV_Ground_Valley",
-        Vector3.new(1400, 4, 1800),
-        CFrame.new(0, -2, 0),
+        Vector3.new(GROUND_SIZE.X, 4, GROUND_SIZE.Y),
+        CFrame.new(GROUND_CENTRE.X, -2, GROUND_CENTRE.Z),
         Palette.LeafMid,
         world,
         { material = Enum.Material.Grass }
     )
     ground.Locked = true
     -- Low hills at the valley edges, so the world reads as a valley.
+    local halfX = GROUND_SIZE.X / 2
+    local halfZ = GROUND_SIZE.Y / 2
+    local cx, cz = GROUND_CENTRE.X, GROUND_CENTRE.Z
     for _, hill in
         {
-            { -720, 0, 200, 1800 },
-            { 720, 0, 200, 1800 },
-            { 0, -920, 1400, 200 },
-            { 0, 920, 1400, 200 },
+            { cx - halfX - 20, cz, 200, GROUND_SIZE.Y + 200 },
+            { cx + halfX + 20, cz, 200, GROUND_SIZE.Y + 200 },
+            { cx, cz - halfZ - 20, GROUND_SIZE.X + 200, 200 },
+            { cx, cz + halfZ + 20, GROUND_SIZE.X + 200, 200 },
         }
     do
         Build.onGround(
@@ -160,7 +169,7 @@ local function buildCamp(world: Instance)
     Build.strip(
         "VV_Water_Stream",
         CAMP + Vector3.new(90, 0.3, -120),
-        CAMP + Vector3.new(90, 0.3, 160),
+        CAMP + Vector3.new(90, 0.3, 140),
         10,
         Palette.River,
         camp
@@ -198,12 +207,12 @@ local function buildGrove(world: Instance)
 
     for i = 0, 13 do
         local angle = math.rad(i * (360 / 14) + 7)
-        local radius = 100 + (i % 3) * 8
+        local radius = 95 + (i % 3) * 8
         tree(GROVE + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius), 22 + (i % 4) * 4, grove)
     end
 
-    -- The Groundskeeper, facing the Camp.
-    local facing = CFrame.lookAt(GROVE, Vector3.new(CAMP.X, 0, CAMP.Z))
+    -- The Groundskeeper, facing the Camp. It is built facing its own +Z, so turn the look-at frame round.
+    local facing = CFrame.lookAt(GROVE, Vector3.new(CAMP.X, 0, CAMP.Z)) * CFrame.Angles(0, math.pi, 0)
     Groundskeeper.build(facing, grove)
 
     -- Resource nodes near the Groundskeeper.
@@ -227,9 +236,10 @@ local function buildGrove(world: Instance)
         pile.Material = Enum.Material.CorrodedMetal
     end
 
-    -- The soft crystal cluster, tucked behind rocks at the edge of the clearing (the scanner tutorial in M2).
-    local crystalSpot = GROVE + Vector3.new(-78, 0, -72)
-    for _, rockOffset in { Vector3.new(-6, 0, 4), Vector3.new(6, 0, 6), Vector3.new(0, 0, 10) } do
+    -- The soft crystal cluster, tucked against rocks at the edge of the clearing (the scanner tutorial in M2).
+    -- The rocks sit on the outer side, so the way in from the clearing is open.
+    local crystalSpot = GROVE + Vector3.new(-72, 0, -66)
+    for _, rockOffset in { Vector3.new(-10, 0, -1), Vector3.new(-4, 0, -11), Vector3.new(8, 0, -9) } do
         rock(crystalSpot + rockOffset, Vector3.new(8, 7, 6), grove)
     end
     for i, offset in { Vector3.new(-2, 0, -2), Vector3.new(3, 0, -4) } do
@@ -361,10 +371,10 @@ end
 
 local function buildBasin(world: Instance)
     local basin = Build.folder("GuardiansBasin", world)
-    Build.disc("VV_Ground_BasinRim", 280, 0.6, BASIN + Vector3.new(0, 0.15, 0), Palette.StoneMid, basin, {
+    Build.disc("VV_Ground_BasinRim", 240, 0.6, BASIN + Vector3.new(0, 0.15, 0), Palette.StoneMid, basin, {
         material = Enum.Material.Slate,
     })
-    Build.disc("VV_Water_BasinPool", 220, 0.6, BASIN + Vector3.new(0, 0.3, 0), Palette.River, basin, {
+    Build.disc("VV_Water_BasinPool", 200, 0.6, BASIN + Vector3.new(0, 0.3, 0), Palette.River, basin, {
         material = Enum.Material.Glass,
         transparency = 0.25,
     })
@@ -413,7 +423,7 @@ local function buildBasin(world: Instance)
         guardian,
         { material = Enum.Material.Glass, transparency = 0.3, canCollide = false }
     )
-    Build.label("Guardian's Basin", "Level 1 to 10 · the Guardian sleeps", BASIN + Vector3.new(0, 125, 0), basin)
+    Build.label("Guardian's Basin", "Level 1 to 10 · the Guardian sleeps", BASIN + Vector3.new(0, 125, 0), basin, 450)
 end
 
 local function buildRuins(world: Instance)
