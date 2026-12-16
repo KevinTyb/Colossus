@@ -16,6 +16,8 @@ test("The template is a fresh, empty player", function()
     assertEqual(next(data.QuestItems), nil, "no quest items")
     assertEqual(next(data.Restoration), nil, "no restoration")
     assertEqual(data.GauntletTier, 1, "Basic Gauntlet")
+    assertEqual(data.Xp, 0, "no XP")
+    assertEqual(next(data.Flags), nil, "no flags")
 end)
 
 test("Each template call returns new tables", function()
@@ -37,7 +39,9 @@ end)
 
 test("sanitize keeps a good save", function()
     local data = PlayerDataSchema.sanitize({
-        SchemaVersion = 1,
+        SchemaVersion = 2,
+        Xp = 37,
+        Flags = { SeenFirstSight = true },
         Inventory = { Iron = 12 },
         QuestItems = { GroundskeeperCore = true },
         Restoration = { Groundskeeper = { restored = { Frame = true }, awakened = false } },
@@ -47,6 +51,10 @@ test("sanitize keeps a good save", function()
     assert(QuestItemSet.has(data.QuestItems, "GroundskeeperCore"), "Core kept")
     assert(Restoration.isRestored(data.Restoration, "Groundskeeper", "Frame"), "Frame kept")
     assertEqual(data.GauntletTier, 2, "tier")
+    assertEqual(data.Xp, 37, "XP")
+    local flags = (data.Flags :: any) :: { [string]: boolean? }
+    assertEqual(flags.SeenFirstSight, true, "flag")
+    assertEqual(data.SchemaVersion, PlayerDataSchema.CurrentVersion, "version")
 end)
 
 test("sanitize repairs bad parts and keeps good ones", function()
@@ -59,6 +67,52 @@ test("sanitize repairs bad parts and keeps good ones", function()
     assertEqual(Inventory.get(data.Inventory, "Copper"), 4, "Copper kept")
     assertEqual(next(data.QuestItems), nil, "Broken quest items reset")
     assertEqual(data.GauntletTier, 3, "Tier capped at 3")
+end)
+
+test("sanitize drops unknown and false flags and bad XP", function()
+    local data = PlayerDataSchema.sanitize({
+        SchemaVersion = 2,
+        Xp = -40,
+        Flags = { SeenFirstSight = false, MadeUp = true, ScannerTutorialDone = true },
+    })
+    assertEqual(data.Xp, 0, "negative XP reset")
+    local flags = (data.Flags :: any) :: { [string]: boolean? }
+    assertEqual(flags.SeenFirstSight, nil, "false flag dropped")
+    assertEqual(flags.MadeUp, nil, "unknown flag dropped")
+    assertEqual(flags.ScannerTutorialDone, true, "good flag kept")
+end)
+
+test("A version 1 save gets XP for its restoration", function()
+    -- ProfileStore's Reconcile fills Xp = 0 from the template, but leaves SchemaVersion at 1.
+    local data = PlayerDataSchema.sanitize({
+        SchemaVersion = 1,
+        Xp = 0,
+        Restoration = {
+            Groundskeeper = {
+                restored = { Frame = true, Actuator = true, EnergySystem = true, Core = true },
+                awakened = true,
+            },
+        },
+    })
+    assertEqual(data.Xp, 4 * 15 + 50, "four repairs and the awakening")
+    assertEqual(data.SchemaVersion, PlayerDataSchema.CurrentVersion, "upgraded")
+end)
+
+test("A version 1 save with partial progress gets partial XP", function()
+    local data = PlayerDataSchema.sanitize({
+        SchemaVersion = 1,
+        Restoration = { Groundskeeper = { restored = { Frame = true }, awakened = false } },
+    })
+    assertEqual(data.Xp, 15, "one repair")
+end)
+
+test("Back-fill only runs for old saves", function()
+    local data = PlayerDataSchema.sanitize({
+        SchemaVersion = 2,
+        Xp = 3,
+        Restoration = { Groundskeeper = { restored = { Frame = true }, awakened = false } },
+    })
+    assertEqual(data.Xp, 3, "version 2 XP is trusted as saved")
 end)
 
 TestHelpers.finish("PlayerDataSchema")

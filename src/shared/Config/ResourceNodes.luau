@@ -21,6 +21,8 @@ export type NodeTypeDefinition = {
     holdSeconds: number,
     maxDistance: number,
     requiredTier: number,
+    -- XP per successful mine.
+    xp: number,
 }
 
 local function define(definition: NodeTypeDefinition): NodeTypeDefinition
@@ -37,6 +39,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         holdSeconds = 0.75,
         maxDistance = 14,
         requiredTier = 1,
+        xp = 2,
     }),
     CopperVein = define({
         id = "CopperVein",
@@ -47,6 +50,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         holdSeconds = 0.75,
         maxDistance = 14,
         requiredTier = 1,
+        xp = 2,
     }),
     ScrapPile = define({
         id = "ScrapPile",
@@ -57,6 +61,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         holdSeconds = 0.5,
         maxDistance = 14,
         requiredTier = 1,
+        xp = 2,
     }),
     CrystalCluster = define({
         id = "CrystalCluster",
@@ -67,6 +72,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         holdSeconds = 1,
         maxDistance = 14,
         requiredTier = 1,
+        xp = 4,
     }),
 }
 table.freeze(definitions)

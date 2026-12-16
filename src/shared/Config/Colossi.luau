@@ -21,6 +21,8 @@ export type ComponentDefinition = {
     displayName: string,
     cost: { [Items.ItemId]: number },
     questItem: QuestItems.QuestItemId?,
+    -- XP for repairing it.
+    xp: number,
 }
 
 export type ColossusDefinition = {
@@ -28,6 +30,7 @@ export type ColossusDefinition = {
     displayName: string,
     components: { ComponentDefinition },
     awakeningReward: { [Items.ItemId]: number },
+    awakeningXp: number,
 }
 
 local function defineComponent(definition: ComponentDefinition): ComponentDefinition
@@ -39,23 +42,28 @@ local groundskeeperComponents: { ComponentDefinition } = {
     defineComponent({
         id = "Frame",
         displayName = "Structural Frame",
-        cost = { Iron = 10, MechanicalScrap = 5 },
+        -- Crafted at the Camp workbench, so the first awakening teaches crafting (Kevin, 16 Dec 2026).
+        cost = { ReinforcedFrame = 1 },
+        xp = 15,
     }),
     defineComponent({
         id = "Actuator",
         displayName = "Damaged Actuator",
         cost = { Copper = 5, Iron = 5 },
+        xp = 15,
     }),
     defineComponent({
         id = "EnergySystem",
         displayName = "Energy System",
         cost = { EnergyCrystal = 5 },
+        xp = 15,
     }),
     defineComponent({
         id = "Core",
         displayName = "Central Core",
         cost = {},
         questItem = "GroundskeeperCore",
+        xp = 15,
     }),
 }
 table.freeze(groundskeeperComponents)
@@ -69,6 +77,7 @@ local definitions: { [ColossusId]: ColossusDefinition } = {
         displayName = "The Groundskeeper",
         components = groundskeeperComponents,
         awakeningReward = groundskeeperReward,
+        awakeningXp = 50,
     }),
 }
 table.freeze(definitions)
