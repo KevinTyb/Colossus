@@ -129,7 +129,7 @@ function Build.label(text: string, subtitle: string, position: Vector3, parent: 
 
     local title = Instance.new("TextLabel")
     title.BackgroundTransparency = 1
-    title.Size = UDim2.new(1, 0, 0.6, 0)
+    title.Size = UDim2.fromScale(1, 0.6)
     title.Font = Enum.Font.FredokaOne
     title.TextScaled = true
     title.TextColor3 = Color3.fromHex("#F4EBD8")
@@ -140,8 +140,8 @@ function Build.label(text: string, subtitle: string, position: Vector3, parent: 
 
     local sub = Instance.new("TextLabel")
     sub.BackgroundTransparency = 1
-    sub.Position = UDim2.new(0, 0, 0.6, 0)
-    sub.Size = UDim2.new(1, 0, 0.4, 0)
+    sub.Position = UDim2.fromScale(0, 0.6)
+    sub.Size = UDim2.fromScale(1, 0.4)
     sub.Font = Enum.Font.GothamMedium
     sub.TextScaled = true
     sub.TextColor3 = Color3.fromHex("#F4EBD8")
