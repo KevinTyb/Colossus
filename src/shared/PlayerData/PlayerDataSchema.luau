@@ -4,9 +4,17 @@
     The shape of a player's saved data, and how to clean it after loading.
     ProfileStore saves this table as-is, so it must stay plain data:
     string keys, numbers, booleans and tables only.
+
+    Versions:
+    1. M1: inventory, quest items, restoration, gauntlet tier.
+    2. M2: XP and one-time flags. Saves from version 1 get XP back-filled for the
+       repairs and awakening they already did, so early testers aren't sent back to level 1.
 ]]
 
+local Colossi = require("../Config/Colossi")
 local Inventory = require("../Inventory/Inventory")
+local PlayerFlags = require("../Config/PlayerFlags")
+local Progression = require("../Progression/Progression")
 local QuestItemSet = require("../QuestItems/QuestItemSet")
 local Restoration = require("../Restoration/Restoration")
 
@@ -16,9 +24,11 @@ export type PlayerData = {
     QuestItems: QuestItemSet.QuestItemSet,
     Restoration: Restoration.RestorationState,
     GauntletTier: number,
+    Xp: number,
+    Flags: PlayerFlags.Flags,
 }
 
-local CURRENT_VERSION = 1
+local CURRENT_VERSION = 2
 local MAX_GAUNTLET_TIER = 3
 
 local PlayerDataSchema = {}
@@ -33,7 +43,25 @@ function PlayerDataSchema.template(): PlayerData
         QuestItems = QuestItemSet.new(),
         Restoration = Restoration.new(),
         GauntletTier = 1,
+        Xp = 0,
+        Flags = {},
     }
+end
+
+-- The XP a player has earned from restoration progress alone.
+function PlayerDataSchema.restorationXp(state: Restoration.RestorationState): number
+    local xp = 0
+    for colossusId: Colossi.ColossusId, colossus in Colossi.definitions do
+        for _, component in colossus.components do
+            if Restoration.isRestored(state, colossusId, component.id) then
+                xp += component.xp
+            end
+        end
+        if Restoration.isAwakened(state, colossusId) then
+            xp += colossus.awakeningXp
+        end
+    end
+    return xp
 end
 
 -- Returns a clean PlayerData from whatever was loaded. Never errors.
@@ -49,6 +77,14 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     local tier = source.GauntletTier
     if type(tier) == "number" and tier == tier and math.floor(tier) == tier and tier >= 1 then
         data.GauntletTier = math.min(tier, MAX_GAUNTLET_TIER)
+    end
+    data.Xp = Progression.sanitizeXp(source.Xp)
+    data.Flags = PlayerFlags.sanitize(source.Flags)
+
+    -- Version 1 had no XP: credit what the player already restored.
+    local version = source.SchemaVersion
+    if type(version) ~= "number" or version < 2 then
+        data.Xp = math.max(data.Xp, PlayerDataSchema.restorationXp(data.Restoration))
     end
     return data
 end

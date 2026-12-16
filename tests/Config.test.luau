@@ -4,7 +4,10 @@
 
 local Colossi = require("../src/shared/Config/Colossi")
 local Items = require("../src/shared/Config/Items")
+local Levels = require("../src/shared/Config/Levels")
+local PlayerFlags = require("../src/shared/Config/PlayerFlags")
 local QuestItems = require("../src/shared/Config/QuestItems")
+local Recipes = require("../src/shared/Config/Recipes")
 local MovementConfig = require("../src/shared/Config/MovementConfig")
 local ResourceNodes = require("../src/shared/Config/ResourceNodes")
 local TestHelpers = require("./TestHelpers")
@@ -102,18 +105,149 @@ test("The Grove supplies every resource the Groundskeeper needs", function()
             supplied[node.item] = true
         end
     end
+    -- A crafted part counts if a level 1 or 2 recipe makes it from tier 1 resources.
+    local function obtainable(itemId: string): boolean
+        if supplied[itemId] then
+            return true
+        end
+        for _, recipe in Recipes.definitions do
+            if recipe.output == itemId and recipe.unlockLevel <= 2 then
+                for input in recipe.cost do
+                    if not supplied[input] then
+                        return false
+                    end
+                end
+                return true
+            end
+        end
+        return false
+    end
     for _, component in Colossi.get("Groundskeeper").components do
         for itemId in component.cost do
-            assert(supplied[itemId], `No tier 1 node yields {itemId}`)
+            assert(obtainable(itemId), `Nothing in the Grove provides {itemId}`)
         end
     end
+end)
+
+test("The Groundskeeper's frame needs a crafted Reinforced Frame", function()
+    local frame = Colossi.findComponent("Groundskeeper", "Frame")
+    assert(frame ~= nil, "Frame exists")
+    local reinforced: Items.ItemId = "ReinforcedFrame"
+    assertEqual(frame.cost[reinforced], 1, "One Reinforced Frame")
+    assertEqual(Recipes.get("ReinforcedFrame").unlockLevel, 1, "Craftable from the start")
+end)
+
+test("Every recipe is valid", function()
+    for key, recipe in Recipes.definitions do
+        assertEqual(recipe.id, key, `Recipe stored under {key}`)
+        assert(Items.isItemId(recipe.output), `{key} makes an unknown item`)
+        assertEqual(Items.get(recipe.output).category, "Component" :: Items.Category, `{key} output category`)
+        assert(isPositiveWhole(recipe.outputAmount), `{key} has a bad output amount`)
+        assert(recipe.unlockLevel >= 1 and recipe.unlockLevel <= Levels.MaxLevel, `{key} has a bad level`)
+        assert(isPositiveWhole(recipe.xp), `{key} has bad XP`)
+        assert(next(recipe.cost) ~= nil, `{key} costs nothing`)
+        for itemId, amount in recipe.cost do
+            assert(Items.isItemId(itemId), `{key} costs unknown item {itemId}`)
+            assert(isPositiveWhole(amount), `{key} has a bad amount for {itemId}`)
+            assert(itemId ~= recipe.output, `{key} uses its own output`)
+        end
+        assert(table.isfrozen(recipe) and table.isfrozen(recipe.cost), `{key} is not frozen`)
+    end
+end)
+
+test("The recipe order lists every recipe once, by unlock level", function()
+    local seen: { [string]: boolean } = {}
+    local lastLevel = 0
+    for _, id: Recipes.RecipeId in Recipes.order do
+        assert(not seen[id], `{id} listed twice`)
+        seen[id] = true
+        local level = Recipes.get(id).unlockLevel
+        assert(level >= lastLevel, `{id} is out of level order`)
+        lastLevel = level
+    end
+    for key in Recipes.definitions do
+        assert(seen[key], `{key} missing from the order`)
+    end
+end)
+
+test("Level thresholds start at 0 and rise", function()
+    assertEqual(Levels.XpToReach[1], 0, "Level 1 needs no XP")
+    assertEqual(Levels.MaxLevel, 10, "Ten levels (GDD)")
+    for level = 2, Levels.MaxLevel do
+        assert(Levels.XpToReach[level] > Levels.XpToReach[level - 1], `Level {level} must need more XP`)
+    end
+    assert(Levels.MaxXp >= Levels.XpToReach[Levels.MaxLevel], "MaxXp covers the max level")
+end)
+
+test("The first awakening reaches level 3 and its recipes", function()
+    -- The cheapest honest path: mine exactly what is needed, craft the frame, restore and awaken.
+    local need: { [string]: number } = {}
+    local function addCost(cost: { [Items.ItemId]: number })
+        for itemId: Items.ItemId, amount in cost do
+            local recipe = Recipes.definitions[itemId :: Recipes.RecipeId]
+            if recipe ~= nil and Items.get(itemId).category == "Component" then
+                for _ = 1, amount do
+                    addCost(recipe.cost)
+                end
+            else
+                need[itemId] = (need[itemId] or 0) + amount
+            end
+        end
+    end
+    local xp = 0
+    local colossus = Colossi.get("Groundskeeper")
+    for _, component in colossus.components do
+        addCost(component.cost)
+        xp += component.xp
+        for itemId, amount in component.cost do
+            local recipe = Recipes.definitions[itemId :: Recipes.RecipeId]
+            if recipe ~= nil then
+                xp += recipe.xp * amount
+            end
+        end
+    end
+    xp += colossus.awakeningXp
+    for itemId, amount in need do
+        for _, node in ResourceNodes.definitions do
+            if node.item == itemId then
+                xp += math.ceil(amount / node.yield) * node.xp
+            end
+        end
+    end
+    assert(xp >= Levels.XpToReach[3], `First awakening gives {xp} XP, level 3 needs {Levels.XpToReach[3]}`)
+    assert(xp < Levels.XpToReach[4], `First awakening gives {xp} XP, which already reaches level 4`)
+end)
+
+test("Every node gives XP", function()
+    for key, node in ResourceNodes.definitions do
+        assert(isPositiveWhole(node.xp), `{key} needs XP`)
+    end
+    for key, colossus in Colossi.definitions do
+        assert(isPositiveWhole(colossus.awakeningXp), `{key} needs awakening XP`)
+        for _, component in colossus.components do
+            assert(isPositiveWhole(component.xp), `{key}.{component.id} needs XP`)
+        end
+    end
+end)
+
+test("Player flags are known and unique", function()
+    local seen: { [string]: boolean } = {}
+    for _, id in PlayerFlags.ids do
+        assert(not seen[id], `{id} twice`)
+        seen[id] = true
+        assert(PlayerFlags.isFlagId(id), `{id} should be known`)
+    end
+    assert(not PlayerFlags.isFlagId("Nope"), "Unknown flag")
 end)
 
 test("describeRequirement lists costs in item order and quest items last", function()
     local frame = Colossi.findComponent("Groundskeeper", "Frame")
     local core = Colossi.findComponent("Groundskeeper", "Core")
     assert(frame ~= nil and core ~= nil, "Components exist")
-    assertEqual(Colossi.describeRequirement(frame), "10 Iron, 5 Mechanical Scrap", "Frame")
+    local actuator = Colossi.findComponent("Groundskeeper", "Actuator")
+    assert(actuator ~= nil, "Actuator exists")
+    assertEqual(Colossi.describeRequirement(frame), "1 Reinforced Frame", "Frame")
+    assertEqual(Colossi.describeRequirement(actuator), "5 Iron, 5 Copper", "Actuator")
     assertEqual(Colossi.describeRequirement(core), "Groundskeeper Core", "Core")
 end)
 

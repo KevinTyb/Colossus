@@ -13,7 +13,7 @@ local CAPACITY = 500
 
 -- Enough of everything to restore the whole Groundskeeper.
 local function richPlayer(): (Restoration.RestorationState, Inventory.Items, QuestItemSet.QuestItemSet)
-    local items: Inventory.Items = { Iron = 15, MechanicalScrap = 5, Copper = 5, EnergyCrystal = 5 }
+    local items: Inventory.Items = { ReinforcedFrame = 1, Iron = 5, Copper = 5, EnergyCrystal = 5 }
     local questItems = QuestItemSet.new()
     QuestItemSet.grant(questItems, "GroundskeeperCore")
     return Restoration.new(), items, questItems
@@ -38,8 +38,8 @@ test("Restoring the frame spends its cost and marks it", function()
     local ok = Restoration.restore(state, items, questItems, "Groundskeeper", "Frame")
     assert(ok, "Frame should restore")
     assert(Restoration.isRestored(state, "Groundskeeper", "Frame"), "Frame should be restored")
-    assertEqual(Inventory.get(items, "Iron"), 5, "Iron left")
-    assertEqual(Inventory.get(items, "MechanicalScrap"), 0, "Scrap left")
+    assertEqual(Inventory.get(items, "ReinforcedFrame"), 0, "Reinforced frame used")
+    assertEqual(Inventory.get(items, "Iron"), 5, "Iron for the actuator untouched")
 end)
 
 test("Restoring without enough resources changes nothing", function()
@@ -55,12 +55,11 @@ end)
 test("A component can't be restored twice", function()
     local state, items, questItems = richPlayer()
     Restoration.restore(state, items, questItems, "Groundskeeper", "Frame")
-    Inventory.add(items, "Iron", 10, CAPACITY)
-    Inventory.add(items, "MechanicalScrap", 5, CAPACITY)
+    Inventory.add(items, "ReinforcedFrame", 1, CAPACITY)
     local ok, reason = Restoration.restore(state, items, questItems, "Groundskeeper", "Frame")
     assert(not ok, "Second restore should fail")
     assertEqual(reason, "AlreadyRestored" :: Restoration.RestoreFailReason?, "reason")
-    assertEqual(Inventory.get(items, "Iron"), 15, "Nothing spent the second time")
+    assertEqual(Inventory.get(items, "ReinforcedFrame"), 1, "Nothing spent the second time")
 end)
 
 test("The core needs the quest item and consumes it", function()
@@ -91,7 +90,7 @@ end)
 test("canRestore matches restore and changes nothing", function()
     local state, items, questItems = richPlayer()
     assert(Restoration.canRestore(state, items, questItems, "Groundskeeper", "Frame"), "Should be possible")
-    assertEqual(Inventory.get(items, "Iron"), 15, "canRestore spends nothing")
+    assertEqual(Inventory.get(items, "ReinforcedFrame"), 1, "canRestore spends nothing")
     assert(not Restoration.isRestored(state, "Groundskeeper", "Frame"), "canRestore marks nothing")
 end)
 

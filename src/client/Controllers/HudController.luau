@@ -1,7 +1,7 @@
 --!strict
 
 --[[
-    Minimal M1 HUD: storage counts, the Groundskeeper objective, and short notices.
+    Minimal HUD: level and XP, storage counts, the Groundskeeper objective, and short notices.
     Placeholder styling with the art bible UI colours; final UI comes later.
 ]]
 
@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Colossi = require(Shared:WaitForChild("Config"):WaitForChild("Colossi"))
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
+local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItems"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
@@ -128,7 +129,10 @@ local function renderObjective(frame: Frame, state: Remotes.StateSnapshot)
                 local amount = component.cost[itemId]
                 if amount ~= nil then
                     local have = math.min(state.inventory[itemId] or 0, amount)
-                    table.insert(needs, `{Items.get(itemId).displayName} {have}/{amount}`)
+                    local where = if have < amount and Items.get(itemId).category == "Component"
+                        then " (craft at the Camp workbench)"
+                        else ""
+                    table.insert(needs, `{Items.get(itemId).displayName} {have}/{amount}{where}`)
                 end
             end
             local questItem: QuestItems.QuestItemId? = component.questItem
@@ -144,6 +148,51 @@ local function renderObjective(frame: Frame, state: Remotes.StateSnapshot)
     end
 end
 
+type LevelBar = { title: TextLabel, fill: Frame, detail: TextLabel }
+
+local function buildLevelBar(parent: Instance): LevelBar
+    local frame = panel("Level", parent, UDim2.new(0.5, 0, 0, 16), Vector2.new(0.5, 0), 240)
+    local title = textLine(frame, "Level 1", 0, true)
+    title.TextXAlignment = Enum.TextXAlignment.Center
+
+    local track = Instance.new("Frame")
+    track.Name = "XpTrack"
+    track.LayoutOrder = 1
+    track.Size = UDim2.new(1, 0, 0, 10)
+    track.BackgroundColor3 = INK
+    track.BackgroundTransparency = 0.75
+    track.Parent = frame
+    local trackCorner = Instance.new("UICorner")
+    trackCorner.CornerRadius = UDim.new(1, 0)
+    trackCorner.Parent = track
+    local fill = Instance.new("Frame")
+    fill.Name = "Fill"
+    fill.Size = UDim2.fromScale(0, 1)
+    fill.BackgroundColor3 = TEAL
+    fill.Parent = track
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(1, 0)
+    fillCorner.Parent = fill
+
+    local detail = textLine(frame, "", 2)
+    detail.TextXAlignment = Enum.TextXAlignment.Center
+    detail.TextSize = 13
+    return { title = title, fill = fill, detail = detail }
+end
+
+local function renderLevel(bar: LevelBar, state: Remotes.StateSnapshot)
+    local progress = Progression.progress(state.xp)
+    bar.title.Text = `Level {progress.level}`
+    if progress.xpForLevel == 0 then
+        bar.fill.Size = UDim2.fromScale(1, 1)
+        bar.detail.Text = `Master Restorer · {state.xp} XP`
+    else
+        local ratio = progress.xpIntoLevel / progress.xpForLevel
+        TweenService:Create(bar.fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(ratio, 1) }):Play()
+        bar.detail.Text = `{progress.xpIntoLevel} / {progress.xpForLevel} XP`
+    end
+end
+
 function HudController.start(remotes: Folder)
     local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
     local gui = Instance.new("ScreenGui")
@@ -154,6 +203,7 @@ function HudController.start(remotes: Folder)
 
     local storage = panel("Storage", gui, UDim2.fromOffset(16, 16), Vector2.new(0, 0), 230)
     local objective = panel("Objective", gui, UDim2.new(1, -16, 0, 16), Vector2.new(1, 0), 340)
+    local levelBar = buildLevelBar(gui)
     textLine(storage, "Loading your data…", 0)
 
     local notices = Instance.new("Frame")
@@ -221,7 +271,15 @@ function HudController.start(remotes: Folder)
         end
     end)
 
+    local levelUpEvent = remotes:WaitForChild(Remotes.LevelUp) :: RemoteEvent
+    levelUpEvent.OnClientEvent:Connect(function()
+        -- A short brass flash on the level title.
+        levelBar.title.TextColor3 = Color3.fromHex("#C8963E")
+        TweenService:Create(levelBar.title, TweenInfo.new(1.2), { TextColor3 = INK }):Play()
+    end)
+
     StateController.subscribe(function(state)
+        renderLevel(levelBar, state)
         renderStorage(storage, state)
         renderObjective(objective, state)
     end)

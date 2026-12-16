@@ -146,6 +146,8 @@ function PlayerDataService.replicate(player: Player)
         restoration = Restoration.snapshot(data.Restoration),
         capacity = PlayerDataService.getCapacity(player),
         gauntletTier = data.GauntletTier,
+        xp = data.Xp,
+        flags = table.clone(data.Flags),
     }
     Net.event(Remotes.StateChanged):FireClient(player, snapshot)
 end

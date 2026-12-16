@@ -25,6 +25,7 @@ local Restoration = require(Shared.Restoration.Restoration)
 
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local Proximity = require(script.Parent.Proximity)
 
 local PROMPT_DISTANCE = 16
@@ -69,9 +70,17 @@ local function onRepair(player: Player, anchor: BasePart, colossusId: Colossi.Co
         if count == total then
             PlayerDataService.notify(player, `{Colossi.get(colossusId).displayName} is ready to awaken`, "Success")
         end
+        ProgressionService.award(player, data, component.xp)
         PlayerDataService.replicate(player)
     elseif reason == "NotEnough" then
-        PlayerDataService.notify(player, `Needs {Colossi.describeRequirement(component)}`, "Warning")
+        local crafted = false
+        for itemId: Items.ItemId in component.cost do
+            if Items.get(itemId).category == "Component" then
+                crafted = true
+            end
+        end
+        local hint = if crafted then ". Craft parts at the Camp workbench." else ""
+        PlayerDataService.notify(player, `Needs {Colossi.describeRequirement(component)}{hint}`, "Warning")
     elseif reason == "MissingQuestItem" and component.questItem ~= nil then
         local questItem = QuestItems.get(component.questItem)
         PlayerDataService.notify(player, `Needs the {questItem.displayName}. {questItem.hint}`, "Warning")
@@ -115,6 +124,7 @@ local function onAwaken(player: Player, anchor: BasePart, colossusId: Colossi.Co
         if #rewards > 0 then
             PlayerDataService.notify(player, `Reward: {table.concat(rewards, ", ")}`, "Success")
         end
+        ProgressionService.award(player, data, Colossi.get(colossusId).awakeningXp)
         PlayerDataService.replicate(player)
     elseif reason == "NotAllRestored" then
         local count = Restoration.restoredCount(data.Restoration, colossusId)

@@ -18,6 +18,7 @@ local Items = require(Shared.Config.Items)
 local ResourceNodes = require(Shared.Config.ResourceNodes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local Proximity = require(script.Parent.Proximity)
 
 local TAG = "ResourceNode"
@@ -51,6 +52,7 @@ local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNod
         times[node] = now
         local name = Items.get(nodeType.item).displayName
         PlayerDataService.notify(player, `+{added} {name}`, "Success")
+        ProgressionService.award(player, data, nodeType.xp)
         PlayerDataService.replicate(player)
     elseif reason == "Full" then
         local name = Items.get(nodeType.item).displayName

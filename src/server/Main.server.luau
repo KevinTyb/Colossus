@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 
 local Services = script.Parent.Services
+local CraftingService = require(Services.CraftingService)
 local Net = require(Services.Net)
 local PlayerDataService = require(Services.PlayerDataService)
 local ResourceNodeService = require(Services.ResourceNodeService)
@@ -17,5 +18,6 @@ WorldService.start()
 PlayerDataService.start()
 ResourceNodeService.start()
 RestorationService.start()
+CraftingService.start()
 
 print(`[Server] {GameConfig.Name} {GameConfig.Version} started in {GameConfig.StartingRegion}`)

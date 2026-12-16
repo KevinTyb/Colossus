@@ -1,0 +1,50 @@
+--!strict
+
+--[[
+    One-time player flags: tutorials finished and moments already seen.
+    Saved per player, so a tutorial or camera hint never repeats after rejoining.
+    A flag is either set (true) or absent.
+]]
+
+export type FlagId =
+    -- The first-sight camera hint that frames the Guardian.
+    "SeenFirstSight"
+    -- The Grove crystal deposit tutorial (scan, find, read, mine).
+    | "ScannerTutorialDone"
+    -- The Groundskeeper's awakening cinematic.
+    | "SeenGroundskeeperAwakening"
+
+export type Flags = { [FlagId]: boolean }
+
+local ids: { FlagId } = { "SeenFirstSight", "ScannerTutorialDone", "SeenGroundskeeperAwakening" }
+table.freeze(ids)
+
+local known: { [string]: boolean } = {}
+for _, id in ids do
+    known[id] = true
+end
+table.freeze(known)
+
+local PlayerFlags = {}
+
+PlayerFlags.ids = ids
+
+function PlayerFlags.isFlagId(value: unknown): boolean
+    return type(value) == "string" and known[value] == true
+end
+
+-- Keeps only known flags that are set to true.
+function PlayerFlags.sanitize(raw: unknown): Flags
+    local clean: Flags = {}
+    if type(raw) ~= "table" then
+        return clean
+    end
+    for key, value in raw :: { [any]: any } do
+        if PlayerFlags.isFlagId(key) and value == true then
+            clean[key :: FlagId] = true
+        end
+    end
+    return clean
+end
+
+return table.freeze(PlayerFlags)
