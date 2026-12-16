@@ -7,7 +7,7 @@ Tracks milestones and hours for Verdant Valley. The hours feed the cut-line chec
 | Milestone | Planned hours | Actual hours | Status |
 | --- | --- | --- | --- |
 | M0 Foundations | 10 to 15 | 5 | Code done, art setup pending |
-| M1 Prototype: core restoration loop | 15 to 25 | 0 | Next |
+| M1 Prototype: core restoration loop | 15 to 25 | 0 | Code done, playtest pending |
 | M2 First awakening slice | 25 to 35 | 0 | Not started |
 | M3 The valley: exploration and combat | 30 to 40 | 0 | Not started |
 | M4 The Guardian (cut-line check) | 30 to 40 | 0 | Not started |
@@ -34,11 +34,12 @@ Tagged `v0.0.1`.
 
 Exit: a tester restores the placeholder Groundskeeper in under 15 minutes, and the state survives leaving and rejoining.
 
-- [ ] Inventory rules (pure Luau, tested in Lune)
-- [ ] InventoryService on the server
-- [ ] Resource nodes with server-side distance and cooldown checks
-- [ ] Restoration rules for the four Groundskeeper components (tested)
-- [ ] RestorationService and visual change per component
-- [ ] Saving inventory and restoration state per player
-- [ ] Placeholder awakening
-- [ ] Greybox valley and placeholder Groundskeeper 
+- [x] Inventory rules (pure Luau, tested in Lune)
+- [x] InventoryService on the server (in PlayerDataService)
+- [x] Resource nodes with server-side distance and cooldown checks
+- [x] Restoration rules for the four Groundskeeper components (tested)
+- [x] RestorationService and visual change per component
+- [x] Saving inventory and restoration state per player (ProfileStore)
+- [x] Placeholder awakening
+- [x] Greybox valley and placeholder Groundskeeper
+- [ ] Playtest in Studio against the exit criterion (see `docs/M1-Playtest.md`)
