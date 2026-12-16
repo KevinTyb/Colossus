@@ -83,14 +83,22 @@ function Build.disc(
     return Build.part(name, Vector3.new(thickness, diameter, diameter), cframe, color, parent, opts)
 end
 
--- A flat strip between two points on the ground, used for paths.
-function Build.strip(name: string, from: Vector3, to: Vector3, width: number, color: Color3, parent: Instance): Part
+-- A flat strip between two points on the ground, used for paths. `from.Y` is its centre height.
+function Build.strip(
+    name: string,
+    from: Vector3,
+    to: Vector3,
+    width: number,
+    color: Color3,
+    parent: Instance,
+    thickness: number?
+): Part
     local flatFrom = Vector3.new(from.X, from.Y, from.Z)
     local flatTo = Vector3.new(to.X, from.Y, to.Z)
     local length = (flatTo - flatFrom).Magnitude
     local middle = (flatFrom + flatTo) / 2
     local cframe = CFrame.lookAt(middle, flatTo)
-    return Build.part(name, Vector3.new(width, 0.4, length), cframe, color, parent, { castShadow = false })
+    return Build.part(name, Vector3.new(width, thickness or 0.4, length), cframe, color, parent, { castShadow = false })
 end
 
 function Build.model(name: string, parent: Instance): Model

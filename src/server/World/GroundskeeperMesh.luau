@@ -114,6 +114,10 @@ function GroundskeeperMesh.build(template: Model, origin: CFrame, parent: Instan
 
     for _, part in parts do
         part.Anchored = true
+        -- The FBX importer can bake Blender's Z-up axis change into each part's pivot as a
+        -- 90 degree tilt. Keep the pivot position but drop its rotation, so the pivots are
+        -- upright and PivotTo/arm rotation work in world axes.
+        part.PivotOffset = CFrame.new(part.PivotOffset.Position)
     end
 
     local root = Build.model("VV_Groundskeeper", parent)
@@ -184,9 +188,10 @@ function GroundskeeperMesh.build(template: Model, origin: CFrame, parent: Instan
     component(root, "Core", parts.GK_Core, { parts.GK_Core, glass, heart })
 
     -- Stand it on the ground at `origin`: the pivot is the bottom centre of the body.
+    -- With a PrimaryPart the model's pivot is that part's pivot, so set it on the part.
     root.PrimaryPart = bodyPart
     local bottom = bodyPart.Position - Vector3.new(0, bodyPart.Size.Y / 2, 0)
-    root.WorldPivot = CFrame.new(bottom)
+    bodyPart.PivotOffset = bodyPart.CFrame:ToObjectSpace(CFrame.new(bottom))
     root:PivotTo(origin)
 
     source:Destroy()

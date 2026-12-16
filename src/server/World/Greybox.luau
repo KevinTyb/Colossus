@@ -109,7 +109,10 @@ end
 
 local function buildPaths(world: Instance)
     local paths = Build.folder("Paths", world)
-    local y = 0.2
+    -- Paths are thin and low (top at 0.15) so they tuck under every location's ground disc
+    -- (the lowest disc top is the Grove clearing at 0.3) instead of z-fighting with it.
+    local thickness = 0.15
+    local y = thickness / 2
     local routes = {
         { CAMP, GROVE },
         { CAMP, QUARRY },
@@ -120,7 +123,7 @@ local function buildPaths(world: Instance)
     for i, route in routes do
         local from = Vector3.new(route[1].X, y, route[1].Z)
         local to = Vector3.new(route[2].X, y, route[2].Z)
-        Build.strip(`VV_Path_Main_{i}`, from, to, 12, Palette.QuarryOchre, paths)
+        Build.strip(`VV_Path_Main_{i}`, from, to, 12, Palette.QuarryOchre, paths, thickness)
     end
 end
 
