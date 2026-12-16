@@ -104,7 +104,7 @@ local function render(state: Remotes.StateSnapshot)
         local row = Instance.new("Frame")
         row.Name = recipe.id
         row.LayoutOrder = index
-        row.Size = UDim2.new(1, 0, 0, 0)
+        row.Size = UDim2.fromScale(1, 0)
         row.AutomaticSize = Enum.AutomaticSize.Y
         row.BackgroundColor3 = Color3.new(1, 1, 1)
         row.BackgroundTransparency = if unlocked then 0.55 else 0.8
@@ -204,7 +204,7 @@ local function build(playerGui: Instance)
     panel.Name = "Panel"
     panel.AnchorPoint = Vector2.new(0.5, 0.5)
     panel.Position = UDim2.fromScale(0.5, 0.5)
-    panel.Size = UDim2.new(0, 440, 0, 0)
+    panel.Size = UDim2.fromOffset(440, 0)
     panel.AutomaticSize = Enum.AutomaticSize.Y
     panel.BackgroundColor3 = PARCHMENT
     panel.Parent = screen
@@ -234,7 +234,7 @@ local function build(playerGui: Instance)
     local closeButton = Instance.new("TextButton")
     closeButton.Name = "Close"
     closeButton.AnchorPoint = Vector2.new(1, 0)
-    closeButton.Position = UDim2.new(1, 0, 0, 0)
+    closeButton.Position = UDim2.fromScale(1, 0)
     closeButton.Size = UDim2.fromOffset(32, 32)
     closeButton.BackgroundColor3 = WARNING
     closeButton.TextColor3 = PARCHMENT
@@ -250,7 +250,7 @@ local function build(playerGui: Instance)
     rows.Name = "Recipes"
     rows.LayoutOrder = 2
     rows.BackgroundTransparency = 1
-    rows.Size = UDim2.new(1, 0, 0, 0)
+    rows.Size = UDim2.fromScale(1, 0)
     rows.AutomaticSize = Enum.AutomaticSize.Y
     rows.Parent = panel
     local rowLayout = Instance.new("UIListLayout")
