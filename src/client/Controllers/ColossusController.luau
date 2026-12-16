@@ -6,8 +6,8 @@
     The server never changes how components look, because restoration is personal.
     This controller reads the "Restored..." attributes the world builder put on each
     part and applies them locally for components this player has repaired. It also
-    enables only the prompts that make sense for this player, and plays the
-    placeholder awakening.
+    enables only the prompts that make sense for this player, and starts the
+    awakening cinematic.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -20,6 +20,7 @@ local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItem
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 
+local AwakeningCinematic = require(script.Parent.AwakeningCinematic)
 local StateController = require(script.Parent.StateController)
 
 type StateSnapshot = Remotes.StateSnapshot
@@ -38,6 +39,9 @@ local ColossusController = {}
 local originals: { [BasePart]: Original } = {}
 local originalPivots: { [Model]: CFrame } = {}
 local flowerFolders: { [string]: Folder } = {}
+-- While a Colossus's cinematic plays, its awakened look waits for the cinematic to reveal it.
+local cinematicPlaying: { [string]: boolean } = {}
+local markSeen: RemoteEvent? = nil
 
 local function rememberOriginal(part: BasePart): Original
     local existing: Original? = originals[part]
@@ -190,7 +194,7 @@ local function applyAwakened(colossusRoot: Instance, state: StateSnapshot, anima
     local awake = Restoration.isAwakened(state.restoration, colossusId)
     local ready = Restoration.canAwaken(state.restoration, colossusId)
     setPromptsEnabled(colossusRoot, "AwakenPrompt", ready)
-    if not awake then
+    if not awake or cinematicPlaying[colossusId] then
         return
     end
     for _, descendant in colossusRoot:GetDescendants() do
@@ -235,35 +239,29 @@ local function applyAll(state: StateSnapshot)
     end
 end
 
--- A teal pulse that grows from the core, then fades. Placeholder for the M2 cinematic.
+-- Plays the awakening cinematic, then shows the awakened Colossus.
 local function playAwakening(colossusId: string)
-    local state = StateController.get()
+    if not Colossi.isColossusId(colossusId) then
+        return
+    end
+    local id: Colossi.ColossusId = colossusId :: Colossi.ColossusId
+    local awardTier = Colossi.get(id).awakeningGauntletTier
     for _, root in colossusRoots() do
-        if root:GetAttribute("ColossusId") == colossusId then
-            local centre = root:GetPivot().Position + Vector3.new(0, 10, 0)
-            local pulse = Instance.new("Part")
-            pulse.Name = "AwakeningPulse"
-            pulse.Shape = Enum.PartType.Ball
-            pulse.Anchored = true
-            pulse.CanCollide = false
-            pulse.CanQuery = false
-            pulse.Material = Enum.Material.Neon
-            pulse.Color = Color3.fromHex("#3EF2D0")
-            pulse.Transparency = 0.2
-            pulse.Size = Vector3.new(2, 2, 2)
-            pulse.Position = centre
-            pulse.Parent = workspace
-            local grow = TweenService:Create(
-                pulse,
-                TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-                { Size = Vector3.new(70, 70, 70), Transparency = 1 }
-            )
-            grow:Play()
-            grow.Completed:Connect(function()
-                pulse:Destroy()
-            end)
+        if root:GetAttribute("ColossusId") == id and not cinematicPlaying[id] then
+            cinematicPlaying[id] = true
+            AwakeningCinematic.play(root, {
+                onBloom = function()
+                    flowerRing(root, id, true)
+                end,
+                awardTier = awardTier,
+            })
+            cinematicPlaying[id] = nil
+            local state = StateController.get()
             if state ~= nil then
-                applyAwakened(root, state, true)
+                applyAwakened(root, state, false)
+            end
+            if id == "Groundskeeper" and markSeen ~= nil then
+                markSeen:FireServer("SeenGroundskeeperAwakening")
             end
         end
     end
@@ -297,11 +295,11 @@ function ColossusController.start(remotes: Folder)
         end
     end
 
+    markSeen = remotes:WaitForChild(Remotes.MarkSeen) :: RemoteEvent
     local awakened = remotes:WaitForChild(Remotes.Awakened) :: RemoteEvent
     awakened.OnClientEvent:Connect(function(colossusId: any)
         if type(colossusId) == "string" then
-            -- Wait for the matching state update so the reveal uses the awakened state.
-            task.delay(0.1, playAwakening, colossusId)
+            task.spawn(playAwakening, colossusId)
         end
     end)
 end

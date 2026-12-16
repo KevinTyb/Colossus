@@ -21,6 +21,7 @@ local Shared = ReplicatedStorage.Shared
 local Inventory = require(Shared.Inventory.Inventory)
 local InventoryConfig = require(Shared.Config.InventoryConfig)
 local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
+local PlayerFlags = require(Shared.Config.PlayerFlags)
 local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
 local Remotes = require(Shared.Net.Remotes)
 local Restoration = require(Shared.Restoration.Restoration)
@@ -105,6 +106,18 @@ function PlayerDataService.start()
     Net.event(Remotes.ClientReady).OnServerEvent:Connect(function(player: Player)
         readyClients[player] = true
         if profiles[player] ~= nil then
+            PlayerDataService.replicate(player)
+        end
+    end)
+
+    -- "Seen" flags only: they stop a camera hint or cinematic repeating and grant nothing.
+    Net.event(Remotes.MarkSeen).OnServerEvent:Connect(function(player: Player, flagId: unknown)
+        local data = PlayerDataService.getData(player)
+        if data == nil or not PlayerFlags.isClientSettable(flagId) then
+            return
+        end
+        if data.Flags[flagId :: PlayerFlags.FlagId] ~= true then
+            data.Flags[flagId :: PlayerFlags.FlagId] = true
             PlayerDataService.replicate(player)
         end
     end)

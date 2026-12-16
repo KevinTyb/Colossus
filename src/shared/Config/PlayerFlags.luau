@@ -25,9 +25,20 @@ for _, id in ids do
 end
 table.freeze(known)
 
+-- Flags the client may set itself: only "I've seen this" flags, which change no rewards.
+local clientSettable: { [string]: boolean } = {
+    SeenFirstSight = true,
+    SeenGroundskeeperAwakening = true,
+}
+table.freeze(clientSettable)
+
 local PlayerFlags = {}
 
 PlayerFlags.ids = ids
+
+function PlayerFlags.isClientSettable(value: unknown): boolean
+    return type(value) == "string" and clientSettable[value] == true
+end
 
 function PlayerFlags.isFlagId(value: unknown): boolean
     return type(value) == "string" and known[value] == true
