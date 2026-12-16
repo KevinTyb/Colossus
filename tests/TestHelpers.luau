@@ -25,7 +25,7 @@ function TestHelpers.assertEqual<T>(actual: T, expected: T, message: string?)
     end
 end
 
-function TestHelpers.assertErrors(callback: () -> (), message: string?)
+function TestHelpers.assertError(callback: () -> (), message: string?)
     local ok = pcall(callback)
     if ok then
         error(message or "Expected an error, but none was raised", 2)
