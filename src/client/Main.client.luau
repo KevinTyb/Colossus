@@ -1,13 +1,30 @@
 --!strict
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = Shared:WaitForChild("Config")
-local GameConfig = require(Config:WaitForChild("GameConfig"))
+local GameConfig = require(Shared:WaitForChild("Config"):WaitForChild("GameConfig"))
+local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
-local player = Players.LocalPlayer
+local Controllers = script.Parent:WaitForChild("Controllers")
+local AmbientController = require(Controllers:WaitForChild("AmbientController"))
+local ColossusController = require(Controllers:WaitForChild("ColossusController"))
+local HudController = require(Controllers:WaitForChild("HudController"))
+local StateController = require(Controllers:WaitForChild("StateController"))
 
-print("[Client] " .. GameConfig.Name .. " initialised")
-print("[Client] Welcome, " .. player.Name)
+local remotes = ReplicatedStorage:WaitForChild(Remotes.FolderName) :: Folder
+
+StateController.start(remotes)
+HudController.start(remotes)
+ColossusController.start(remotes)
+AmbientController.start()
+
+-- Tell the server we're listening, so it sends our state.
+local clientReady = remotes:WaitForChild(Remotes.ClientReady) :: RemoteEvent
+clientReady:FireServer()
+
+print(`[Client] {GameConfig.Name} {GameConfig.Version} ready`)
