@@ -20,6 +20,7 @@ local EVENT_NAMES = {
     Remotes.LevelUp,
     Remotes.ClientReady,
     Remotes.CraftRequest,
+    Remotes.Scan,
 }
 
 function Net.start()

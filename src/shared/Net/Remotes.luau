@@ -42,6 +42,8 @@ local Remotes = {
     ClientReady = "ClientReady",
     -- Client -> server: craft one batch of a recipe (recipeId: string).
     CraftRequest = "CraftRequest",
+    -- Client -> server: the player used the scanner. No arguments; the server uses their position.
+    Scan = "Scan",
 }
 
 return table.freeze(Remotes)

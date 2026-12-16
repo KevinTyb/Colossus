@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Colossi = require(Shared:WaitForChild("Config"):WaitForChild("Colossi"))
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
+local Objectives = require(Shared:WaitForChild("Objectives"):WaitForChild("Objectives"))
 local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItems"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
@@ -110,18 +111,22 @@ local function renderObjective(frame: Frame, state: Remotes.StateSnapshot)
     local colossus = Colossi.get(colossusId)
     local progress = state.restoration[colossusId]
 
+    -- The one next step, always at the top, so a new player never has to work it out.
+    local nextStep = Objectives.next(state)
+    textLine(frame, `▶ {nextStep.title}`, -3, true, TEAL)
+    if nextStep.detail ~= "" then
+        textLine(frame, nextStep.detail, -2)
+    end
+
     if progress ~= nil and progress.awakened then
-        textLine(frame, `{colossus.displayName} is awake`, 0, true, TEAL)
-        textLine(frame, "Its garden blooms again. The Guardian still sleeps in the Basin.", 1)
         return
     end
 
-    textLine(frame, `Restore {colossus.displayName}`, 0, true)
-    local restoredCount = 0
+    local heading = textLine(frame, `Restore {colossus.displayName}`, 0, true)
+    heading.TextSize = 16
     for i, component in colossus.components do
         local restored = progress ~= nil and progress.restored[component.id] == true
         if restored then
-            restoredCount += 1
             textLine(frame, `✓ {component.displayName}`, i, false, TEAL)
         else
             local needs: { string } = {}
@@ -142,9 +147,6 @@ local function renderObjective(frame: Frame, state: Remotes.StateSnapshot)
             end
             textLine(frame, `○ {component.displayName}: {table.concat(needs, ", ")}`, i)
         end
-    end
-    if restoredCount == #colossus.components then
-        textLine(frame, "Every part is repaired. Awaken it!", 10, true, TEAL)
     end
 end
 

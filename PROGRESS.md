@@ -52,9 +52,9 @@ Exit: moments 1 and 2 meet their quality bar on desktop and a low-end phone. A n
 - [x] XP and levels 1 to 10, shown in the HUD
 - [x] Crafting rules, recipes for levels 1 to 3 and the Camp workbench
 - [x] The Groundskeeper's frame needs a crafted Reinforced Frame (teaches crafting)
-- [ ] Scanner and the Grove crystal tutorial
-- [ ] Objective tracker
-- [ ] Tier II gauntlet granted on awakening (1.5x mining)
+- [x] Scanner and the Grove crystal tutorial
+- [x] Objective tracker
+- [x] Tier II gauntlet granted on awakening (1.5x mining)
 - [ ] First-sight camera hint
 - [ ] Personal awakening cinematic
 - [ ] Final art: Grove, Groundskeeper and its animation, Gauntlet I and II, Camp, dormant Guardian

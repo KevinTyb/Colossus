@@ -23,6 +23,8 @@ export type NodeTypeDefinition = {
     requiredTier: number,
     -- XP per successful mine.
     xp: number,
+    -- One line shown on the scanner's info card.
+    scanInfo: string,
 }
 
 local function define(definition: NodeTypeDefinition): NodeTypeDefinition
@@ -40,6 +42,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         maxDistance = 14,
         requiredTier = 1,
         xp = 2,
+        scanInfo = "Rust-streaked ore. Used for frames and structural repairs.",
     }),
     CopperVein = define({
         id = "CopperVein",
@@ -51,6 +54,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         maxDistance = 14,
         requiredTier = 1,
         xp = 2,
+        scanInfo = "Green-tinged ore. Used for wiring and electrical systems.",
     }),
     ScrapPile = define({
         id = "ScrapPile",
@@ -62,6 +66,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         maxDistance = 14,
         requiredTier = 1,
         xp = 2,
+        scanInfo = "Old machine parts. Useful for repairs and equipment.",
     }),
     CrystalCluster = define({
         id = "CrystalCluster",
@@ -73,6 +78,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         maxDistance = 14,
         requiredTier = 1,
         xp = 4,
+        scanInfo = "Soft energy crystals, still faintly charged. They power ancient machines.",
     }),
 }
 table.freeze(definitions)

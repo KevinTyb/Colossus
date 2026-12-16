@@ -17,12 +17,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Colossi = require(Shared.Config.Colossi)
+local Gauntlets = require(Shared.Config.Gauntlets)
 local Items = require(Shared.Config.Items)
 local QuestItems = require(Shared.Config.QuestItems)
 local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
 local Remotes = require(Shared.Net.Remotes)
 local Restoration = require(Shared.Restoration.Restoration)
 
+local GauntletService = require(script.Parent.GauntletService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
@@ -123,6 +125,17 @@ local function onAwaken(player: Player, anchor: BasePart, colossusId: Colossi.Co
         PlayerDataService.notify(player, `{name} has awakened!`, "Success")
         if #rewards > 0 then
             PlayerDataService.notify(player, `Reward: {table.concat(rewards, ", ")}`, "Success")
+        end
+        local grantedTier = Colossi.get(colossusId).awakeningGauntletTier
+        if grantedTier ~= nil and grantedTier > data.GauntletTier then
+            data.GauntletTier = grantedTier
+            GauntletService.refresh(player)
+            local gauntlet = Gauntlets.get(grantedTier)
+            PlayerDataService.notify(
+                player,
+                `{gauntlet.displayName} unlocked: mining power {gauntlet.miningPower}x`,
+                "Success"
+            )
         end
         ProgressionService.award(player, data, Colossi.get(colossusId).awakeningXp)
         PlayerDataService.replicate(player)

@@ -1,0 +1,145 @@
+--!strict
+
+--[[
+    Puts a placeholder Engineering Gauntlet on each player's right hand, in the look of
+    their tier. Everyone sees it, because a player's gauntlet tier is public.
+    Final models from the art pass replace these parts; the welding stays the same.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Gauntlets = require(ReplicatedStorage.Shared.Config.Gauntlets)
+
+local PlayerDataService = require(script.Parent.PlayerDataService)
+
+local GAUNTLET_NAME = "EngineeringGauntlet"
+
+type Look = { body: Color3, trim: Color3, vial: Color3, size: Vector3 }
+
+-- Brass with one gauge and one glowing vial; each tier is bulkier and brighter (art bible).
+local LOOKS: { [number]: Look } = {
+    [1] = {
+        body = Color3.fromHex("#8C6A3A"),
+        trim = Color3.fromHex("#C8963E"),
+        vial = Color3.fromHex("#5FD3C2"),
+        size = Vector3.new(1.3, 1.1, 1.3),
+    },
+    [2] = {
+        body = Color3.fromHex("#C8963E"),
+        trim = Color3.fromHex("#E8C27A"),
+        vial = Color3.fromHex("#3EF2D0"),
+        size = Vector3.new(1.55, 1.35, 1.55),
+    },
+    [3] = {
+        body = Color3.fromHex("#E8C27A"),
+        trim = Color3.fromHex("#FFF1C9"),
+        vial = Color3.fromHex("#9BF7FF"),
+        size = Vector3.new(1.8, 1.6, 1.8),
+    },
+}
+
+local GauntletService = {}
+
+local function handOf(character: Model): BasePart?
+    local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
+    if hand ~= nil and hand:IsA("BasePart") then
+        return hand
+    end
+    return nil
+end
+
+local function weldedPart(
+    name: string,
+    size: Vector3,
+    color: Color3,
+    offset: CFrame,
+    hand: BasePart,
+    parent: Model
+): Part
+    local part = Instance.new("Part")
+    part.Name = name
+    part.Size = size
+    part.Color = color
+    part.Material = Enum.Material.Metal
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.Massless = true
+    part.CFrame = hand.CFrame * offset
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = hand
+    weld.Part1 = part
+    weld.Parent = part
+    part.Parent = parent
+    return part
+end
+
+local function equip(player: Player, tier: number)
+    local character = player.Character
+    if character == nil then
+        return
+    end
+    local hand = handOf(character)
+    if hand == nil then
+        return
+    end
+    local existing = character:FindFirstChild(GAUNTLET_NAME)
+    if existing ~= nil then
+        if existing:GetAttribute("Tier") == tier then
+            return
+        end
+        existing:Destroy()
+    end
+
+    local look = LOOKS[tier] or LOOKS[1]
+    local model = Instance.new("Model")
+    model.Name = GAUNTLET_NAME
+    model:SetAttribute("Tier", tier)
+    model:SetAttribute("DisplayName", Gauntlets.get(tier).displayName)
+
+    weldedPart("Body", look.size, look.body, CFrame.new(0, -0.15, 0), hand, model)
+    weldedPart("Gauge", Vector3.new(0.5, 0.5, 0.15), look.trim, CFrame.new(0, 0, -look.size.Z / 2 - 0.05), hand, model)
+    local vial = weldedPart(
+        "Vial",
+        Vector3.new(0.35, look.size.Y * 0.8, 0.35),
+        look.vial,
+        CFrame.new(look.size.X / 2 + 0.1, 0, 0),
+        hand,
+        model
+    )
+    vial.Material = Enum.Material.Neon
+    model.Parent = character
+end
+
+-- Re-equips the player's current tier. Call after their tier changes.
+function GauntletService.refresh(player: Player)
+    local data = PlayerDataService.getData(player)
+    if data ~= nil then
+        equip(player, data.GauntletTier)
+    end
+end
+
+local function watch(player: Player)
+    player.CharacterAdded:Connect(function(character: Model)
+        -- R15 characters build their limbs a moment after spawning.
+        character:WaitForChild("Humanoid")
+        task.wait()
+        GauntletService.refresh(player)
+    end)
+    if player.Character ~= nil then
+        GauntletService.refresh(player)
+    end
+end
+
+function GauntletService.start()
+    PlayerDataService.onLoaded(function(player: Player)
+        GauntletService.refresh(player)
+    end)
+    Players.PlayerAdded:Connect(watch)
+    for _, player in Players:GetPlayers() do
+        watch(player)
+    end
+end
+
+return GauntletService
