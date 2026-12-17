@@ -731,18 +731,19 @@ end
 
 local function buildBasin(world: Instance)
     local basin = Build.folder("GuardiansBasin", world)
-    Build.disc("VV_Ground_BasinRim", 240, 0.6, BASIN + Vector3.new(0, 0.15, 0), Palette.StoneMid, basin, {
-        material = Enum.Material.Slate,
-    })
-    -- Real Terrain water (waves, reflections) around the Guardian's feet. The valley floor
-    -- part hides the water below ground level, so the pool reads as a shallow lake.
+    -- Real Terrain water (waves, reflections) around the Guardian's feet, inside a low
+    -- stone rim. Terrain voxels are 4 studs, so both fills run from y -4 (one full voxel
+    -- below the valley floor) to y 2 (a half-full voxel above it): a thinner fill is
+    -- dropped by the terrain. The surface sits about 2 studs up, knee-deep on the Guardian.
     local terrain = workspace.Terrain
     terrain.WaterColor = Palette.River
     terrain.WaterTransparency = 0.6
     terrain.WaterReflectance = 0.6
     terrain.WaterWaveSize = 0.12
     terrain.WaterWaveSpeed = 8
-    terrain:FillCylinder(CFrame.new(BASIN), 2, 100, Enum.Material.Water)
+    local fillCentre = CFrame.new(BASIN + Vector3.new(0, -1, 0))
+    terrain:FillCylinder(fillCentre, 6, 112, Enum.Material.Slate)
+    terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Water)
 
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
     local guardian = Build.model("VV_Guardian_Silhouette", basin)
