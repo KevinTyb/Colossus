@@ -147,7 +147,8 @@ local variants: { [Variant]: VariantDefinition } = {
     Large = table.freeze({
         id = "Large" :: Variant,
         prefix = "Hulking",
-        levelOffset = 2,
+        -- +1 keeps every size inside its area's level band (Quarry 2-4, Ruins 4-6).
+        levelOffset = 1,
         scale = 1.5,
         health = 2,
         damage = 1.5,

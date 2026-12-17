@@ -62,7 +62,7 @@ end
 
 local function onStrike(player: Player)
     local now = os.clock()
-    if not Strike.isReady(lastStrike[player], now) then
+    if not Strike.isReady(lastStrike[player], now, CombatConfig.StrikeServerSlack) then
         return
     end
     local data = PlayerDataService.getData(player)
@@ -84,8 +84,9 @@ local function onStrike(player: Player)
     for _, enemy in EnemyService.list() do
         local offset = enemy.root.Position - root.Position
         local flat = Vector3.new(offset.X, 0, offset.Z)
-        -- Measured to the enemy's edge, so big enemies can be hit from their side.
-        local reach = math.max(enemy.root.Size.X, enemy.root.Size.Z) / 2
+        -- Measured to the enemy's edge (legs and shell reach past the root), so big
+        -- enemies can be hit from their side.
+        local reach = math.max(enemy.root.Size.X, enemy.root.Size.Z) * 0.8
         local distance = math.max(0, flat.Magnitude - reach)
         local facing = if flat.Magnitude > 0.01 then look:Dot(flat.Unit) else 1
         if math.abs(offset.Y) < 12 then

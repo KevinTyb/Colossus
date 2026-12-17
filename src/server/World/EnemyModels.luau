@@ -400,7 +400,12 @@ local function fromArt(spec: ArtSpec, template: Model, position: Vector3, s: num
         part.PivotOffset = CFrame.new(part.PivotOffset.Position)
         pivots[name] = part:GetPivot().Position
     end
+    -- The body centre, turned so the Core is in front (-Z, the way the Humanoid walks).
+    -- The importer can bring a model in facing backwards; this puts it right either way.
     local centre = CFrame.new(pivots[spec.centreFrom] - spec.centreOffset)
+    if centre:PointToObjectSpace(pivots.Core).Z > 0 then
+        centre *= CFrame.Angles(0, math.pi, 0)
+    end
     local relative: { [string]: CFrame } = {}
     for name, part in parts do
         local rel = centre:ToObjectSpace(part.CFrame)

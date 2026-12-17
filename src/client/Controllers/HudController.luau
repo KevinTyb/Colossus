@@ -7,6 +7,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -25,6 +26,7 @@ local PARCHMENT = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
 local TEAL = Color3.fromHex("#12A89A")
 local WARNING = Color3.fromHex("#C9553F")
+local BRASS = Color3.fromHex("#C8963E")
 local NOTICE_SECONDS = 3.5
 local MAX_NOTICES = 4
 
@@ -94,6 +96,30 @@ local function clearLines(frame: Frame)
     end
 end
 
+-- A round brass badge with an arrow on the right of a panel's title, so it's clear
+-- the panel opens and closes when tapped. `open` points it up, folded points it down.
+local function setChevron(button: TextButton, open: boolean)
+    local badge = button:FindFirstChild("Chevron") :: TextLabel?
+    if badge == nil then
+        local created = Instance.new("TextLabel")
+        created.Name = "Chevron"
+        created.AnchorPoint = Vector2.new(1, 0.5)
+        created.Position = UDim2.fromScale(1, 0.5)
+        created.Size = UDim2.fromOffset(22, 22)
+        created.BackgroundColor3 = BRASS
+        created.TextColor3 = PARCHMENT
+        created.Font = Enum.Font.GothamBold
+        created.TextSize = 14
+        local round = Instance.new("UICorner")
+        round.CornerRadius = UDim.new(1, 0)
+        round.Parent = created
+        created.Parent = button
+        badge = created
+    end
+    assert(badge ~= nil, "chevron")
+    badge.Text = if open then "▴" else "▾"
+end
+
 local function renderStorage(frame: Frame, state: Remotes.StateSnapshot)
     clearLines(frame)
     local header = frame:FindFirstChild("Header") :: TextButton?
@@ -122,7 +148,8 @@ local function renderStorage(frame: Frame, state: Remotes.StateSnapshot)
         textLine(frame, "Empty. Mine deposits in the Grove.", order)
     end
     if header ~= nil then
-        header.Text = if storageExpanded then "Storage  ▾" else `Storage  ▸  {shown} items`
+        header.Text = if storageExpanded then "Storage" else `Storage  <font size="15">{shown} items</font>`
+        setChevron(header, storageExpanded)
     end
 end
 
@@ -174,12 +201,23 @@ local function renderObjective(frame: Frame, state: Remotes.StateSnapshot, folde
     end
 end
 
-type LevelBar = { title: TextLabel, fill: Frame, detail: TextLabel }
+type LevelBar = { title: TextButton, track: Frame, fill: Frame, detail: TextLabel }
 
 local function buildLevelBar(parent: Instance): LevelBar
     local frame = panel("Level", parent, UDim2.new(0.5, 0, 0, 16), Vector2.new(0.5, 0), 240)
-    local title = textLine(frame, "Level 1", 0, true)
-    title.TextXAlignment = Enum.TextXAlignment.Center
+    -- The title is a button: tap it to show or hide the XP bar.
+    local title = Instance.new("TextButton")
+    title.Name = "Header"
+    title.BackgroundTransparency = 1
+    title.Size = UDim2.new(1, 0, 0, 22)
+    title.Font = Enum.Font.FredokaOne
+    title.TextSize = 20
+    title.TextColor3 = INK
+    title.RichText = true
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Text = "Level 1"
+    title.LayoutOrder = 0
+    title.Parent = frame
 
     local track = Instance.new("Frame")
     track.Name = "XpTrack"
@@ -203,18 +241,22 @@ local function buildLevelBar(parent: Instance): LevelBar
     local detail = textLine(frame, "", 2)
     detail.TextXAlignment = Enum.TextXAlignment.Center
     detail.TextSize = 13
-    return { title = title, fill = fill, detail = detail }
+    return { title = title, track = track, fill = fill, detail = detail }
 end
 
 -- On small screens the level shrinks to one slim line with the XP beside it.
 local levelCompact = false
+-- The level panel opens while the player earns XP, then folds to one line.
+local levelPeek = PanelPeek.new(PanelPeek.DefaultHoldSeconds)
 
 local function renderLevel(bar: LevelBar, state: Remotes.StateSnapshot)
     local progress = Progression.progress(state.xp)
-    bar.detail.Visible = not levelCompact
+    local open = levelPeek.expanded
+    bar.track.Visible = open
+    bar.detail.Visible = open and not levelCompact
     bar.title.TextSize = if levelCompact then 16 else 20
-    bar.title.TextXAlignment = if levelCompact then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
-    if levelCompact then
+    setChevron(bar.title, open)
+    if levelCompact and open then
         local xpText = if progress.xpForLevel == 0
             then `{state.xp} XP`
             else `{progress.xpIntoLevel} / {progress.xpForLevel} XP`
@@ -244,6 +286,28 @@ function HudController.start(remotes: Folder)
     local objective = panel("Objective", gui, UDim2.new(1, -16, 0, 16), Vector2.new(1, 0), 340)
     local levelBar = buildLevelBar(gui)
     local levelFrame = levelBar.title.Parent :: Frame
+
+    local function refreshLevel()
+        if lastState ~= nil then
+            renderLevel(levelBar, lastState)
+        end
+    end
+    -- Fold the level panel once it has been open for the hold time; a stale timer
+    -- does nothing because the panel only folds after a full hold.
+    local function scheduleLevelFold()
+        task.delay(levelPeek.holdSeconds + 0.05, function()
+            if PanelPeek.update(levelPeek, os.clock()) then
+                refreshLevel()
+            end
+        end)
+    end
+    levelBar.title.Activated:Connect(function()
+        PanelPeek.toggle(levelPeek, os.clock())
+        if levelPeek.expanded then
+            scheduleLevelFold()
+        end
+        refreshLevel()
+    end)
     textLine(storage, "Loading your data…", 1)
 
     -- The storage title is a button: tap or click it to show or hide the item list.
@@ -255,9 +319,11 @@ function HudController.start(remotes: Folder)
     header.Font = Enum.Font.FredokaOne
     header.TextSize = 20
     header.TextColor3 = INK
-    header.Text = "Storage  ▾"
+    header.RichText = true
+    header.Text = "Storage"
     header.LayoutOrder = 0
     header.Parent = storage
+    setChevron(header, true)
     header.Activated:Connect(function()
         storageExpanded = not storageExpanded
         if lastState ~= nil then
@@ -285,7 +351,8 @@ function HudController.start(remotes: Folder)
     local function refreshObjective()
         local folded = currentLayout.compact and not objectivePeek.expanded
         objectiveHeader.Visible = currentLayout.compact
-        objectiveHeader.Text = if folded then "▶ Objective  ▸" else "Objective  ▾"
+        objectiveHeader.Text = if folded then "▶ Objective" else "Objective"
+        setChevron(objectiveHeader, not folded)
         objectiveHeader.TextColor3 = if folded then TEAL else INK
         local width = if currentLayout.portrait
             then portraitWidth
@@ -384,7 +451,9 @@ function HudController.start(remotes: Folder)
             objective.Position = UDim2.new(1, -16, 0, 16)
             levelFrame.Parent = gui
             levelFrame.AnchorPoint = Vector2.new(0.5, 0)
-            levelFrame.Position = UDim2.new(0.5, 0, 0, 16)
+            -- Up in the row of Roblox's own top buttons, clear of the middle of the view.
+            local inset = GuiService:GetGuiInset()
+            levelFrame.Position = UDim2.new(0.5, 0, 0, 6 - inset.Y)
         end
         if levelCompact ~= layout.compact then
             levelCompact = layout.compact
@@ -541,6 +610,10 @@ function HudController.start(remotes: Folder)
 
     StateController.subscribe(function(state)
         lastState = state
+        -- Earning XP opens the level panel for a few seconds.
+        if PanelPeek.setKey(levelPeek, tostring(state.xp), os.clock()) then
+            scheduleLevelFold()
+        end
         renderLevel(levelBar, state)
         renderStorage(storage, state)
         -- A new next step opens the objective again for a few seconds.

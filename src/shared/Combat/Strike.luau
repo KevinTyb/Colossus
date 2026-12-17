@@ -19,8 +19,9 @@ export type Candidate = {
 
 local Strike = {}
 
-function Strike.isReady(lastStrikeAt: number?, now: number): boolean
-    return Cooldown.isReady(lastStrikeAt, now, CombatConfig.StrikeCooldownSeconds)
+-- `slack` lets the server accept a strike slightly early (see StrikeServerSlack).
+function Strike.isReady(lastStrikeAt: number?, now: number, slack: number?): boolean
+    return Cooldown.isReady(lastStrikeAt, now, CombatConfig.StrikeCooldownSeconds - (slack or 0))
 end
 
 function Strike.damageFor(tier: number): number
