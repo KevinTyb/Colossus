@@ -15,6 +15,7 @@ local ResourceNodeService = require(Services.ResourceNodeService)
 local RestorationService = require(Services.RestorationService)
 local ScannerService = require(Services.ScannerService)
 local WorldService = require(Services.WorldService)
+local XpOrbService = require(Services.XpOrbService)
 
 -- Order matters: remotes first, then the world, then the services that use both.
 Net.start()
@@ -25,6 +26,7 @@ RestorationService.start()
 CraftingService.start()
 GauntletService.start()
 ScannerService.start()
+XpOrbService.start()
 EnemyService.start()
 CombatService.start()
 

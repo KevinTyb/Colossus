@@ -9,6 +9,19 @@
 local Items = require("./Items")
 
 export type EnemyTypeId = "Scavenger" | "Sentinel"
+-- Enemies come in three sizes. Bigger ones hit harder, take longer and give more XP.
+export type Variant = "Small" | "Normal" | "Large"
+
+export type VariantDefinition = {
+    id: Variant,
+    -- Shown before the enemy's name ("" for Normal).
+    prefix: string,
+    scale: number,
+    health: number,
+    damage: number,
+    xp: number,
+    speed: number,
+}
 
 export type Drop = {
     item: Items.ItemId,
@@ -34,7 +47,15 @@ export type EnemyDefinition = {
     attackCooldownSeconds: number,
     -- Gives up and walks home when this far from its spawn point.
     leashRange: number,
+    -- When idle it strolls to random spots this close to its spawn point,
+    -- pausing between minPause and maxPause seconds at each.
+    wanderRadius: number,
+    wanderMinPause: number,
+    wanderMaxPause: number,
     respawnSeconds: number,
+    -- Model size multiplier: 1 for a type's base definition, set by `resolve` for variants.
+    scale: number,
+    variant: Variant,
     drops: { Drop },
 }
 
@@ -50,8 +71,8 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
     Scavenger = define({
         id = "Scavenger",
         displayName = "Scavenger",
-        health = 45,
-        damage = 8,
+        health = 60,
+        damage = 12,
         xp = 20,
         walkSpeed = 14,
         detectRange = 32,
@@ -59,7 +80,12 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
         windupSeconds = 0.6,
         attackCooldownSeconds = 1.6,
         leashRange = 70,
+        wanderRadius = 22,
+        wanderMinPause = 2,
+        wanderMaxPause = 6,
         respawnSeconds = 30,
+        scale = 1,
+        variant = "Normal",
         drops = {
             { item = "MechanicalScrap", min = 2, max = 4, chance = 1 },
             { item = "Copper", min = 1, max = 2, chance = 0.3 },
@@ -68,8 +94,8 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
     Sentinel = define({
         id = "Sentinel",
         displayName = "Sentinel",
-        health = 120,
-        damage = 15,
+        health = 160,
+        damage = 22,
         xp = 60,
         walkSpeed = 10,
         detectRange = 40,
@@ -77,7 +103,12 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
         windupSeconds = 1.1,
         attackCooldownSeconds = 2.4,
         leashRange = 80,
+        wanderRadius = 16,
+        wanderMinPause = 3,
+        wanderMaxPause = 8,
         respawnSeconds = 45,
+        scale = 1,
+        variant = "Normal",
         drops = {
             { item = "CircuitFragment", min = 1, max = 2, chance = 1 },
             { item = "MechanicalScrap", min = 2, max = 3, chance = 0.5 },
@@ -86,9 +117,77 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
 }
 table.freeze(definitions)
 
+local variants: { [Variant]: VariantDefinition } = {
+    Small = table.freeze({
+        id = "Small" :: Variant,
+        prefix = "Young",
+        scale = 0.7,
+        health = 0.6,
+        damage = 0.6,
+        xp = 0.6,
+        speed = 1.2,
+    }),
+    Normal = table.freeze({
+        id = "Normal" :: Variant,
+        prefix = "",
+        scale = 1,
+        health = 1,
+        damage = 1,
+        xp = 1,
+        speed = 1,
+    }),
+    Large = table.freeze({
+        id = "Large" :: Variant,
+        prefix = "Hulking",
+        scale = 1.5,
+        health = 2,
+        damage = 1.5,
+        xp = 2,
+        speed = 0.8,
+    }),
+}
+table.freeze(variants)
+
 local Enemies = {}
 
 Enemies.definitions = definitions
+Enemies.variants = variants
+
+function Enemies.isVariant(value: unknown): boolean
+    return type(value) == "string" and variants[value :: Variant] ~= nil
+end
+
+-- A type's numbers for one size. Ranges scale with the body, so a big one reaches further.
+function Enemies.resolve(id: EnemyTypeId, variantId: Variant): EnemyDefinition
+    local base = Enemies.get(id)
+    local variant = variants[variantId]
+    if variant == nil then
+        error(`Unknown enemy variant: {variantId}`, 2)
+    end
+    if variantId == "Normal" then
+        return base
+    end
+    local resolved = table.clone(base)
+    resolved.displayName = `{variant.prefix} {base.displayName}`
+    resolved.health = math.round(base.health * variant.health)
+    resolved.damage = math.max(1, math.round(base.damage * variant.damage))
+    resolved.xp = math.max(1, math.round(base.xp * variant.xp))
+    resolved.walkSpeed = base.walkSpeed * variant.speed
+    resolved.attackRange = base.attackRange * variant.scale
+    resolved.scale = variant.scale
+    resolved.variant = variantId
+    return table.freeze(resolved)
+end
+
+-- Picks a size from a 0 to 1 roll: mostly normal, some small, a few large.
+function Enemies.rollVariant(roll: number): Variant
+    if roll < 0.25 then
+        return "Small"
+    elseif roll < 0.85 then
+        return "Normal"
+    end
+    return "Large"
+end
 
 function Enemies.isEnemyTypeId(value: unknown): boolean
     return type(value) == "string" and definitions[value :: EnemyTypeId] ~= nil

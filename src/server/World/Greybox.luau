@@ -695,7 +695,14 @@ local function buildQuarryAndCaverns(world: Instance)
 
     -- Scavengers lurk in the pit, away from the road in from the Camp.
     for i, offset in
-        { Vector3.new(20, 0, -40), Vector3.new(55, 0, 15), Vector3.new(-5, 0, 50), Vector3.new(60, 0, -65) }
+        {
+            Vector3.new(20, 0, -40),
+            Vector3.new(55, 0, 15),
+            Vector3.new(-5, 0, 50),
+            Vector3.new(60, 0, -65),
+            Vector3.new(30, 0, 70),
+            Vector3.new(-30, 0, -10),
+        }
     do
         local point = Build.part(
             `VV_EnemySpawn_Scavenger_{i}`,
