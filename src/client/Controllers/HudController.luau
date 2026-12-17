@@ -206,9 +206,22 @@ local function buildLevelBar(parent: Instance): LevelBar
     return { title = title, fill = fill, detail = detail }
 end
 
+-- On small screens the level shrinks to one slim line with the XP beside it.
+local levelCompact = false
+
 local function renderLevel(bar: LevelBar, state: Remotes.StateSnapshot)
     local progress = Progression.progress(state.xp)
-    bar.title.Text = `Level {progress.level}`
+    bar.detail.Visible = not levelCompact
+    bar.title.TextSize = if levelCompact then 16 else 20
+    bar.title.TextXAlignment = if levelCompact then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+    if levelCompact then
+        local xpText = if progress.xpForLevel == 0
+            then `{state.xp} XP`
+            else `{progress.xpIntoLevel} / {progress.xpForLevel} XP`
+        bar.title.Text = `Level {progress.level}  <font size="13">{xpText}</font>`
+    else
+        bar.title.Text = `Level {progress.level}`
+    end
     if progress.xpForLevel == 0 then
         bar.fill.Size = UDim2.fromScale(1, 1)
         bar.detail.Text = `Master Restorer · {state.xp} XP`
@@ -344,8 +357,24 @@ function HudController.start(remotes: Folder)
             end
             portraitWidth = width
             storage.Size = UDim2.fromOffset(width, 0)
+            levelFrame.Size = UDim2.fromOffset(width, 0)
+        elseif layout.compact then
+            -- Small landscape screens: level and storage share the top-left corner,
+            -- so the middle of the view stays clear.
+            column.Size = UDim2.fromOffset(230, 0)
+            column.Visible = true
+            for _, frame in { levelFrame, storage } do
+                frame.AnchorPoint = Vector2.zero
+                frame.Position = UDim2.new()
+                frame.Size = UDim2.fromOffset(230, 0)
+                frame.Parent = column
+            end
+            objective.Parent = gui
+            objective.AnchorPoint = Vector2.new(1, 0)
+            objective.Position = UDim2.new(1, -16, 0, 16)
         else
             column.Visible = false
+            levelFrame.Size = UDim2.fromOffset(240, 0)
             storage.Parent = gui
             storage.AnchorPoint = Vector2.zero
             storage.Position = UDim2.fromOffset(16, 16)
@@ -356,6 +385,12 @@ function HudController.start(remotes: Folder)
             levelFrame.Parent = gui
             levelFrame.AnchorPoint = Vector2.new(0.5, 0)
             levelFrame.Position = UDim2.new(0.5, 0, 0, 16)
+        end
+        if levelCompact ~= layout.compact then
+            levelCompact = layout.compact
+            if lastState ~= nil then
+                renderLevel(levelBar, lastState)
+            end
         end
         -- Collapse the storage when switching to a small screen; the player can expand it.
         if currentCompact ~= layout.compact then
