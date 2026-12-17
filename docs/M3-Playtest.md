@@ -53,3 +53,12 @@ Import `Scavenger.fbx` into `ServerStorage.Art.Scavenger` and `Sentinel.fbx` int
 - [ ] Every enemy's level is inside its area's band: Quarry Scavengers 2 to 4, Ruins Sentinels 4 to 6.
 - [ ] Punching right next to a Scavenger, side-on or while running past, turns you to face it and lands. Fast punching no longer drops hits.
 - [ ] On desktop the Level panel sits up in the row of Roblox's top buttons. It opens while you earn XP, folds to one line about 6 seconds later, and tapping it opens or folds it. Level, Storage and the phone Objective all show a round brass arrow badge that you can tap.
+
+## PR 2: deposits, rich veins and the Ruins
+
+- [ ] The Quarry floor has iron, copper and scrap deposits (5, 4 and 4) spread around the pit, near the Scavengers.
+- [ ] Below level 4 there are no rich veins. At level 4, two Rich Iron Veins and two Rich Copper Veins (bigger rocks) appear without rejoining.
+- [ ] A Basic Gauntlet can't mine a rich vein ("not strong enough"); the Reinforced Gauntlet gets 5 (8 with the Tier II bonus) per mine.
+- [ ] The scanner describes rich veins and Sentinel wreckage like other deposits.
+- [ ] Five Sentinel wrecks in the Ruins can be salvaged for 1 Circuit Fragment each, every 4 seconds.
+- [ ] Levels 4, 5 and 6 now need 350, 700 and 1,100 XP. A new player reaches level 4 a few minutes into the Quarry and is around level 5 by the Ruins.

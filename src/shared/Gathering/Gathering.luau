@@ -14,6 +14,11 @@ export type GatherFailReason = "TooFar" | "Cooldown" | "TierTooLow" | "Full"
 
 local Gathering = {}
 
+-- Whether a player at this level can see the deposit at all.
+function Gathering.isVisibleAt(nodeType: ResourceNodes.NodeTypeDefinition, level: number): boolean
+    return level >= nodeType.revealLevel
+end
+
 function Gathering.canMine(
     nodeType: ResourceNodes.NodeTypeDefinition,
     gauntletTier: number,

@@ -68,4 +68,26 @@ test("Mining into a nearly full stack adds what fits", function()
     assertEqual(added, 1, "added")
 end)
 
+test("Advanced veins appear at level 4 and need Tier II", function()
+    local rich = ResourceNodes.get("RichIronVein")
+    assertEqual(Gathering.isVisibleAt(rich, 3), false, "hidden at level 3")
+    assertEqual(Gathering.isVisibleAt(rich, 4), true, "visible at level 4")
+    assertEqual(Gathering.isVisibleAt(iron, 1), true, "ordinary veins always visible")
+    local ok, reason = Gathering.canMine(rich, 1, nil, 10, 5)
+    assertEqual(ok, false, "Tier I can't mine it")
+    assertEqual(reason, "TierTooLow" :: Gathering.GatherFailReason?, "reason")
+    assertEqual((Gathering.canMine(rich, 2, nil, 10, 5)), true, "Tier II can")
+end)
+
+test("Every resource has a deposit somewhere", function()
+    local gathered: { [string]: boolean } = {}
+    for _, node in ResourceNodes.definitions do
+        gathered[node.item] = true
+    end
+    -- Ancient Alloy deposits arrive with M4; every other resource is gatherable now.
+    for _, item in { "Iron", "Copper", "MechanicalScrap", "EnergyCrystal", "CircuitFragment" } do
+        assertEqual(gathered[item], true, `{item} has a deposit`)
+    end
+end)
+
 TestHelpers.finish("Gathering")

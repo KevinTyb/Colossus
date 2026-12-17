@@ -10,7 +10,14 @@
 
 local Items = require("./Items")
 
-export type NodeTypeId = "IronVein" | "CopperVein" | "ScrapPile" | "CrystalCluster"
+export type NodeTypeId =
+    "IronVein"
+    | "CopperVein"
+    | "ScrapPile"
+    | "CrystalCluster"
+    | "RichIronVein"
+    | "RichCopperVein"
+    | "RuinSalvage"
 
 export type NodeTypeDefinition = {
     id: NodeTypeId,
@@ -23,6 +30,9 @@ export type NodeTypeDefinition = {
     requiredTier: number,
     -- XP per successful mine.
     xp: number,
+    -- Players below this level don't see the deposit at all (GDD: advanced deposits
+    -- are revealed at level 4). 1 for ordinary deposits.
+    revealLevel: number,
     -- One line shown on the scanner's info card.
     scanInfo: string,
 }
@@ -42,6 +52,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         maxDistance = 14,
         requiredTier = 1,
         xp = 2,
+        revealLevel = 1,
         scanInfo = "Rust-streaked ore. Used for frames and structural repairs.",
     }),
     CopperVein = define({
@@ -54,6 +65,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         maxDistance = 14,
         requiredTier = 1,
         xp = 2,
+        revealLevel = 1,
         scanInfo = "Green-tinged ore. Used for wiring and electrical systems.",
     }),
     ScrapPile = define({
@@ -66,6 +78,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         maxDistance = 14,
         requiredTier = 1,
         xp = 2,
+        revealLevel = 1,
         scanInfo = "Old machine parts. Useful for repairs and equipment.",
     }),
     CrystalCluster = define({
@@ -78,7 +91,49 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         maxDistance = 14,
         requiredTier = 1,
         xp = 4,
+        revealLevel = 1,
         scanInfo = "Soft energy crystals, still faintly charged. They power ancient machines.",
+    }),
+    -- Advanced veins (Quarry, later Caverns): appear at level 4 and need the Tier II gauntlet.
+    RichIronVein = define({
+        id = "RichIronVein",
+        displayName = "Rich Iron Vein",
+        item = "Iron",
+        yield = 5,
+        cooldownSeconds = 1.5,
+        holdSeconds = 1,
+        maxDistance = 14,
+        requiredTier = 2,
+        xp = 5,
+        revealLevel = 4,
+        scanInfo = "A thick seam of iron, too hard for a Basic Gauntlet.",
+    }),
+    RichCopperVein = define({
+        id = "RichCopperVein",
+        displayName = "Rich Copper Vein",
+        item = "Copper",
+        yield = 5,
+        cooldownSeconds = 1.5,
+        holdSeconds = 1,
+        maxDistance = 14,
+        requiredTier = 2,
+        xp = 5,
+        revealLevel = 4,
+        scanInfo = "Bright green copper in hard rock. Needs a Reinforced Gauntlet.",
+    }),
+    -- Sentinel Ruins: broken machines to strip for circuit fragments.
+    RuinSalvage = define({
+        id = "RuinSalvage",
+        displayName = "Sentinel Wreckage",
+        item = "CircuitFragment",
+        yield = 1,
+        cooldownSeconds = 4,
+        holdSeconds = 1.5,
+        maxDistance = 14,
+        requiredTier = 1,
+        xp = 6,
+        revealLevel = 1,
+        scanInfo = "A fallen Sentinel. Its circuits can still be salvaged.",
     }),
 }
 table.freeze(definitions)

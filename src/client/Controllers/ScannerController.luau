@@ -24,6 +24,7 @@ local PlayerFlags = require(Config:WaitForChild("PlayerFlags"))
 local QuestItems = require(Config:WaitForChild("QuestItems"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local ResourceNodes = require(Config:WaitForChild("ResourceNodes"))
+local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 local ScannerConfig = require(Config:WaitForChild("ScannerConfig"))
 
@@ -59,7 +60,19 @@ local function rootPart(): BasePart?
     return nil
 end
 
+-- Deposits that only appear from a level (advanced veins), by node type.
+local function levelGate(part: Instance): number
+    local typeName = part:GetAttribute("NodeType")
+    if ResourceNodes.isNodeTypeId(typeName) then
+        return ResourceNodes.get(typeName :: ResourceNodes.NodeTypeId).revealLevel
+    end
+    return 1
+end
+
 local function isRevealed(part: Instance, state: StateSnapshot): boolean
+    if Progression.levelForXp(state.xp) < levelGate(part) then
+        return false
+    end
     local flag = part:GetAttribute("RevealFlag")
     if not PlayerFlags.isFlagId(flag) then
         return true
@@ -70,7 +83,7 @@ end
 -- Hides deposits this player hasn't revealed, and shows them once revealed.
 local function applyHidden(state: StateSnapshot)
     for _, node in CollectionService:GetTagged("ResourceNode") do
-        if node:IsA("BasePart") and node:GetAttribute("RevealFlag") ~= nil then
+        if node:IsA("BasePart") and (node:GetAttribute("RevealFlag") ~= nil or levelGate(node) > 1) then
             local revealed = isRevealed(node, state)
             local original = hiddenOriginals[node]
             if original == nil then

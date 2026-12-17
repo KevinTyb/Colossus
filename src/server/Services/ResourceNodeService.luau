@@ -5,6 +5,7 @@
 
     A node needs a "NodeType" attribute naming a type in Shared.Config.ResourceNodes.
     A node with a "RevealFlag" attribute is hidden until the player's scanner reveals it.
+    A node type with a revealLevel above 1 is hidden for players below that level.
     Each player has their own cooldown per node. The server checks distance, tier
     and cooldown before adding anything.
 ]]
@@ -17,6 +18,7 @@ local Shared = ReplicatedStorage.Shared
 local Gathering = require(Shared.Gathering.Gathering)
 local Items = require(Shared.Config.Items)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
+local Progression = require(Shared.Progression.Progression)
 local ResourceNodes = require(Shared.Config.ResourceNodes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -38,6 +40,10 @@ local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNod
     -- A hidden deposit can't be mined until this player's scanner has revealed it.
     local revealFlag = node:GetAttribute("RevealFlag")
     if PlayerFlags.isFlagId(revealFlag) and data.Flags[revealFlag :: PlayerFlags.FlagId] ~= true then
+        return
+    end
+    -- Advanced deposits don't exist for players below their level.
+    if not Gathering.isVisibleAt(nodeType, Progression.levelForXp(data.Xp)) then
         return
     end
 
