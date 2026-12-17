@@ -11,6 +11,7 @@
 ]]
 
 local Inventory = require("../Inventory/Inventory")
+local Journal = require("../Discoveries/Journal")
 local PlayerFlags = require("../Config/PlayerFlags")
 local QuestItemSet = require("../QuestItems/QuestItemSet")
 local Restoration = require("../Restoration/Restoration")
@@ -23,6 +24,7 @@ export type StateSnapshot = {
     gauntletTier: number,
     xp: number,
     flags: PlayerFlags.Flags,
+    discoveries: Journal.Found,
 }
 
 -- One XP orb as the server sends it to its owner's client.
@@ -62,6 +64,9 @@ local Remotes = {
     -- Client -> server: the player dashed. No arguments; the server checks level and
     -- cooldown, then guards the player from enemy hits for a moment.
     Dash = "Dash",
+    -- Server -> client: the player found a discovery for the first time
+    -- (discoveryId: string, xp: number, completed: boolean).
+    Discovered = "Discovered",
 }
 
 return table.freeze(Remotes)

@@ -1,6 +1,7 @@
 --!strict
 
 local Inventory = require("../src/shared/Inventory/Inventory")
+local Journal = require("../src/shared/Discoveries/Journal")
 local PlayerDataSchema = require("../src/shared/PlayerData/PlayerDataSchema")
 local QuestItemSet = require("../src/shared/QuestItems/QuestItemSet")
 local Restoration = require("../src/shared/Restoration/Restoration")
@@ -18,6 +19,7 @@ test("The template is a fresh, empty player", function()
     assertEqual(data.GauntletTier, 1, "Basic Gauntlet")
     assertEqual(data.Xp, 0, "no XP")
     assertEqual(next(data.Flags), nil, "no flags")
+    assertEqual(next(data.Discoveries), nil, "no discoveries")
 end)
 
 test("Each template call returns new tables", function()
@@ -138,6 +140,40 @@ test("Without an awakening the tier is left as saved", function()
         Restoration = { Groundskeeper = { restored = { Frame = true }, awakened = false } },
     })
     assertEqual(data.GauntletTier, 1, "still Tier I")
+end)
+
+test("A version 2 save loads into version 3 with nothing discovered", function()
+    local data = PlayerDataSchema.sanitize({
+        SchemaVersion = 2,
+        Xp = 420,
+        Flags = { SeenFirstSight = true, ScannerTutorialDone = true },
+        Inventory = { Iron = 7, EnergyCrystal = 3 },
+        Restoration = { Groundskeeper = { restored = { Frame = true }, awakened = true } },
+        GauntletTier = 2,
+    })
+    assertEqual(data.SchemaVersion, 3, "now version 3")
+    assertEqual(data.Xp, 420, "XP kept")
+    assertEqual(Inventory.get(data.Inventory, "EnergyCrystal"), 3, "inventory kept")
+    assertEqual(data.GauntletTier, 2, "tier kept")
+    local flags = (data.Flags :: any) :: { [string]: boolean? }
+    assertEqual(flags.ScannerTutorialDone, true, "flags kept")
+    assertEqual(flags.ShaftCleared, nil, "shaft still blocked")
+    assertEqual(Journal.count(data.Discoveries), 0, "no discoveries yet")
+end)
+
+test("A version 3 save keeps its discoveries and the shaft, and drops unknown ones", function()
+    local data = PlayerDataSchema.sanitize({
+        SchemaVersion = 3,
+        Flags = { ShaftCleared = true, VisitedQuarry = true, Bogus = true },
+        Discoveries = { RestorersJournal = true, LuminousHeart = true, MadeUp = true, MiningInsignia = false },
+    })
+    local flags = (data.Flags :: any) :: { [string]: boolean? }
+    assertEqual(flags.ShaftCleared, true, "shaft cleared kept")
+    assertEqual(flags.VisitedQuarry, true, "visit kept")
+    assertEqual(flags.Bogus, nil, "unknown flag dropped")
+    assertEqual(Journal.count(data.Discoveries), 2, "two real discoveries")
+    assert(Journal.has(data.Discoveries, "LuminousHeart"), "Luminous Heart kept")
+    assert(not Journal.has(data.Discoveries, "MiningInsignia"), "false entries dropped")
 end)
 
 TestHelpers.finish("PlayerDataSchema")

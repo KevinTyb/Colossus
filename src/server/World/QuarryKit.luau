@@ -305,6 +305,7 @@ local KEEP_CLEAR: { { offset: Vector3, radius: number } } = {
     { offset = Vector3.new(50, 0, -84), radius = 10 }, -- crane
     { offset = Vector3.new(-82, 0, 72), radius = 11 }, -- tool shed
     { offset = Vector3.new(91, 0, -15), radius = 7 }, -- east scaffold
+    { offset = Vector3.new(-68, 0, 74), radius = 5 }, -- the Mining Insignia discovery
 }
 
 local function isClear(offset: Vector3, deposits: { Vector3 }): boolean

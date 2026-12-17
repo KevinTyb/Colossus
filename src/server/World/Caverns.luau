@@ -590,16 +590,21 @@ local function buildHiddenChamber(quarry: Vector3, parent: Instance)
         dark,
         hidden
     )
-    local centre = quarry + Vector3.new((min.X + max.X) / 2, FLOOR_Y, (min.Y + max.Y) / 2 - 3)
+    local top = Caverns.hiddenChamberCentre(quarry)
     local plinth = Build.part(
         "VV_Cave_Hidden_Plinth",
         Vector3.new(6, 2, 6),
-        CFrame.new(centre + Vector3.new(0, 1, 0)),
+        CFrame.new(top - Vector3.new(0, 1, 0)),
         Palette.StoneMid,
         hidden,
         { material = Enum.Material.Slate }
     )
     light(plinth, Palette.CoreTeal, 26, 2.5)
+end
+
+-- The floor centre of the hidden chamber, on top of its plinth.
+function Caverns.hiddenChamberCentre(quarry: Vector3): Vector3
+    return quarry + Vector3.new((HIDDEN_MIN.X + HIDDEN_MAX.X) / 2, FLOOR_Y + 2, (HIDDEN_MIN.Y + HIDDEN_MAX.Y) / 2 - 3)
 end
 
 -- Builds the shaft, the descent, the chamber and the hidden chamber under `world`.

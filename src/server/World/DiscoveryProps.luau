@@ -1,0 +1,330 @@
+--!strict
+
+--[[
+    Greybox props for the hidden discoveries, and the two small set pieces they need
+    outside the named locations: the abandoned camp on the forest shortcut and the
+    broken observatory on the northern ridge (with the rock steps up to it).
+
+    Each discovery's main part is tagged "Discovery" with a "DiscoveryId" attribute;
+    DiscoveryService gives it an Examine prompt. Props are small and easy to miss on
+    purpose: the scanner is how players find them. The Discovery props art pass will
+    replace these parts later.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+
+local Build = require(script.Parent.Build)
+local Palette = require(script.Parent.Palette)
+
+local DiscoveryProps = {}
+
+local GOLD = Color3.fromHex("#E8C27A")
+local PAPER = Color3.fromHex("#E9DDC0")
+
+local function tag(part: BasePart, discoveryId: string)
+    part:SetAttribute("DiscoveryId", discoveryId)
+    CollectionService:AddTag(part, "Discovery")
+end
+
+local function glow(part: BasePart, color: Color3, range: number, brightness: number)
+    local light = Instance.new("PointLight")
+    light.Color = color
+    light.Range = range
+    light.Brightness = brightness
+    light.Shadows = false
+    light.Parent = part
+end
+
+-- Builds the discovery `id` standing on `ground` (a CFrame on the ground; its turn turns the prop).
+local builders: { [string]: (ground: CFrame, parent: Instance) -> () } = {}
+
+builders.RestorersJournal = function(ground, parent)
+    Build.part(
+        "VV_Discovery_Journal_Stone",
+        Vector3.new(3, 1.6, 2.4),
+        ground * CFrame.new(0, 0.8, 0),
+        Palette.StoneMid,
+        parent,
+        {
+            material = Enum.Material.Slate,
+        }
+    )
+    local book = Build.part(
+        "VV_Discovery_RestorersJournal",
+        Vector3.new(1.4, 0.35, 1.8),
+        ground * CFrame.new(0, 1.78, 0) * CFrame.Angles(0, 0.4, math.rad(4)),
+        Palette.Timber,
+        parent,
+        { material = Enum.Material.Fabric }
+    )
+    Build.part(
+        "VV_Discovery_Journal_Pages",
+        Vector3.new(1.25, 0.1, 1.65),
+        book.CFrame * CFrame.new(0, 0.2, 0),
+        PAPER,
+        parent,
+        { canCollide = false }
+    )
+    tag(book, "RestorersJournal")
+end
+
+builders.MiningInsignia = function(ground, parent)
+    Build.part(
+        "VV_Discovery_Insignia_Block",
+        Vector3.new(2.6, 2.2, 2.6),
+        ground * CFrame.new(0, 1.1, 0),
+        Palette.StoneShadow,
+        parent,
+        {
+            material = Enum.Material.Slate,
+        }
+    )
+    local badge = Build.part(
+        "VV_Discovery_MiningInsignia",
+        Vector3.new(0.3, 1.6, 1.6),
+        ground * CFrame.new(0, 2.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
+        GOLD,
+        parent,
+        { shape = Enum.PartType.Cylinder, material = Enum.Material.Metal }
+    )
+    glow(badge, GOLD, 6, 0.6)
+    tag(badge, "MiningInsignia")
+end
+
+builders.FossilisedFragment = function(ground, parent)
+    -- A block of rock pushed into the cliff, with a stone gear set in its face (+Z).
+    Build.part(
+        "VV_Discovery_Fossil_Matrix",
+        Vector3.new(9, 8, 5),
+        ground * CFrame.new(0, 4, -2.5),
+        Palette.StoneShadow,
+        parent,
+        {
+            material = Enum.Material.Slate,
+        }
+    )
+    local gear = Build.part(
+        "VV_Discovery_FossilisedFragment",
+        Vector3.new(1.4, 5.5, 5.5),
+        ground * CFrame.new(0, 4, 0.5) * CFrame.Angles(0, math.rad(90), 0),
+        Palette.StoneMid,
+        parent,
+        { shape = Enum.PartType.Cylinder, material = Enum.Material.Limestone }
+    )
+    for i = 0, 7 do
+        local angle = i * math.pi / 4
+        Build.part(
+            "VV_Discovery_Fossil_Tooth",
+            Vector3.new(1, 1.2, 1.2),
+            ground * CFrame.new(math.cos(angle) * 3, 4 + math.sin(angle) * 3, 0.5) * CFrame.Angles(0, 0, angle),
+            Palette.StoneMid,
+            parent,
+            { material = Enum.Material.Limestone }
+        )
+    end
+    tag(gear, "FossilisedFragment")
+end
+
+builders.LuminousHeart = function(ground, parent)
+    local heart = Build.part(
+        "VV_Discovery_LuminousHeart",
+        Vector3.new(3, 6, 3),
+        ground * CFrame.new(0, 3.4, 0) * CFrame.Angles(0, math.rad(45), math.rad(8)),
+        Palette.CoreTeal,
+        parent,
+        { material = Enum.Material.Neon, castShadow = false }
+    )
+    glow(heart, Palette.CoreTeal, 30, 3)
+    for i = 1, 5 do
+        local angle = i * math.pi * 2 / 5
+        Build.part(
+            "VV_Discovery_Heart_Shard",
+            Vector3.new(0.8, 2.4, 0.8),
+            ground
+                * CFrame.new(math.cos(angle) * 2.6, 1.2, math.sin(angle) * 2.6)
+                * CFrame.Angles(0, angle, math.rad(25)),
+            Palette.CoreTeal,
+            parent,
+            { material = Enum.Material.Neon, canCollide = false, castShadow = false }
+        )
+    end
+    tag(heart, "LuminousHeart")
+end
+
+builders.OriginalDirective = function(ground, parent)
+    local tablet = Build.part(
+        "VV_Discovery_OriginalDirective",
+        Vector3.new(6, 8, 1.2),
+        ground * CFrame.new(0, 3.6, 0) * CFrame.Angles(math.rad(-12), 0, math.rad(5)),
+        Palette.StoneMid,
+        parent,
+        { material = Enum.Material.Slate }
+    )
+    for i = 0, 2 do
+        Build.part(
+            "VV_Discovery_Directive_Line",
+            Vector3.new(4 - i * 0.8, 0.3, 0.1),
+            tablet.CFrame * CFrame.new(0, 2 - i * 1.2, 0.62),
+            Palette.CoreTeal,
+            parent,
+            { material = Enum.Material.Neon, canCollide = false, castShadow = false }
+        )
+    end
+    tag(tablet, "OriginalDirective")
+end
+
+builders.AbandonedCamp = function(ground, parent)
+    -- A torn A-frame tent, a cold fire ring, a crate and the coreless gauntlet.
+    for _, side in { -1, 1 } do
+        Build.part(
+            "VV_Discovery_Camp_TentSheet",
+            Vector3.new(0.2, 5, 7),
+            ground * CFrame.new(side * 1.6, 2.2, -4) * CFrame.Angles(0, 0, math.rad(side * -32)),
+            Color3.fromHex("#B9A27A"),
+            parent,
+            { material = Enum.Material.Fabric }
+        )
+    end
+    for i = 0, 5 do
+        local angle = i * math.pi / 3
+        Build.part(
+            "VV_Discovery_Camp_FireStone",
+            Vector3.new(0.9, 0.6, 0.9),
+            ground * CFrame.new(math.cos(angle) * 1.6, 0.3, 3 + math.sin(angle) * 1.6),
+            Palette.StoneShadow,
+            parent,
+            { material = Enum.Material.Slate }
+        )
+    end
+    Build.part(
+        "VV_Discovery_Camp_CharredLog",
+        Vector3.new(2.4, 0.5, 0.5),
+        ground * CFrame.new(0, 0.3, 3) * CFrame.Angles(0, 0.6, 0),
+        Palette.Ink,
+        parent,
+        { material = Enum.Material.Wood }
+    )
+    Build.part(
+        "VV_Discovery_Camp_Crate",
+        Vector3.new(2.4, 2.2, 2.4),
+        ground * CFrame.new(4, 1.1, -1),
+        Palette.Timber,
+        parent,
+        {
+            material = Enum.Material.WoodPlanks,
+        }
+    )
+    local gauntlet = Build.part(
+        "VV_Discovery_AbandonedCamp",
+        Vector3.new(1.2, 1, 2),
+        ground * CFrame.new(4, 2.7, -1) * CFrame.Angles(0, 0.5, 0),
+        GOLD,
+        parent,
+        { material = Enum.Material.Metal }
+    )
+    tag(gauntlet, "AbandonedCamp")
+end
+
+builders.BrokenObservatory = function(ground, parent)
+    -- Broken pillars in a ring, a fallen dome rib and the toppled telescope.
+    for i = 0, 5 do
+        local angle = i * math.pi / 3
+        local height = 3 + (i % 3) * 2.5
+        Build.part(
+            "VV_Discovery_Observatory_Pillar",
+            Vector3.new(1.6, height, 1.6),
+            ground * CFrame.new(math.cos(angle) * 9, height / 2, math.sin(angle) * 9),
+            Palette.StoneMid,
+            parent,
+            { material = Enum.Material.Marble }
+        )
+    end
+    Build.part(
+        "VV_Discovery_Observatory_DomeRib",
+        Vector3.new(14, 1, 1),
+        ground * CFrame.new(-3, 0.5, 5) * CFrame.Angles(0, 0.5, math.rad(10)),
+        Palette.BrassShadow,
+        parent,
+        { material = Enum.Material.Metal }
+    )
+    local telescope = Build.part(
+        "VV_Discovery_BrokenObservatory",
+        Vector3.new(10, 1.8, 1.8),
+        ground * CFrame.new(0, 1.4, 0) * CFrame.Angles(0, math.rad(90), math.rad(-14)),
+        GOLD,
+        parent,
+        { shape = Enum.PartType.Cylinder, material = Enum.Material.Metal }
+    )
+    tag(telescope, "BrokenObservatory")
+end
+
+builders.FirstRestorersEmblem = function(ground, parent)
+    Build.part(
+        "VV_Discovery_Emblem_Plinth",
+        Vector3.new(3, 3, 3),
+        ground * CFrame.new(0, 1.5, 0),
+        Palette.StoneMid,
+        parent,
+        {
+            material = Enum.Material.Slate,
+        }
+    )
+    local emblem = Build.part(
+        "VV_Discovery_FirstRestorersEmblem",
+        Vector3.new(0.3, 2.2, 2.2),
+        ground * CFrame.new(0, 3.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+        GOLD,
+        parent,
+        { shape = Enum.PartType.Cylinder, material = Enum.Material.Metal }
+    )
+    glow(emblem, GOLD, 8, 0.8)
+    tag(emblem, "FirstRestorersEmblem")
+end
+
+-- Places discovery `id` on `ground`. Returns false if there is no prop for it.
+function DiscoveryProps.place(id: string, ground: CFrame, parent: Instance): boolean
+    local builder = builders[id]
+    if builder == nil then
+        return false
+    end
+    local folder = Build.model(`VV_Discovery_{id}`, parent)
+    builder(ground, folder)
+    return true
+end
+
+--[[
+    Rock steps up to a ledge on the northern ridge, for the observatory. `foot` is the
+    bottom step's centre on the ground; the steps climb north (-Z) 5 studs at a time
+    to a 30-stud ledge. Returns the ledge's top centre.
+]]
+function DiscoveryProps.ridgeSteps(foot: Vector3, parent: Instance): Vector3
+    local folder = Build.folder("RidgeSteps", parent)
+    for i = 0, 4 do
+        local height = 5 * (i + 1)
+        Build.onGround(
+            "VV_Ancient_RidgeStep",
+            Vector3.new(12, height, 8),
+            foot.X + (i % 2) * 3 - 1.5,
+            0,
+            foot.Z - i * 8,
+            Palette.StoneShadow,
+            folder,
+            { material = Enum.Material.Slate }
+        )
+    end
+    -- The ledge starts where the top step ends (4 steps of 8 studs, plus half a step).
+    local ledgeCentre = Vector3.new(foot.X, 0, foot.Z - 4 * 8 - 4 - 13)
+    Build.onGround(
+        "VV_Ancient_RidgeLedge",
+        Vector3.new(40, 30, 26),
+        ledgeCentre.X,
+        0,
+        ledgeCentre.Z,
+        Palette.StoneShadow,
+        folder,
+        { material = Enum.Material.Slate }
+    )
+    return ledgeCentre + Vector3.new(0, 30, 0)
+end
+
+return DiscoveryProps

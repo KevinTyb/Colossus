@@ -90,3 +90,20 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] Behind the pillar near the north wall, a narrow gap leads to a small, low side chamber with a lit stone plinth (its discovery comes in part 2).
 - [ ] After the Groundskeeper's awakening, the objective goes: Explore the Ironwood Quarry, Find the way into the Caverns, Descend into the Luminous Caverns, Reach the Sentinel Ruins, then Start on the Guardian's repairs. Each step ticks over as you get there.
 - [ ] There's nowhere to fall out of the world in the shaft, tunnel or cave.
+
+## PR 3, part 2: discoveries and the Journal
+
+- [ ] J (keyboard), D-pad up (gamepad) or the Journal button (touch) opens the Restorer's Journal: ten entries, "Discoveries 0 / 10" at the top, missing ones as "???" with where to look and a hint. Esc, B or the X closes it.
+- [ ] The scanner marks discoveries in gold: "Unknown relic" until found, then the discovery's name and "In your Journal".
+- [ ] Each of the eight placed discoveries has an Examine prompt (hold briefly). The first examine shows a gold DISCOVERY card with its XP and Journal count, and the Journal entry fills in. The prompt then disappears for you, but not for other players.
+- [ ] Where they are:
+  - Restorer's Journal: a book on a stone among the Grove's west trees.
+  - Ancient Mining Insignia: a brass badge on a stone by the Quarry tool shed.
+  - Fossilised Machine Fragment: a stone gear set into the foot of the Quarry's east cliff.
+  - The Luminous Heart: a big crystal on the plinth in the Caverns' hidden chamber.
+  - Guardian's Original Directive: a tilted tablet with teal lines in the middle of the Sentinel Ruins.
+  - Abandoned Restorer Camp: a torn tent, cold fire and a gauntlet on a crate in a small wood between the Grove and the Basin.
+  - The Broken Observatory: climb the rock steps to a ledge under the northern ridge; a toppled telescope among broken pillars.
+  - The First Restorer's Emblem: on a plinth in the Basin water, at the Guardian's feet.
+- [ ] Discoveries and the shaft stay found after rejoining. An M2 save loads fine, with nothing discovered yet.
+- [ ] The Guide has a Journal control and an "Exploring" page.
