@@ -35,4 +35,20 @@ test("Sections have titles and lines, and everything is frozen", function()
     end
 end)
 
+test("The book has a controls page, then a page per section", function()
+    assertEqual(#Guide.Pages, 1 + #Guide.Sections, "page count")
+    assertEqual(Guide.Pages[1].controls, true, "controls first")
+    for i, section in Guide.Sections do
+        assertEqual(Guide.Pages[i + 1].title, section.title, `page {i + 1} title`)
+        assertEqual(Guide.Pages[i + 1].controls, false, `page {i + 1} is text`)
+    end
+end)
+
+test("Turning pages stays inside the book", function()
+    assertEqual(Guide.turn(1, 1), 2, "next")
+    assertEqual(Guide.turn(2, -1), 1, "previous")
+    assertEqual(Guide.turn(1, -1), 1, "no page before the first")
+    assertEqual(Guide.turn(#Guide.Pages, 1), #Guide.Pages, "no page after the last")
+end)
+
 TestHelpers.finish("Guide")

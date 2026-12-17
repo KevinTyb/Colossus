@@ -36,6 +36,9 @@ function ProgressionService.award(player: Player, data: PlayerDataSchema.PlayerD
         if level == MovementConfig.DashUnlockLevel then
             PlayerDataService.notify(player, "New ability: Dash! Double-tap Sprint to burst forward.", "Success")
         end
+        if level == MovementConfig.DoubleJumpUnlockLevel then
+            PlayerDataService.notify(player, "New ability: Double jump! Press jump again in mid-air.", "Success")
+        end
         Net.event(Remotes.LevelUp):FireClient(player, level)
     end
 end

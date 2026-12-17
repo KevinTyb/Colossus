@@ -7,6 +7,8 @@
 
 export type Control = { action: string, keyboard: string, gamepad: string, touch: string }
 export type Section = { title: string, lines: { string } }
+-- One page of the guide book: the controls table, or a section's lines.
+export type Page = { title: string, controls: boolean, lines: { string } }
 
 local Guide = {}
 
@@ -27,6 +29,12 @@ Guide.Controls = table.freeze({
         keyboard = "Double-tap Left Shift",
         gamepad = "Double-click left stick",
         touch = "Double-tap Sprint",
+    }),
+    table.freeze({
+        action = "Double jump (level 10)",
+        keyboard = "Space in mid-air",
+        gamepad = "A in mid-air",
+        touch = "Jump in mid-air",
     }),
     table.freeze({ action = "Use / mine / pick up", keyboard = "E", gamepad = "X", touch = "Tap the prompt" }),
     table.freeze({ action = "Scan", keyboard = "Q", gamepad = "Y", touch = "Scan button" }),
@@ -56,5 +64,17 @@ Guide.Sections = table.freeze({
         }),
     }),
 }) :: { Section }
+
+-- The book: controls on the first page, then one page per section.
+local pages: { Page } = { table.freeze({ title = "Controls", controls = true, lines = table.freeze({}) }) :: Page }
+for _, section in Guide.Sections do
+    table.insert(pages, table.freeze({ title = section.title, controls = false, lines = section.lines }) :: Page)
+end
+Guide.Pages = table.freeze(pages)
+
+-- The page after turning `delta` pages from `page`, staying inside the book.
+function Guide.turn(page: number, delta: number): number
+    return math.clamp(page + delta, 1, #Guide.Pages)
+end
 
 return table.freeze(Guide)
