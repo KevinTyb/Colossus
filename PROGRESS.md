@@ -58,5 +58,6 @@ Exit: moments 1 and 2 meet their quality bar on desktop and a low-end phone. A n
 - [x] First-sight camera hint
 - [x] Personal awakening cinematic (on placeholder models; the art pass replaces them)
 - [x] Final art: Groundskeeper (Blender, 7,924 tris, two 1024 texture sets, imported to ServerStorage.Art)
-- [ ] Final art: Grove, Gauntlet I and II, Camp, dormant Guardian
+- [x] Final art: Gauntlet I and II (Blender, under 3,000 tris each, one 512 set per tier, ServerStorage.Art.Gauntlet_T1/_T2)
+- [ ] Final art: Grove, Camp, dormant Guardian
 - [ ] Playtest on desktop and a low-end phone, plus one timed external playtest (see `docs/M2-Playtest.md`)

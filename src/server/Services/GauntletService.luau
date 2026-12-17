@@ -3,7 +3,8 @@
 --[[
     Puts a placeholder Engineering Gauntlet on each player's right hand, in the look of
     their tier. Everyone sees it, because a player's gauntlet tier is public.
-    Final models from the art pass replace these parts; the welding stays the same.
+    Tiers with final art (ServerStorage.Art.Gauntlet_Tn) use GauntletMesh; the rest,
+    and non-R15 characters, keep the placeholder.
 ]]
 
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gauntlets = require(ReplicatedStorage.Shared.Config.Gauntlets)
 
+local GauntletMesh = require(script.Parent.GauntletMesh)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local GAUNTLET_NAME = "EngineeringGauntlet"
@@ -90,6 +92,16 @@ local function equip(player: Player, tier: number)
             return
         end
         existing:Destroy()
+    end
+
+    local mesh = GauntletMesh.build(tier, character)
+    if mesh ~= nil then
+        mesh.Name = GAUNTLET_NAME
+        mesh:SetAttribute("Tier", tier)
+        mesh:SetAttribute("DisplayName", Gauntlets.get(tier).displayName)
+        mesh:SetAttribute("ArtVersion", "Mesh")
+        mesh.Parent = character
+        return
     end
 
     local look = LOOKS[tier] or LOOKS[1]

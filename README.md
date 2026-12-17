@@ -40,7 +40,7 @@ Game code is managed through Git and Rojo. World geometry, terrain and unmanaged
 - `src/shared/Config` — data: items, quest items, Colossi, resource nodes, recipes, levels, gauntlet tiers, scanner, player flags
 - `src/shared/Inventory`, `Restoration`, `Gathering`, `Crafting`, `Progression`, `Objectives`, `QuestItems`, `PlayerData` — pure game rules, no Roblox services, tested in Lune
 - `src/shared/Net/Remotes.luau` — remote event names and payload types
-- `src/server/Services` — PlayerDataService (ProfileStore saves), ResourceNodeService, RestorationService, CraftingService, ProgressionService (XP), ScannerService (reveals hidden deposits), GauntletService (the gauntlet on each hand), WorldService
+- `src/server/Services` — PlayerDataService (ProfileStore saves), ResourceNodeService, RestorationService, CraftingService, ProgressionService (XP), ScannerService (reveals hidden deposits), GauntletService (the gauntlet on each hand; `GauntletMesh` uses `ServerStorage.Art.Gauntlet_T1`/`_T2` when the place has them), WorldService
 - `src/server/World` — greybox builder, the placeholder Groundskeeper, and `GroundskeeperMesh`, which uses the final art from `ServerStorage.Art.Groundskeeper` when the place has it
 - `src/client/Controllers` — HUD with the next objective, crafting panel, scanner, first-sight camera hint, awakening cinematic, personal Colossus visuals, sprint, ambience
 - `vendor` — third-party code (ProfileStore), excluded from lint and type checks
