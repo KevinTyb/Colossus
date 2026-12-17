@@ -17,6 +17,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local Caverns = require(script.Parent.Caverns)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local Kit = require(script.Parent.Kit)
@@ -31,8 +32,8 @@ Greybox.FolderName = "Greybox"
 local CAMP = Vector3.new(0, 0, 250)
 local GROVE = Vector3.new(-200, 0, 185)
 local QUARRY = Vector3.new(220, 0, 195)
--- The Caverns entrance is a shaft in the Quarry floor; the cave volume sits beyond the east cliff.
-local CAVERNS = QUARRY + Vector3.new(40, 0, -40)
+-- The Caverns entrance is a shaft in the Quarry floor (Caverns.luau); the cave lies under
+-- the rock mass beyond the east cliff.
 local CAVE_MASS = QUARRY + Vector3.new(200, 0, 0)
 local BASIN = Vector3.new(0, 0, -20)
 local RUINS = Vector3.new(240, 0, -280)
@@ -80,6 +81,8 @@ local NODE_PROPS: { [string]: string } = {
     -- Rich veins reuse the vein props, scaled up, until the Quarry kit lands.
     RichIronVein = "VV_Prop_IronVein",
     RichCopperVein = "VV_Prop_CopperVein",
+    CrystalDeposit = "VV_Prop_CrystalCluster",
+    RichCrystalDeposit = "VV_Prop_CrystalCluster",
 }
 
 -- `inQuarry` uses the Quarry kit's veins and scrap when the place has them.
@@ -171,15 +174,25 @@ local function wall(name: string, size: Vector3, cframe: CFrame, color: Color3, 
 end
 
 local function buildGround(world: Instance)
-    local ground = Build.part(
+    -- One slab, with a hole over the shaft down into the Luminous Caverns.
+    local half = GROUND_SIZE / 2
+    local centre = Vector2.new(GROUND_CENTRE.X, GROUND_CENTRE.Z)
+    local holeMin, holeMax = Caverns.shaftHole(QUARRY)
+    local slabs = Build.slabWithHole(
         "VV_Ground_Valley",
-        Vector3.new(GROUND_SIZE.X, 4, GROUND_SIZE.Y),
-        CFrame.new(GROUND_CENTRE.X, -2, GROUND_CENTRE.Z),
+        centre - half,
+        centre + half,
+        holeMin,
+        holeMax,
+        0,
+        4,
         Palette.LeafMid,
         world,
         { material = Enum.Material.Grass }
     )
-    ground.Locked = true
+    for _, slab in slabs do
+        slab.Locked = true
+    end
     -- Low hills at the valley edges, so the world reads as a valley.
     local halfX = GROUND_SIZE.X / 2
     local halfZ = GROUND_SIZE.Y / 2
@@ -694,9 +707,21 @@ end
 
 local function buildQuarryAndCaverns(world: Instance)
     local quarry = Build.folder("IronwoodQuarry", world)
-    Build.disc("VV_Ground_QuarryFloor", 200, 0.4, QUARRY + Vector3.new(0, 0.15, 0), Palette.QuarryOchre, quarry, {
-        material = Enum.Material.Sandstone,
-    })
+    -- A square floor, 200 studs across, open over the shaft.
+    local holeMin, holeMax = Caverns.shaftHole(QUARRY)
+    local middle = Vector2.new(QUARRY.X, QUARRY.Z)
+    Build.slabWithHole(
+        "VV_Ground_QuarryFloor",
+        middle - Vector2.new(100, 100),
+        middle + Vector2.new(100, 100),
+        holeMin,
+        holeMax,
+        0.35,
+        0.4,
+        Palette.QuarryOchre,
+        quarry,
+        { material = Enum.Material.Sandstone }
+    )
     -- Stepped cliffs on three sides; the west side opens to the Camp road.
     for _, side in { { 0, -110, 220, 24 }, { 110, 0, 24, 220 }, { 0, 110, 120, 24 } } do
         for step = 0, 2 do
@@ -751,7 +776,7 @@ local function buildQuarryAndCaverns(world: Instance)
         },
         {
             kind = "ScrapPile",
-            spots = { Vector3.new(-35, 0, 5), Vector3.new(40, 0, -45), Vector3.new(5, 0, 40), Vector3.new(65, 0, 60) },
+            spots = { Vector3.new(-35, 0, 5), Vector3.new(40, 0, -62), Vector3.new(5, 0, 40), Vector3.new(65, 0, 60) },
             size = Vector3.new(6, 3, 6),
             color = Palette.BrassShadow,
         },
@@ -785,7 +810,7 @@ local function buildQuarryAndCaverns(world: Instance)
     -- Scavengers lurk in the pit, away from the road in from the Camp.
     for i, offset in
         {
-            Vector3.new(20, 0, -40),
+            Vector3.new(10, 0, -60),
             Vector3.new(55, 0, 15),
             Vector3.new(-5, 0, 50),
             Vector3.new(60, 0, -65),
@@ -796,8 +821,8 @@ local function buildQuarryAndCaverns(world: Instance)
         enemySpawn(`VV_EnemySpawn_Scavenger_{i}`, "Scavenger", QUARRY + offset, quarry)
     end
 
-    -- Luminous Caverns: a collapsed shaft in the Quarry floor, lit teal from below (sealed in M1).
-    local caverns = Build.folder("LuminousCaverns", world)
+    -- Luminous Caverns: the rock mass over the cave, and the shaft, tunnel and chamber below.
+    local caverns = Caverns.build(QUARRY, world, { node = node, enemySpawn = enemySpawn })
     local shell = Build.onGround(
         "VV_Ancient_CaveMass",
         Vector3.new(140, 44, 200),
@@ -809,27 +834,12 @@ local function buildQuarryAndCaverns(world: Instance)
         { material = Enum.Material.Slate }
     )
     shell.Transparency = 0
-    Build.part(
-        "VV_Ancient_ShaftFrame",
-        Vector3.new(20, 24, 4),
-        CFrame.new(CAVERNS + Vector3.new(0, 12, 0)) * CFrame.Angles(0, math.rad(90), 0),
-        Palette.StoneShadow,
+    Build.label(
+        "Luminous Caverns",
+        "Level 3 to 5 · down the shaft",
+        Caverns.shaftEntrance(QUARRY) + Vector3.new(0, 34, 0),
         caverns
     )
-    local glow = Build.part(
-        "VV_Ancient_ShaftGlow",
-        Vector3.new(14, 18, 1),
-        CFrame.new(CAVERNS + Vector3.new(-2.5, 9, 0)) * CFrame.Angles(0, math.rad(90), 0),
-        Palette.CoreTeal,
-        caverns,
-        { material = Enum.Material.Neon, canCollide = false }
-    )
-    local light = Instance.new("PointLight")
-    light.Color = Palette.CoreTeal
-    light.Range = 30
-    light.Brightness = 3
-    light.Parent = glow
-    Build.label("Luminous Caverns", "Level 3 to 5 · entrance sealed", CAVERNS + Vector3.new(0, 34, 0), caverns)
 end
 
 local function buildBasin(world: Instance)

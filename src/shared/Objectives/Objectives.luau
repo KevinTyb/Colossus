@@ -6,7 +6,8 @@
 
     The first awakening teaches one thing at a time: scan (which reveals the crystals),
     mine the crystals for the energy system, craft the frame, gather for the actuator,
-    then find the core and awaken.
+    then find the core and awaken. After that it leads on through the Quarry, the
+    Caverns and the Ruins.
 ]]
 
 local Colossi = require("../Config/Colossi")
@@ -19,7 +20,17 @@ local QuestItems = require("../Config/QuestItems")
 local Recipes = require("../Config/Recipes")
 local Restoration = require("../Restoration/Restoration")
 
-export type ObjectiveId = "Scan" | "Gather" | "Craft" | "LevelUp" | "FindQuestItem" | "Repair" | "Awaken" | "Explore"
+export type ObjectiveId =
+    "Scan"
+    | "Gather"
+    | "Craft"
+    | "LevelUp"
+    | "FindQuestItem"
+    | "Repair"
+    | "Awaken"
+    | "Explore"
+    | "ClearShaft"
+    | "Guardian"
 
 export type Objective = {
     id: ObjectiveId,
@@ -123,13 +134,54 @@ local function towardsComponent(component: Colossi.ComponentDefinition, state: O
     return gather(component.cost, state.inventory, `the {component.displayName}`)
 end
 
-function Objectives.next(state: ObjectiveState): Objective
-    if Restoration.isAwakened(state.restoration, COLOSSUS) then
+local function hasFlag(state: ObjectiveState, flag: PlayerFlags.FlagId): boolean
+    return state.flags[flag] == true
+end
+
+--[[
+    After the first awakening the tracker leads through the middle of the valley:
+    the Quarry, the shaft down into the Caverns, the Caverns, then the Ruins, and on
+    to the Guardian. Each step is done once its flag is set, in any order.
+]]
+local function afterAwakening(state: ObjectiveState): Objective
+    if not hasFlag(state, "VisitedQuarry") then
         return {
             id = "Explore",
-            title = "The Guardian sleeps",
-            detail = "The Groundskeeper is awake and your gauntlet is stronger. Explore the valley.",
+            title = "Explore the Ironwood Quarry",
+            detail = "Follow the road east from the Camp. Scavengers lurk among the deposits, so watch your health.",
         }
+    end
+    if not hasFlag(state, "ShaftCleared") then
+        return {
+            id = "ClearShaft",
+            title = "Find the way into the Caverns",
+            detail = "A collapsed shaft in the Quarry floor glows teal. Strike the rubble with your Reinforced Gauntlet.",
+        }
+    end
+    if not hasFlag(state, "VisitedCaverns") then
+        return {
+            id = "Explore",
+            title = "Descend into the Luminous Caverns",
+            detail = "Take the ramp down the cleared shaft. Energy crystals grow in the cave below.",
+        }
+    end
+    if not hasFlag(state, "VisitedRuins") then
+        return {
+            id = "Explore",
+            title = "Reach the Sentinel Ruins",
+            detail = "North of the Quarry, past the Guardian's Basin. Sentinels guard it, so level 5 helps.",
+        }
+    end
+    return {
+        id = "Guardian",
+        title = "Start on the Guardian's repairs",
+        detail = "The Guardian sleeps in its Basin. Its repairs open up in the next update; until then, explore and level up.",
+    }
+end
+
+function Objectives.next(state: ObjectiveState): Objective
+    if Restoration.isAwakened(state.restoration, COLOSSUS) then
+        return afterAwakening(state)
     end
     if Restoration.canAwaken(state.restoration, COLOSSUS) then
         return {

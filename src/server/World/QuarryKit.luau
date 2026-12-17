@@ -17,8 +17,8 @@ local QuarryKit = {}
 
 QuarryKit.Name = "QuarryKit"
 
--- The pit floor disc is 200 studs across with its top 0.35 studs up; outside it is valley grass.
-local FLOOR_RADIUS = 100
+-- The pit floor is a 200-stud square with its top 0.35 studs up; outside it is valley grass.
+local FLOOR_HALF = 100
 local FLOOR_TOP = 0.35
 -- Rail tops, where the cart's wheels sit.
 local RAIL_TOP = 0.4
@@ -44,7 +44,7 @@ function QuarryKit.isImported(): boolean
 end
 
 local function groundY(offset: Vector3): number
-    return if Vector2.new(offset.X, offset.Z).Magnitude <= FLOOR_RADIUS then FLOOR_TOP else 0
+    return if math.abs(offset.X) <= FLOOR_HALF and math.abs(offset.Z) <= FLOOR_HALF then FLOOR_TOP else 0
 end
 
 local function anyOf(names: { string }, rng: Random): string?
@@ -301,7 +301,6 @@ end
 
 -- Spots the loose scatter keeps clear of (offset, radius).
 local KEEP_CLEAR: { { offset: Vector3, radius: number } } = {
-    { offset = Vector3.new(40, 0, -40), radius = 16 }, -- the Caverns shaft
     { offset = Vector3.new(5, 0, -89), radius = 9 }, -- north scaffold
     { offset = Vector3.new(50, 0, -84), radius = 10 }, -- crane
     { offset = Vector3.new(-82, 0, 72), radius = 11 }, -- tool shed
@@ -309,8 +308,11 @@ local KEEP_CLEAR: { { offset: Vector3, radius: number } } = {
 }
 
 local function isClear(offset: Vector3, deposits: { Vector3 }): boolean
-    -- The rail line.
+    -- The rail line, and the Caverns shaft with its frame and curbs.
     if offset.Z > -88 and offset.Z < -76 and offset.X > -100 and offset.X < -26 then
+        return false
+    end
+    if offset.Z > -54 and offset.Z < -26 and offset.X > 20 and offset.X < 70 then
         return false
     end
     for _, keep in KEEP_CLEAR do

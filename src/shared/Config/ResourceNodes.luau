@@ -18,6 +18,8 @@ export type NodeTypeId =
     | "RichIronVein"
     | "RichCopperVein"
     | "RuinSalvage"
+    | "CrystalDeposit"
+    | "RichCrystalDeposit"
 
 export type NodeTypeDefinition = {
     id: NodeTypeId,
@@ -120,6 +122,33 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         xp = 5,
         revealLevel = 4,
         scanInfo = "Bright green copper in hard rock. Needs a Reinforced Gauntlet.",
+    }),
+    -- Luminous Caverns: the main source of energy crystals after the Grove.
+    CrystalDeposit = define({
+        id = "CrystalDeposit",
+        displayName = "Energy Crystal Deposit",
+        item = "EnergyCrystal",
+        yield = 2,
+        cooldownSeconds = 2,
+        holdSeconds = 1,
+        maxDistance = 14,
+        requiredTier = 1,
+        xp = 5,
+        revealLevel = 1,
+        scanInfo = "Teal crystals grown through the cave rock, humming with stored energy.",
+    }),
+    RichCrystalDeposit = define({
+        id = "RichCrystalDeposit",
+        displayName = "Luminous Crystal Seam",
+        item = "EnergyCrystal",
+        yield = 4,
+        cooldownSeconds = 2.5,
+        holdSeconds = 1.2,
+        maxDistance = 14,
+        requiredTier = 2,
+        xp = 8,
+        revealLevel = 4,
+        scanInfo = "A deep, bright seam of crystal. Only a Reinforced Gauntlet can break it out.",
     }),
     -- Sentinel Ruins: broken machines to strip for circuit fragments.
     RuinSalvage = define({

@@ -27,6 +27,7 @@ local Strike = require(Shared.Combat.Strike)
 local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ShaftService = require(script.Parent.ShaftService)
 
 local REGEN_TICK = 0.25
 
@@ -96,6 +97,8 @@ local function onStrike(player: Player)
     local targetId = Strike.pickTarget(candidates)
     local enemy = if targetId ~= nil then EnemyService.get(targetId) else nil
     if enemy == nil or not clearLine(character, root.Position, enemy) then
+        -- No enemy to hit: the strike may land on the rubble in the Caverns shaft.
+        ShaftService.onStrike(player, data)
         return
     end
     EnemyService.damage(enemy, player, Strike.damageFor(data.GauntletTier))
