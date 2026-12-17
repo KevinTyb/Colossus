@@ -201,9 +201,23 @@ spawnEnemy = function(spawnPoint: BasePart)
         else Enemies.rollVariant(random:NextNumber())
     local definition = Enemies.resolve(typeName :: Enemies.EnemyTypeId, variant)
     local position = spawnPoint.Position
-    local built = if definition.id == "Sentinel"
-        then EnemyModels.sentinel(position, definition.scale)
-        else EnemyModels.scavenger(position, definition.scale)
+    local built: EnemyModels.Built? = nil
+    -- Final art when it has been imported; the greybox otherwise, or if the art fails.
+    local template = EnemyModels.template(definition.id)
+    if template ~= nil and definition.id == "Scavenger" then
+        local ok, result = pcall(EnemyModels.scavengerFromArt, template, position, definition.scale)
+        if ok then
+            built = result
+        else
+            warn(`[EnemyService] Scavenger art failed, using the greybox: {result}`)
+        end
+    end
+    if built == nil then
+        built = if definition.id == "Sentinel"
+            then EnemyModels.sentinel(position, definition.scale)
+            else EnemyModels.scavenger(position, definition.scale)
+    end
+    assert(built ~= nil, "enemy model")
 
     nextId += 1
     local id = `{definition.id}{nextId}`
