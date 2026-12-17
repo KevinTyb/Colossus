@@ -8,16 +8,18 @@
 
     Tuned for the first awakening: about 40 XP of mining reaches level 2 a few minutes in,
     and restoring and awakening the Groundskeeper (about 165 XP in all) reaches level 3.
-    Numbers past level 3 are provisional until M3 adds combat and exploration XP.
+    Levels 4 to 6 (M3) are paced for combat and mining XP in the Quarry: roughly level 4
+    a few minutes in, and level 5 around the time a player heads for the Sentinel Ruins.
+    Higher levels stay provisional until M4.
 ]]
 
 local XpToReach: { number } = {
     0, -- 1: Basic Gauntlet
     40, -- 2
     150, -- 3: conductive wiring and energy conduit recipes
-    400, -- 4
-    800, -- 5: Ancient Alloy crafting
-    1300, -- 6
+    350, -- 4: advanced veins appear in the Quarry
+    700, -- 5: Ancient Alloy crafting, Dash
+    1100, -- 6
     1900, -- 7: Powered Gauntlet recipe
     2600, -- 8
     3400, -- 9

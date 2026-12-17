@@ -76,6 +76,9 @@ local NODE_PROPS: { [string]: string } = {
     CopperVein = "VV_Prop_CopperVein",
     ScrapPile = "VV_Prop_ScrapPile",
     CrystalCluster = "VV_Prop_CrystalCluster",
+    -- Rich veins reuse the vein props, scaled up, until the Quarry kit lands.
+    RichIronVein = "VV_Prop_IronVein",
+    RichCopperVein = "VV_Prop_CopperVein",
 }
 
 local function node(name: string, nodeType: string, size: Vector3, position: Vector3, color: Color3, parent: Instance)
@@ -705,6 +708,58 @@ local function buildQuarryAndCaverns(world: Instance)
     end
     Build.label("Ironwood Quarry", "Level 2 to 4", QUARRY + Vector3.new(0, 40, 0), quarry)
 
+    -- Deposits across the pit floor: plenty of the basics, and rich veins that only
+    -- appear from level 4 and need the Reinforced Gauntlet.
+    local nodes = Build.folder("ResourceNodes", quarry)
+    type Deposit = { kind: string, spots: { Vector3 }, size: Vector3, color: Color3 }
+    local deposits: { Deposit } = {
+        {
+            kind = "IronVein",
+            spots = {
+                Vector3.new(-40, 0, 30),
+                Vector3.new(-20, 0, -55),
+                Vector3.new(10, 0, -20),
+                Vector3.new(45, 0, 45),
+                Vector3.new(70, 0, -30),
+            },
+            size = Vector3.new(6, 4, 5),
+            color = Palette.IronRust,
+        },
+        {
+            kind = "CopperVein",
+            spots = { Vector3.new(-55, 0, -5), Vector3.new(25, 0, 30), Vector3.new(80, 0, 10), Vector3.new(-10, 0, 75) },
+            size = Vector3.new(5, 4, 5),
+            color = Palette.Copper,
+        },
+        {
+            kind = "ScrapPile",
+            spots = { Vector3.new(-35, 0, 5), Vector3.new(40, 0, -45), Vector3.new(5, 0, 40), Vector3.new(65, 0, 60) },
+            size = Vector3.new(6, 3, 6),
+            color = Palette.BrassShadow,
+        },
+        {
+            kind = "RichIronVein",
+            spots = { Vector3.new(75, 0, -45), Vector3.new(-60, 0, 55) },
+            size = Vector3.new(9, 6, 8),
+            color = Palette.IronRust,
+        },
+        {
+            kind = "RichCopperVein",
+            spots = { Vector3.new(75, 0, 45), Vector3.new(-65, 0, -55) },
+            size = Vector3.new(8, 6, 8),
+            color = Palette.Copper,
+        },
+    }
+    for _, deposit in deposits do
+        for i, offset in deposit.spots do
+            local part =
+                node(`VV_Quarry_{deposit.kind}_{i}`, deposit.kind, deposit.size, QUARRY + offset, deposit.color, nodes)
+            if deposit.kind == "ScrapPile" then
+                part.Material = Enum.Material.CorrodedMetal
+            end
+        end
+    end
+
     -- Scavengers lurk in the pit, away from the road in from the Camp.
     for i, offset in
         {
@@ -859,16 +914,24 @@ local function buildRuins(world: Instance)
             { material = Enum.Material.Slate }
         )
     end
-    for i, offset in { Vector3.new(-20, 0, 10), Vector3.new(25, 0, -15), Vector3.new(5, 0, 30) } do
-        Build.onGround(
+    -- Fallen Sentinels to salvage for circuit fragments (Sentinels drop them too).
+    local wrecks = {
+        Vector3.new(-20, 0, 10),
+        Vector3.new(25, 0, -15),
+        Vector3.new(5, 0, 30),
+        Vector3.new(-10, 0, -45),
+        Vector3.new(40, 0, 0),
+    }
+    for i, offset in wrecks do
+        local wreck = node(
             `VV_Prop_SentinelWreck_{i}`,
+            "RuinSalvage",
             Vector3.new(6, 9, 5),
-            RUINS.X + offset.X,
-            0,
-            RUINS.Z + offset.Z,
+            RUINS + offset,
             Palette.CorruptDusk,
             ruins
         )
+        wreck.Material = Enum.Material.Slate
     end
     Build.label("Sentinel Ruins", "Level 4 to 6", RUINS + Vector3.new(0, 34, 0), ruins)
 
