@@ -17,8 +17,6 @@
 
 local ServerStorage = game:GetService("ServerStorage")
 
-local Build = require(script.Parent.Parent.World.Build)
-
 local GauntletMesh = {}
 
 type Piece = { suffix: string, onHand: boolean }
@@ -101,7 +99,6 @@ function GauntletMesh.build(tier: number, character: Model): Model?
             return nil
         end
         local part = source:Clone()
-        Build.keepTexturedSurface(part)
         part.Name = piece.suffix
         part.Anchored = false
         part.CanCollide = false
