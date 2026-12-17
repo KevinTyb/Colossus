@@ -107,3 +107,11 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
   - The First Restorer's Emblem: on a plinth in the Basin water, at the Guardian's feet.
 - [ ] Discoveries and the shaft stay found after rejoining. An M2 save loads fine, with nothing discovered yet.
 - [ ] The Guide has a Journal control and an "Exploring" page.
+
+## Fifth round: Caverns polish and music
+
+- [ ] No green flicker at the shaft entrance from any camera angle; the shaft walls meet the Quarry floor cleanly.
+- [ ] The orange block is gone. A lantern hangs from a wooden post by the tunnel mouth.
+- [ ] The three cave pools have a ring of rocks and rising sparkles. Standing in one heals you fast (15 per second), even while fighting. Scanning shows a "Luminous Pool" card.
+- [ ] Underground, every crystal, pool and crystal deposit glows brighter and dimmer together in a slow double beat, in time with the Luminous Heart. Rich crystal seams stay dark and hidden below level 4.
+- [ ] Music (once tracks are set in Config/Music): each area has its own; a track fades in, plays, fades out, then a quiet gap of 25 to 60 seconds before the next. Walking into another area fades the old music out and the new in after a moment. Going down the shaft switches to the Caverns music.

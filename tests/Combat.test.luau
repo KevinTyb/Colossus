@@ -169,4 +169,18 @@ test("Every enemy type is valid", function()
     end, "unknown enemy errors")
 end)
 
+test("A Luminous Pool heals even mid-fight, up to full", function()
+    local healed = Health.poolHeal(50, 100, 1)
+    assert(healed > 50, "heals straight away")
+    assertEqual(Health.poolHeal(99, 100, 1), 100, "never above max")
+    assertEqual(Health.poolHeal(0, 100, 1), 0, "doesn't revive")
+end)
+
+test("Standing in a pool means inside its circle and near its surface", function()
+    assert(Health.isInPool(3, 3, 0, 0, 0, 0, 6), "standing in it")
+    assert(not Health.isInPool(7, 3, 0, 0, 0, 0, 6), "outside the circle")
+    assert(not Health.isInPool(0, 20, 0, 0, 0, 0, 6), "jumping high above it")
+    assert(not Health.isInPool(0, -10, 0, 0, 0, 0, 6), "below it")
+end)
+
 TestHelpers.finish("Combat")

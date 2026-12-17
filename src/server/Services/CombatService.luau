@@ -12,6 +12,7 @@
     is in the way, and deals the gauntlet tier's damage.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -139,6 +140,25 @@ local function onCharacter(player: Player, character: Model)
     end)
 end
 
+-- True if the character stands in a Luminous Pool (parts tagged "HealPool" with a Radius).
+local function inHealPool(character: Model): boolean
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if root == nil or not root:IsA("BasePart") then
+        return false
+    end
+    local p = root.Position
+    for _, pool in CollectionService:GetTagged("HealPool") do
+        local radius = pool:GetAttribute("Radius")
+        if pool:IsA("BasePart") and type(radius) == "number" then
+            local c = pool.Position
+            if Health.isInPool(p.X, p.Y, p.Z, c.X, c.Y, c.Z, radius) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 local function regenLoop()
     while true do
         local now = os.clock()
@@ -146,13 +166,15 @@ local function regenLoop()
             local character, humanoid = characterParts(player)
             if character ~= nil and humanoid ~= nil and humanoid.Health < humanoid.MaxHealth then
                 local lastHit = character:GetAttribute("LastHitAt")
-                local healed = Health.regen(
-                    humanoid.Health,
-                    humanoid.MaxHealth,
-                    if type(lastHit) == "number" then lastHit else nil,
-                    now,
-                    REGEN_TICK
-                )
+                local healed = if inHealPool(character)
+                    then Health.poolHeal(humanoid.Health, humanoid.MaxHealth, REGEN_TICK)
+                    else Health.regen(
+                        humanoid.Health,
+                        humanoid.MaxHealth,
+                        if type(lastHit) == "number" then lastHit else nil,
+                        now,
+                        REGEN_TICK
+                    )
                 if healed ~= humanoid.Health then
                     humanoid.Health = healed
                 end

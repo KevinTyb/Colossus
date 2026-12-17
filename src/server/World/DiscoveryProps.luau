@@ -135,9 +135,11 @@ builders.LuminousHeart = function(ground, parent)
         { material = Enum.Material.Neon, castShadow = false }
     )
     glow(heart, Palette.CoreTeal, 30, 3)
+    -- Every crystal in the Caverns pulses in time with this one (AmbientController).
+    CollectionService:AddTag(heart, "HeartPulse")
     for i = 1, 5 do
         local angle = i * math.pi * 2 / 5
-        Build.part(
+        local shard = Build.part(
             "VV_Discovery_Heart_Shard",
             Vector3.new(0.8, 2.4, 0.8),
             ground
@@ -147,6 +149,7 @@ builders.LuminousHeart = function(ground, parent)
             parent,
             { material = Enum.Material.Neon, canCollide = false, castShadow = false }
         )
+        CollectionService:AddTag(shard, "HeartPulse")
     end
     tag(heart, "LuminousHeart")
 end

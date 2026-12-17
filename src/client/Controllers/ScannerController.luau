@@ -103,7 +103,7 @@ local function applyHidden(state: StateSnapshot)
             node.Transparency = if revealed then original else 1
             node.CanCollide = revealed
             for _, child in node:GetChildren() do
-                if child:IsA("ProximityPrompt") then
+                if child:IsA("ProximityPrompt") or child:IsA("Light") then
                     child.Enabled = revealed
                 end
             end
