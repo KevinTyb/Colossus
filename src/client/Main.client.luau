@@ -19,6 +19,7 @@ local EnemyAnimator = require(Controllers:WaitForChild("EnemyAnimator"))
 local FirstSightController = require(Controllers:WaitForChild("FirstSightController"))
 local GuideController = require(Controllers:WaitForChild("GuideController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
+local JumpController = require(Controllers:WaitForChild("JumpController"))
 local ScannerController = require(Controllers:WaitForChild("ScannerController"))
 local SprintController = require(Controllers:WaitForChild("SprintController"))
 local StateController = require(Controllers:WaitForChild("StateController"))
@@ -38,6 +39,7 @@ FirstSightController.start(remotes)
 AmbientController.start()
 GuideController.start()
 SprintController.start()
+JumpController.start()
 
 -- Tell the server we're listening, so it sends our state.
 local clientReady = remotes:WaitForChild(Remotes.ClientReady) :: RemoteEvent

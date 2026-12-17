@@ -32,3 +32,8 @@ Sync with Rojo and press Play, then walk east from the Camp into the Ironwood Qu
 - [ ] From level 5, double-tap Left Shift (double-click the left stick, or double-tap Sprint on the phone) to dash about 12 studs where you're steering, with a dust puff and a short camera kick. Once every 2 seconds.
 - [ ] On the phone, double-tapping Sprint dashes without switching sprint off.
 - [ ] Dashing away just as a Scavenger's core flares dodges the hit.
+
+### Third round: double jump and the guide book
+
+- [ ] Reaching level 10 shows "New ability: Double jump". From then on, pressing jump again in mid-air jumps a second time with a ring under your feet, once per time in the air.
+- [ ] The notice board opens the Restorer's Guide as a book: Controls, How restoring works, Good to know. Back and Next (or the arrow keys, or L1 and R1) turn the page with a fold. Nothing is cut off, and it always opens on page 1.

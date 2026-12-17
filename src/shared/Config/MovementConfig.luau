@@ -20,6 +20,12 @@ local MovementConfig = {
     DashGuardSeconds = 0.3,
     -- The second tap must come within this long of the first.
     DoubleTapSeconds = 0.3,
+    -- Double jump: a second jump in mid-air, unlocked at the top level.
+    DoubleJumpUnlockLevel = 10,
+    -- Upward speed of the second jump (the first jump is about 50).
+    DoubleJumpPower = 48,
+    -- The second jump only counts after this long in the air, so one press can't trigger both.
+    DoubleJumpMinAirSeconds = 0.12,
 }
 
 return table.freeze(MovementConfig)
