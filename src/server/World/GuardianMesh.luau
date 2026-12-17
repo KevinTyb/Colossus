@@ -1,0 +1,129 @@
+--!strict
+
+--[[
+    Builds the dormant Guardian from the final art: the model imported from Blender
+    into ServerStorage.Art.Guardian (17 MeshParts named GD_*).
+
+    The art's origin is the centre between its feet, front along +Z (the core faces
+    the Camp), and it is already in the dormant pose: head bowed 35 degrees, core dark.
+    Restoring the Guardian (M4) raises the head by rotating GD_Head and GD_Eyes
+    -35 degrees about X at the neck pivot.
+
+    Returns false if the template is incomplete, so the caller can build the greybox.
+]]
+
+local ServerStorage = game:GetService("ServerStorage")
+
+local Palette = require(script.Parent.Palette)
+
+local GuardianMesh = {}
+
+local REQUIRED = {
+    "GD_Torso",
+    "GD_Pelvis",
+    "GD_Head",
+    "GD_Eyes",
+    "GD_ArmL",
+    "GD_ArmR",
+    "GD_LegL",
+    "GD_LegR",
+    "GD_Core_Bezel",
+    "GD_Core_Glass",
+    "GD_Core_Heart",
+    "GD_Conduits",
+    "GD_Overgrowth",
+    "GD_Rubble",
+    "GD_PauldronChunk",
+    "GD_Waterfall",
+    "GD_WaterfallSplash",
+}
+
+-- Parts players can walk through: foliage, water and the small glow pieces.
+local NO_COLLIDE: { [string]: boolean } = {
+    GD_Overgrowth = true,
+    GD_Eyes = true,
+    GD_Core_Glass = true,
+    GD_Core_Heart = true,
+    GD_Conduits = true,
+    GD_Waterfall = true,
+    GD_WaterfallSplash = true,
+}
+
+-- How far the head is bowed in the art; the restored pose rotates it back by this much.
+GuardianMesh.HeadBowDegrees = 35
+
+-- The template, if the art has been imported into this place.
+function GuardianMesh.template(): Model?
+    local art = ServerStorage:FindFirstChild("Art")
+    local template = if art ~= nil then art:FindFirstChild("Guardian") else nil
+    if template ~= nil and template:IsA("Model") then
+        return template
+    end
+    return nil
+end
+
+local function collectParts(model: Model): { [string]: BasePart }?
+    local parts: { [string]: BasePart } = {}
+    for _, descendant in model:GetDescendants() do
+        if descendant:IsA("BasePart") then
+            parts[descendant.Name] = descendant
+        end
+    end
+    for _, name in REQUIRED do
+        if (parts :: { [string]: BasePart? })[name] == nil then
+            warn(`[GuardianMesh] The art model is missing {name}; using the greybox Guardian instead`)
+            return nil
+        end
+    end
+    return parts
+end
+
+local function look(part: BasePart, color: Color3, material: Enum.Material, transparency: number?)
+    part.Color = color
+    part.Material = material
+    part.Transparency = transparency or 0
+    part.CastShadow = false
+end
+
+--[[
+    Fills `into` with the Guardian's parts, standing at `origin` (feet centre, front
+    along origin's +Z). Returns true on success; on false `into` is left empty.
+]]
+function GuardianMesh.build(template: Model, origin: CFrame, into: Model): boolean
+    local source = template:Clone()
+    local parts = collectParts(source)
+    if parts == nil then
+        source:Destroy()
+        return false
+    end
+
+    -- GD_Overgrowth's pivot is the art origin (feet centre). Every other part is placed
+    -- relative to it, upright in world axes (the template is imported unrotated).
+    local artOrigin = CFrame.new(parts.GD_Overgrowth:GetPivot().Position)
+    for name, part in parts do
+        local offset = artOrigin:ToObjectSpace(part.CFrame)
+        -- The importer can bake a tilt into pivots; keep the position, drop the rotation.
+        part.PivotOffset = CFrame.new(part.PivotOffset.Position)
+        part.Anchored = true
+        part.CanCollide = not NO_COLLIDE[name]
+        part.CanQuery = part.CanCollide
+        part.CanTouch = false
+        part.CFrame = origin * offset
+        part.Parent = into
+    end
+
+    -- Dormant looks for the flat-colour pieces.
+    look(parts.GD_Eyes, Palette.Ink, Enum.Material.SmoothPlastic)
+    look(parts.GD_Core_Glass, Palette.CaveMid, Enum.Material.Glass, 0.3)
+    look(parts.GD_Core_Heart, Palette.CaveMid, Enum.Material.SmoothPlastic)
+    look(parts.GD_Conduits, Palette.StoneShadow, Enum.Material.SmoothPlastic)
+    look(parts.GD_Waterfall, Palette.River, Enum.Material.Glass, 0.3)
+    look(parts.GD_WaterfallSplash, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
+
+    into.PrimaryPart = parts.GD_Pelvis
+    into:SetAttribute("ArtVersion", "Mesh")
+    source:Destroy()
+    return true
+end
+
+return GuardianMesh
