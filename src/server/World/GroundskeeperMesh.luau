@@ -114,7 +114,6 @@ function GroundskeeperMesh.build(template: Model, origin: CFrame, parent: Instan
 
     for _, part in parts do
         part.Anchored = true
-        Build.keepTexturedSurface(part)
         -- The FBX importer can bake Blender's Z-up axis change into each part's pivot as a
         -- 90 degree tilt. Keep the pivot position but drop its rotation, so the pivots are
         -- upright and PivotTo/arm rotation work in world axes.

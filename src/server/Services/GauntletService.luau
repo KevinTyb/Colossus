@@ -94,7 +94,12 @@ local function equip(player: Player, tier: number)
         existing:Destroy()
     end
 
-    local mesh = GauntletMesh.build(tier, character)
+    -- Art problems must never break equipping: fall back to the placeholder.
+    local ok, built = pcall(GauntletMesh.build, tier, character)
+    if not ok then
+        warn(`[GauntletService] The gauntlet art failed to build, using the placeholder: {built}`)
+    end
+    local mesh = if ok then built else nil
     if mesh ~= nil then
         mesh.Name = GAUNTLET_NAME
         mesh:SetAttribute("Tier", tier)

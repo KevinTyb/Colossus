@@ -36,9 +36,16 @@ end
 function Groundskeeper.build(origin: CFrame, parent: Instance): Model
     local template = GroundskeeperMesh.template()
     if template ~= nil then
-        local built = GroundskeeperMesh.build(template, origin, parent)
-        if built ~= nil then
+        -- Art problems must never stop the server starting: fall back to the placeholder.
+        local ok, built = pcall(GroundskeeperMesh.build, template, origin, parent)
+        if ok and built ~= nil then
             return built
+        elseif not ok then
+            warn(`[Groundskeeper] The art failed to build, using the placeholder: {built}`)
+            local partial = parent:FindFirstChild("VV_Groundskeeper")
+            if partial ~= nil and partial:GetAttribute("ArtVersion") == "Mesh" then
+                partial:Destroy()
+            end
         end
     end
     return Groundskeeper.buildPlaceholder(origin, parent)
