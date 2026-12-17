@@ -1,0 +1,50 @@
+--!strict
+
+--[[
+    The Restorer's Guide shown at the Camp notice board: controls and the basics,
+    for players who forget. Plain data so it can be tested and edited easily.
+]]
+
+export type Control = { action: string, keyboard: string, gamepad: string, touch: string }
+export type Section = { title: string, lines: { string } }
+
+local Guide = {}
+
+Guide.Title = "Restorer's Guide"
+Guide.Subtitle = "Pinned to the Camp notice board"
+
+Guide.Controls = table.freeze({
+    table.freeze({ action = "Move", keyboard = "W A S D", gamepad = "Left stick", touch = "Thumbstick" }),
+    table.freeze({ action = "Jump", keyboard = "Space", gamepad = "A", touch = "Jump button" }),
+    table.freeze({
+        action = "Sprint",
+        keyboard = "Hold Left Shift",
+        gamepad = "Left stick click",
+        touch = "Sprint button",
+    }),
+    table.freeze({ action = "Use / mine / pick up", keyboard = "E", gamepad = "X", touch = "Tap the prompt" }),
+    table.freeze({ action = "Scan", keyboard = "Q", gamepad = "Y", touch = "Scan button" }),
+    table.freeze({ action = "Close a panel", keyboard = "Esc", gamepad = "B", touch = "X button" }),
+}) :: { Control }
+
+Guide.Sections = table.freeze({
+    table.freeze({
+        title = "How restoring works",
+        lines = table.freeze({
+            "Mine iron, copper and scrap with your gauntlet. Scan to find hidden energy crystals.",
+            "Craft parts at the workbench in the Camp.",
+            "Repair each part of a sleeping Colossus, then awaken it.",
+            "Follow the objective in the top-right corner if you're unsure what's next.",
+        }),
+    }),
+    table.freeze({
+        title = "Good to know",
+        lines = table.freeze({
+            "Your progress saves automatically.",
+            "Restoring a Colossus is personal: each player repairs their own.",
+            "Be kind to other Restorers. Exploiting or harassing gets you removed.",
+        }),
+    }),
+}) :: { Section }
+
+return table.freeze(Guide)
