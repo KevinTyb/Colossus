@@ -17,6 +17,7 @@ local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Pro
 local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItems"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
+local PanelPeek = require(Shared:WaitForChild("Ui"):WaitForChild("PanelPeek"))
 
 local StateController = require(script.Parent.StateController)
 
@@ -32,6 +33,11 @@ local HudController = {}
 -- Storage shows every item when expanded; on small screens it starts collapsed to one line.
 local storageExpanded = true
 local lastState: Remotes.StateSnapshot? = nil
+-- On small screens the objective opens for a few seconds, then folds to a small tab.
+local objectivePeek = PanelPeek.new()
+local OBJECTIVE_WIDTH = 340
+local OBJECTIVE_COMPACT_WIDTH = 280
+local OBJECTIVE_TAB_WIDTH = 170
 
 local function panel(name: string, parent: Instance, position: UDim2, anchor: Vector2, width: number): Frame
     local frame = Instance.new("Frame")
@@ -120,8 +126,11 @@ local function renderStorage(frame: Frame, state: Remotes.StateSnapshot)
     end
 end
 
-local function renderObjective(frame: Frame, state: Remotes.StateSnapshot)
+local function renderObjective(frame: Frame, state: Remotes.StateSnapshot, folded: boolean)
     clearLines(frame)
+    if folded then
+        return
+    end
     local colossusId: Colossi.ColossusId = "Groundskeeper"
     local colossus = Colossi.get(colossusId)
     local progress = state.restoration[colossusId]
@@ -243,6 +252,57 @@ function HudController.start(remotes: Folder)
         end
     end)
 
+    -- The objective title is a button on small screens: tap it to open or fold the panel.
+    local objectiveHeader = Instance.new("TextButton")
+    objectiveHeader.Name = "Header"
+    objectiveHeader.BackgroundTransparency = 1
+    objectiveHeader.Size = UDim2.new(1, 0, 0, 22)
+    objectiveHeader.TextXAlignment = Enum.TextXAlignment.Left
+    objectiveHeader.Font = Enum.Font.FredokaOne
+    objectiveHeader.TextSize = 20
+    objectiveHeader.TextColor3 = INK
+    objectiveHeader.Text = "Objective  ▾"
+    objectiveHeader.LayoutOrder = -10
+    objectiveHeader.Visible = false
+    objectiveHeader.Parent = objective
+
+    local currentLayout: HudLayout.Layout = HudLayout.compute(1280, 720)
+    local portraitWidth = OBJECTIVE_WIDTH
+
+    local function refreshObjective()
+        local folded = currentLayout.compact and not objectivePeek.expanded
+        objectiveHeader.Visible = currentLayout.compact
+        objectiveHeader.Text = if folded then "▶ Objective  ▸" else "Objective  ▾"
+        objectiveHeader.TextColor3 = if folded then TEAL else INK
+        local width = if currentLayout.portrait
+            then portraitWidth
+            elseif folded then OBJECTIVE_TAB_WIDTH
+            elseif currentLayout.compact then OBJECTIVE_COMPACT_WIDTH
+            else OBJECTIVE_WIDTH
+        objective.Size = UDim2.fromOffset(width, 0)
+        if lastState ~= nil then
+            renderObjective(objective, lastState, folded)
+        end
+    end
+
+    -- Fold the objective once it has been open for the hold time. A stale timer does
+    -- nothing, because the panel only folds if it has been open long enough.
+    local function scheduleFold()
+        task.delay(objectivePeek.holdSeconds + 0.05, function()
+            if PanelPeek.update(objectivePeek, os.clock()) then
+                refreshObjective()
+            end
+        end)
+    end
+
+    objectiveHeader.Activated:Connect(function()
+        PanelPeek.toggle(objectivePeek, os.clock())
+        if objectivePeek.expanded then
+            scheduleFold()
+        end
+        refreshObjective()
+    end)
+
     -- Fit the HUD to the screen: scale it down on small screens, and on portrait
     -- phones stack the panels in one column so they never overlap.
     local uiScale = Instance.new("UIScale")
@@ -271,6 +331,7 @@ function HudController.start(remotes: Folder)
         end
         local viewport = camera.ViewportSize
         local layout = HudLayout.compute(viewport.X, viewport.Y)
+        currentLayout = layout
         uiScale.Scale = layout.scale
         if layout.portrait then
             local width = HudLayout.unscaledWidth(viewport.X, layout) - 32
@@ -281,7 +342,7 @@ function HudController.start(remotes: Folder)
                 frame.Position = UDim2.new()
                 frame.Parent = column
             end
-            objective.Size = UDim2.fromOffset(width, 0)
+            portraitWidth = width
             storage.Size = UDim2.fromOffset(width, 0)
         else
             column.Visible = false
@@ -292,7 +353,6 @@ function HudController.start(remotes: Folder)
             objective.Parent = gui
             objective.AnchorPoint = Vector2.new(1, 0)
             objective.Position = UDim2.new(1, -16, 0, 16)
-            objective.Size = UDim2.fromOffset(if layout.compact then 300 else 340, 0)
             levelFrame.Parent = gui
             levelFrame.AnchorPoint = Vector2.new(0.5, 0)
             levelFrame.Position = UDim2.new(0.5, 0, 0, 16)
@@ -304,7 +364,11 @@ function HudController.start(remotes: Folder)
             if lastState ~= nil then
                 renderStorage(storage, lastState)
             end
+            -- Show the objective again when the layout changes, then let it fold.
+            PanelPeek.open(objectivePeek, os.clock())
+            scheduleFold()
         end
+        refreshObjective()
     end
     applyLayout()
     local function watchCamera()
@@ -393,7 +457,11 @@ function HudController.start(remotes: Folder)
         lastState = state
         renderLevel(levelBar, state)
         renderStorage(storage, state)
-        renderObjective(objective, state)
+        -- A new next step opens the objective again for a few seconds.
+        if PanelPeek.setKey(objectivePeek, Objectives.next(state).title, os.clock()) then
+            scheduleFold()
+        end
+        refreshObjective()
     end)
 end
 
