@@ -4,10 +4,10 @@
     The gauntlet's scanner: press Q (keyboard), Y (gamepad) or the Scan button (touch).
 
     A scan sends a pulse out from the player, highlights nearby deposits, Colossus
-    components, quest items and landmarks (the Caverns shaft), and shows info
-    cards for the closest ones. The server reveals hidden deposits in range; this
-    controller hides deposits this player hasn't revealed yet, the same way
-    ColossusController draws personal restoration.
+    components, quest items, landmarks (the Caverns shaft) and discoveries, and
+    shows info cards for the closest ones. The server reveals hidden deposits in
+    range; this controller hides deposits this player hasn't revealed yet, the same
+    way ColossusController draws personal restoration.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -19,8 +19,10 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Colossi = require(Config:WaitForChild("Colossi"))
+local Discoveries = require(Config:WaitForChild("Discoveries"))
 local Gauntlets = require(Config:WaitForChild("Gauntlets"))
 local Items = require(Config:WaitForChild("Items"))
+local Journal = require(Shared:WaitForChild("Discoveries"):WaitForChild("Journal"))
 local PlayerFlags = require(Config:WaitForChild("PlayerFlags"))
 local QuestItems = require(Config:WaitForChild("QuestItems"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
@@ -32,7 +34,7 @@ local ScannerConfig = require(Config:WaitForChild("ScannerConfig"))
 local StateController = require(script.Parent.StateController)
 
 type StateSnapshot = Remotes.StateSnapshot
-type Kind = "Resource" | "Component" | "QuestItem" | "Landmark"
+type Kind = "Resource" | "Component" | "QuestItem" | "Landmark" | "Discovery"
 -- `part` is measured from; `adornee` is what gets highlighted (a whole component model).
 type Found = { part: BasePart, adornee: Instance, kind: Kind, distance: number, title: string, detail: string }
 
@@ -41,7 +43,14 @@ local TEAL = Color3.fromHex("#3EF2D0")
 local BRASS = Color3.fromHex("#E8C27A")
 local WHITE = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
-local KIND_COLOURS: { [Kind]: Color3 } = { Resource = TEAL, Component = BRASS, QuestItem = WHITE, Landmark = TEAL }
+local GOLD = Color3.fromHex("#FFD86B")
+local KIND_COLOURS: { [Kind]: Color3 } = {
+    Resource = TEAL,
+    Component = BRASS,
+    QuestItem = WHITE,
+    Landmark = TEAL,
+    Discovery = GOLD,
+}
 
 local ScannerController = {}
 
@@ -126,6 +135,16 @@ local function describe(part: BasePart, tag: string, state: StateSnapshot): (Kin
             return "Component", component.displayName, "Repaired."
         end
         return "Component", component.displayName, `Damaged. Needs {Colossi.describeRequirement(component)}.`
+    elseif tag == "Discovery" then
+        local id = part:GetAttribute("DiscoveryId")
+        if not Discoveries.isDiscoveryId(id) then
+            return nil, "", ""
+        end
+        local found = state.discoveries ~= nil and Journal.has(state.discoveries, id :: Discoveries.DiscoveryId)
+        if found then
+            return "Discovery", Discoveries.get(id :: Discoveries.DiscoveryId).displayName, "In your Journal."
+        end
+        return "Discovery", "Unknown relic", "Something old and important. Examine it to add it to your Journal."
     elseif tag == "ScanLandmark" then
         -- Places worth a card (the Caverns shaft): text from attributes, gone once a flag is set.
         local hideFlag = part:GetAttribute("ScanHideFlag")
@@ -161,7 +180,7 @@ end
 
 local function findNearby(origin: Vector3, state: StateSnapshot): { Found }
     local found: { Found } = {}
-    for _, tag in { "ResourceNode", "ColossusComponent", "QuestItemPickup", "ScanLandmark" } do
+    for _, tag in { "ResourceNode", "ColossusComponent", "QuestItemPickup", "ScanLandmark", "Discovery" } do
         for _, instance in CollectionService:GetTagged(tag) do
             local part = scanPart(instance)
             if part ~= nil then

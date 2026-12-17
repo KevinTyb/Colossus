@@ -9,11 +9,14 @@
     1. M1: inventory, quest items, restoration, gauntlet tier.
     2. M2: XP and one-time flags. Saves from version 1 get XP back-filled for the
        repairs and awakening they already did, so early testers aren't sent back to level 1.
+    3. M3: found discoveries (the Journal). Saves from version 2 start with none found;
+       the Caverns shaft and visited areas are flags, which version 2 already had.
 ]]
 
 local Colossi = require("../Config/Colossi")
 local Gauntlets = require("../Config/Gauntlets")
 local Inventory = require("../Inventory/Inventory")
+local Journal = require("../Discoveries/Journal")
 local PlayerFlags = require("../Config/PlayerFlags")
 local Progression = require("../Progression/Progression")
 local QuestItemSet = require("../QuestItems/QuestItemSet")
@@ -27,9 +30,10 @@ export type PlayerData = {
     GauntletTier: number,
     Xp: number,
     Flags: PlayerFlags.Flags,
+    Discoveries: Journal.Found,
 }
 
-local CURRENT_VERSION = 2
+local CURRENT_VERSION = 3
 
 local PlayerDataSchema = {}
 
@@ -45,6 +49,7 @@ function PlayerDataSchema.template(): PlayerData
         GauntletTier = 1,
         Xp = 0,
         Flags = {},
+        Discoveries = Journal.new(),
     }
 end
 
@@ -94,6 +99,7 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.GauntletTier = math.max(data.GauntletTier, PlayerDataSchema.awakeningTier(data.Restoration))
     data.Xp = Progression.sanitizeXp(source.Xp)
     data.Flags = PlayerFlags.sanitize(source.Flags)
+    data.Discoveries = Journal.sanitize(source.Discoveries)
 
     -- Version 1 had no XP: credit what the player already restored.
     local version = source.SchemaVersion

@@ -20,6 +20,7 @@ local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local Shared = ReplicatedStorage.Shared
 local Inventory = require(Shared.Inventory.Inventory)
 local InventoryConfig = require(Shared.Config.InventoryConfig)
+local Journal = require(Shared.Discoveries.Journal)
 local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
 local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
@@ -161,6 +162,7 @@ function PlayerDataService.replicate(player: Player)
         gauntletTier = data.GauntletTier,
         xp = data.Xp,
         flags = table.clone(data.Flags),
+        discoveries = Journal.snapshot(data.Discoveries),
     }
     Net.event(Remotes.StateChanged):FireClient(player, snapshot)
 end

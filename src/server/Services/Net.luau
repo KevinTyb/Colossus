@@ -27,6 +27,7 @@ local EVENT_NAMES = {
     Remotes.XpOrbsDropped,
     Remotes.CollectXpOrb,
     Remotes.Dash,
+    Remotes.Discovered,
 }
 
 function Net.start()

@@ -18,6 +18,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local Caverns = require(script.Parent.Caverns)
+local DiscoveryProps = require(script.Parent.DiscoveryProps)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local Kit = require(script.Parent.Kit)
@@ -1016,6 +1017,37 @@ local function buildComplex(world: Instance)
     Build.label("Warden's Vault", "Level 8 to 10 · below the Archive", c + Vector3.new(60, 14, 20), complex)
 end
 
+--[[
+    The hidden discoveries placed in M3, and the set pieces two of them need: a small
+    wood on the forest shortcut between the Grove and the Basin around an abandoned
+    camp, and rock steps up to a ledge under the northern ridge for the observatory.
+    The Archive and Vault discoveries come in M4 with those rooms.
+]]
+local function buildDiscoveries(world: Instance)
+    local folder = Build.folder("Discoveries", world)
+    local function at(position: Vector3, turn: number?): CFrame
+        return CFrame.new(position) * CFrame.Angles(0, math.rad(turn or 0), 0)
+    end
+    DiscoveryProps.place("RestorersJournal", at(GROVE + Vector3.new(-70, 0, 40), 30), folder)
+    DiscoveryProps.place("MiningInsignia", at(QUARRY + Vector3.new(-68, 0, 74), -60), folder)
+    -- Set into the foot of the Quarry's east cliff, face towards the pit (-X).
+    DiscoveryProps.place("FossilisedFragment", at(QUARRY + Vector3.new(94, 0, 62), -90), folder)
+    DiscoveryProps.place("LuminousHeart", at(Caverns.hiddenChamberCentre(QUARRY)), folder)
+    DiscoveryProps.place("OriginalDirective", at(RUINS + Vector3.new(8, 0, -6), 20), folder)
+    DiscoveryProps.place("FirstRestorersEmblem", at(BASIN + Vector3.new(40, 0, 60), 45), folder)
+
+    local shortcut = Vector3.new(-110, 0, 70)
+    for i = 0, 6 do
+        local angle = math.rad(i * 51 + 10)
+        local radius = 16 + (i % 3) * 5
+        tree(shortcut + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius), 20 + (i % 3) * 4, folder)
+    end
+    DiscoveryProps.place("AbandonedCamp", at(shortcut, 200), folder)
+
+    local ledge = DiscoveryProps.ridgeSteps(Vector3.new(80, 0, -318), folder)
+    DiscoveryProps.place("BrokenObservatory", at(ledge), folder)
+end
+
 -- Builds the greybox under `parent` and returns its folder.
 function Greybox.build(parent: Instance): Folder
     local world = Build.folder(Greybox.FolderName, parent)
@@ -1027,6 +1059,7 @@ function Greybox.build(parent: Instance): Folder
     buildBasin(world)
     buildRuins(world)
     buildComplex(world)
+    buildDiscoveries(world)
     return world
 end
 
