@@ -61,5 +61,5 @@ Exit: moments 1 and 2 meet their quality bar on desktop and a low-end phone. A n
 - [x] Final art: Gauntlet I and II (Blender, under 3,000 tris each, one 512 set per tier, ServerStorage.Art.Gauntlet_T1/_T2)
 - [x] Final art: dormant Guardian (Blender, 17,944 tris over 17 meshes, two 1024 sets, ServerStorage.Art.Guardian)
 - [x] Final art: Forgotten Grove kit (14 props, 7,992 tris, one 1024 set, ServerStorage.Art.GroveKit)
-- [ ] Final art: Camp
+- [x] Final art: Restorer's Camp kit (14 props, 10,128 tris, one 1024 set, ServerStorage.Art.CampKit)
 - [ ] Playtest on desktop and a low-end phone, plus one timed external playtest (see `docs/M2-Playtest.md`)

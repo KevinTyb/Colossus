@@ -42,6 +42,9 @@ local GROUND_CENTRE = Vector3.new(80, 0, 10)
 local GROUND_SIZE = Vector2.new(1000, 940)
 
 local GROVE_KIT = "GroveKit"
+local CAMP_KIT = "CampKit"
+-- Kit props face +Z; CFrame.lookAt faces -Z, so turn a look-at frame round for them.
+local TURN_ROUND = CFrame.Angles(0, math.pi, 0)
 
 -- A cheap, stable 0..n-1 pick from a position, so variants and turns don't change between servers.
 local function pick(position: Vector3, n: number): number
@@ -190,78 +193,7 @@ local function buildPaths(world: Instance)
     end
 end
 
-local function buildCamp(world: Instance)
-    local camp = Build.folder("RestorersCamp", world)
-    Build.disc("VV_Restorer_Square", 150, 0.6, CAMP + Vector3.new(0, 0.2, 0), Palette.Plaster, camp, {
-        material = Enum.Material.Cobblestone,
-    })
-
-    local spawn = Instance.new("SpawnLocation")
-    spawn.Name = "CampSpawn"
-    spawn.Anchored = true
-    spawn.Size = Vector3.new(12, 1, 12)
-    spawn.CFrame = CFrame.lookAt(CAMP + Vector3.new(0, 1, 30), BASIN + Vector3.new(0, 1, 0))
-    spawn.Color = Palette.Brass
-    spawn.Material = Enum.Material.Metal
-    spawn.Neutral = true
-    spawn.Duration = 0
-    spawn.Parent = camp
-
-    -- Houses around the square, leaving the north side open for the view of the Guardian.
-    for i, angle in { 150, 190, 230, 270, 310, 350, 30 } do
-        local radians = math.rad(angle)
-        local x = CAMP.X + math.sin(radians) * 62
-        local z = CAMP.Z + math.cos(radians) * 62
-        local facing = CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(CAMP.X, 0, CAMP.Z))
-        local height = 14 + (i % 3) * 2
-        Build.part(
-            "VV_Restorer_House_16_A",
-            Vector3.new(16, height, 16),
-            facing + Vector3.new(0, height / 2, 0),
-            Palette.Plaster,
-            camp
-        )
-        Build.part(
-            "VV_Restorer_Roof_16_A",
-            Vector3.new(18, 3, 18),
-            facing + Vector3.new(0, height + 1.5, 0),
-            Palette.RoofRed,
-            camp
-        )
-    end
-
-    -- Workshop and a waterwheel on a small stream.
-    Build.onGround("VV_Restorer_Workshop", Vector3.new(24, 16, 16), CAMP.X - 30, 0, CAMP.Z + 70, Palette.Timber, camp)
-    Build.strip(
-        "VV_Water_Stream",
-        CAMP + Vector3.new(90, 0.3, -120),
-        CAMP + Vector3.new(90, 0.3, 140),
-        10,
-        Palette.River,
-        camp
-    )
-    local wheel = Build.part(
-        "VV_Restorer_Waterwheel_18",
-        Vector3.new(4, 18, 18),
-        CFrame.new(CAMP + Vector3.new(80, 9, 20)),
-        Palette.Timber,
-        camp,
-        { shape = Enum.PartType.Cylinder, material = Enum.Material.Wood }
-    )
-    wheel:SetAttribute("SpinSecondsPerTurn", 8)
-    Build.onGround(
-        "VV_Restorer_ExpeditionBoard",
-        Vector3.new(8, 6, 1),
-        CAMP.X + 18,
-        0,
-        CAMP.Z + 10,
-        Palette.Timber,
-        camp
-    )
-
-    -- The crafting workbench, a few steps left of the spawn so new players pass it.
-    local benchSpot = CAMP + Vector3.new(-22, 0, 22)
-    local benchFacing = CFrame.lookAt(benchSpot, Vector3.new(CAMP.X, 0, CAMP.Z + 30))
+local function buildGreyboxBench(benchFacing: CFrame, camp: Instance)
     Build.part(
         "VV_Restorer_Workbench_Legs",
         Vector3.new(8, 3, 4),
@@ -289,7 +221,161 @@ local function buildCamp(world: Instance)
         camp,
         { material = Enum.Material.Metal }
     )
+end
+
+-- Lamps, crates, barrels and fences around the square; only with the Camp kit.
+local function buildCampScatter(camp: Instance)
+    if not Kit.has(CAMP_KIT, "VV_Prop_Lamppost_A") then
+        return
+    end
+    for _, angle in { 120, 170, 250, 330, 10 } do
+        local radians = math.rad(angle)
+        local spot = CFrame.new(CAMP.X + math.sin(radians) * 44, 0, CAMP.Z + math.cos(radians) * 44)
+        Kit.place(CAMP_KIT, "VV_Prop_Lamppost_A", "VV_Prop_Lamppost_A", spot, nil, camp)
+        local light = Kit.place(CAMP_KIT, "VV_Prop_Lamppost_A_Light", "VV_Prop_Lamppost_A_Light", spot, nil, camp)
+        if light ~= nil then
+            light.Material = Enum.Material.Neon
+            light.CanCollide = false
+            light.CastShadow = false
+            local glow = Instance.new("PointLight")
+            glow.Color = light.Color
+            glow.Range = 16
+            glow.Brightness = 1
+            glow.Shadows = false
+            glow.Parent = light
+        end
+    end
+    -- Crates and barrels by the workshop.
+    for i, offset in { Vector3.new(-48, 0, 58), Vector3.new(-45, 0, 54), Vector3.new(-12, 0, 56) } do
+        local propName = if i == 2 then "VV_Prop_Barrel_A" else "VV_Prop_Crate_A"
+        Kit.place(CAMP_KIT, propName, propName, CFrame.new(CAMP + offset) * CFrame.Angles(0, i * 0.6, 0), nil, camp)
+    end
+    -- A short fence along the stream bank.
+    for i = 0, 3 do
+        local spot = CFrame.new(CAMP + Vector3.new(83, 0, -20 + i * 8)) * CFrame.Angles(0, math.rad(90), 0)
+        Kit.place(CAMP_KIT, "VV_Prop_Fence_8", "VV_Prop_Fence_8", spot, nil, camp)
+    end
+end
+
+local function buildCamp(world: Instance)
+    local camp = Build.folder("RestorersCamp", world)
+    Build.disc("VV_Restorer_Square", 150, 0.6, CAMP + Vector3.new(0, 0.2, 0), Palette.Plaster, camp, {
+        material = Enum.Material.Cobblestone,
+    })
+
+    local spawn = Instance.new("SpawnLocation")
+    spawn.Name = "CampSpawn"
+    spawn.Anchored = true
+    spawn.Size = Vector3.new(12, 1, 12)
+    spawn.CFrame = CFrame.lookAt(CAMP + Vector3.new(0, 1, 30), BASIN + Vector3.new(0, 1, 0))
+    spawn.Color = Palette.Brass
+    spawn.Material = Enum.Material.Metal
+    spawn.Neutral = true
+    spawn.Duration = 0
+    spawn.Parent = camp
+    -- With the Camp kit, the stone-and-brass pad is the visible spawn; the SpawnLocation stays as the marker.
+    local padGround = spawn.CFrame * CFrame.new(0, -0.5, 0) * TURN_ROUND
+    if Kit.place(CAMP_KIT, "VV_Restorer_SpawnPad", "VV_Restorer_SpawnPad", padGround, nil, camp) ~= nil then
+        spawn.Transparency = 1
+        spawn.CanCollide = false
+    end
+
+    -- Houses around the square, leaving the north side open for the view of the Guardian.
+    for i, angle in { 150, 190, 230, 270, 310, 350, 30 } do
+        local radians = math.rad(angle)
+        local x = CAMP.X + math.sin(radians) * 62
+        local z = CAMP.Z + math.cos(radians) * 62
+        local facing = CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(CAMP.X, 0, CAMP.Z))
+        local height = 14 + (i % 3) * 2
+        local variant = ({ "A", "B", "C" })[i % 3 + 1]
+        local houseName = `VV_Restorer_House_16_{variant}`
+        -- Kit houses include their roof and have the door on +Z, facing the square.
+        if Kit.place(CAMP_KIT, houseName, houseName, facing * TURN_ROUND, nil, camp) ~= nil then
+            continue
+        end
+        Build.part(
+            "VV_Restorer_House_16_A",
+            Vector3.new(16, height, 16),
+            facing + Vector3.new(0, height / 2, 0),
+            Palette.Plaster,
+            camp
+        )
+        Build.part(
+            "VV_Restorer_Roof_16_A",
+            Vector3.new(18, 3, 18),
+            facing + Vector3.new(0, height + 1.5, 0),
+            Palette.RoofRed,
+            camp
+        )
+    end
+
+    -- Workshop and a waterwheel on a small stream.
+    local workshopSpot = Vector3.new(CAMP.X - 30, 0, CAMP.Z + 70)
+    local workshopFacing = CFrame.lookAt(workshopSpot, Vector3.new(CAMP.X, 0, CAMP.Z)) * TURN_ROUND
+    if Kit.place(CAMP_KIT, "VV_Restorer_Workshop", "VV_Restorer_Workshop", workshopFacing, nil, camp) == nil then
+        Build.onGround(
+            "VV_Restorer_Workshop",
+            Vector3.new(24, 16, 16),
+            workshopSpot.X,
+            0,
+            workshopSpot.Z,
+            Palette.Timber,
+            camp
+        )
+    end
+    Build.strip(
+        "VV_Water_Stream",
+        CAMP + Vector3.new(90, 0.3, -120),
+        CAMP + Vector3.new(90, 0.3, 140),
+        10,
+        Palette.River,
+        camp
+    )
+    -- The waterwheel turns in the stream (axle along X, across the flow).
+    local wheelGround = CFrame.new(CAMP + Vector3.new(90, 0, 20))
+    local wheel = Kit.place(CAMP_KIT, "VV_Restorer_Waterwheel_18", "VV_Restorer_Waterwheel_18", wheelGround, nil, camp)
+    if wheel ~= nil then
+        Kit.place(CAMP_KIT, "VV_Restorer_Waterwheel_Frame", "VV_Restorer_Waterwheel_Frame", wheelGround, nil, camp)
+        wheel.CanCollide = false
+    else
+        wheel = Build.part(
+            "VV_Restorer_Waterwheel_18",
+            Vector3.new(4, 18, 18),
+            CFrame.new(CAMP + Vector3.new(80, 9, 20)),
+            Palette.Timber,
+            camp,
+            { shape = Enum.PartType.Cylinder, material = Enum.Material.Wood }
+        )
+    end
+    (wheel :: BasePart):SetAttribute("SpinSecondsPerTurn", 8)
+    local boardGround = CFrame.new(CAMP.X + 18, 0, CAMP.Z + 10)
+    if
+        Kit.place(CAMP_KIT, "VV_Restorer_ExpeditionBoard", "VV_Restorer_ExpeditionBoard", boardGround, nil, camp) == nil
+    then
+        Build.onGround(
+            "VV_Restorer_ExpeditionBoard",
+            Vector3.new(8, 6, 1),
+            CAMP.X + 18,
+            0,
+            CAMP.Z + 10,
+            Palette.Timber,
+            camp
+        )
+    end
+
+    -- The crafting workbench, a few steps left of the spawn so new players pass it.
+    local benchSpot = CAMP + Vector3.new(-22, 0, 22)
+    local benchFacing = CFrame.lookAt(benchSpot, Vector3.new(CAMP.X, 0, CAMP.Z + 30))
+    local bench =
+        Kit.place(CAMP_KIT, "VV_Restorer_Workbench", "VV_Restorer_Workbench", benchFacing * TURN_ROUND, nil, camp)
+    if bench ~= nil then
+        CollectionService:AddTag(bench, "Workbench")
+    else
+        buildGreyboxBench(benchFacing, camp)
+    end
     Build.label("Workbench", "Craft parts here", benchSpot + Vector3.new(0, 9, 0), camp, 90)
+
+    buildCampScatter(camp)
 
     Build.label("Restorer's Camp", "Safe zone · Level 1 to 10", CAMP + Vector3.new(0, 30, 0), camp)
 end
