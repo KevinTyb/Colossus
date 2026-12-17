@@ -62,4 +62,5 @@ Exit: moments 1 and 2 meet their quality bar on desktop and a low-end phone. A n
 - [x] Final art: dormant Guardian (Blender, 17,944 tris over 17 meshes, two 1024 sets, ServerStorage.Art.Guardian)
 - [x] Final art: Forgotten Grove kit (14 props, 7,992 tris, one 1024 set, ServerStorage.Art.GroveKit)
 - [x] Final art: Restorer's Camp kit (14 props, 10,128 tris, one 1024 set, ServerStorage.Art.CampKit)
+- [x] Playtest polish: Restorer's Guide board, Basin terrain water, Grove variety (24-prop kit with landmark tree), World Gate (sealed) and Tinker's Shop with shopkeeper (ServerStorage.Art.CampExtras; shop function in M7)
 - [ ] Playtest on desktop and a low-end phone, plus one timed external playtest (see `docs/M2-Playtest.md`)
