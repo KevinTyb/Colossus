@@ -16,6 +16,7 @@ local Objectives = require(Shared:WaitForChild("Objectives"):WaitForChild("Objec
 local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItems"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
+local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
 
 local StateController = require(script.Parent.StateController)
 
@@ -27,6 +28,10 @@ local NOTICE_SECONDS = 3.5
 local MAX_NOTICES = 4
 
 local HudController = {}
+
+-- Storage shows every item when expanded; on small screens it starts collapsed to one line.
+local storageExpanded = true
+local lastState: Remotes.StateSnapshot? = nil
 
 local function panel(name: string, parent: Instance, position: UDim2, anchor: Vector2, width: number): Frame
     local frame = Instance.new("Frame")
@@ -85,23 +90,33 @@ end
 
 local function renderStorage(frame: Frame, state: Remotes.StateSnapshot)
     clearLines(frame)
-    textLine(frame, "Storage", 0, true)
+    local header = frame:FindFirstChild("Header") :: TextButton?
+    local shown = 0
     local order = 1
     for _, itemId: Items.ItemId in Items.order do
         local count = state.inventory[itemId]
         if count ~= nil and count > 0 then
-            textLine(frame, `{Items.get(itemId).displayName}  <b>{count}</b> / {state.capacity}`, order)
+            shown += 1
+            if storageExpanded then
+                textLine(frame, `{Items.get(itemId).displayName}  <b>{count}</b> / {state.capacity}`, order)
+            end
             order += 1
         end
     end
     for questItemId: QuestItems.QuestItemId in QuestItems.definitions do
         if state.questItems[questItemId] == true then
-            textLine(frame, `◆ {QuestItems.get(questItemId).displayName}`, order, false, TEAL)
+            shown += 1
+            if storageExpanded then
+                textLine(frame, `◆ {QuestItems.get(questItemId).displayName}`, order, false, TEAL)
+            end
             order += 1
         end
     end
-    if order == 1 then
+    if shown == 0 and storageExpanded then
         textLine(frame, "Empty. Mine deposits in the Grove.", order)
+    end
+    if header ~= nil then
+        header.Text = if storageExpanded then "Storage  ▾" else `Storage  ▸  {shown} items`
     end
 end
 
@@ -206,7 +221,101 @@ function HudController.start(remotes: Folder)
     local storage = panel("Storage", gui, UDim2.fromOffset(16, 16), Vector2.new(0, 0), 230)
     local objective = panel("Objective", gui, UDim2.new(1, -16, 0, 16), Vector2.new(1, 0), 340)
     local levelBar = buildLevelBar(gui)
-    textLine(storage, "Loading your data…", 0)
+    local levelFrame = levelBar.title.Parent :: Frame
+    textLine(storage, "Loading your data…", 1)
+
+    -- The storage title is a button: tap or click it to show or hide the item list.
+    local header = Instance.new("TextButton")
+    header.Name = "Header"
+    header.BackgroundTransparency = 1
+    header.Size = UDim2.new(1, 0, 0, 22)
+    header.TextXAlignment = Enum.TextXAlignment.Left
+    header.Font = Enum.Font.FredokaOne
+    header.TextSize = 20
+    header.TextColor3 = INK
+    header.Text = "Storage  ▾"
+    header.LayoutOrder = 0
+    header.Parent = storage
+    header.Activated:Connect(function()
+        storageExpanded = not storageExpanded
+        if lastState ~= nil then
+            renderStorage(storage, lastState)
+        end
+    end)
+
+    -- Fit the HUD to the screen: scale it down on small screens, and on portrait
+    -- phones stack the panels in one column so they never overlap.
+    local uiScale = Instance.new("UIScale")
+    uiScale.Parent = gui
+    local column = Instance.new("Frame")
+    column.Name = "Column"
+    column.BackgroundTransparency = 1
+    column.Position = UDim2.fromOffset(16, 16)
+    column.AutomaticSize = Enum.AutomaticSize.Y
+    column.Visible = false
+    column.Parent = gui
+    local columnLayout = Instance.new("UIListLayout")
+    columnLayout.Padding = UDim.new(0, 8)
+    columnLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    columnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    columnLayout.Parent = column
+    levelFrame.LayoutOrder = 0
+    objective.LayoutOrder = 1
+    storage.LayoutOrder = 2
+
+    local currentCompact: boolean? = nil
+    local function applyLayout()
+        local camera = workspace.CurrentCamera
+        if camera == nil then
+            return
+        end
+        local viewport = camera.ViewportSize
+        local layout = HudLayout.compute(viewport.X, viewport.Y)
+        uiScale.Scale = layout.scale
+        if layout.portrait then
+            local width = HudLayout.unscaledWidth(viewport.X, layout) - 32
+            column.Size = UDim2.fromOffset(width, 0)
+            column.Visible = true
+            for _, frame in { levelFrame, objective, storage } do
+                frame.AnchorPoint = Vector2.zero
+                frame.Position = UDim2.new()
+                frame.Parent = column
+            end
+            objective.Size = UDim2.fromOffset(width, 0)
+            storage.Size = UDim2.fromOffset(width, 0)
+        else
+            column.Visible = false
+            storage.Parent = gui
+            storage.AnchorPoint = Vector2.zero
+            storage.Position = UDim2.fromOffset(16, 16)
+            storage.Size = UDim2.fromOffset(230, 0)
+            objective.Parent = gui
+            objective.AnchorPoint = Vector2.new(1, 0)
+            objective.Position = UDim2.new(1, -16, 0, 16)
+            objective.Size = UDim2.fromOffset(if layout.compact then 300 else 340, 0)
+            levelFrame.Parent = gui
+            levelFrame.AnchorPoint = Vector2.new(0.5, 0)
+            levelFrame.Position = UDim2.new(0.5, 0, 0, 16)
+        end
+        -- Collapse the storage when switching to a small screen; the player can expand it.
+        if currentCompact ~= layout.compact then
+            currentCompact = layout.compact
+            storageExpanded = not layout.compact
+            if lastState ~= nil then
+                renderStorage(storage, lastState)
+            end
+        end
+    end
+    applyLayout()
+    local function watchCamera()
+        local camera = workspace.CurrentCamera
+        if camera ~= nil then
+            camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
+        end
+        applyLayout()
+    end
+    watchCamera()
+    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
 
     local notices = Instance.new("Frame")
     notices.Name = "Notices"
@@ -281,6 +390,7 @@ function HudController.start(remotes: Folder)
     end)
 
     StateController.subscribe(function(state)
+        lastState = state
         renderLevel(levelBar, state)
         renderStorage(storage, state)
         renderObjective(objective, state)

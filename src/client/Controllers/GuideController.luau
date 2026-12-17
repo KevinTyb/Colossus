@@ -15,6 +15,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Guide = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Guide"))
 
+local UiScale = require(script.Parent.UiScale)
+
 local PARCHMENT = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
 local BRASS = Color3.fromHex("#C8963E")
@@ -82,6 +84,7 @@ end
 local function build(playerGui: Instance)
     local screen = Instance.new("ScreenGui")
     screen.Name = "GuidePanel"
+    UiScale.attach(screen)
     screen.ResetOnSpawn = false
     screen.Enabled = false
     screen.DisplayOrder = 5
