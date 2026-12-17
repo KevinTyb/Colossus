@@ -38,6 +38,39 @@ local CombatController = {}
 local strikeRemote: RemoteEvent? = nil
 local lastStrike = -math.huge
 
+-- Soft lock-on: turn the character to the closest enemy in reach before punching, so a
+-- punch thrown while running past or standing side-on still lands. Movement is the
+-- client's, so this turn reaches the server before the strike does.
+local function faceNearestEnemy(character: Model)
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if root == nil or not root:IsA("BasePart") then
+        return
+    end
+    local best: Vector3? = nil
+    local bestDistance = math.huge
+    for _, model in CollectionService:GetTagged("Enemy") do
+        if model:IsA("Model") and model:GetAttribute("State") ~= "Defeated" then
+            local enemyRoot = model.PrimaryPart
+            if enemyRoot ~= nil then
+                local offset = enemyRoot.Position - root.Position
+                local flat = Vector3.new(offset.X, 0, offset.Z)
+                local reach = math.max(enemyRoot.Size.X, enemyRoot.Size.Z) * 0.8
+                local distance = flat.Magnitude - reach
+                if distance <= CombatConfig.StrikeRange and math.abs(offset.Y) < 12 and distance < bestDistance then
+                    best = enemyRoot.Position
+                    bestDistance = distance
+                end
+            end
+        end
+    end
+    if best ~= nil then
+        local look = Vector3.new(best.X, root.Position.Y, best.Z)
+        if (look - root.Position).Magnitude > 0.1 then
+            root.CFrame = CFrame.lookAt(root.Position, look)
+        end
+    end
+end
+
 local function strike()
     local now = os.clock()
     -- Matches the server's cooldown, so spamming the button sends nothing extra.
@@ -50,6 +83,7 @@ local function strike()
         return
     end
     lastStrike = now
+    faceNearestEnemy(character :: Model)
     strikeRemote:FireServer()
 
     PunchAnimation.play(character)
@@ -143,7 +177,11 @@ local function setUpEnemy(instance: Instance)
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "Nameplate"
     billboard.Size = UDim2.fromOffset(150, 34)
-    billboard.StudsOffsetWorldSpace = Vector3.new(0, root.Size.Y / 2 + 4, 0)
+    -- Just above the top of the body, and drawn over it, so big enemies never hide it.
+    local top = model:GetAttribute("TopOffset")
+    local above = if type(top) == "number" then math.max(top, root.Size.Y / 2) else root.Size.Y / 2 + 4
+    billboard.StudsOffsetWorldSpace = Vector3.new(0, above + 1.2, 0)
+    billboard.AlwaysOnTop = true
     billboard.MaxDistance = 70
     billboard.Adornee = root
     local nameLabel = Instance.new("TextLabel")

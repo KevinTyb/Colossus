@@ -136,7 +136,9 @@ local function animateScavenger(entry: Animated, now: number, speed: number)
 
     -- Tripod gait: legs 1, 4 and 5 move together, then 2, 3 and 6.
     for i = 1, 6 do
-        local side = if i % 2 == 1 then -1 else 1
+        -- Which side the leg is on, from where its hip actually sits.
+        local motor: Motor6D? = entry.motors[`Leg{i}`]
+        local side = if motor and motor.C0.Position.X > 0 then 1 else -1
         local group = if i == 1 or i == 4 or i == 5 then 0 else math.pi
         local swing = math.sin(entry.phase + group) * 0.45 * moving
         local lift = math.max(0, math.cos(entry.phase + group)) * 0.35 * moving

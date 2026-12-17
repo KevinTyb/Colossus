@@ -14,8 +14,12 @@ local CombatConfig = {
     StrikeRange = 10,
     StrikeCooldownSeconds = 0.3,
     -- How far around from straight ahead still counts as "in front" (cosine of the angle).
-    -- 0.2 is about 78 degrees either side, forgiving on phones.
-    StrikeMinFacing = 0.2,
+    -- -0.1 is about 95 degrees either side, so anything not behind you counts;
+    -- the client also turns the character to face its target as it punches.
+    StrikeMinFacing = -0.1,
+    -- The server accepts strikes this much sooner than the cooldown, because network
+    -- jitter can bunch up two strikes the client sent exactly one cooldown apart.
+    StrikeServerSlack = 0.1,
     -- Seconds before a defeated player respawns at the Camp. Nothing is lost.
     RespawnSeconds = 3,
 }

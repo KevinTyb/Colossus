@@ -43,16 +43,25 @@ test("Strike has a cooldown", function()
     assertEqual(Strike.isReady(nil, 0), true, "first strike")
     assertEqual(Strike.isReady(10, 10.1), false, "too soon")
     assertEqual(Strike.isReady(0, CombatConfig.StrikeCooldownSeconds), true, "ready again")
+    local early = CombatConfig.StrikeCooldownSeconds - CombatConfig.StrikeServerSlack / 2
+    assertEqual(Strike.isReady(0, early), false, "the client waits the full cooldown")
+    assertEqual(Strike.isReady(0, early, CombatConfig.StrikeServerSlack), true, "the server allows for jitter")
 end)
 
 test("Strike picks the closest enemy in range and in front", function()
     local target = Strike.pickTarget({
         { id = "far", distance = CombatConfig.StrikeRange + 1, facing = 1 },
         { id = "behind", distance = 2, facing = -0.9 },
+        { id = "beside", distance = 4, facing = 0 },
         { id = "near", distance = 5, facing = 0.5 },
         { id = "nearer", distance = 3, facing = 0.9 },
     })
     assertEqual(target, "nearer", "closest valid enemy")
+    assertEqual(
+        Strike.pickTarget({ { id = "beside", distance = 4, facing = 0 } }),
+        "beside",
+        "an enemy at your side counts"
+    )
     assertEqual(Strike.pickTarget({ { id = "behind", distance = 2, facing = -1 } }), nil, "nothing in front")
     assertEqual(Strike.pickTarget({ { id = "nan", distance = 0 / 0, facing = 1 } }), nil, "NaN distance is ignored")
 end)
@@ -96,8 +105,9 @@ end)
 test("Sizes change the level shown above the head", function()
     assertEqual(Enemies.resolve("Scavenger", "Small").level, 2, "Young Scavenger")
     assertEqual(Enemies.resolve("Scavenger", "Normal").level, 3, "Scavenger")
-    assertEqual(Enemies.resolve("Scavenger", "Large").level, 5, "Hulking Scavenger")
-    assertEqual(Enemies.resolve("Sentinel", "Large").level, 7, "Hulking Sentinel")
+    assertEqual(Enemies.resolve("Scavenger", "Large").level, 4, "Hulking Scavenger")
+    assertEqual(Enemies.resolve("Sentinel", "Small").level, 4, "Young Sentinel")
+    assertEqual(Enemies.resolve("Sentinel", "Large").level, 6, "Hulking Sentinel")
 end)
 
 test("Threat compares enemy and player levels", function()

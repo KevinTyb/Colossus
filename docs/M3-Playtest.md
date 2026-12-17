@@ -45,3 +45,11 @@ Import `Scavenger.fbx` into `ServerStorage.Art.Scavenger` and `Sentinel.fbx` int
 - [ ] Scavengers in the Quarry use the Blender model in all three sizes, still scuttle, rear up and lunge, and their core, cracks, eyes and horn glow.
 - [ ] Three Sentinels guard the inside of the Sentinel Ruins. They stride, raise both arms for the slam, and their core, visor and cracks glow.
 - [ ] Without the art in ServerStorage, both fall back to the greybox models.
+
+### Fourth round: facing, hits, levels and the HUD
+
+- [ ] Scavengers and Sentinels walk and attack face first (the glowing core leads).
+- [ ] Nameplates sit above even a Hulking Sentinel's head and are never hidden by its body.
+- [ ] Every enemy's level is inside its area's band: Quarry Scavengers 2 to 4, Ruins Sentinels 4 to 6.
+- [ ] Punching right next to a Scavenger, side-on or while running past, turns you to face it and lands. Fast punching no longer drops hits.
+- [ ] On desktop the Level panel sits up in the row of Roblox's top buttons. It opens while you earn XP, folds to one line about 6 seconds later, and tapping it opens or folds it. Level, Storage and the phone Objective all show a round brass arrow badge that you can tap.
