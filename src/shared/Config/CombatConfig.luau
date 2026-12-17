@@ -8,8 +8,8 @@
 local CombatConfig = {
     PlayerMaxHealth = 100,
     -- Health comes back on its own once the player has gone this long without a hit.
-    RegenDelaySeconds = 5,
-    RegenPerSecond = 10,
+    RegenDelaySeconds = 8,
+    RegenPerSecond = 4,
     -- The gauntlet strike: hits the closest enemy in front of the player.
     StrikeRange = 10,
     StrikeCooldownSeconds = 0.3,

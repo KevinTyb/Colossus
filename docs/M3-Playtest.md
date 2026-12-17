@@ -10,8 +10,8 @@ Sync with Rojo and press Play, then walk east from the Camp into the Ironwood Qu
 - [ ] Walking within about 30 studs of one makes it come for you.
 - [ ] Before each attack it rears up and its core flares white. Stepping away during that wind-up dodges the hit. It lunges forward when it strikes.
 - [ ] A normal Scavenger hit takes 12 health (about 7 for Young, 18 for Hulking). The health bar appears above the notices while you're hurt.
-- [ ] Health starts coming back about 5 seconds after the last hit, and the bar hides when it's full.
-- [ ] Click, F, R2 or the Strike button throws a punch: the right arm winds back, snaps forward with a twist and a burst at the fist. You can punch about three times a second.
+- [ ] Health starts coming back about 8 seconds after the last hit, slowly (4 a second), and the bar hides when it's full.
+- [ ] Click, F, R2 or the Strike button throws a punch: the right arm winds back, snaps forward with a twist and a burst at the fist, also while running. You can punch about three times a second. (If it doesn't show, the Output window has a `[PunchAnimation]` warning naming what's missing.)
 - [ ] A hit shows a white flash, a damage number, and the Scavenger flinches. Its health bar appears once it's hurt.
 - [ ] Defeating one makes it fall apart into scattered pieces. A notice shows the scrap (and sometimes copper) it dropped.
 - [ ] Gold XP orbs burst out and settle on the ground. Walking within about 16 studs makes them fly to you, with a "+XP" pop each, and the level bar fills.
@@ -22,3 +22,13 @@ Sync with Rojo and press Play, then walk east from the Camp into the Ironwood Qu
 - [ ] Getting knocked out shows a notice, respawns you at the Camp after about 3 seconds, and your storage is unchanged.
 - [ ] On the phone, the Strike button sits above Jump and is easy to reach with Scan and Sprint.
 - [ ] Two players: both see each other's punches, both can hit the same Scavenger, and both get their own orbs and drops.
+
+### Second feedback round
+
+- [ ] Every enemy shows "Lv N  Name" above its head within about 70 studs. Green means two or more levels below you, white is about even, red is two or more above. Levelling up recolours them.
+- [ ] Young Scavengers are level 2, normal ones level 3, Hulking ones level 5.
+- [ ] Reaching level 5 shows "New ability: Dash".
+- [ ] Before level 5, double-tapping Shift does nothing extra.
+- [ ] From level 5, double-tap Left Shift (double-click the left stick, or double-tap Sprint on the phone) to dash about 12 studs where you're steering, with a dust puff and a short camera kick. Once every 2 seconds.
+- [ ] On the phone, double-tapping Sprint dashes without switching sprint off.
+- [ ] Dashing away just as a Scavenger's core flares dodges the hit.

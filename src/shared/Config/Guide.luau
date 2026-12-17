@@ -22,6 +22,12 @@ Guide.Controls = table.freeze({
         gamepad = "Left stick click",
         touch = "Sprint button",
     }),
+    table.freeze({
+        action = "Dash (from level 5)",
+        keyboard = "Double-tap Left Shift",
+        gamepad = "Double-click left stick",
+        touch = "Double-tap Sprint",
+    }),
     table.freeze({ action = "Use / mine / pick up", keyboard = "E", gamepad = "X", touch = "Tap the prompt" }),
     table.freeze({ action = "Scan", keyboard = "Q", gamepad = "Y", touch = "Scan button" }),
     table.freeze({ action = "Strike", keyboard = "Click or F", gamepad = "R2", touch = "Strike button" }),
@@ -43,6 +49,7 @@ Guide.Sections = table.freeze({
         lines = table.freeze({
             "Your progress saves automatically.",
             "Machines in the Quarry fight back. Watch for their core flaring white, then step away.",
+            "The level above a machine shows how tough it is: green is easy, white is even, red is dangerous.",
             "If you're knocked out you wake at the Camp and keep everything.",
             "Restoring a Colossus is personal: each player repairs their own.",
             "Be kind to other Restorers. Exploiting or harassing gets you removed.",

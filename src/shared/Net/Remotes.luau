@@ -59,6 +59,9 @@ local Remotes = {
     XpOrbsDropped = "XpOrbsDropped",
     -- Client -> server: collect one of this player's orbs (orbId: number).
     CollectXpOrb = "CollectXpOrb",
+    -- Client -> server: the player dashed. No arguments; the server checks level and
+    -- cooldown, then guards the player from enemy hits for a moment.
+    Dash = "Dash",
 }
 
 return table.freeze(Remotes)

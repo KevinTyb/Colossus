@@ -280,6 +280,117 @@ function EnemyModels.scavenger(position: Vector3, scale: number): Built
     return { model = model, root = root, humanoid = humanoid, core = core, body = body }
 end
 
+-- The imported art for an enemy, if it is in this place (ServerStorage.Art.<name>).
+function EnemyModels.template(name: string): Model?
+    local art = game:GetService("ServerStorage"):FindFirstChild("Art")
+    local template = if art ~= nil then art:FindFirstChild(name) else nil
+    if template ~= nil and template:IsA("Model") then
+        return template
+    end
+    return nil
+end
+
+local SCAVENGER_NEON = { Core = true, Shell_Cracks = true, Shell_AntennaTip = true, Shell_Glint = true }
+
+-- A joint that holds `part1` exactly where it is now, pivoting at `joint` (in part0's space).
+local function motor(name: string, part0: BasePart, part1: BasePart, joint: CFrame)
+    local m = Instance.new("Motor6D")
+    m.Name = name
+    m.Part0 = part0
+    m.Part1 = part1
+    m.C0 = joint
+    m.C1 = part1.CFrame:ToObjectSpace(part0.CFrame * joint)
+    m.Parent = part1
+end
+
+local function weldTo(parent: BasePart, part: BasePart)
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = parent
+    weld.Part1 = part
+    weld.Parent = part
+end
+
+--[[
+    The Scavenger from the Blender art (ServerStorage.Art.Scavenger): Shell with its
+    Shell_* children and the Core, and Leg1..Leg6 each with a LegN_Shin. The parts keep
+    their art positions around the body centre (the Shell joint sits 0.3 above it) and
+    get the same named joints as the greybox, so EnemyAnimator drives them unchanged.
+    Returns nil if a required part is missing, so the caller can use the greybox.
+]]
+function EnemyModels.scavengerFromArt(template: Model, position: Vector3, scale: number): Built?
+    local s = scale
+    local source = template:Clone()
+    local parts: { [string]: BasePart } = {}
+    for _, descendant in source:GetDescendants() do
+        if descendant:IsA("BasePart") then
+            parts[descendant.Name] = descendant
+        end
+    end
+    local required = { "Shell", "Core", "Leg1", "Leg2", "Leg3", "Leg4", "Leg5", "Leg6" }
+    for _, name in required do
+        if (parts :: { [string]: BasePart? })[name] == nil then
+            warn(`[EnemyModels] The Scavenger art is missing {name}; using the greybox instead`)
+            source:Destroy()
+            return nil
+        end
+    end
+
+    -- Pivots are the Blender origins. Drop any rotation the importer baked into them.
+    local pivots: { [string]: Vector3 } = {}
+    for name, part in parts do
+        part.PivotOffset = CFrame.new(part.PivotOffset.Position)
+        pivots[name] = part:GetPivot().Position
+    end
+    local centre = CFrame.new(pivots.Shell - Vector3.new(0, 0.3, 0))
+    -- Where each part sits relative to the body centre, scaled for this size.
+    local relative: { [string]: CFrame } = {}
+    for name, part in parts do
+        local rel = centre:ToObjectSpace(part.CFrame)
+        relative[name] = CFrame.new(rel.Position * s) * rel.Rotation
+    end
+
+    local model, root, humanoid = rig("Scavenger", Vector3.new(3, 1, 3) * s, 1.2 * s, position)
+    local body: { BasePart } = {}
+    for name, part in parts do
+        part.Parent = model
+        part.Anchored = false
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+        part.Massless = true
+        part.Size *= s
+        part.CFrame = root.CFrame * relative[name]
+        if SCAVENGER_NEON[name] then
+            part.Material = Enum.Material.Neon
+        end
+        if name ~= "Core" then
+            table.insert(body, part)
+        end
+    end
+    source:Destroy()
+
+    local shell = parts.Shell
+    motor("Shell", root, shell, CFrame.new(0, 0.3 * s, 0))
+    for name, part in parts do
+        if name == "Core" or string.sub(name, 1, 6) == "Shell_" then
+            weldTo(shell, part)
+        end
+    end
+    for i = 1, 6 do
+        local thigh = parts[`Leg{i}`]
+        local hip = centre:PointToObjectSpace(pivots[`Leg{i}`]) * s
+        motor(`Leg{i}`, root, thigh, CFrame.new(hip))
+        local shin = (parts :: { [string]: BasePart? })[`Leg{i}_Shin`]
+        if shin ~= nil then
+            weldTo(thigh, shin)
+        end
+    end
+
+    local core = parts.Core
+    glow(core, 10 * s)
+    return { model = model, root = root, humanoid = humanoid, core = core, body = body }
+end
+
 -- Sentinel: an 11-stud stone-and-metal golem around a glowing core (art bible).
 function EnemyModels.sentinel(position: Vector3, scale: number): Built
     local s = scale
