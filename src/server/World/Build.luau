@@ -83,6 +83,24 @@ function Build.disc(
     return Build.part(name, Vector3.new(thickness, diameter, diameter), cframe, color, parent, opts)
 end
 
+--[[
+    The 3D Importer makes one SurfaceAppearance per Blender material, but only one of
+    them carries the baked maps. Roblox renders just one, so an empty one can win and
+    the part shows plain grey. Keeps the first one with a ColorMap and removes the rest.
+]]
+function Build.keepTexturedSurface(part: BasePart)
+    local kept = false
+    for _, child in part:GetChildren() do
+        if child:IsA("SurfaceAppearance") then
+            if not kept and child.ColorMap ~= "" then
+                kept = true
+            else
+                child:Destroy()
+            end
+        end
+    end
+end
+
 -- A flat strip between two points on the ground, used for paths. `from.Y` is its centre height.
 function Build.strip(
     name: string,
