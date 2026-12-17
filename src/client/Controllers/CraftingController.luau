@@ -25,6 +25,8 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local StateController = require(script.Parent.StateController)
 
+local UiScale = require(script.Parent.UiScale)
+
 local PARCHMENT = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
 local TEAL = Color3.fromHex("#12A89A")
@@ -195,6 +197,7 @@ end
 local function build(playerGui: Instance)
     local screen = Instance.new("ScreenGui")
     screen.Name = "CraftingPanel"
+    UiScale.attach(screen)
     screen.ResetOnSpawn = false
     screen.Enabled = false
     screen.DisplayOrder = 5
