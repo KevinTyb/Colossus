@@ -43,6 +43,7 @@ local GROUND_SIZE = Vector2.new(1000, 940)
 
 local GROVE_KIT = "GroveKit"
 local CAMP_KIT = "CampKit"
+local CAMP_EXTRAS = "CampExtras"
 -- Kit props face +Z; CFrame.lookAt faces -Z, so turn a look-at frame round for them.
 local TURN_ROUND = CFrame.Angles(0, math.pi, 0)
 
@@ -257,6 +258,63 @@ local function buildCampScatter(camp: Instance)
     end
 end
 
+-- The World Gate (sealed until Region II) and the Tinker's Shop with its shopkeeper,
+-- on the open east side of the square. Only with the CampExtras art.
+local function buildCampExtras(camp: Instance)
+    local centre = Vector3.new(CAMP.X, 0, CAMP.Z)
+    local function facingSquare(angleDegrees: number, radius: number): CFrame
+        local radians = math.rad(angleDegrees)
+        local spot = centre + Vector3.new(math.sin(radians) * radius, 0, math.cos(radians) * radius)
+        return CFrame.lookAt(spot, centre) * TURN_ROUND
+    end
+
+    local gateGround = facingSquare(110, 66)
+    if Kit.place(CAMP_EXTRAS, "VV_Restorer_WorldGate", "VV_Restorer_WorldGate", gateGround, nil, camp) ~= nil then
+        local glow =
+            Kit.place(CAMP_EXTRAS, "VV_Restorer_WorldGate_Glow", "VV_Restorer_WorldGate_Glow", gateGround, nil, camp)
+        if glow ~= nil then
+            -- Dark until the gate is unlocked in a later region.
+            glow.Color = Palette.CaveMid
+            glow.Material = Enum.Material.SmoothPlastic
+            glow.CanCollide = false
+            glow:SetAttribute("UnlockedColor", Palette.CoreTeal)
+        end
+        local portal = Kit.place(
+            CAMP_EXTRAS,
+            "VV_Restorer_WorldGate_Portal",
+            "VV_Restorer_WorldGate_Portal",
+            gateGround,
+            nil,
+            camp
+        )
+        if portal ~= nil then
+            -- Sealed: a faint shimmering sheet that blocks the way through.
+            portal.Color = Palette.TealDeep
+            portal.Material = Enum.Material.ForceField
+            portal.Transparency = 0.4
+            portal.CastShadow = false
+        end
+        Build.label(
+            "World Gate",
+            "Sealed · the way to new regions",
+            gateGround.Position + Vector3.new(0, 30, 0),
+            camp,
+            120
+        )
+    end
+
+    local shopGround = facingSquare(68, 60)
+    if Kit.place(CAMP_EXTRAS, "VV_Restorer_TinkerShop", "VV_Restorer_TinkerShop", shopGround, nil, camp) ~= nil then
+        -- The shopkeeper stands behind the middle of the counter.
+        local keeper =
+            Kit.place(CAMP_EXTRAS, "VV_NPC_Tinker", "VV_NPC_Tinker", shopGround * CFrame.new(0, 0, -3.6), nil, camp)
+        if keeper ~= nil then
+            keeper.CanCollide = false
+        end
+        Build.label("Tinker's Shop", "Opening soon", shopGround.Position + Vector3.new(0, 24, 0), camp, 120)
+    end
+end
+
 local function buildCamp(world: Instance)
     local camp = Build.folder("RestorersCamp", world)
     Build.disc("VV_Restorer_Square", 150, 0.6, CAMP + Vector3.new(0, 0.2, 0), Palette.Plaster, camp, {
@@ -378,6 +436,7 @@ local function buildCamp(world: Instance)
     Build.label("Workbench", "Craft parts here", benchSpot + Vector3.new(0, 9, 0), camp, 90)
 
     buildCampScatter(camp)
+    buildCampExtras(camp)
 
     Build.label("Restorer's Camp", "Safe zone · Level 1 to 10", CAMP + Vector3.new(0, 30, 0), camp)
 end
