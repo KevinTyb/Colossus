@@ -349,10 +349,10 @@ local function buildCamp(world: Instance)
     end
     (wheel :: BasePart):SetAttribute("SpinSecondsPerTurn", 8)
     local boardGround = CFrame.new(CAMP.X + 18, 0, CAMP.Z + 10)
-    if
-        Kit.place(CAMP_KIT, "VV_Restorer_ExpeditionBoard", "VV_Restorer_ExpeditionBoard", boardGround, nil, camp) == nil
-    then
-        Build.onGround(
+    local board =
+        Kit.place(CAMP_KIT, "VV_Restorer_ExpeditionBoard", "VV_Restorer_ExpeditionBoard", boardGround, nil, camp)
+    if board == nil then
+        board = Build.onGround(
             "VV_Restorer_ExpeditionBoard",
             Vector3.new(8, 6, 1),
             CAMP.X + 18,
@@ -362,6 +362,8 @@ local function buildCamp(world: Instance)
             camp
         )
     end
+    -- The notice board holds the Restorer's Guide (controls and basics) for now; expeditions come in M5.
+    CollectionService:AddTag(board :: BasePart, "GuideBoard")
 
     -- The crafting workbench, a few steps left of the spawn so new players pass it.
     local benchSpot = CAMP + Vector3.new(-22, 0, 22)
@@ -380,6 +382,115 @@ local function buildCamp(world: Instance)
     Build.label("Restorer's Camp", "Safe zone · Level 1 to 10", CAMP + Vector3.new(0, 30, 0), camp)
 end
 
+-- Kit props placed with a random turn, size and slight lean. Missing props are skipped.
+local function scatterProp(
+    propName: string,
+    position: Vector3,
+    scale: number,
+    lean: number,
+    rng: Random,
+    parent: Instance
+)
+    local ground = CFrame.new(position.X, 0, position.Z)
+        * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+        * CFrame.Angles(math.rad(rng:NextNumber(-lean, lean)), 0, math.rad(rng:NextNumber(-lean, lean)))
+    return Kit.place(GROVE_KIT, propName, propName, ground, Vector3.one * scale, parent)
+end
+
+-- Spots the flora keeps clear of: the Groundskeeper, the resource nodes, the crystal nook and the workshop.
+local GROVE_KEEP_CLEAR: { { offset: Vector3, radius: number } } = {
+    { offset = Vector3.zero, radius = 30 },
+    { offset = Vector3.new(-72, 0, -66), radius = 18 },
+    { offset = Vector3.new(80, 0, 70), radius = 20 },
+    { offset = Vector3.new(-40, 0, -30), radius = 6 },
+    { offset = Vector3.new(35, 0, -45), radius = 6 },
+    { offset = Vector3.new(-55, 0, 25), radius = 6 },
+    { offset = Vector3.new(50, 0, 20), radius = 6 },
+    { offset = Vector3.new(10, 0, 55), radius = 6 },
+    { offset = Vector3.new(-20, 0, 45), radius = 6 },
+    { offset = Vector3.new(60, 0, -10), radius = 6 },
+    { offset = Vector3.new(-65, 0, -5), radius = 6 },
+}
+
+local function groveSpotIsClear(offset: Vector3): boolean
+    for _, keep in GROVE_KEEP_CLEAR do
+        if (offset - keep.offset).Magnitude < keep.radius then
+            return false
+        end
+    end
+    return true
+end
+
+--[[
+    The Grove's trees and undergrowth from the art kit: an uneven ring of mixed species,
+    a landmark tree, fallen logs and scattered undergrowth. A fixed seed keeps the
+    layout the same on every server.
+]]
+local function buildGroveFlora(grove: Instance)
+    local flora = Build.folder("Flora", grove)
+    local rng = Random.new(1207)
+
+    local species: { string } = {}
+    for _, name in { "VV_Prop_Tree_A", "VV_Prop_Tree_B", "VV_Prop_Tree_C", "VV_Prop_Tree_Pine", "VV_Prop_Tree_Willow" } do
+        if Kit.has(GROVE_KIT, name) then
+            table.insert(species, name)
+        end
+    end
+
+    -- Two loose rings of trees with gaps, jittered so no two look evenly spaced.
+    for i = 0, 21 do
+        local angle = math.rad(i * (360 / 22) + rng:NextNumber(-6, 6))
+        local radius = (if i % 2 == 0 then 96 else 112) + rng:NextNumber(-8, 8)
+        local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+        local name = species[rng:NextInteger(1, #species)]
+        if rng:NextNumber() < 0.12 and Kit.has(GROVE_KIT, "VV_Prop_Tree_Dead") then
+            name = "VV_Prop_Tree_Dead"
+        end
+        local size = Kit.size(GROVE_KIT, name) :: Vector3
+        local height = rng:NextNumber(22, 34)
+        scatterProp(name, GROVE + offset, height / size.Y, 4, rng, flora)
+    end
+
+    -- A landmark: one huge ancient tree at the clearing's north-east edge.
+    if Kit.has(GROVE_KIT, "VV_Prop_Tree_Hero") then
+        scatterProp("VV_Prop_Tree_Hero", GROVE + Vector3.new(68, 0, -78), 1, 0, rng, flora)
+    end
+    -- Fallen logs between the trees.
+    for _, offset in { Vector3.new(-88, 0, 40), Vector3.new(30, 0, 92), Vector3.new(92, 0, -20) } do
+        scatterProp("VV_Prop_Log_Fallen", GROVE + offset, rng:NextNumber(0.9, 1.2), 0, rng, flora)
+    end
+
+    -- Undergrowth: bushes, flowers, ferns, grass, mushrooms and stumps, never on paths to nodes.
+    local undergrowth = {
+        { name = "VV_Prop_Bush_A", count = 26, min = 0.8, max = 1.5 },
+        { name = "VV_Prop_FlowerClump_A", count = 34, min = 0.8, max = 1.4 },
+        { name = "VV_Prop_Fern_A", count = 24, min = 0.8, max = 1.5 },
+        { name = "VV_Prop_GrassTuft_A", count = 40, min = 0.8, max = 1.6 },
+        { name = "VV_Prop_Mushrooms_A", count = 12, min = 0.8, max = 1.3 },
+        { name = "VV_Prop_Stump_A", count = 6, min = 0.8, max = 1.2 },
+    }
+    for _, kind in undergrowth do
+        if not Kit.has(GROVE_KIT, kind.name) then
+            continue
+        end
+        local placed, tries = 0, 0
+        while placed < kind.count and tries < kind.count * 6 do
+            tries += 1
+            local angle = rng:NextNumber(0, math.pi * 2)
+            local radius = rng:NextNumber(35, 118)
+            local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+            if groveSpotIsClear(offset) then
+                local part = scatterProp(kind.name, GROVE + offset, rng:NextNumber(kind.min, kind.max), 0, rng, flora)
+                if part ~= nil and kind.name ~= "VV_Prop_Stump_A" then
+                    part.CanCollide = false
+                    part.CanQuery = false
+                end
+                placed += 1
+            end
+        end
+    end
+end
+
 local function buildGrove(world: Instance)
     local grove = Build.folder("ForgottenGrove", world)
     Build.disc("VV_Ground_GroveClearing", 220, 0.4, GROVE + Vector3.new(0, 0.1, 0), Palette.Soil, grove, {
@@ -389,10 +500,14 @@ local function buildGrove(world: Instance)
         material = Enum.Material.Grass,
     })
 
-    for i = 0, 13 do
-        local angle = math.rad(i * (360 / 14) + 7)
-        local radius = 95 + (i % 3) * 8
-        tree(GROVE + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius), 22 + (i % 4) * 4, grove)
+    if Kit.has(GROVE_KIT, "VV_Prop_Tree_A") then
+        buildGroveFlora(grove)
+    else
+        for i = 0, 13 do
+            local angle = math.rad(i * (360 / 14) + 7)
+            local radius = 95 + (i % 3) * 8
+            tree(GROVE + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius), 22 + (i % 4) * 4, grove)
+        end
     end
 
     -- The Groundskeeper, facing the Camp. It is built facing its own +Z, so turn the look-at frame round.
@@ -560,10 +675,15 @@ local function buildBasin(world: Instance)
     Build.disc("VV_Ground_BasinRim", 240, 0.6, BASIN + Vector3.new(0, 0.15, 0), Palette.StoneMid, basin, {
         material = Enum.Material.Slate,
     })
-    Build.disc("VV_Water_BasinPool", 200, 0.6, BASIN + Vector3.new(0, 0.3, 0), Palette.River, basin, {
-        material = Enum.Material.Glass,
-        transparency = 0.25,
-    })
+    -- Real Terrain water (waves, reflections) around the Guardian's feet. The valley floor
+    -- part hides the water below ground level, so the pool reads as a shallow lake.
+    local terrain = workspace.Terrain
+    terrain.WaterColor = Palette.River
+    terrain.WaterTransparency = 0.6
+    terrain.WaterReflectance = 0.6
+    terrain.WaterWaveSize = 0.12
+    terrain.WaterWaveSpeed = 8
+    terrain:FillCylinder(CFrame.new(BASIN), 2, 100, Enum.Material.Water)
 
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
     local guardian = Build.model("VV_Guardian_Silhouette", basin)

@@ -42,7 +42,7 @@ Game code is managed through Git and Rojo. World geometry, terrain and unmanaged
 - `src/shared/Net/Remotes.luau` — remote event names and payload types
 - `src/server/Services` — PlayerDataService (ProfileStore saves), ResourceNodeService, RestorationService, CraftingService, ProgressionService (XP), ScannerService (reveals hidden deposits), GauntletService (the gauntlet on each hand; `GauntletMesh` uses `ServerStorage.Art.Gauntlet_T1`/`_T2` when the place has them), WorldService
 - `src/server/World` — greybox builder, the placeholder Groundskeeper, and `GroundskeeperMesh` / `GuardianMesh`, which use the final art from `ServerStorage.Art.Groundskeeper` / `.Guardian` when the place has it; `Kit` places props from art kits such as `ServerStorage.Art.GroveKit` and `.CampKit`
-- `src/client/Controllers` — HUD with the next objective, crafting panel, scanner, first-sight camera hint, awakening cinematic, personal Colossus visuals, sprint, ambience
+- `src/client/Controllers` — HUD with the next objective, crafting panel, Restorer's Guide (controls and basics at the Camp notice board), scanner, first-sight camera hint, awakening cinematic, personal Colossus visuals, sprint, ambience
 - `vendor` — third-party code (ProfileStore), excluded from lint and type checks
 
 Players act through ProximityPrompts, whose events fire on the server, so clients never send items or amounts. The only client request with an argument is crafting, which names a recipe; the server checks the recipe, the player's level and items, and that they stand at a workbench. Restoration state is personal: the server owns it, and each client draws it on the shared geometry.
