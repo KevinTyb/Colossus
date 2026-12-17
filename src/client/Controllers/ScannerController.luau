@@ -4,9 +4,10 @@
     The gauntlet's scanner: press Q (keyboard), Y (gamepad) or the Scan button (touch).
 
     A scan sends a pulse out from the player, highlights nearby deposits, Colossus
-    components and quest items, and shows info cards for the closest ones. The server
-    reveals hidden deposits in range; this controller hides deposits this player
-    hasn't revealed yet, the same way ColossusController draws personal restoration.
+    components, quest items and landmarks (the Caverns shaft), and shows info
+    cards for the closest ones. The server reveals hidden deposits in range; this
+    controller hides deposits this player hasn't revealed yet, the same way
+    ColossusController draws personal restoration.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -31,7 +32,7 @@ local ScannerConfig = require(Config:WaitForChild("ScannerConfig"))
 local StateController = require(script.Parent.StateController)
 
 type StateSnapshot = Remotes.StateSnapshot
-type Kind = "Resource" | "Component" | "QuestItem"
+type Kind = "Resource" | "Component" | "QuestItem" | "Landmark"
 -- `part` is measured from; `adornee` is what gets highlighted (a whole component model).
 type Found = { part: BasePart, adornee: Instance, kind: Kind, distance: number, title: string, detail: string }
 
@@ -40,7 +41,7 @@ local TEAL = Color3.fromHex("#3EF2D0")
 local BRASS = Color3.fromHex("#E8C27A")
 local WHITE = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
-local KIND_COLOURS: { [Kind]: Color3 } = { Resource = TEAL, Component = BRASS, QuestItem = WHITE }
+local KIND_COLOURS: { [Kind]: Color3 } = { Resource = TEAL, Component = BRASS, QuestItem = WHITE, Landmark = TEAL }
 
 local ScannerController = {}
 
@@ -125,6 +126,18 @@ local function describe(part: BasePart, tag: string, state: StateSnapshot): (Kin
             return "Component", component.displayName, "Repaired."
         end
         return "Component", component.displayName, `Damaged. Needs {Colossi.describeRequirement(component)}.`
+    elseif tag == "ScanLandmark" then
+        -- Places worth a card (the Caverns shaft): text from attributes, gone once a flag is set.
+        local hideFlag = part:GetAttribute("ScanHideFlag")
+        if PlayerFlags.isFlagId(hideFlag) and state.flags[hideFlag :: PlayerFlags.FlagId] == true then
+            return nil, "", ""
+        end
+        local title = part:GetAttribute("ScanTitle")
+        local detail = part:GetAttribute("ScanDetail")
+        if type(title) ~= "string" or type(detail) ~= "string" then
+            return nil, "", ""
+        end
+        return "Landmark", title, detail
     elseif tag == "QuestItemPickup" then
         local id = part:GetAttribute("QuestItemId")
         if not QuestItems.isQuestItemId(id) or part.Transparency >= 1 then
@@ -148,7 +161,7 @@ end
 
 local function findNearby(origin: Vector3, state: StateSnapshot): { Found }
     local found: { Found } = {}
-    for _, tag in { "ResourceNode", "ColossusComponent", "QuestItemPickup" } do
+    for _, tag in { "ResourceNode", "ColossusComponent", "QuestItemPickup", "ScanLandmark" } do
         for _, instance in CollectionService:GetTagged(tag) do
             local part = scanPart(instance)
             if part ~= nil then

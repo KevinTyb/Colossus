@@ -13,10 +13,24 @@ export type FlagId =
     | "ScannerTutorialDone"
     -- The Groundskeeper's awakening cinematic.
     | "SeenGroundskeeperAwakening"
+    -- Areas entered at least once (they move the objectives on after the awakening).
+    | "VisitedQuarry"
+    | "VisitedCaverns"
+    | "VisitedRuins"
+    -- The rubble in the Quarry shaft, cleared with a Tier II strike.
+    | "ShaftCleared"
 
 export type Flags = { [FlagId]: boolean }
 
-local ids: { FlagId } = { "SeenFirstSight", "ScannerTutorialDone", "SeenGroundskeeperAwakening" }
+local ids: { FlagId } = {
+    "SeenFirstSight",
+    "ScannerTutorialDone",
+    "SeenGroundskeeperAwakening",
+    "VisitedQuarry",
+    "VisitedCaverns",
+    "VisitedRuins",
+    "ShaftCleared",
+}
 table.freeze(ids)
 
 local known: { [string]: boolean } = {}

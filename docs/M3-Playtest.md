@@ -75,3 +75,18 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] Boulders and scatter keep clear of the deposits and the Caverns shaft, and no Scavenger spawns inside a rock.
 - [ ] The Quarry still runs smoothly on a phone (in view, the cliffs are the heaviest part).
 - [ ] Without `QuarryKit` in ServerStorage, the Quarry is the greybox, as before.
+
+## PR 3, part 1: the Caverns
+
+- [ ] A collapsed shaft sits in the Quarry floor, east of the centre: a stone frame with a teal band, low curbs, and a fallen slab, boulders and beams filling the hole, with teal light in the cracks.
+- [ ] Scanning near it shows a "Collapsed Shaft" card.
+- [ ] Punching the rubble with the Basic Gauntlet says it needs the Reinforced Gauntlet (at most every 3 seconds).
+- [ ] With the Reinforced Gauntlet, one punch clears it: the rubble drops away, "The rubble gives way!" shows, and you get 25 XP. Another player who hasn't cleared it still sees the rubble and can't walk through it.
+- [ ] After rejoining, the shaft stays clear for you (no animation).
+- [ ] The ramp leads down past teal guide strips and lamps into a tunnel, then a big cave about 36 studs below the valley.
+- [ ] Going down, the light dims, the haze turns deep teal and footsteps echo; walking back up brings the valley light back.
+- [ ] Area banners show the name of each area as you enter it (the Camp, Grove, Quarry, Caverns, Basin, Ruins, Archive), and don't flash again for 30 seconds.
+- [ ] The cave has rock pillars, glowing pools, crystal clumps, 5 Energy Crystal Deposits, 3 copper veins, and from level 4 two Luminous Crystal Seams and a Rich Copper Vein (Reinforced Gauntlet only). Four Scavengers roam it.
+- [ ] Behind the pillar near the north wall, a narrow gap leads to a small, low side chamber with a lit stone plinth (its discovery comes in part 2).
+- [ ] After the Groundskeeper's awakening, the objective goes: Explore the Ironwood Quarry, Find the way into the Caverns, Descend into the Luminous Caverns, Reach the Sentinel Ruins, then Start on the Guardian's repairs. Each step ticks over as you get there.
+- [ ] There's nowhere to fall out of the world in the shaft, tunnel or cave.
