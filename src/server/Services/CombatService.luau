@@ -17,6 +17,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local CombatConfig = require(Shared.Config.CombatConfig)
+local Dash = require(Shared.Movement.Dash)
+local MovementConfig = require(Shared.Config.MovementConfig)
+local Progression = require(Shared.Progression.Progression)
 local Health = require(Shared.Combat.Health)
 local Remotes = require(Shared.Net.Remotes)
 local Strike = require(Shared.Combat.Strike)
@@ -30,6 +33,9 @@ local REGEN_TICK = 0.25
 local CombatService = {}
 
 local lastStrike: { [Player]: number } = {}
+local lastDash: { [Player]: number } = {}
+-- Client and server clocks drift a little; accept a dash this much early.
+local DASH_SLACK = 0.25
 
 local function characterParts(player: Player): (Model?, Humanoid?, BasePart?)
     local character = player.Character
@@ -94,6 +100,24 @@ local function onStrike(player: Player)
     EnemyService.damage(enemy, player, Strike.damageFor(data.GauntletTier))
 end
 
+-- Movement is the client's; the server only checks the dash is allowed and gives the
+-- short guard window that EnemyService reads before landing a hit.
+local function onDash(player: Player)
+    local data = PlayerDataService.getData(player)
+    local character = player.Character
+    if data == nil or character == nil then
+        return
+    end
+    local now = os.clock()
+    local last = lastDash[player]
+    local ok = Dash.canDash(Progression.levelForXp(data.Xp), if last ~= nil then last - DASH_SLACK else nil, now)
+    if not ok then
+        return
+    end
+    lastDash[player] = now
+    character:SetAttribute("GuardUntil", now + MovementConfig.DashGuardSeconds)
+end
+
 local function onCharacter(player: Player, character: Model)
     local humanoid = character:WaitForChild("Humanoid", 10)
     if humanoid == nil or not humanoid:IsA("Humanoid") then
@@ -137,6 +161,7 @@ end
 function CombatService.start()
     Players.RespawnTime = CombatConfig.RespawnSeconds
     Net.event(Remotes.Strike).OnServerEvent:Connect(onStrike)
+    Net.event(Remotes.Dash).OnServerEvent:Connect(onDash)
 
     local function watch(player: Player)
         player.CharacterAdded:Connect(function(character: Model)
@@ -152,6 +177,7 @@ function CombatService.start()
     Players.PlayerAdded:Connect(watch)
     Players.PlayerRemoving:Connect(function(player: Player)
         lastStrike[player] = nil
+        lastDash[player] = nil
     end)
 
     task.spawn(regenLoop)

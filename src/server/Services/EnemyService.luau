@@ -109,6 +109,11 @@ local function hitPlayer(enemy: Enemy, player: Player)
     if character == nil or humanoid == nil or humanoid.Health <= 0 then
         return
     end
+    -- A dash at the right moment dodges the hit.
+    local guard = character:GetAttribute("GuardUntil")
+    if type(guard) == "number" and os.clock() < guard then
+        return
+    end
     humanoid:TakeDamage(enemy.definition.damage)
     -- CombatService reads this to hold off health regen while the player is in a fight.
     character:SetAttribute("LastHitAt", os.clock())
@@ -208,6 +213,7 @@ spawnEnemy = function(spawnPoint: BasePart)
     built.model:SetAttribute("Variant", definition.variant)
     built.model:SetAttribute("Scale", definition.scale)
     built.model:SetAttribute("DisplayName", definition.displayName)
+    built.model:SetAttribute("Level", definition.level)
     built.model:SetAttribute("Health", definition.health)
     built.model:SetAttribute("MaxHealth", definition.health)
     built.model:SetAttribute("State", "Idle")

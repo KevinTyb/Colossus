@@ -16,6 +16,8 @@ export type VariantDefinition = {
     id: Variant,
     -- Shown before the enemy's name ("" for Normal).
     prefix: string,
+    -- Added to the type's level, shown above the enemy's head.
+    levelOffset: number,
     scale: number,
     health: number,
     damage: number,
@@ -34,6 +36,8 @@ export type Drop = {
 export type EnemyDefinition = {
     id: EnemyTypeId,
     displayName: string,
+    -- Shown above its head so players can judge a fight. Compared with the player's level.
+    level: number,
     health: number,
     damage: number,
     xp: number,
@@ -71,6 +75,7 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
     Scavenger = define({
         id = "Scavenger",
         displayName = "Scavenger",
+        level = 3,
         health = 60,
         damage = 12,
         xp = 20,
@@ -94,6 +99,7 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
     Sentinel = define({
         id = "Sentinel",
         displayName = "Sentinel",
+        level = 5,
         health = 160,
         damage = 22,
         xp = 60,
@@ -121,6 +127,7 @@ local variants: { [Variant]: VariantDefinition } = {
     Small = table.freeze({
         id = "Small" :: Variant,
         prefix = "Young",
+        levelOffset = -1,
         scale = 0.7,
         health = 0.6,
         damage = 0.6,
@@ -130,6 +137,7 @@ local variants: { [Variant]: VariantDefinition } = {
     Normal = table.freeze({
         id = "Normal" :: Variant,
         prefix = "",
+        levelOffset = 0,
         scale = 1,
         health = 1,
         damage = 1,
@@ -139,6 +147,7 @@ local variants: { [Variant]: VariantDefinition } = {
     Large = table.freeze({
         id = "Large" :: Variant,
         prefix = "Hulking",
+        levelOffset = 2,
         scale = 1.5,
         health = 2,
         damage = 1.5,
@@ -169,6 +178,7 @@ function Enemies.resolve(id: EnemyTypeId, variantId: Variant): EnemyDefinition
     end
     local resolved = table.clone(base)
     resolved.displayName = `{variant.prefix} {base.displayName}`
+    resolved.level = math.max(1, base.level + variant.levelOffset)
     resolved.health = math.round(base.health * variant.health)
     resolved.damage = math.max(1, math.round(base.damage * variant.damage))
     resolved.xp = math.max(1, math.round(base.xp * variant.xp))
@@ -177,6 +187,21 @@ function Enemies.resolve(id: EnemyTypeId, variantId: Variant): EnemyDefinition
     resolved.scale = variant.scale
     resolved.variant = variantId
     return table.freeze(resolved)
+end
+
+export type Threat = "Easy" | "Even" | "Hard"
+
+-- How a fight looks for a player: two or more levels below them is easy,
+-- two or more above is hard.
+function Enemies.threat(enemyLevel: number, playerLevel: number): Threat
+    local difference = enemyLevel - playerLevel
+    local threat: Threat = "Even"
+    if difference <= -2 then
+        threat = "Easy"
+    elseif difference >= 2 then
+        threat = "Hard"
+    end
+    return threat
 end
 
 -- Picks a size from a 0 to 1 roll: mostly normal, some small, a few large.

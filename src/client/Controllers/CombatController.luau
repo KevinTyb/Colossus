@@ -21,9 +21,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatConfig = require(Shared:WaitForChild("Config"):WaitForChild("CombatConfig"))
+local Enemies = require(Shared:WaitForChild("Config"):WaitForChild("Enemies"))
+local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local PunchAnimation = require(script.Parent.PunchAnimation)
+local StateController = require(script.Parent.StateController)
 
 local ACTION = "Strike"
 local PARCHMENT = Color3.fromHex("#F4EBD8")
@@ -100,6 +103,27 @@ local function flash(model: Model)
     end)
 end
 
+type Nameplate = { label: TextLabel, level: number, name: string }
+
+local THREAT_COLORS: { [string]: Color3 } = {
+    Easy = Color3.fromHex("#8CCB5E"),
+    Even = PARCHMENT,
+    Hard = Color3.fromHex("#FF6B57"),
+}
+
+local nameplates: { [Model]: Nameplate } = {}
+
+local function playerLevel(): number
+    local state = StateController.get()
+    return if state ~= nil then Progression.levelForXp(state.xp) else 1
+end
+
+local function paintNameplate(plate: Nameplate)
+    local threat = Enemies.threat(plate.level, playerLevel())
+    plate.label.Text = `Lv {plate.level}  {plate.name}`
+    plate.label.TextColor3 = THREAT_COLORS[threat]
+end
+
 local function setUpEnemy(instance: Instance)
     if not instance:IsA("Model") then
         return
@@ -114,17 +138,30 @@ local function setUpEnemy(instance: Instance)
         return
     end
 
+    -- Nameplate: level and name, coloured by how hard the fight is for this player,
+    -- with the health bar underneath once the enemy is hurt.
     local billboard = Instance.new("BillboardGui")
-    billboard.Name = "HealthBar"
-    billboard.Size = UDim2.fromOffset(70, 8)
+    billboard.Name = "Nameplate"
+    billboard.Size = UDim2.fromOffset(150, 34)
     billboard.StudsOffsetWorldSpace = Vector3.new(0, root.Size.Y / 2 + 4, 0)
-    billboard.MaxDistance = 80
+    billboard.MaxDistance = 70
     billboard.Adornee = root
-    billboard.Enabled = false
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Name = "Name"
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Size = UDim2.new(1, 0, 0, 20)
+    nameLabel.Font = Enum.Font.FredokaOne
+    nameLabel.TextSize = 16
+    nameLabel.TextStrokeColor3 = INK
+    nameLabel.TextStrokeTransparency = 0.2
+    nameLabel.Parent = billboard
     local track = Instance.new("Frame")
-    track.Size = UDim2.fromScale(1, 1)
+    track.AnchorPoint = Vector2.new(0.5, 0)
+    track.Position = UDim2.new(0.5, 0, 0, 24)
+    track.Size = UDim2.fromOffset(70, 8)
     track.BackgroundColor3 = INK
     track.BorderSizePixel = 0
+    track.Visible = false
     track.Parent = billboard
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(1, 1)
@@ -132,6 +169,24 @@ local function setUpEnemy(instance: Instance)
     fill.BorderSizePixel = 0
     fill.Parent = track
     billboard.Parent = model
+
+    local level = model:GetAttribute("Level")
+    local displayName = model:GetAttribute("DisplayName")
+    local plate: Nameplate = {
+        label = nameLabel,
+        level = if type(level) == "number" then level else 1,
+        name = if type(displayName) == "string" then displayName else model.Name,
+    }
+    nameplates[model] = plate
+    paintNameplate(plate)
+    model:GetAttributeChangedSignal("State"):Connect(function()
+        if model:GetAttribute("State") == "Defeated" then
+            billboard.Enabled = false
+        end
+    end)
+    model.Destroying:Connect(function()
+        nameplates[model] = nil
+    end)
 
     local last = model:GetAttribute("Health")
     model:GetAttributeChangedSignal("Health"):Connect(function()
@@ -144,7 +199,7 @@ local function setUpEnemy(instance: Instance)
             flash(model)
         end
         last = health
-        billboard.Enabled = health < maxHealth and health > 0
+        track.Visible = health < maxHealth and health > 0
         fill.Size = UDim2.fromScale(math.clamp(health / maxHealth, 0, 1), 1)
     end)
 end
@@ -172,6 +227,18 @@ function CombatController.start(remotes: Folder)
     UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
         if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
             strike()
+        end
+    end)
+
+    -- Levelling up recolours every nameplate.
+    local shownLevel = 0
+    StateController.subscribe(function(state)
+        local level = Progression.levelForXp(state.xp)
+        if level ~= shownLevel then
+            shownLevel = level
+            for _, plate in nameplates do
+                paintNameplate(plate)
+            end
         end
     end)
 

@@ -5,8 +5,11 @@
     winds back, snaps forward, holds a moment and recovers, with a twist of the upper
     body, then a small burst at the fist. Works on R15 and R6 characters.
 
-    Joint offsets (C0) are layered on top of the walking animation, so punching while
-    running still looks right. Each client plays it for every player it sees.
+    The pose is layered on top of the walk and idle animations by adding to each
+    joint's Transform after the Animator has written it (in Stepped), so punching
+    while running still looks right. Characters may use Motor6D joints or the newer
+    AnimationConstraint joints; both have a Transform, so both work.
+    Each client plays it for every player it sees.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -25,27 +28,29 @@ local KEYS = {
 local DURATION = KEYS[#KEYS].t
 local BURST_COLOR = Color3.fromHex("#F4EBD8")
 
-type Joints = { shoulder: Motor6D?, waist: Motor6D?, r15: boolean }
+-- A character joint: a Motor6D or an AnimationConstraint, both of which have Transform.
+type Joint = any
+type Joints = { shoulder: Joint?, waist: Joint?, r15: boolean }
 
--- The unposed offsets, kept so overlapping punches never drift.
-local baseC0: { [Motor6D]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
 local playing: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
-local function findJoints(character: Model): Joints
-    local upperArm = character:FindFirstChild("RightUpperArm")
-    if upperArm ~= nil then
-        local upperTorso = character:FindFirstChild("UpperTorso")
-        local shoulder = upperArm:FindFirstChild("RightShoulder")
-        local waist = if upperTorso ~= nil then upperTorso:FindFirstChild("Waist") else nil
-        return {
-            shoulder = if shoulder ~= nil and shoulder:IsA("Motor6D") then shoulder else nil,
-            waist = if waist ~= nil and waist:IsA("Motor6D") then waist else nil,
-            r15 = true,
-        }
+local function findJoint(character: Model, names: { string }): Joint?
+    for _, name in names do
+        local found = character:FindFirstChild(name, true)
+        if found ~= nil and (found:IsA("Motor6D") or found:IsA("AnimationConstraint")) then
+            return found
+        end
     end
-    local torso = character:FindFirstChild("Torso")
-    local shoulder = if torso ~= nil then torso:FindFirstChild("Right Shoulder") else nil
-    return { shoulder = if shoulder ~= nil and shoulder:IsA("Motor6D") then shoulder else nil, waist = nil, r15 = false }
+    return nil
+end
+
+local function findJoints(character: Model): Joints
+    local r15 = character:FindFirstChild("RightUpperArm") ~= nil
+    return {
+        shoulder = findJoint(character, if r15 then { "RightShoulder" } else { "Right Shoulder" }),
+        waist = if r15 then findJoint(character, { "Waist" }) else nil,
+        r15 = r15,
+    }
 end
 
 local function sample(t: number): (number, number)
@@ -90,19 +95,34 @@ local function burst(character: Model)
     end)
 end
 
-local function pose(joints: Joints, arm: number, twist: number)
-    local shoulder = joints.shoulder
-    if shoulder ~= nil then
-        local base = baseC0[shoulder]
-        shoulder.C0 = if joints.r15
-            then base * CFrame.Angles(math.rad(arm), 0, 0)
-            else base * CFrame.Angles(0, 0, math.rad(arm))
+-- What this module last added to each joint, so it can be taken off again when the
+-- Animator didn't rewrite that joint this frame (otherwise the pose would pile up).
+local applied: { [Joint]: { set: CFrame, extra: CFrame } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function base(joint: Joint): CFrame
+    local current: CFrame = joint.Transform
+    local last = applied[joint]
+    if last ~= nil and current:FuzzyEq(last.set, 1e-4) then
+        return current * last.extra:Inverse()
     end
-    local waist = joints.waist
-    if waist ~= nil then
-        waist.C0 = baseC0[waist] * CFrame.Angles(0, math.rad(twist), 0)
-    end
+    return current
 end
+
+local function add(joint: Joint?, extra: CFrame)
+    if joint == nil then
+        return
+    end
+    local set = base(joint) * extra
+    joint.Transform = set
+    applied[joint] = { set = set, extra = extra }
+end
+
+local function pose(joints: Joints, arm: number, twist: number)
+    add(joints.shoulder, if joints.r15 then CFrame.Angles(math.rad(arm), 0, 0) else CFrame.Angles(0, 0, math.rad(arm)))
+    add(joints.waist, CFrame.Angles(0, math.rad(twist), 0))
+end
+
+local warned = false
 
 function PunchAnimation.play(character: Model?)
     if character == nil then
@@ -110,29 +130,20 @@ function PunchAnimation.play(character: Model?)
     end
     local joints = findJoints(character)
     if joints.shoulder == nil then
+        if not warned then
+            warned = true
+            warn(`[PunchAnimation] No right shoulder joint found on {character.Name}`)
+        end
         return
     end
-    local motors: { Motor6D } = {}
-    local shoulder, waist = joints.shoulder, joints.waist
-    if shoulder then
-        table.insert(motors, shoulder)
-    end
-    if waist then
-        table.insert(motors, waist)
-    end
-    for _, motor in motors do
-        if not baseC0[motor] then
-            baseC0[motor] = motor.C0
-        end
-    end
-
     -- A new punch takes over from one still playing.
     local token = (playing[character] or 0) + 1
     playing[character] = token
     local started = os.clock()
     local burstDone = false
     local connection: RBXScriptConnection
-    connection = RunService.RenderStepped:Connect(function()
+    -- Stepped runs after the Animator, so the pose adds to this frame's animation.
+    connection = RunService.Stepped:Connect(function()
         if playing[character] ~= token or character.Parent == nil then
             connection:Disconnect()
             return

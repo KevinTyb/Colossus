@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
 local Progression = require(Shared.Progression.Progression)
+local MovementConfig = require(Shared.Config.MovementConfig)
 local Recipes = require(Shared.Config.Recipes)
 local Remotes = require(Shared.Net.Remotes)
 
@@ -32,6 +33,9 @@ function ProgressionService.award(player: Player, data: PlayerDataSchema.PlayerD
             then `Level {level}! New recipes: {table.concat(unlocked, ", ")}`
             else `Level {level}!`
         PlayerDataService.notify(player, message, "Success")
+        if level == MovementConfig.DashUnlockLevel then
+            PlayerDataService.notify(player, "New ability: Dash! Double-tap Sprint to burst forward.", "Success")
+        end
         Net.event(Remotes.LevelUp):FireClient(player, level)
     end
 end
