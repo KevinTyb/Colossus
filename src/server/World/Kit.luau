@@ -1,0 +1,68 @@
+--!strict
+
+--[[
+    Props from the final art kits imported from Blender into ServerStorage.Art
+    (for example Art.GroveKit, holding MeshParts named VV_Prop_Tree_A and so on).
+
+    Every kit prop's pivot is its bottom centre with no rotation, front along +Z.
+    Kit.place clones a prop, stands its pivot on a ground point and can scale it.
+    It returns nil when the place has no such prop, so the greybox builder keeps
+    its placeholder part.
+]]
+
+local ServerStorage = game:GetService("ServerStorage")
+
+local Kit = {}
+
+local function findProp(kitName: string, propName: string): BasePart?
+    local art = ServerStorage:FindFirstChild("Art")
+    local kit = if art ~= nil then art:FindFirstChild(kitName) else nil
+    local prop = if kit ~= nil then kit:FindFirstChild(propName, true) else nil
+    if prop ~= nil and prop:IsA("BasePart") then
+        return prop
+    end
+    return nil
+end
+
+-- True if the place has this prop.
+function Kit.has(kitName: string, propName: string): boolean
+    return findProp(kitName, propName) ~= nil
+end
+
+-- The prop's size in the art, or nil.
+function Kit.size(kitName: string, propName: string): Vector3?
+    local prop = findProp(kitName, propName)
+    return if prop ~= nil then prop.Size else nil
+end
+
+--[[
+    Places a copy of the prop with its bottom centre at `ground` (a CFrame whose
+    position is on the ground; its rotation turns the prop). `scale` stretches the
+    prop per axis (1 = art size). Returns the anchored part, or nil.
+]]
+function Kit.place(
+    kitName: string,
+    propName: string,
+    name: string,
+    ground: CFrame,
+    scale: Vector3?,
+    parent: Instance
+): BasePart?
+    local prop = findProp(kitName, propName)
+    if prop == nil then
+        return nil
+    end
+    local part = prop:Clone()
+    local factor = scale or Vector3.one
+    -- The importer can bake a tilt into pivots: keep the pivot position, drop its rotation.
+    local pivotOffset = part.PivotOffset.Position * factor
+    part.Size = part.Size * factor
+    part.PivotOffset = CFrame.new(pivotOffset)
+    part.Name = name
+    part.Anchored = true
+    part.CFrame = ground * CFrame.new(-pivotOffset)
+    part.Parent = parent
+    return part
+end
+
+return Kit
