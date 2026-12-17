@@ -57,3 +57,5 @@ test("Opening restarts the timer", function()
     assertEqual(PanelPeek.update(peek, 10), false, "timer restarted at 5")
     assertEqual(PanelPeek.update(peek, 11), true, "folds 6 s after opening")
 end)
+
+TestHelpers.finish("PanelPeek")

@@ -24,6 +24,7 @@ Guide.Controls = table.freeze({
     }),
     table.freeze({ action = "Use / mine / pick up", keyboard = "E", gamepad = "X", touch = "Tap the prompt" }),
     table.freeze({ action = "Scan", keyboard = "Q", gamepad = "Y", touch = "Scan button" }),
+    table.freeze({ action = "Strike", keyboard = "Click or F", gamepad = "R2", touch = "Strike button" }),
     table.freeze({ action = "Close a panel", keyboard = "Esc", gamepad = "B", touch = "X button" }),
 }) :: { Control }
 
@@ -41,6 +42,8 @@ Guide.Sections = table.freeze({
         title = "Good to know",
         lines = table.freeze({
             "Your progress saves automatically.",
+            "Machines in the Quarry fight back. Watch for their core flaring white, then step away.",
+            "If you're knocked out you wake at the Camp and keep everything.",
             "Restoring a Colossus is personal: each player repairs their own.",
             "Be kind to other Restorers. Exploiting or harassing gets you removed.",
         }),

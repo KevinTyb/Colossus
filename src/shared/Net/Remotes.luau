@@ -47,6 +47,9 @@ local Remotes = {
     -- Client -> server: the player has seen a one-time moment (flagId: string).
     -- Only flags in PlayerFlags.isClientSettable are accepted.
     MarkSeen = "MarkSeen",
+    -- Client -> server: the player struck with the gauntlet. No arguments; the server
+    -- picks the target from the player's own position and facing.
+    Strike = "Strike",
 }
 
 return table.freeze(Remotes)

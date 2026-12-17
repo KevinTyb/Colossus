@@ -1,0 +1,334 @@
+--!strict
+
+--[[
+    Spawns and runs the enemies.
+
+    Every Part tagged "EnemySpawn" with an "EnemyType" attribute gets one enemy, which
+    respawns there a while after it is defeated. Enemies are shared: everyone sees and
+    fights the same one. Each player who damaged an enemy gets its XP and their own
+    drop roll when it falls.
+
+    The brain (Shared.Combat.EnemyBrain) decides what to do; this service measures
+    distances, moves the Humanoid, and applies hits. Health is the server's own number,
+    copied to the model's "Health" attribute for the clients' health bars.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage.Shared
+local Drops = require(Shared.Combat.Drops)
+local EnemyBrain = require(Shared.Combat.EnemyBrain)
+local Enemies = require(Shared.Config.Enemies)
+local Inventory = require(Shared.Inventory.Inventory)
+local Items = require(Shared.Config.Items)
+local Strike = require(Shared.Combat.Strike)
+
+local EnemyModels = require(script.Parent.Parent.World.EnemyModels)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local ProgressionService = require(script.Parent.ProgressionService)
+
+local SPAWN_TAG = "EnemySpawn"
+local ENEMY_TAG = "Enemy"
+local TICK_SECONDS = 0.1
+local WINDUP_COLOR = Color3.fromHex("#F4EBD8")
+
+export type Enemy = {
+    id: string,
+    definition: Enemies.EnemyDefinition,
+    spawnPoint: BasePart,
+    model: Model,
+    root: BasePart,
+    humanoid: Humanoid,
+    core: BasePart,
+    coreColor: Color3,
+    coreSize: Vector3,
+    body: { BasePart },
+    health: number,
+    brain: EnemyBrain.Brain,
+    -- Players who damaged it, so each of them is rewarded.
+    attackers: { [Player]: boolean },
+    -- The player it is chasing this tick.
+    target: Player?,
+}
+
+local EnemyService = {}
+
+local enemies: { [string]: Enemy } = {}
+local folder: Folder? = nil
+local nextId = 0
+local random = Random.new()
+
+local function rootOf(player: Player): BasePart?
+    local character = player.Character
+    if character == nil then
+        return nil
+    end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+        return nil
+    end
+    return root
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+    return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function closestPlayer(position: Vector3): (Player?, number?)
+    local best: Player? = nil
+    local bestDistance: number? = nil
+    for _, player in Players:GetPlayers() do
+        local root = rootOf(player)
+        if root ~= nil then
+            local distance = (root.Position - position).Magnitude
+            if bestDistance == nil or distance < bestDistance then
+                best = player
+                bestDistance = distance
+            end
+        end
+    end
+    return best, bestDistance
+end
+
+local function setCore(enemy: Enemy, windup: boolean)
+    local info = TweenInfo.new(if windup then enemy.definition.windupSeconds else 0.2)
+    TweenService:Create(enemy.core, info, {
+        Color = if windup then WINDUP_COLOR else enemy.coreColor,
+        Size = if windup then enemy.coreSize * 1.6 else enemy.coreSize,
+    }):Play()
+end
+
+local function hitPlayer(enemy: Enemy, player: Player)
+    local character = player.Character
+    local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+    if character == nil or humanoid == nil or humanoid.Health <= 0 then
+        return
+    end
+    humanoid:TakeDamage(enemy.definition.damage)
+    -- CombatService reads this to hold off health regen while the player is in a fight.
+    character:SetAttribute("LastHitAt", os.clock())
+end
+
+local spawnEnemy: (spawnPoint: BasePart) -> ()
+
+local function reward(enemy: Enemy)
+    for player in enemy.attackers do
+        local data = if player.Parent ~= nil then PlayerDataService.getData(player) else nil
+        if data ~= nil then
+            local capacity = PlayerDataService.getCapacity(player)
+            local gained: { string } = {}
+            local rolled = Drops.roll(enemy.definition.drops, function()
+                return random:NextNumber()
+            end)
+            for _, itemId: Items.ItemId in Items.order do
+                local amount = rolled[itemId]
+                if amount ~= nil then
+                    local added = Inventory.add(data.Inventory, itemId, amount, capacity)
+                    if added > 0 then
+                        table.insert(gained, `+{added} {Items.get(itemId).displayName}`)
+                    end
+                end
+            end
+            local text = `{enemy.definition.displayName} defeated`
+            if #gained > 0 then
+                text ..= `  {table.concat(gained, ", ")}`
+            end
+            PlayerDataService.notify(player, text, "Success")
+            ProgressionService.award(player, data, enemy.definition.xp)
+            PlayerDataService.replicate(player)
+        end
+    end
+end
+
+local function defeat(enemy: Enemy)
+    enemies[enemy.id] = nil
+    reward(enemy)
+    enemy.model:SetAttribute("State", "Defeated")
+    enemy.humanoid:Move(Vector3.zero)
+    for _, part in enemy.body do
+        TweenService:Create(part, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+    end
+    TweenService:Create(enemy.core, TweenInfo.new(0.6), { Transparency = 1, Size = enemy.coreSize * 2 }):Play()
+    task.delay(0.7, function()
+        enemy.model:Destroy()
+    end)
+    task.delay(enemy.definition.respawnSeconds, function()
+        if enemy.spawnPoint.Parent ~= nil then
+            spawnEnemy(enemy.spawnPoint)
+        end
+    end)
+end
+
+spawnEnemy = function(spawnPoint: BasePart)
+    local typeName = spawnPoint:GetAttribute("EnemyType")
+    if not Enemies.isEnemyTypeId(typeName) then
+        warn(`[EnemyService] {spawnPoint:GetFullName()} has an unknown EnemyType: {tostring(typeName)}`)
+        return
+    end
+    local definition = Enemies.get(typeName :: Enemies.EnemyTypeId)
+    local position = spawnPoint.Position
+    local built = if definition.id == "Sentinel"
+        then EnemyModels.sentinel(position)
+        else EnemyModels.scavenger(position)
+
+    nextId += 1
+    local id = `{definition.id}{nextId}`
+    built.model.Name = id
+    built.model:SetAttribute("EnemyId", id)
+    built.model:SetAttribute("EnemyType", definition.id)
+    built.model:SetAttribute("Health", definition.health)
+    built.model:SetAttribute("MaxHealth", definition.health)
+    built.model:SetAttribute("State", "Idle")
+    built.humanoid.WalkSpeed = definition.walkSpeed
+    for _, state in
+        {
+            Enum.HumanoidStateType.FallingDown,
+            Enum.HumanoidStateType.Ragdoll,
+            Enum.HumanoidStateType.Climbing,
+            Enum.HumanoidStateType.Seated,
+        }
+    do
+        built.humanoid:SetStateEnabled(state, false)
+    end
+    CollectionService:AddTag(built.model, ENEMY_TAG)
+    built.model.Parent = folder
+    built.root:SetNetworkOwner(nil)
+
+    enemies[id] = {
+        id = id,
+        definition = definition,
+        spawnPoint = spawnPoint,
+        model = built.model,
+        root = built.root,
+        humanoid = built.humanoid,
+        core = built.core,
+        coreColor = built.core.Color,
+        coreSize = built.core.Size,
+        body = built.body,
+        health = definition.health,
+        brain = EnemyBrain.new(os.clock()),
+        attackers = {},
+        target = nil,
+    }
+end
+
+local function update(): boolean
+    local now = os.clock()
+    for _, enemy in enemies do
+        local position = enemy.root.Position
+        local home = enemy.spawnPoint.Position
+        local target, distance = closestPlayer(position)
+        local out = EnemyBrain.step(enemy.brain, enemy.definition, {
+            now = now,
+            targetDistance = distance,
+            homeDistance = flatDistance(position, home),
+        })
+        enemy.target = target
+
+        if out.move == "Target" and target ~= nil then
+            local root = rootOf(target)
+            if root ~= nil then
+                enemy.humanoid:MoveTo(root.Position)
+            end
+        elseif out.move == "Home" then
+            enemy.humanoid:MoveTo(home)
+        else
+            enemy.humanoid:MoveTo(position)
+        end
+
+        if out.event == "Windup" then
+            setCore(enemy, true)
+            -- Face the target while winding up, so the telegraph reads clearly.
+            local root = if target ~= nil then rootOf(target) else nil
+            if root ~= nil then
+                local look = Vector3.new(root.Position.X, position.Y, root.Position.Z)
+                if (look - position).Magnitude > 0.1 then
+                    enemy.root.CFrame = CFrame.lookAt(position, look)
+                end
+            end
+        elseif out.event == "Hit" or out.event == "Miss" then
+            setCore(enemy, false)
+            if out.event == "Hit" and target ~= nil then
+                hitPlayer(enemy, target)
+            end
+        elseif out.event == "Home" then
+            -- Back home: heal fully and forget who hit it.
+            enemy.health = enemy.definition.health
+            enemy.attackers = {}
+            enemy.model:SetAttribute("Health", enemy.health)
+        end
+        enemy.model:SetAttribute("State", enemy.brain.mode)
+    end
+    return true
+end
+
+-- Living enemies, for the strike to choose from.
+function EnemyService.list(): { Enemy }
+    local list: { Enemy } = {}
+    for _, enemy in enemies do
+        table.insert(list, enemy)
+    end
+    return list
+end
+
+function EnemyService.get(id: string): Enemy?
+    return enemies[id]
+end
+
+-- Deals damage from a player. The caller has already checked range and cooldown.
+function EnemyService.damage(enemy: Enemy, player: Player, amount: number)
+    if enemies[enemy.id] == nil then
+        return
+    end
+    enemy.attackers[player] = true
+    local health, defeated = Strike.applyDamage(enemy.health, amount)
+    enemy.health = health
+    enemy.model:SetAttribute("Health", health)
+    -- Being hit always starts a chase, even from outside detect range.
+    if enemy.brain.mode == "Idle" then
+        enemy.brain.mode = "Chase"
+        enemy.brain.modeSince = os.clock()
+    end
+    if defeated then
+        defeat(enemy)
+    end
+end
+
+function EnemyService.start()
+    local created = Instance.new("Folder")
+    created.Name = "Enemies"
+    created.Parent = workspace
+    folder = created
+
+    local function onSpawnPoint(instance: Instance)
+        if instance:IsA("BasePart") then
+            spawnEnemy(instance)
+        end
+    end
+    for _, instance in CollectionService:GetTagged(SPAWN_TAG) do
+        onSpawnPoint(instance)
+    end
+    CollectionService:GetInstanceAddedSignal(SPAWN_TAG):Connect(onSpawnPoint)
+
+    Players.PlayerRemoving:Connect(function(player: Player)
+        for _, enemy in enemies do
+            enemy.attackers[player] = nil
+        end
+    end)
+
+    task.spawn(function()
+        while true do
+            local ok, err = pcall(update)
+            if not ok then
+                warn(`[EnemyService] {err}`)
+            end
+            task.wait(TICK_SECONDS)
+        end
+    end)
+end
+
+return EnemyService

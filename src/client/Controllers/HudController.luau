@@ -430,6 +430,57 @@ function HudController.start(remotes: Folder)
     noticeLayout.SortOrder = Enum.SortOrder.LayoutOrder
     noticeLayout.Parent = notices
 
+    -- Health: a slim bar above the notices, shown only while the player is hurt.
+    local healthTrack = Instance.new("Frame")
+    healthTrack.Name = "Health"
+    healthTrack.AnchorPoint = Vector2.new(0.5, 1)
+    healthTrack.Position = UDim2.new(0.5, 0, 1, -76)
+    healthTrack.Size = UDim2.fromOffset(240, 14)
+    healthTrack.BackgroundColor3 = INK
+    healthTrack.BackgroundTransparency = 0.3
+    healthTrack.Visible = false
+    healthTrack.Parent = gui
+    local healthCorner = Instance.new("UICorner")
+    healthCorner.CornerRadius = UDim.new(1, 0)
+    healthCorner.Parent = healthTrack
+    local healthFill = Instance.new("Frame")
+    healthFill.Name = "Fill"
+    healthFill.Size = UDim2.fromScale(1, 1)
+    healthFill.BackgroundColor3 = WARNING
+    healthFill.Parent = healthTrack
+    local healthFillCorner = Instance.new("UICorner")
+    healthFillCorner.CornerRadius = UDim.new(1, 0)
+    healthFillCorner.Parent = healthFill
+    local healthText = Instance.new("TextLabel")
+    healthText.BackgroundTransparency = 1
+    healthText.Size = UDim2.fromScale(1, 1)
+    healthText.Font = Enum.Font.GothamBold
+    healthText.TextSize = 11
+    healthText.TextColor3 = PARCHMENT
+    healthText.ZIndex = 2
+    healthText.Parent = healthTrack
+
+    local function watchHealth(character: Model)
+        local humanoid = character:WaitForChild("Humanoid", 10)
+        if humanoid == nil or not humanoid:IsA("Humanoid") then
+            return
+        end
+        local function update()
+            local max = math.max(humanoid.MaxHealth, 1)
+            local health = math.clamp(humanoid.Health, 0, max)
+            healthTrack.Visible = health < max
+            healthText.Text = `{math.ceil(health)} / {math.floor(max)}`
+            TweenService:Create(healthFill, TweenInfo.new(0.15), { Size = UDim2.fromScale(health / max, 1) }):Play()
+        end
+        humanoid.HealthChanged:Connect(update)
+        humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(update)
+        update()
+    end
+    Players.LocalPlayer.CharacterAdded:Connect(watchHealth)
+    if Players.LocalPlayer.Character ~= nil then
+        task.spawn(watchHealth, Players.LocalPlayer.Character)
+    end
+
     local noticeCount = 0
     local function showNotice(text: string, kind: string)
         noticeCount += 1
