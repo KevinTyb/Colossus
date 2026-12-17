@@ -1,0 +1,377 @@
+--!strict
+
+--[[
+    Dresses Ironwood Quarry with the Quarry art kit (ServerStorage.Art.QuarryKit), when the
+    place has it: rock cliffs along every terrace, boulders, ironwood trees on the rim, the
+    mine workings (rails and a cart, scaffolds, a winch crane, a tool shed, crates and ore)
+    and loose pebbles and dry grass on the pit floor.
+
+    Kit props are found by name prefix (VV_Quarry_Cliff_16x8_ finds the _A and _B variants),
+    so a missing prop is simply skipped and the greybox stays as it is. A fixed seed keeps
+    the layout the same on every server. Positions are offsets from the Quarry centre.
+]]
+
+local Kit = require(script.Parent.Kit)
+
+local QuarryKit = {}
+
+QuarryKit.Name = "QuarryKit"
+
+-- The pit floor disc is 200 studs across with its top 0.35 studs up; outside it is valley grass.
+local FLOOR_RADIUS = 100
+local FLOOR_TOP = 0.35
+-- Rail tops, where the cart's wheels sit.
+local RAIL_TOP = 0.4
+
+-- Resource node prop prefixes. Rich veins use the large veins.
+local NODE_PREFIXES: { [string]: string } = {
+    IronVein = "VV_Quarry_IronVein_M_",
+    CopperVein = "VV_Quarry_CopperVein_M_",
+    ScrapPile = "VV_Quarry_ScrapPile_M_",
+    RichIronVein = "VV_Quarry_IronVein_L_",
+    RichCopperVein = "VV_Quarry_CopperVein_L_",
+}
+
+-- The kit prop for a Quarry resource node, or nil to use the Grove props or the greybox.
+function QuarryKit.nodeProp(nodeType: string): string?
+    local prefix = NODE_PREFIXES[nodeType]
+    return if prefix ~= nil then Kit.first(QuarryKit.Name, prefix) else nil
+end
+
+-- True if the place has the kit (its cliffs are the part that matters most).
+function QuarryKit.isImported(): boolean
+    return Kit.first(QuarryKit.Name, "VV_Quarry_Cliff_") ~= nil
+end
+
+local function groundY(offset: Vector3): number
+    return if Vector2.new(offset.X, offset.Z).Magnitude <= FLOOR_RADIUS then FLOOR_TOP else 0
+end
+
+local function anyOf(names: { string }, rng: Random): string?
+    return if #names > 0 then names[rng:NextInteger(1, #names)] else nil
+end
+
+--[[
+    Places a prop with its front (+Z) turned to `facing` (a flat direction), or with a
+    random turn when `facing` is nil. Returns the part, or nil if the kit has no such prop.
+]]
+local function put(
+    propName: string?,
+    centre: Vector3,
+    offset: Vector3,
+    facing: Vector3?,
+    scale: Vector3?,
+    parent: Instance,
+    rng: Random
+): BasePart?
+    if propName == nil then
+        return nil
+    end
+    local position = centre + Vector3.new(offset.X, offset.Y + groundY(offset), offset.Z)
+    local ground: CFrame
+    if facing ~= nil then
+        -- lookAt aims -Z, so aim it away from `facing` to turn the prop's +Z towards it.
+        ground = CFrame.lookAt(position, position - facing)
+    else
+        ground = CFrame.new(position) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+    end
+    return Kit.place(QuarryKit.Name, propName, propName, ground, scale, parent)
+end
+
+-- Loose props you walk through: no collisions, and strikes and the camera ignore them.
+local function looseProp(part: BasePart?)
+    if part ~= nil then
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+    end
+end
+
+--[[
+    One row of cliffs along a terrace face, from `from` to `to`, fronts facing `inward`.
+    Each cliff is sunk about 40% of its depth into the terrace so the rock face stands just
+    proud of it. Variants, a slight turn and a little extra height break up the repeats.
+]]
+local function cliffRow(
+    prefix: string,
+    scale: number,
+    from: Vector3,
+    to: Vector3,
+    inward: Vector3,
+    centre: Vector3,
+    parent: Instance,
+    rng: Random
+)
+    local names = Kit.findAll(QuarryKit.Name, prefix)
+    if #names == 0 then
+        return
+    end
+    local size = (Kit.size(QuarryKit.Name, names[1]) :: Vector3) * scale
+    local span = to - from
+    local count = math.max(1, math.ceil(span.Magnitude / (size.X * 0.95)))
+    local stretch = span.Magnitude / count / size.X
+    for i = 0, count - 1 do
+        local point = from + span * ((i + 0.5) / count) + inward * (size.Z * 0.1)
+        local position = centre + point
+        local ground = CFrame.lookAt(position, position - inward) * CFrame.Angles(0, rng:NextNumber(-0.05, 0.05), 0)
+        local partScale = Vector3.new(math.max(stretch, 1) * 1.04, rng:NextNumber(1, 1.12), 1) * scale
+        local name = names[rng:NextInteger(1, #names)]
+        Kit.place(QuarryKit.Name, name, name, ground, partScale, parent)
+    end
+end
+
+--[[
+    Rock faces for the stepped terraces the greybox builds: three steps, 8, 16 and 24
+    studs high, on the north, east and south sides. Step s of a side has its inner face
+    110 x (1 + 0.11 s) - (24 + 12 s) / 2 studs from the centre (98, 104.1 and 110.2).
+]]
+local function buildCliffs(centre: Vector3, parent: Instance, rng: Random)
+    local cliffs = Instance.new("Folder")
+    cliffs.Name = "Cliffs"
+    cliffs.Parent = parent
+    -- The 16-stud-tall cliff, scaled up to stand 24 studs for the top step.
+    local rows: { { prefix: string, scale: number } } = {
+        { prefix = "VV_Quarry_Cliff_16x8_", scale = 1 },
+        { prefix = "VV_Quarry_Cliff_16x16_", scale = 1 },
+        { prefix = "VV_Quarry_Cliff_16x16_", scale = 1.45 },
+    }
+    for step = 0, 2 do
+        local face = 110 * (1 + 0.11 * step) - (24 + 12 * step) / 2
+        local row = rows[step + 1]
+        -- North: the whole width up to the east terrace.
+        cliffRow(
+            row.prefix,
+            row.scale,
+            Vector3.new(-110, 0, -face),
+            Vector3.new(face, 0, -face),
+            Vector3.zAxis,
+            centre,
+            cliffs,
+            rng
+        )
+        -- East: from the north terrace to the terrace's south end.
+        cliffRow(
+            row.prefix,
+            row.scale,
+            Vector3.new(face, 0, -face),
+            Vector3.new(face, 0, 110),
+            -Vector3.xAxis,
+            centre,
+            cliffs,
+            rng
+        )
+        -- South: the short terrace, 120 studs wide.
+        cliffRow(
+            row.prefix,
+            row.scale,
+            Vector3.new(-60, 0, face),
+            Vector3.new(60, 0, face),
+            -Vector3.zAxis,
+            centre,
+            cliffs,
+            rng
+        )
+    end
+end
+
+local function buildBoulders(centre: Vector3, parent: Instance, rng: Random)
+    local folder = Instance.new("Folder")
+    folder.Name = "Boulders"
+    folder.Parent = parent
+    local large = Kit.findAll(QuarryKit.Name, "VV_Quarry_Boulder_L_")
+    local medium = Kit.findAll(QuarryKit.Name, "VV_Quarry_Boulder_M_")
+    local small = Kit.findAll(QuarryKit.Name, "VV_Quarry_Boulder_S_")
+    -- Big ones capping the raw ends of the terraces.
+    for _, offset in { Vector3.new(-113, 0, -101), Vector3.new(-64, 0, 104), Vector3.new(64, 0, 104) } do
+        put(anyOf(large, rng), centre, offset, nil, Vector3.one * rng:NextNumber(1.2, 1.4), folder, rng)
+    end
+    -- A few on the pit floor, clear of the deposits and spawns.
+    for _, offset in
+        { Vector3.new(35, 0, -5), Vector3.new(-15, 0, -30), Vector3.new(-20, 0, 20), Vector3.new(30, 0, 55) }
+    do
+        put(anyOf(large, rng), centre, offset, nil, Vector3.one * rng:NextNumber(0.7, 0.9), folder, rng)
+    end
+    -- Rockfall at the foot of the cliffs.
+    for _, offset in
+        {
+            Vector3.new(-18, 0, -90),
+            Vector3.new(25, 0, -90),
+            Vector3.new(89, 0, -62),
+            Vector3.new(89, 0, 38),
+            Vector3.new(88, 0, 80),
+            Vector3.new(-25, 0, 90),
+            Vector3.new(30, 0, 90),
+        }
+    do
+        put(anyOf(medium, rng), centre, offset, nil, Vector3.one * rng:NextNumber(0.9, 1.2), folder, rng)
+        local nudge = Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6))
+        put(anyOf(small, rng), centre, offset * 0.94 + nudge, nil, Vector3.one * rng:NextNumber(0.8, 1.3), folder, rng)
+    end
+end
+
+local function buildTrees(centre: Vector3, parent: Instance, rng: Random)
+    local trees = Kit.findAll(QuarryKit.Name, "VV_Quarry_Ironwood_")
+    if #trees == 0 then
+        return
+    end
+    local folder = Instance.new("Folder")
+    folder.Name = "Ironwoods"
+    folder.Parent = parent
+    -- On top of the 24-stud terraces (north, south, and the strip of east terrace before
+    -- the Caverns rock), and a few by the road in from the Camp.
+    local spots: { Vector3 } = {
+        Vector3.new(-90, 24, -128),
+        Vector3.new(-55, 24, -136),
+        Vector3.new(-20, 24, -127),
+        Vector3.new(15, 24, -138),
+        Vector3.new(50, 24, -129),
+        Vector3.new(88, 24, -135),
+        Vector3.new(121, 24, -60),
+        Vector3.new(120, 24, 45),
+        Vector3.new(-40, 24, 128),
+        Vector3.new(10, 24, 136),
+        Vector3.new(45, 24, 126),
+        Vector3.new(-104, 0, -66),
+        Vector3.new(-96, 0, 84),
+        Vector3.new(-124, 0, 62),
+    }
+    for _, offset in spots do
+        local jitter = Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4))
+        put(anyOf(trees, rng), centre, offset + jitter, nil, Vector3.one * rng:NextNumber(0.9, 1.15), folder, rng)
+    end
+end
+
+-- Set pieces of the old mine, placed by hand clear of the deposits, spawns and the shaft.
+local function buildWorkings(centre: Vector3, parent: Instance, rng: Random)
+    local folder = Instance.new("Folder")
+    folder.Name = "MineWorkings"
+    folder.Parent = parent
+    local kit = QuarryKit.Name
+
+    -- A rail line along the north cliff from the road, ending in crates and an ore pile.
+    local rail = Kit.first(kit, "VV_Quarry_Rail_Straight_")
+    if rail ~= nil then
+        for i = 0, 7 do
+            -- Rails run along X; facing +Z keeps them that way.
+            looseProp(put(rail, centre, Vector3.new(-92 + i * 8, 0, -82), Vector3.zAxis, nil, folder, rng))
+        end
+        -- The cart rolls along its long side (Z), so turn it a quarter to sit on the rails.
+        put(
+            Kit.first(kit, "VV_Quarry_MineCart_"),
+            centre,
+            Vector3.new(-60, RAIL_TOP, -82),
+            Vector3.xAxis,
+            nil,
+            folder,
+            rng
+        )
+    end
+    local crate = Kit.first(kit, "VV_Quarry_Crate_")
+    local orePile = Kit.first(kit, "VV_Quarry_OrePile_")
+    put(crate, centre, Vector3.new(-31, 0, -82), Vector3.new(1, 0, 0.2).Unit, nil, folder, rng)
+    put(crate, centre, Vector3.new(-31, 2.8, -82.4), Vector3.new(1, 0, -0.3).Unit, nil, folder, rng)
+    put(orePile, centre, Vector3.new(-44, 0, -88), Vector3.zAxis, nil, folder, rng)
+
+    -- A scaffold and ladder against the north cliff, with crates at its foot.
+    put(Kit.first(kit, "VV_Quarry_Scaffold_"), centre, Vector3.new(5, 0, -91), Vector3.zAxis, nil, folder, rng)
+    put(Kit.first(kit, "VV_Quarry_Ladder_"), centre, Vector3.new(7.5, 0, -88.4), Vector3.zAxis, nil, folder, rng)
+    put(crate, centre, Vector3.new(-3, 0, -87.5), Vector3.new(0.3, 0, 1).Unit, nil, folder, rng)
+    put(crate, centre, Vector3.new(-6.5, 0, -86), Vector3.new(-0.4, 0, 1).Unit, nil, folder, rng)
+
+    -- The winch crane, hook out over an ore pile.
+    put(Kit.first(kit, "VV_Quarry_WinchCrane_"), centre, Vector3.new(50, 0, -87), Vector3.zAxis, nil, folder, rng)
+    put(orePile, centre, Vector3.new(51, 0, -77.5), Vector3.new(0.2, 0, 1).Unit, nil, folder, rng)
+
+    -- A second scaffold on the east cliff.
+    put(Kit.first(kit, "VV_Quarry_Scaffold_"), centre, Vector3.new(91.3, 0, -15), -Vector3.xAxis, nil, folder, rng)
+
+    -- The tool shed by the road in, facing the pit, with crates beside it.
+    put(
+        Kit.first(kit, "VV_Quarry_ToolShed_"),
+        centre,
+        Vector3.new(-82, 0, 72),
+        Vector3.new(1, 0, -0.6).Unit,
+        nil,
+        folder,
+        rng
+    )
+    put(crate, centre, Vector3.new(-74, 0, 80), Vector3.new(0.8, 0, -0.2).Unit, nil, folder, rng)
+    put(crate, centre, Vector3.new(-75, 0, 63), Vector3.new(1, 0, 0.4).Unit, nil, folder, rng)
+end
+
+-- Spots the loose scatter keeps clear of (offset, radius).
+local KEEP_CLEAR: { { offset: Vector3, radius: number } } = {
+    { offset = Vector3.new(40, 0, -40), radius = 16 }, -- the Caverns shaft
+    { offset = Vector3.new(5, 0, -89), radius = 9 }, -- north scaffold
+    { offset = Vector3.new(50, 0, -84), radius = 10 }, -- crane
+    { offset = Vector3.new(-82, 0, 72), radius = 11 }, -- tool shed
+    { offset = Vector3.new(91, 0, -15), radius = 7 }, -- east scaffold
+}
+
+local function isClear(offset: Vector3, deposits: { Vector3 }): boolean
+    -- The rail line.
+    if offset.Z > -88 and offset.Z < -76 and offset.X > -100 and offset.X < -26 then
+        return false
+    end
+    for _, keep in KEEP_CLEAR do
+        if (offset - keep.offset).Magnitude < keep.radius then
+            return false
+        end
+    end
+    for _, spot in deposits do
+        if (offset - spot).Magnitude < 8 then
+            return false
+        end
+    end
+    return true
+end
+
+local function buildScatter(centre: Vector3, deposits: { Vector3 }, parent: Instance, rng: Random)
+    local folder = Instance.new("Folder")
+    folder.Name = "Scatter"
+    folder.Parent = parent
+    for _, kind in
+        {
+            { prefix = "VV_Quarry_Pebbles_", count = 26, min = 0.8, max = 1.5 },
+            { prefix = "VV_Quarry_DryGrass_", count = 40, min = 0.8, max = 1.6 },
+        }
+    do
+        local names = Kit.findAll(QuarryKit.Name, kind.prefix)
+        if #names == 0 then
+            continue
+        end
+        local placed, tries = 0, 0
+        while placed < kind.count and tries < kind.count * 6 do
+            tries += 1
+            local angle = rng:NextNumber(0, math.pi * 2)
+            local radius = rng:NextNumber(15, 92)
+            local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+            if isClear(offset, deposits) then
+                local scale = Vector3.one * rng:NextNumber(kind.min, kind.max)
+                looseProp(put(anyOf(names, rng), centre, offset, nil, scale, folder, rng))
+                placed += 1
+            end
+        end
+    end
+end
+
+--[[
+    Dresses the Quarry centred at `centre` (ground level). `deposits` are the resource
+    node offsets, kept clear of scatter. Does nothing if the kit isn't imported.
+]]
+function QuarryKit.dress(centre: Vector3, deposits: { Vector3 }, parent: Instance)
+    if not QuarryKit.isImported() then
+        return
+    end
+    local folder = Instance.new("Folder")
+    folder.Name = "QuarryArt"
+    folder.Parent = parent
+    local rng = Random.new(2203)
+    buildCliffs(centre, folder, rng)
+    buildBoulders(centre, folder, rng)
+    buildTrees(centre, folder, rng)
+    buildWorkings(centre, folder, rng)
+    buildScatter(centre, deposits, folder, rng)
+end
+
+return QuarryKit

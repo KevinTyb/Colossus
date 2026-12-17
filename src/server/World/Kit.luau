@@ -29,6 +29,30 @@ function Kit.has(kitName: string, propName: string): boolean
     return findProp(kitName, propName) ~= nil
 end
 
+-- The names of every prop in the kit that start with `prefix`, sorted (empty if none).
+function Kit.findAll(kitName: string, prefix: string): { string }
+    local names: { string } = {}
+    local art = ServerStorage:FindFirstChild("Art")
+    local kit = if art ~= nil then art:FindFirstChild(kitName) else nil
+    if kit == nil then
+        return names
+    end
+    for _, descendant in kit:GetDescendants() do
+        if descendant:IsA("BasePart") and string.sub(descendant.Name, 1, #prefix) == prefix then
+            if not table.find(names, descendant.Name) then
+                table.insert(names, descendant.Name)
+            end
+        end
+    end
+    table.sort(names)
+    return names
+end
+
+-- The first prop in the kit whose name starts with `prefix`, or nil.
+function Kit.first(kitName: string, prefix: string): string?
+    return Kit.findAll(kitName, prefix)[1]
+end
+
 -- The prop's size in the art, or nil.
 function Kit.size(kitName: string, propName: string): Vector3?
     local prop = findProp(kitName, propName)
