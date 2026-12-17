@@ -743,6 +743,9 @@ local function buildBasin(world: Instance)
     terrain.WaterWaveSpeed = 8
     local fillCentre = CFrame.new(BASIN + Vector3.new(0, -1, 0))
     terrain:FillCylinder(fillCentre, 6, 112, Enum.Material.Slate)
+    -- Water only fills empty space next to solid terrain (shorelines), so clear the
+    -- inside of the rim to air first.
+    terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Air)
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Water)
 
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
