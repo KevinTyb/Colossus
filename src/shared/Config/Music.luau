@@ -9,6 +9,9 @@
     Tracks must be audio this game may use: Roblox's own licensed music from the
     Creator Store, or audio uploaded under Kevin's account. An empty playlist is silent.
     `id` is a "rbxassetid://<number>" content id.
+
+    Current picks (Dec 2026) are all from APMOfficial, Roblox's licensed APM Music
+    catalogue, chosen from their descriptions: listen in game and swap any that don't fit.
 ]]
 
 local Areas = require("../World/Areas")
@@ -32,19 +35,47 @@ end
 
 local playlists: { [PlaylistId]: Playlist } = {
     -- Open valley between areas: calm travel.
-    Valley = playlist(0.35, {}),
+    Valley = playlist(0.35, {
+        { id = "rbxassetid://9042589078", name = "Summer Dawn (Minimal Mix)" },
+        { id = "rbxassetid://1842309499", name = "Eventide" },
+        { id = "rbxassetid://9039607276", name = "A Break in the Clouds" },
+    }),
     -- Restorer's Camp: warm and safe.
-    Camp = playlist(0.35, {}),
+    Camp = playlist(0.35, {
+        { id = "rbxassetid://9039606996", name = "The Old Patchwork Quilt" },
+        { id = "rbxassetid://9039606744", name = "Awaiting the Rose to Bloom" },
+        { id = "rbxassetid://1842361805", name = "Twilight Blue" },
+    }),
     -- Forgotten Grove: gentle and magical.
-    Grove = playlist(0.35, {}),
+    Grove = playlist(0.35, {
+        { id = "rbxassetid://9039607579", name = "Moss in the Church Walls" },
+        { id = "rbxassetid://9039607250", name = "Two Birds in Flight" },
+        { id = "rbxassetid://1839883317", name = "Mystical Nature" },
+    }),
     -- Ironwood Quarry: earthy, a little tense.
-    Quarry = playlist(0.35, {}),
+    Quarry = playlist(0.35, {
+        { id = "rbxassetid://9043587227", name = "The Investigation (c)" },
+        { id = "rbxassetid://9043586313", name = "The Missing (b)" },
+        { id = "rbxassetid://9043586295", name = "The Missing (c)" },
+    }),
     -- Luminous Caverns: deep, mysterious, crystalline.
-    Caverns = playlist(0.4, {}),
+    Caverns = playlist(0.4, {
+        { id = "rbxassetid://9043585156", name = "Fragility (a)" },
+        { id = "rbxassetid://9040208531", name = "Majestic Power (e)" },
+        { id = "rbxassetid://9039607570", name = "Driving under Rain" },
+    }),
     -- Guardian's Basin: vast and ancient.
-    Basin = playlist(0.35, {}),
+    Basin = playlist(0.35, {
+        { id = "rbxassetid://9045755390", name = "Still Time to Reflect (c)" },
+        { id = "rbxassetid://9039607934", name = "Remembering Your Friends" },
+        { id = "rbxassetid://1842288846", name = "At Peace" },
+    }),
     -- Sentinel Ruins: ancient danger.
-    Ruins = playlist(0.35, {}),
+    Ruins = playlist(0.35, {
+        { id = "rbxassetid://9043585865", name = "The Monster in You (b)" },
+        { id = "rbxassetid://9043585893", name = "Night Search (b)" },
+        { id = "rbxassetid://9043585888", name = "Guilty (c)" },
+    }),
 }
 table.freeze(playlists)
 
