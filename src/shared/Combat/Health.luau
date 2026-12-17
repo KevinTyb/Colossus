@@ -20,4 +20,19 @@ function Health.regen(health: number, max: number, lastHitAt: number?, now: numb
     return math.min(max, health + CombatConfig.RegenPerSecond * dt)
 end
 
+-- Health after `dt` seconds standing in a healing pool: no waiting for the fight to end.
+function Health.poolHeal(health: number, max: number, dt: number): number
+    if health <= 0 or health >= max then
+        return health
+    end
+    return math.min(max, health + CombatConfig.PoolHealPerSecond * dt)
+end
+
+-- True if a point (x, y, z) is in a round pool centred at (px, py, pz) with this radius:
+-- inside the circle and standing in it, up to 6 studs above its surface.
+function Health.isInPool(x: number, y: number, z: number, px: number, py: number, pz: number, radius: number): boolean
+    local dx, dz = x - px, z - pz
+    return dx * dx + dz * dz <= radius * radius and y >= py - 1 and y <= py + 6
+end
+
 return table.freeze(Health)

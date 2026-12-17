@@ -60,6 +60,7 @@ Guide.Sections = table.freeze({
             "Some ways are blocked until your gauntlet is strong enough. Try striking what's in the way.",
             "Ten hidden discoveries are scattered around the valley. The scanner marks them in gold.",
             "Examine a discovery to add it to your Journal. Find them all for a title.",
+            "The glowing pools in the Caverns heal you quickly, even mid-fight.",
         }),
     }),
     table.freeze({

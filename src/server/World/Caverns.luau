@@ -112,6 +112,7 @@ local function crystalClump(name: string, position: Vector3, scale: number, rng:
             { material = Enum.Material.Neon, castShadow = false }
         )
         shard.CanCollide = i == 1
+        CollectionService:AddTag(shard, "HeartPulse")
         if i == 1 then
             light(shard, Palette.CoreTeal, 18 * scale, 1.6)
         end
@@ -283,28 +284,40 @@ local function buildDescent(quarry: Vector3, parent: Instance)
             material = Enum.Material.Slate,
         }
     )
-    -- Shaft walls: open to the sky over the upper ramp, then a roofed tunnel.
+    -- Shaft walls: open to the sky over the upper ramp, then a roofed tunnel. They stand
+    -- a little inside the hole and up to the Quarry floor's top, so the cut edges of the
+    -- grass and floor slabs sit inside them (faces in the same plane flicker).
+    local inset, top = 0.15, 0.45
     box(
         "VV_Cave_ShaftWall_W",
         quarry,
-        Vector3.new(HOLE_MIN.X - 2, -16, z0),
-        Vector3.new(HOLE_MIN.X, 0, z1),
+        Vector3.new(HOLE_MIN.X - 2, -16, z0 - 2),
+        Vector3.new(HOLE_MIN.X + inset, -0.2, z1 + 2),
         Palette.CaveDark,
         descent
     )
     box(
         "VV_Cave_ShaftWall_N",
         quarry,
-        Vector3.new(HOLE_MIN.X, -16, z0 - 2),
-        Vector3.new(HOLE_MAX.X, 0, z0),
+        Vector3.new(HOLE_MIN.X - 2, -16, z0 - 2),
+        Vector3.new(HOLE_MAX.X + 2, top, z0 + inset),
         Palette.CaveDark,
         descent
     )
     box(
         "VV_Cave_ShaftWall_S",
         quarry,
-        Vector3.new(HOLE_MIN.X, -16, z1),
-        Vector3.new(HOLE_MAX.X, 0, z1 + 2),
+        Vector3.new(HOLE_MIN.X - 2, -16, z1 - inset),
+        Vector3.new(HOLE_MAX.X + 2, top, z1 + 2),
+        Palette.CaveDark,
+        descent
+    )
+    -- Over the tunnel mouth at the far end of the open shaft.
+    box(
+        "VV_Cave_ShaftLintel",
+        quarry,
+        Vector3.new(HOLE_MAX.X - inset, -5, z0 - 2),
+        Vector3.new(HOLE_MAX.X + 2, top, z1 + 2),
         Palette.CaveDark,
         descent
     )
@@ -443,24 +456,58 @@ local function buildChamber(quarry: Vector3, parent: Instance, hooks: Hooks)
             { shape = Enum.PartType.Cylinder, material = Enum.Material.Slate }
         )
     end
-    -- Glowing pools.
+    -- Glowing pools that heal.
     local pools: { Round } = {
         { at = Vector2.new(150, 10), size = 14 },
         { at = Vector2.new(215, 30), size = 18 },
         { at = Vector2.new(190, -55), size = 12 },
     }
-    for _, spec in pools do
+    for i, spec in pools do
+        local centre = quarry + Vector3.new(spec.at.X, FLOOR_Y, spec.at.Y)
         local pool = Build.disc(
-            "VV_Cave_GlowPool",
+            "VV_Cave_HealPool",
             spec.size,
             0.3,
-            quarry + Vector3.new(spec.at.X, FLOOR_Y + 0.1, spec.at.Y),
+            centre + Vector3.new(0, 0.12, 0),
             Palette.CoreTeal,
             chamber,
-            { material = Enum.Material.Neon, transparency = 0.35, canCollide = false, castShadow = false }
+            { material = Enum.Material.Neon, transparency = 0.55, canCollide = false, castShadow = false }
         )
         pool.CanQuery = false
         light(pool, Palette.CoreTeal, spec.size * 2, 2)
+        -- Standing in it heals quickly (CombatService). The scanner explains it.
+        pool:SetAttribute("Radius", spec.size / 2)
+        CollectionService:AddTag(pool, "HealPool")
+        CollectionService:AddTag(pool, "HeartPulse")
+        pool:SetAttribute("ScanTitle", "Luminous Pool")
+        pool:SetAttribute("ScanDetail", "Crystal-charged water. Stand in it to heal quickly, even mid-fight.")
+        CollectionService:AddTag(pool, "ScanLandmark")
+        local sparkles = Instance.new("ParticleEmitter")
+        sparkles.Color = ColorSequence.new(Palette.CoreTeal)
+        sparkles.LightEmission = 1
+        sparkles.Rate = spec.size / 2
+        sparkles.Lifetime = NumberRange.new(1.5, 3)
+        sparkles.Speed = NumberRange.new(1, 3)
+        sparkles.SpreadAngle = Vector2.new(10, 10)
+        sparkles.Size = NumberSequence.new(0.25, 0)
+        sparkles.EmissionDirection = Enum.NormalId.Right
+        sparkles.Parent = pool
+        -- A ring of low rocks around the water.
+        local stones = math.floor(spec.size * 0.9)
+        for k = 1, stones do
+            local angle = (k / stones) * math.pi * 2 + i
+            local radius = spec.size / 2 + 0.4
+            local size = rng:NextNumber(1.2, 2.2)
+            Build.part(
+                "VV_Cave_PoolRim",
+                Vector3.new(size * 1.4, size * 0.6, size),
+                CFrame.new(centre + Vector3.new(math.cos(angle) * radius, size * 0.25, math.sin(angle) * radius))
+                    * CFrame.Angles(0, -angle, rng:NextNumber(-0.2, 0.2)),
+                Palette.StoneShadow,
+                chamber,
+                { material = Enum.Material.Slate }
+            )
+        end
     end
     -- Crystal clumps on the walls and floor.
     for i, offset in
@@ -483,16 +530,48 @@ local function buildChamber(quarry: Vector3, parent: Instance, hooks: Hooks)
             chamber
         )
     end
-    -- An old miners' lantern at the tunnel mouth, the last warm light.
-    local lantern = Build.part(
-        "VV_Cave_MinersLantern",
-        Vector3.new(1.2, 1.6, 1.2),
-        CFrame.new(quarry + Vector3.new(min.X + 3, FLOOR_Y + 6, z0 - 1)),
+    -- An old miners' lantern on a post by the tunnel mouth, the last warm light.
+    local postBase = quarry + Vector3.new(min.X + 4, FLOOR_Y, z0 - 3)
+    Build.part(
+        "VV_Cave_LanternPost",
+        Vector3.new(0.6, 7, 0.6),
+        CFrame.new(postBase + Vector3.new(0, 3.5, 0)),
         Palette.Timber,
         chamber,
-        { material = Enum.Material.Neon, canCollide = false }
+        {
+            material = Enum.Material.Wood,
+        }
     )
-    light(lantern, Color3.fromHex("#FFC27A"), 20, 1.5)
+    Build.part(
+        "VV_Cave_LanternArm",
+        Vector3.new(0.4, 0.4, 2),
+        CFrame.new(postBase + Vector3.new(0, 6.8, 0.8)),
+        Palette.Timber,
+        chamber,
+        {
+            material = Enum.Material.Wood,
+        }
+    )
+    Build.part(
+        "VV_Cave_LanternCap",
+        Vector3.new(1, 0.3, 1),
+        CFrame.new(postBase + Vector3.new(0, 6.4, 1.6)),
+        Palette.BrassShadow,
+        chamber,
+        {
+            material = Enum.Material.Metal,
+            canCollide = false,
+        }
+    )
+    local glass = Build.part(
+        "VV_Cave_LanternGlass",
+        Vector3.new(0.7, 0.9, 0.7),
+        CFrame.new(postBase + Vector3.new(0, 5.8, 1.6)),
+        Color3.fromHex("#FFC27A"),
+        chamber,
+        { material = Enum.Material.Neon, canCollide = false, castShadow = false }
+    )
+    light(glass, Color3.fromHex("#FFC27A"), 20, 1.5)
 
     -- Deposits: energy crystals are the Caverns' speciality, with copper; richer seams from level 4.
     local nodes = Build.folder("ResourceNodes", chamber)
@@ -529,6 +608,13 @@ local function buildChamber(quarry: Vector3, parent: Instance, hooks: Hooks)
             Palette.CoreTeal,
             nodes
         )
+    end
+    for _, node in nodes:GetChildren() do
+        local nodeType = node:GetAttribute("NodeType")
+        if node:IsA("BasePart") and (nodeType == "CrystalDeposit" or nodeType == "RichCrystalDeposit") then
+            light(node, Palette.CoreTeal, 14, 1.2)
+            CollectionService:AddTag(node, "HeartPulse")
+        end
     end
     hooks.node(
         "VV_Cave_RichCopperVein_1",
@@ -600,6 +686,7 @@ local function buildHiddenChamber(quarry: Vector3, parent: Instance)
         { material = Enum.Material.Slate }
     )
     light(plinth, Palette.CoreTeal, 26, 2.5)
+    CollectionService:AddTag(plinth, "HeartPulse")
 end
 
 -- The floor centre of the hidden chamber, on top of its plinth.

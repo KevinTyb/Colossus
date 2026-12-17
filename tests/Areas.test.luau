@@ -2,6 +2,7 @@
 
 local Areas = require("../src/shared/World/Areas")
 local PlayerFlags = require("../src/shared/Config/PlayerFlags")
+local HeartPulse = require("../src/shared/World/HeartPulse")
 local Shaft = require("../src/shared/World/Shaft")
 local TestHelpers = require("./TestHelpers")
 
@@ -60,6 +61,21 @@ test("Only a Tier II strike clears the shaft, once", function()
     assertEqual(Shaft.strike(2, true), "AlreadyClear", "already cleared")
     assert(PlayerFlags.isFlagId(Shaft.Flag), "shaft flag is a real flag")
     assert(not PlayerFlags.isClientSettable(Shaft.Flag), "only the server clears the shaft")
+end)
+
+test("The heart beats twice, then rests, staying within its range", function()
+    local lowest, highest = 1, 0
+    for i = 0, 259 do
+        local level = HeartPulse.level(i / 100)
+        lowest = math.min(lowest, level)
+        highest = math.max(highest, level)
+    end
+    assert(highest > 0.95, `peaks near full ({highest})`)
+    assert(lowest >= HeartPulse.Rest - 1e-6 and lowest < HeartPulse.Rest + 0.01, `rests at Rest ({lowest})`)
+    local period = HeartPulse.Period
+    assert(math.abs(HeartPulse.level(0.5) - HeartPulse.level(0.5 + period)) < 1e-9, "repeats every period")
+    assert(HeartPulse.level(period * 0.12) > HeartPulse.level(period * 0.21), "a dip between the two beats")
+    assert(HeartPulse.level(period * 0.3) > HeartPulse.level(period * 0.21), "the second beat")
 end)
 
 TestHelpers.finish("Areas")

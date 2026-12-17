@@ -47,6 +47,8 @@ local CAVE_ATMOSPHERE = {
 
 local AreaController = {}
 
+local listeners: { (Areas.AreaId?) -> () } = {}
+
 local title: TextLabel? = nil
 local subtitle: TextLabel? = nil
 local bannerGeneration = 0
@@ -153,11 +155,18 @@ local function setUnderground(below: boolean)
     end
 end
 
+-- Calls back with the new area (nil between areas) whenever the player moves into another.
+function AreaController.onChanged(callback: (Areas.AreaId?) -> ())
+    table.insert(listeners, callback)
+end
+
 function AreaController.start()
     buildBanner()
     task.spawn(function()
         local current: Areas.AreaId? = nil
         local shownAt: { [string]: number } = {}
+        -- The first check always reports, so music starts even out in the open valley.
+        local announced = false
         while true do
             task.wait(CHECK_SECONDS)
             local character = Players.LocalPlayer.Character
@@ -167,8 +176,12 @@ function AreaController.start()
                 local area = Areas.at(position.X, position.Y, position.Z)
                 setUnderground(area ~= nil and area.id == "Caverns")
                 local id: Areas.AreaId? = if area ~= nil then area.id else nil
-                if id ~= current then
+                if id ~= current or not announced then
                     current = id
+                    announced = true
+                    for _, listener in listeners do
+                        task.spawn(listener, id)
+                    end
                     local last = if area ~= nil then shownAt[area.id] else nil
                     if area ~= nil and (last == nil or os.clock() - last > BANNER_REPEAT_SECONDS) then
                         shownAt[area.id] = os.clock()
