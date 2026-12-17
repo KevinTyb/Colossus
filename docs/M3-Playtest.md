@@ -2,20 +2,23 @@
 
 What to check as M3 lands. Each section matches a PR; tick it after that PR is merged and played. Brief: `11-M3-Brief.md` in the project docs.
 
-## PR 1: health, strike and the Scavenger
+## PR 1: health, strike and the Scavenger (with the first feedback round)
 
-Sync with Rojo and press Play, then walk east from the Camp into the Ironwood Quarry. Four Scavengers wait in the pit (greybox models: a grey bowl shell, dark legs and a teal core).
+Sync with Rojo and press Play, then walk east from the Camp into the Ironwood Quarry. Six Scavengers live in the pit (greybox models: a stone bowl shell with brass ridges and moss, six legs, a teal core eye and an antenna). Each spawn rolls a size: Young (small and quick), normal, or Hulking (big, slow, hits hard).
 
-- [ ] Walking within about 30 studs of a Scavenger makes it come for you.
-- [ ] Before each attack its core grows and turns white. Stepping away during that wind-up dodges the hit.
-- [ ] A hit takes 8 health. The health bar appears above the notices while you're hurt.
+- [ ] Idle Scavengers stroll around their spot, pause, and look around. Their legs scuttle as they walk.
+- [ ] Walking within about 30 studs of one makes it come for you.
+- [ ] Before each attack it rears up and its core flares white. Stepping away during that wind-up dodges the hit. It lunges forward when it strikes.
+- [ ] A normal Scavenger hit takes 12 health (about 7 for Young, 18 for Hulking). The health bar appears above the notices while you're hurt.
 - [ ] Health starts coming back about 5 seconds after the last hit, and the bar hides when it's full.
-- [ ] Click, F, R2 or the Strike button strikes the closest Scavenger in front of you. A white flash and a damage number show the hit; the camera nudges on every strike.
-- [ ] The Scavenger's health bar appears once it's hurt. Tier I takes 3 strikes, Tier II takes 2.
-- [ ] Defeating one gives 20 XP and a notice with the scrap (and sometimes copper) it dropped.
-- [ ] It respawns at the same spot about 30 seconds later.
+- [ ] Click, F, R2 or the Strike button throws a punch: the right arm winds back, snaps forward with a twist and a burst at the fist. You can punch about three times a second.
+- [ ] A hit shows a white flash, a damage number, and the Scavenger flinches. Its health bar appears once it's hurt.
+- [ ] Defeating one makes it fall apart into scattered pieces. A notice shows the scrap (and sometimes copper) it dropped.
+- [ ] Gold XP orbs burst out and settle on the ground. Walking within about 16 studs makes them fly to you, with a "+XP" pop each, and the level bar fills.
+- [ ] Orbs wait for you if you walk off, and fade after about 5 minutes.
+- [ ] It respawns at the same spot about 30 seconds later, maybe in another size.
 - [ ] Leading it about 70 studs from its spot makes it give up, walk home and heal.
-- [ ] A rock or cliff between you and it blocks your strike.
+- [ ] A rock or cliff between you and it blocks your punch.
 - [ ] Getting knocked out shows a notice, respawns you at the Camp after about 3 seconds, and your storage is unchanged.
 - [ ] On the phone, the Strike button sits above Jump and is easy to reach with Scan and Sprint.
-- [ ] Two players: both can hit the same Scavenger, and both get the XP and their own drops.
+- [ ] Two players: both see each other's punches, both can hit the same Scavenger, and both get their own orbs and drops.

@@ -4,9 +4,10 @@
     Spawns and runs the enemies.
 
     Every Part tagged "EnemySpawn" with an "EnemyType" attribute gets one enemy, which
-    respawns there a while after it is defeated. Enemies are shared: everyone sees and
-    fights the same one. Each player who damaged an enemy gets its XP and their own
-    drop roll when it falls.
+    respawns there a while after it is defeated. An "EnemyVariant" attribute (Small,
+    Normal or Large) fixes its size; without one, each spawn rolls a size. Enemies are shared: everyone sees and
+    fights the same one. Each player who damaged an enemy gets their own drop roll and
+    their own XP orbs when it falls. Idle enemies stroll around their spawn point.
 
     The brain (Shared.Combat.EnemyBrain) decides what to do; this service measures
     distances, moves the Humanoid, and applies hits. Health is the server's own number,
@@ -28,7 +29,7 @@ local Strike = require(Shared.Combat.Strike)
 
 local EnemyModels = require(script.Parent.Parent.World.EnemyModels)
 local PlayerDataService = require(script.Parent.PlayerDataService)
-local ProgressionService = require(script.Parent.ProgressionService)
+local XpOrbService = require(script.Parent.XpOrbService)
 
 local SPAWN_TAG = "EnemySpawn"
 local ENEMY_TAG = "Enemy"
@@ -138,7 +139,7 @@ local function reward(enemy: Enemy)
                 text ..= `  {table.concat(gained, ", ")}`
             end
             PlayerDataService.notify(player, text, "Success")
-            ProgressionService.award(player, data, enemy.definition.xp)
+            XpOrbService.drop(player, enemy.root.Position, enemy.definition.xp)
             PlayerDataService.replicate(player)
         end
     end
@@ -149,11 +150,31 @@ local function defeat(enemy: Enemy)
     reward(enemy)
     enemy.model:SetAttribute("State", "Defeated")
     enemy.humanoid:Move(Vector3.zero)
-    for _, part in enemy.body do
-        TweenService:Create(part, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+    enemy.root.Anchored = true
+    -- It falls apart into scrap: every piece comes loose, scatters, then fades.
+    for _, instance in enemy.model:GetDescendants() do
+        if instance:IsA("Motor6D") or instance:IsA("WeldConstraint") then
+            instance:Destroy()
+        end
     end
-    TweenService:Create(enemy.core, TweenInfo.new(0.6), { Transparency = 1, Size = enemy.coreSize * 2 }):Play()
-    task.delay(0.7, function()
+    for _, part in enemy.body do
+        part.Massless = false
+        part.CanCollide = true
+        part.AssemblyLinearVelocity =
+            Vector3.new(random:NextNumber(-14, 14), random:NextNumber(10, 22), random:NextNumber(-14, 14))
+        part.AssemblyAngularVelocity =
+            Vector3.new(random:NextNumber(-8, 8), random:NextNumber(-8, 8), random:NextNumber(-8, 8))
+    end
+    enemy.core.Anchored = true
+    TweenService:Create(enemy.core, TweenInfo.new(0.4), { Transparency = 1, Size = enemy.coreSize * 2.5 }):Play()
+    task.delay(1.2, function()
+        for _, part in enemy.body do
+            if part.Parent ~= nil then
+                TweenService:Create(part, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+            end
+        end
+    end)
+    task.delay(2, function()
         enemy.model:Destroy()
     end)
     task.delay(enemy.definition.respawnSeconds, function()
@@ -169,17 +190,24 @@ spawnEnemy = function(spawnPoint: BasePart)
         warn(`[EnemyService] {spawnPoint:GetFullName()} has an unknown EnemyType: {tostring(typeName)}`)
         return
     end
-    local definition = Enemies.get(typeName :: Enemies.EnemyTypeId)
+    local fixedVariant = spawnPoint:GetAttribute("EnemyVariant")
+    local variant: Enemies.Variant = if Enemies.isVariant(fixedVariant)
+        then fixedVariant :: Enemies.Variant
+        else Enemies.rollVariant(random:NextNumber())
+    local definition = Enemies.resolve(typeName :: Enemies.EnemyTypeId, variant)
     local position = spawnPoint.Position
     local built = if definition.id == "Sentinel"
-        then EnemyModels.sentinel(position)
-        else EnemyModels.scavenger(position)
+        then EnemyModels.sentinel(position, definition.scale)
+        else EnemyModels.scavenger(position, definition.scale)
 
     nextId += 1
     local id = `{definition.id}{nextId}`
     built.model.Name = id
     built.model:SetAttribute("EnemyId", id)
     built.model:SetAttribute("EnemyType", definition.id)
+    built.model:SetAttribute("Variant", definition.variant)
+    built.model:SetAttribute("Scale", definition.scale)
+    built.model:SetAttribute("DisplayName", definition.displayName)
     built.model:SetAttribute("Health", definition.health)
     built.model:SetAttribute("MaxHealth", definition.health)
     built.model:SetAttribute("State", "Idle")
@@ -198,6 +226,9 @@ spawnEnemy = function(spawnPoint: BasePart)
     built.model.Parent = folder
     built.root:SetNetworkOwner(nil)
 
+    -- Spawned enemies start their first stroll at different times.
+    local brain = EnemyBrain.new(os.clock())
+    brain.nextWanderAt = os.clock() + random:NextNumber(0, 3)
     enemies[id] = {
         id = id,
         definition = definition,
@@ -210,7 +241,7 @@ spawnEnemy = function(spawnPoint: BasePart)
         coreSize = built.core.Size,
         body = built.body,
         health = definition.health,
-        brain = EnemyBrain.new(os.clock()),
+        brain = brain,
         attackers = {},
         target = nil,
     }
@@ -236,8 +267,22 @@ local function update(): boolean
             end
         elseif out.move == "Home" then
             enemy.humanoid:MoveTo(home)
-        else
+        elseif out.move == "Stop" then
             enemy.humanoid:MoveTo(position)
+        end
+        -- "Keep" carries on with whatever stroll it is on.
+
+        if out.event == "Wander" then
+            local definition = enemy.definition
+            local angle = random:NextNumber(0, math.pi * 2)
+            local radius = random:NextNumber(definition.wanderRadius * 0.3, definition.wanderRadius)
+            local spot = home + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+            enemy.humanoid:MoveTo(spot)
+            -- Pause after arriving: the walk time plus a random rest.
+            local walk = (spot - position).Magnitude / math.max(definition.walkSpeed, 1)
+            enemy.brain.nextWanderAt = now
+                + walk
+                + random:NextNumber(definition.wanderMinPause, definition.wanderMaxPause)
         end
 
         if out.event == "Windup" then
@@ -256,6 +301,8 @@ local function update(): boolean
                 hitPlayer(enemy, target)
             end
         elseif out.event == "Home" then
+            enemy.brain.nextWanderAt = now
+                + random:NextNumber(enemy.definition.wanderMinPause, enemy.definition.wanderMaxPause)
             -- Back home: heal fully and forget who hit it.
             enemy.health = enemy.definition.health
             enemy.attackers = {}

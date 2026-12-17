@@ -23,6 +23,9 @@ local EVENT_NAMES = {
     Remotes.Scan,
     Remotes.MarkSeen,
     Remotes.Strike,
+    Remotes.PlayerStruck,
+    Remotes.XpOrbsDropped,
+    Remotes.CollectXpOrb,
 }
 
 function Net.start()

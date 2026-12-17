@@ -65,6 +65,12 @@ local function onStrike(player: Player)
         return
     end
     lastStrike[player] = now
+    -- Everyone else sees this player's punch too.
+    for _, other in Players:GetPlayers() do
+        if other ~= player then
+            Net.event(Remotes.PlayerStruck):FireClient(other, player)
+        end
+    end
 
     local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
     look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis

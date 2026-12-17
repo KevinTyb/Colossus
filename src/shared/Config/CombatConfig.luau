@@ -12,7 +12,7 @@ local CombatConfig = {
     RegenPerSecond = 10,
     -- The gauntlet strike: hits the closest enemy in front of the player.
     StrikeRange = 10,
-    StrikeCooldownSeconds = 0.6,
+    StrikeCooldownSeconds = 0.3,
     -- How far around from straight ahead still counts as "in front" (cosine of the angle).
     -- 0.2 is about 78 degrees either side, forgiving on phones.
     StrikeMinFacing = 0.2,

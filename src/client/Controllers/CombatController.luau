@@ -23,6 +23,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatConfig = require(Shared:WaitForChild("Config"):WaitForChild("CombatConfig"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
+local PunchAnimation = require(script.Parent.PunchAnimation)
+
 local ACTION = "Strike"
 local PARCHMENT = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
@@ -47,16 +49,7 @@ local function strike()
     lastStrike = now
     strikeRemote:FireServer()
 
-    -- A quick punch: the camera nudges forward, so the strike is felt even on a miss.
-    local camera = workspace.CurrentCamera
-    if camera ~= nil then
-        local fov = camera.FieldOfView
-        local punch = TweenService:Create(camera, TweenInfo.new(0.06), { FieldOfView = fov - 3 })
-        punch:Play()
-        punch.Completed:Once(function()
-            TweenService:Create(camera, TweenInfo.new(0.15), { FieldOfView = fov }):Play()
-        end)
-    end
+    PunchAnimation.play(character)
 end
 
 local function onAction(_name: string, state: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
@@ -161,6 +154,14 @@ function CombatController.start(remotes: Folder)
     -- The HUD draws its own health bar.
     pcall(function()
         StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+    end)
+
+    -- Other players' punches play here too.
+    local struck = remotes:WaitForChild(Remotes.PlayerStruck) :: RemoteEvent
+    struck.OnClientEvent:Connect(function(player: any)
+        if typeof(player) == "Instance" and player:IsA("Player") and player ~= Players.LocalPlayer then
+            PunchAnimation.play(player.Character)
+        end
     end)
 
     ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)

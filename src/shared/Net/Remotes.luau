@@ -25,6 +25,9 @@ export type StateSnapshot = {
     flags: PlayerFlags.Flags,
 }
 
+-- One XP orb as the server sends it to its owner's client.
+export type XpOrbPayload = { id: number, value: number, x: number, y: number, z: number }
+
 export type NoticeKind = "Info" | "Success" | "Warning"
 
 local Remotes = {
@@ -50,6 +53,12 @@ local Remotes = {
     -- Client -> server: the player struck with the gauntlet. No arguments; the server
     -- picks the target from the player's own position and facing.
     Strike = "Strike",
+    -- Server -> other clients: a player struck, so their arm can punch on every screen (player: Player).
+    PlayerStruck = "PlayerStruck",
+    -- Server -> client: XP orbs dropped for this player ({ XpOrbPayload }).
+    XpOrbsDropped = "XpOrbsDropped",
+    -- Client -> server: collect one of this player's orbs (orbId: number).
+    CollectXpOrb = "CollectXpOrb",
 }
 
 return table.freeze(Remotes)

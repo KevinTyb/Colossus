@@ -13,15 +13,19 @@ local Cooldown = require("../Util/Cooldown")
 local Enemies = require("../Config/Enemies")
 
 export type Mode = "Idle" | "Chase" | "Windup" | "Return"
--- Where the enemy should walk this step.
-export type Move = "None" | "Target" | "Home"
--- Something that just happened, for the server to act on.
-export type Event = "None" | "Windup" | "Hit" | "Miss" | "Home"
+-- Where the enemy should walk this step. "Keep" carries on with the current walk
+-- (an idle stroll); "Stop" stands still.
+export type Move = "Keep" | "Stop" | "Target" | "Home"
+-- Something that just happened, for the server to act on. "Wander" asks the server
+-- to pick a spot near home to stroll to, and to set `nextWanderAt`.
+export type Event = "None" | "Windup" | "Hit" | "Miss" | "Home" | "Wander"
 
 export type Brain = {
     mode: Mode,
     modeSince: number,
     lastAttackAt: number?,
+    -- When an idle enemy next strolls somewhere. The server sets it after each stroll.
+    nextWanderAt: number,
 }
 
 export type Input = {
@@ -45,7 +49,7 @@ EnemyBrain.LoseInterest = 1.5
 EnemyBrain.HitGrace = 1.5
 
 function EnemyBrain.new(now: number): Brain
-    return { mode = "Idle", modeSince = now, lastAttackAt = nil }
+    return { mode = "Idle", modeSince = now, lastAttackAt = nil, nextWanderAt = now }
 end
 
 local function enter(brain: Brain, mode: Mode, now: number)
@@ -62,7 +66,10 @@ function EnemyBrain.step(brain: Brain, enemy: Enemies.EnemyDefinition, input: In
             enter(brain, "Chase", now)
             return { move = "Target", event = "None" }
         end
-        return { move = "None", event = "None" }
+        if now >= brain.nextWanderAt then
+            return { move = "Keep", event = "Wander" }
+        end
+        return { move = "Keep", event = "None" }
     elseif brain.mode == "Chase" then
         local lost = target == nil or target > enemy.detectRange * EnemyBrain.LoseInterest
         if lost or input.homeDistance > enemy.leashRange then
@@ -72,23 +79,23 @@ function EnemyBrain.step(brain: Brain, enemy: Enemies.EnemyDefinition, input: In
         local ready = Cooldown.isReady(brain.lastAttackAt, now, enemy.attackCooldownSeconds)
         if target ~= nil and target <= enemy.attackRange and ready then
             enter(brain, "Windup", now)
-            return { move = "None", event = "Windup" }
+            return { move = "Stop", event = "Windup" }
         end
-        return { move = if target ~= nil and target <= enemy.attackRange then "None" else "Target", event = "None" }
+        return { move = if target ~= nil and target <= enemy.attackRange then "Stop" else "Target", event = "None" }
     elseif brain.mode == "Windup" then
         if now - brain.modeSince < enemy.windupSeconds then
-            return { move = "None", event = "None" }
+            return { move = "Stop", event = "None" }
         end
         brain.lastAttackAt = now
         enter(brain, "Chase", now)
         local hit = target ~= nil and target <= enemy.attackRange + EnemyBrain.HitGrace
-        return { move = "None", event = if hit then "Hit" else "Miss" }
+        return { move = "Stop", event = if hit then "Hit" else "Miss" }
     else
         -- Return: walks all the way home before it will chase again, so it can't be
         -- pulled back and forth at the edge of its leash.
         if input.homeDistance <= EnemyBrain.HomeRadius then
             enter(brain, "Idle", now)
-            return { move = "None", event = "Home" }
+            return { move = "Stop", event = "Home" }
         end
         return { move = "Home", event = "None" }
     end
