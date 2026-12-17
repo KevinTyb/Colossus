@@ -18,6 +18,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local Groundskeeper = require(script.Parent.Groundskeeper)
+local GuardianMesh = require(script.Parent.GuardianMesh)
 local Palette = require(script.Parent.Palette)
 
 local Greybox = {}
@@ -419,6 +420,26 @@ local function buildBasin(world: Instance)
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
     local guardian = Build.model("VV_Guardian_Silhouette", basin)
     guardian.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+    -- Final art when the place has it (ServerStorage.Art.Guardian), otherwise the greybox below.
+    -- Art problems must never stop the server starting.
+    local template = GuardianMesh.template()
+    if template ~= nil then
+        local ok, built = pcall(GuardianMesh.build, template, CFrame.new(BASIN), guardian)
+        if ok and built then
+            Build.label(
+                "Guardian's Basin",
+                "Level 1 to 10 · the Guardian sleeps",
+                BASIN + Vector3.new(0, 140, 0),
+                basin,
+                450
+            )
+            return
+        end
+        if not ok then
+            warn(`[Greybox] The Guardian art failed to build, using the greybox: {built}`)
+        end
+        guardian:ClearAllChildren()
+    end
     local function g(name: string, size: Vector3, offset: Vector3, color: Color3?)
         Build.part(name, size, CFrame.new(BASIN + offset), color or Palette.StoneMid, guardian, {
             material = Enum.Material.Slate,
