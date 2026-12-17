@@ -19,6 +19,7 @@ local CollectionService = game:GetService("CollectionService")
 local Build = require(script.Parent.Build)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local GuardianMesh = require(script.Parent.GuardianMesh)
+local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
 
 local Greybox = {}
@@ -40,16 +41,70 @@ local COMPLEX = Vector3.new(-240, 0, -300)
 local GROUND_CENTRE = Vector3.new(80, 0, 10)
 local GROUND_SIZE = Vector2.new(1000, 940)
 
+local GROVE_KIT = "GroveKit"
+
+-- A cheap, stable 0..n-1 pick from a position, so variants and turns don't change between servers.
+local function pick(position: Vector3, n: number): number
+    return math.floor(math.abs(position.X * 7.3 + position.Z * 3.1)) % n
+end
+
+--[[
+    Places a kit prop filling the box `size` centred at `centre`, or returns nil if the
+    place has no such prop. A box that is long along Z uses the prop turned 90 degrees.
+]]
+local function kitBox(propName: string, name: string, size: Vector3, centre: CFrame, parent: Instance): BasePart?
+    local propSize = Kit.size(GROVE_KIT, propName)
+    if propSize == nil then
+        return nil
+    end
+    local turn = CFrame.identity
+    local boxSize = size
+    if (size.X < size.Z) ~= (propSize.X < propSize.Z) then
+        turn = CFrame.Angles(0, math.rad(90), 0)
+        boxSize = Vector3.new(size.Z, size.Y, size.X)
+    end
+    local ground = centre * CFrame.new(0, -size.Y / 2, 0) * turn
+    return Kit.place(GROVE_KIT, propName, name, ground, boxSize / propSize, parent)
+end
+
+local NODE_PROPS: { [string]: string } = {
+    IronVein = "VV_Prop_IronVein",
+    CopperVein = "VV_Prop_CopperVein",
+    ScrapPile = "VV_Prop_ScrapPile",
+    CrystalCluster = "VV_Prop_CrystalCluster",
+}
+
 local function node(name: string, nodeType: string, size: Vector3, position: Vector3, color: Color3, parent: Instance)
-    local part = Build.onGround(name, size, position.X, position.Y, position.Z, color, parent, {
-        material = Enum.Material.Rock,
-    })
+    local propName = NODE_PROPS[nodeType]
+    local propSize = if propName ~= nil then Kit.size(GROVE_KIT, propName) else nil
+    local part: BasePart
+    if propName ~= nil and propSize ~= nil then
+        -- Uniform scale from the footprint, so the art keeps its proportions.
+        local factor = size.X / propSize.X
+        local ground = CFrame.new(position) * CFrame.Angles(0, math.rad(pick(position, 4) * 90), 0)
+        part = Kit.place(GROVE_KIT, propName, name, ground, Vector3.one * factor, parent) :: BasePart
+    else
+        part = Build.onGround(name, size, position.X, position.Y, position.Z, color, parent, {
+            material = Enum.Material.Rock,
+        })
+    end
     part:SetAttribute("NodeType", nodeType)
     CollectionService:AddTag(part, "ResourceNode")
     return part
 end
 
+local TREE_PROPS = { "VV_Prop_Tree_A", "VV_Prop_Tree_B", "VV_Prop_Tree_C" }
+
 local function tree(position: Vector3, height: number, parent: Instance)
+    local propName = TREE_PROPS[pick(position, #TREE_PROPS) + 1]
+    local propSize = Kit.size(GROVE_KIT, propName)
+    if propSize ~= nil then
+        -- The greybox tree reaches about 1.2 x its trunk height; match that overall height.
+        local factor = height * 1.2 / propSize.Y
+        local ground = CFrame.new(position.X, 0, position.Z) * CFrame.Angles(0, math.rad(pick(position, 12) * 30), 0)
+        Kit.place(GROVE_KIT, propName, propName, ground, Vector3.one * factor, parent)
+        return
+    end
     Build.onGround("VV_Prop_Tree_Trunk", Vector3.new(3, height, 3), position.X, 0, position.Z, Palette.Timber, parent, {
         material = Enum.Material.Wood,
     })
@@ -64,12 +119,19 @@ local function tree(position: Vector3, height: number, parent: Instance)
 end
 
 local function rock(position: Vector3, size: Vector3, parent: Instance)
+    local propName = if pick(position, 2) == 0 then "VV_Prop_Rock_A" else "VV_Prop_Rock_B"
+    if kitBox(propName, propName, size, CFrame.new(position.X, size.Y / 2, position.Z), parent) ~= nil then
+        return
+    end
     Build.onGround("VV_Prop_Rock", size, position.X, 0, position.Z, Palette.StoneMid, parent, {
         material = Enum.Material.Slate,
     })
 end
 
 local function wall(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance)
+    if kitBox(name, name, size, cframe, parent) ~= nil then
+        return
+    end
     Build.part(name, size, cframe, color, parent, { material = Enum.Material.Slate })
 end
 
@@ -317,7 +379,7 @@ local function buildGrove(world: Instance)
         Palette.Timber,
         workshop
     )
-    Build.part(
+    wall(
         "VV_Restorer_Roof_Collapsed",
         Vector3.new(12, 1, 10),
         CFrame.new(w + Vector3.new(-2, 7, -2)) * CFrame.Angles(math.rad(12), 0, math.rad(-8)),
