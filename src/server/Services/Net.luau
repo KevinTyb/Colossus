@@ -22,6 +22,7 @@ local EVENT_NAMES = {
     Remotes.CraftRequest,
     Remotes.Scan,
     Remotes.MarkSeen,
+    Remotes.Strike,
 }
 
 function Net.start()

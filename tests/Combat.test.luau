@@ -1,0 +1,123 @@
+--!strict
+
+local CombatConfig = require("../src/shared/Config/CombatConfig")
+local Drops = require("../src/shared/Combat/Drops")
+local Enemies = require("../src/shared/Config/Enemies")
+local Health = require("../src/shared/Combat/Health")
+local Inventory = require("../src/shared/Inventory/Inventory")
+local Strike = require("../src/shared/Combat/Strike")
+local TestHelpers = require("./TestHelpers")
+
+local test = TestHelpers.test
+local assertEqual = TestHelpers.assertEqual
+local assertError = TestHelpers.assertError
+
+-- Health
+
+test("Health does not come back right after a hit", function()
+    assertEqual(Health.regen(50, 100, 10, 12, 1), 50, "still in combat")
+end)
+
+test("Health comes back after the regen delay", function()
+    local now = 10 + CombatConfig.RegenDelaySeconds
+    assertEqual(Health.regen(50, 100, 10, now, 1), 50 + CombatConfig.RegenPerSecond, "one second of regen")
+end)
+
+test("Regen never goes above max and never revives", function()
+    assertEqual(Health.regen(99, 100, nil, 100, 5), 100, "capped at max")
+    assertEqual(Health.regen(0, 100, nil, 100, 5), 0, "a defeated player stays at zero")
+end)
+
+-- Strike
+
+test("Strike damage comes from the gauntlet tier", function()
+    assertEqual(Strike.damageFor(1), 15, "Tier I")
+    assertEqual(Strike.damageFor(2), 25, "Tier II")
+    assertEqual(Strike.damageFor(3), 40, "Tier III")
+    assertError(function()
+        Strike.damageFor(9)
+    end, "unknown tier errors")
+end)
+
+test("Strike has a cooldown", function()
+    assertEqual(Strike.isReady(nil, 0), true, "first strike")
+    assertEqual(Strike.isReady(10, 10.1), false, "too soon")
+    assertEqual(Strike.isReady(0, CombatConfig.StrikeCooldownSeconds), true, "ready again")
+end)
+
+test("Strike picks the closest enemy in range and in front", function()
+    local target = Strike.pickTarget({
+        { id = "far", distance = CombatConfig.StrikeRange + 1, facing = 1 },
+        { id = "behind", distance = 2, facing = -0.9 },
+        { id = "near", distance = 5, facing = 0.5 },
+        { id = "nearer", distance = 3, facing = 0.9 },
+    })
+    assertEqual(target, "nearer", "closest valid enemy")
+    assertEqual(Strike.pickTarget({ { id = "behind", distance = 2, facing = -1 } }), nil, "nothing in front")
+    assertEqual(Strike.pickTarget({ { id = "nan", distance = 0 / 0, facing = 1 } }), nil, "NaN distance is ignored")
+end)
+
+test("Damage stops at zero and reports the final blow once", function()
+    local health, defeated = Strike.applyDamage(45, 25)
+    assertEqual(health, 20, "first hit")
+    assertEqual(defeated, false, "still standing")
+    health, defeated = Strike.applyDamage(health, 25)
+    assertEqual(health, 0, "never below zero")
+    assertEqual(defeated, true, "final blow")
+    health, defeated = Strike.applyDamage(health, 25)
+    assertEqual(defeated, false, "no second final blow")
+end)
+
+test("A Scavenger takes two Tier II hits and a Sentinel five", function()
+    local scavenger = Enemies.get("Scavenger")
+    assertEqual(math.ceil(scavenger.health / Strike.damageFor(2)), 2, "Scavenger")
+    local sentinel = Enemies.get("Sentinel")
+    assertEqual(math.ceil(sentinel.health / Strike.damageFor(2)), 5, "Sentinel")
+end)
+
+-- Drops
+
+local function fixed(values: { number }): () -> number
+    local i = 0
+    return function()
+        i += 1
+        return values[(i - 1) % #values + 1]
+    end
+end
+
+test("Drops roll each entry by its chance", function()
+    local drops = Enemies.get("Scavenger").drops
+    -- Scrap: chance roll 0, amount roll 0 -> min. Copper: chance roll 0.99 -> no copper.
+    local result = Drops.roll(drops, fixed({ 0, 0, 0.99 }))
+    assertEqual(Inventory.get(result, "MechanicalScrap"), drops[1].min, "minimum scrap")
+    assertEqual(Inventory.get(result, "Copper"), 0, "no copper")
+end)
+
+test("Drop amounts stay within min and max", function()
+    local drops = Enemies.get("Scavenger").drops
+    local result = Drops.roll(drops, fixed({ 0, 0.999999, 0, 0.999999 }))
+    assertEqual(Inventory.get(result, "MechanicalScrap"), drops[1].max, "maximum scrap")
+    assertEqual(Inventory.get(result, "Copper"), drops[2].max, "maximum copper")
+end)
+
+-- Enemy config
+
+test("Every enemy type is valid", function()
+    for id, enemy in Enemies.definitions do
+        assertEqual(enemy.id, id, "id matches its key")
+        assert(enemy.health > 0 and enemy.damage > 0 and enemy.xp > 0, `{id} has positive stats`)
+        assert(enemy.attackRange < enemy.detectRange, `{id} detects before it can attack`)
+        assert(enemy.detectRange < enemy.leashRange, `{id} leash is longer than detection`)
+        for _, drop in enemy.drops do
+            assert(drop.min >= 1 and drop.max >= drop.min, `{id} drop amounts`)
+            assert(drop.chance > 0 and drop.chance <= 1, `{id} drop chance`)
+        end
+    end
+    assertEqual(Enemies.isEnemyTypeId("Scavenger"), true, "known id")
+    assertEqual(Enemies.isEnemyTypeId("Dragon"), false, "unknown id")
+    assertError(function()
+        Enemies.get("Dragon" :: any)
+    end, "unknown enemy errors")
+end)
+
+TestHelpers.finish("Combat")

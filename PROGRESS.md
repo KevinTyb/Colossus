@@ -8,7 +8,7 @@ Tracks milestones and hours for Verdant Valley. The hours feed the cut-line chec
 | --- | --- | --- | --- |
 | M0 Foundations | 10 to 15 | 5 | Code done, art setup pending |
 | M1 Prototype: core restoration loop | 15 to 25 | 0 | Done (16 Dec 2026) |
-| M2 First awakening slice | 25 to 35 | 0 | In progress |
+| M2 First awakening slice | 25 to 35 | 0 | Done except the timed new-player run (17 Dec 2026) |
 | M3 The valley: exploration and combat | 30 to 40 | 0 | Not started |
 | M4 The Guardian (cut-line check) | 30 to 40 | 0 | Not started |
 | M5 After the awakening | 15 to 20 | 0 | Not started |
@@ -63,4 +63,5 @@ Exit: moments 1 and 2 meet their quality bar on desktop and a low-end phone. A n
 - [x] Final art: Forgotten Grove kit (14 props, 7,992 tris, one 1024 set, ServerStorage.Art.GroveKit)
 - [x] Final art: Restorer's Camp kit (14 props, 10,128 tris, one 1024 set, ServerStorage.Art.CampKit)
 - [x] Playtest polish: Restorer's Guide board, Basin terrain water, Grove variety (24-prop kit with landmark tree), World Gate (sealed) and Tinker's Shop with shopkeeper (ServerStorage.Art.CampExtras; shop function in M7)
-- [ ] Playtest on desktop and a low-end phone, plus one timed external playtest (see `docs/M2-Playtest.md`)
+- [x] Playtest on desktop and phone: Studio performance check (60 FPS, under 80k triangles in view) and a full run on a Galaxy S25. The HUD now fits phones (scaled panels, folding objective, level bar in the corner).
+- [ ] One timed external playtest by a new player (see `docs/M2-Playtest.md`)

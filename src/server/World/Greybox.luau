@@ -693,6 +693,26 @@ local function buildQuarryAndCaverns(world: Instance)
     end
     Build.label("Ironwood Quarry", "Level 2 to 4", QUARRY + Vector3.new(0, 40, 0), quarry)
 
+    -- Scavengers lurk in the pit, away from the road in from the Camp.
+    for i, offset in
+        { Vector3.new(20, 0, -40), Vector3.new(55, 0, 15), Vector3.new(-5, 0, 50), Vector3.new(60, 0, -65) }
+    do
+        local point = Build.part(
+            `VV_EnemySpawn_Scavenger_{i}`,
+            Vector3.new(2, 1, 2),
+            CFrame.new(QUARRY + offset + Vector3.new(0, 1, 0)),
+            Palette.Ink,
+            quarry,
+            {
+                transparency = 1,
+                canCollide = false,
+            }
+        )
+        point.CanQuery = false
+        point:SetAttribute("EnemyType", "Scavenger")
+        CollectionService:AddTag(point, "EnemySpawn")
+    end
+
     -- Luminous Caverns: a collapsed shaft in the Quarry floor, lit teal from below (sealed in M1).
     local caverns = Build.folder("LuminousCaverns", world)
     local shell = Build.onGround(
