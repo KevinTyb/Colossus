@@ -62,3 +62,16 @@ Import `Scavenger.fbx` into `ServerStorage.Art.Scavenger` and `Sentinel.fbx` int
 - [ ] The scanner describes rich veins and Sentinel wreckage like other deposits.
 - [ ] Five Sentinel wrecks in the Ruins can be salvaged for 1 Circuit Fragment each, every 4 seconds.
 - [ ] Levels 4, 5 and 6 now need 350, 700 and 1,100 XP. A new player reaches level 4 a few minutes into the Quarry and is around level 5 by the Ruins.
+
+## Quarry art
+
+Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stud) and put the result in `ServerStorage.Art`, named `QuarryKit`. If anything comes in grey, its textures are next to the FBX.
+
+- [ ] Every terrace in the Quarry has rock faces in three tiers (8, 16 and 24 studs), fronts facing into the pit, with no gaps and no flat backs showing.
+- [ ] Ironwood trees stand along the top of the north, east and south rims and by the road in from the Camp.
+- [ ] The old mine: a rail line along the north cliff with a cart sitting on the rails and crates at its end, a scaffold and ladder on the north and east cliffs, a winch crane over an ore pile, and a tool shed with crates by the road in.
+- [ ] Iron, copper and scrap deposits use the Quarry kit rocks. The rich veins are the bigger rocks. Mining, the scanner and the level 4 reveal still work.
+- [ ] Pebbles and dry grass on the floor can be walked through and never block a strike or the camera. Rails can be walked over.
+- [ ] Boulders and scatter keep clear of the deposits and the Caverns shaft, and no Scavenger spawns inside a rock.
+- [ ] The Quarry still runs smoothly on a phone (in view, the cliffs are the heaviest part).
+- [ ] Without `QuarryKit` in ServerStorage, the Quarry is the greybox, as before.

@@ -21,6 +21,7 @@ local Groundskeeper = require(script.Parent.Groundskeeper)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
+local QuarryKit = require(script.Parent.QuarryKit)
 
 local Greybox = {}
 
@@ -81,15 +82,30 @@ local NODE_PROPS: { [string]: string } = {
     RichCopperVein = "VV_Prop_CopperVein",
 }
 
-local function node(name: string, nodeType: string, size: Vector3, position: Vector3, color: Color3, parent: Instance)
+-- `inQuarry` uses the Quarry kit's veins and scrap when the place has them.
+local function node(
+    name: string,
+    nodeType: string,
+    size: Vector3,
+    position: Vector3,
+    color: Color3,
+    parent: Instance,
+    inQuarry: boolean?
+)
+    local kitName = GROVE_KIT
     local propName = NODE_PROPS[nodeType]
-    local propSize = if propName ~= nil then Kit.size(GROVE_KIT, propName) else nil
+    local quarryProp = if inQuarry then QuarryKit.nodeProp(nodeType) else nil
+    if quarryProp ~= nil then
+        kitName = QuarryKit.Name
+        propName = quarryProp
+    end
+    local propSize = if propName ~= nil then Kit.size(kitName, propName) else nil
     local part: BasePart
     if propName ~= nil and propSize ~= nil then
         -- Uniform scale from the footprint, so the art keeps its proportions.
         local factor = size.X / propSize.X
         local ground = CFrame.new(position) * CFrame.Angles(0, math.rad(pick(position, 4) * 90), 0)
-        part = Kit.place(GROVE_KIT, propName, name, ground, Vector3.one * factor, parent) :: BasePart
+        part = Kit.place(kitName, propName, name, ground, Vector3.one * factor, parent) :: BasePart
     else
         part = Build.onGround(name, size, position.X, position.Y, position.Z, color, parent, {
             material = Enum.Material.Rock,
@@ -702,9 +718,11 @@ local function buildQuarryAndCaverns(world: Instance)
             )
         end
     end
-    for i = 1, 4 do
-        local angle = math.rad(i * 80)
-        rock(QUARRY + Vector3.new(math.sin(angle) * 55, 0, math.cos(angle) * 55), Vector3.new(10, 8, 9), quarry)
+    if not QuarryKit.isImported() then
+        for i = 1, 4 do
+            local angle = math.rad(i * 80)
+            rock(QUARRY + Vector3.new(math.sin(angle) * 55, 0, math.cos(angle) * 55), Vector3.new(10, 8, 9), quarry)
+        end
     end
     Build.label("Ironwood Quarry", "Level 2 to 4", QUARRY + Vector3.new(0, 40, 0), quarry)
 
@@ -750,15 +768,19 @@ local function buildQuarryAndCaverns(world: Instance)
             color = Palette.Copper,
         },
     }
+    local depositSpots: { Vector3 } = {}
     for _, deposit in deposits do
         for i, offset in deposit.spots do
-            local part =
-                node(`VV_Quarry_{deposit.kind}_{i}`, deposit.kind, deposit.size, QUARRY + offset, deposit.color, nodes)
-            if deposit.kind == "ScrapPile" then
+            local name = `VV_Quarry_{deposit.kind}_{i}`
+            local part = node(name, deposit.kind, deposit.size, QUARRY + offset, deposit.color, nodes, true)
+            if deposit.kind == "ScrapPile" and not part:IsA("MeshPart") then
                 part.Material = Enum.Material.CorrodedMetal
             end
+            table.insert(depositSpots, offset)
         end
     end
+    -- Rock faces, boulders, ironwoods and the old mine workings from the art kit.
+    QuarryKit.dress(QUARRY, depositSpots, quarry)
 
     -- Scavengers lurk in the pit, away from the road in from the Camp.
     for i, offset in
