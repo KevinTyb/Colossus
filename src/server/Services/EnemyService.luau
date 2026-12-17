@@ -204,12 +204,15 @@ spawnEnemy = function(spawnPoint: BasePart)
     local built: EnemyModels.Built? = nil
     -- Final art when it has been imported; the greybox otherwise, or if the art fails.
     local template = EnemyModels.template(definition.id)
-    if template ~= nil and definition.id == "Scavenger" then
-        local ok, result = pcall(EnemyModels.scavengerFromArt, template, position, definition.scale)
+    if template ~= nil then
+        local fromArt = if definition.id == "Sentinel"
+            then EnemyModels.sentinelFromArt
+            else EnemyModels.scavengerFromArt
+        local ok, result = pcall(fromArt, template, position, definition.scale)
         if ok then
             built = result
         else
-            warn(`[EnemyService] Scavenger art failed, using the greybox: {result}`)
+            warn(`[EnemyService] {definition.id} art failed, using the greybox: {result}`)
         end
     end
     if built == nil then

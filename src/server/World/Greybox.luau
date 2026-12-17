@@ -97,6 +97,18 @@ local function node(name: string, nodeType: string, size: Vector3, position: Vec
     return part
 end
 
+-- An invisible marker where an enemy of this type spawns (EnemyService reads the tag).
+local function enemySpawn(name: string, enemyType: string, position: Vector3, parent: Instance)
+    local point =
+        Build.part(name, Vector3.new(2, 1, 2), CFrame.new(position + Vector3.new(0, 1, 0)), Palette.Ink, parent, {
+            transparency = 1,
+            canCollide = false,
+        })
+    point.CanQuery = false
+    point:SetAttribute("EnemyType", enemyType)
+    CollectionService:AddTag(point, "EnemySpawn")
+end
+
 local TREE_PROPS = { "VV_Prop_Tree_A", "VV_Prop_Tree_B", "VV_Prop_Tree_C" }
 
 local function tree(position: Vector3, height: number, parent: Instance)
@@ -704,20 +716,7 @@ local function buildQuarryAndCaverns(world: Instance)
             Vector3.new(-30, 0, -10),
         }
     do
-        local point = Build.part(
-            `VV_EnemySpawn_Scavenger_{i}`,
-            Vector3.new(2, 1, 2),
-            CFrame.new(QUARRY + offset + Vector3.new(0, 1, 0)),
-            Palette.Ink,
-            quarry,
-            {
-                transparency = 1,
-                canCollide = false,
-            }
-        )
-        point.CanQuery = false
-        point:SetAttribute("EnemyType", "Scavenger")
-        CollectionService:AddTag(point, "EnemySpawn")
+        enemySpawn(`VV_EnemySpawn_Scavenger_{i}`, "Scavenger", QUARRY + offset, quarry)
     end
 
     -- Luminous Caverns: a collapsed shaft in the Quarry floor, lit teal from below (sealed in M1).
@@ -872,6 +871,11 @@ local function buildRuins(world: Instance)
         )
     end
     Build.label("Sentinel Ruins", "Level 4 to 6", RUINS + Vector3.new(0, 34, 0), ruins)
+
+    -- Sentinels guard the inside of the broken ring of walls.
+    for i, offset in { Vector3.new(0, 0, -30), Vector3.new(-35, 0, -5), Vector3.new(30, 0, 20) } do
+        enemySpawn(`VV_EnemySpawn_Sentinel_{i}`, "Sentinel", RUINS + offset, ruins)
+    end
 end
 
 local function buildComplex(world: Instance)

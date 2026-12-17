@@ -37,3 +37,11 @@ Sync with Rojo and press Play, then walk east from the Camp into the Ironwood Qu
 
 - [ ] Reaching level 10 shows "New ability: Double jump". From then on, pressing jump again in mid-air jumps a second time with a ring under your feet, once per time in the air.
 - [ ] The notice board opens the Restorer's Guide as a book: Controls, How restoring works, Good to know. Back and Next (or the arrow keys, or L1 and R1) turn the page with a fold. Nothing is cut off, and it always opens on page 1.
+
+### Enemy art
+
+Import `Scavenger.fbx` into `ServerStorage.Art.Scavenger` and `Sentinel.fbx` into `ServerStorage.Art.Sentinel` (Scale Unit: Stud, Anchored off).
+
+- [ ] Scavengers in the Quarry use the Blender model in all three sizes, still scuttle, rear up and lunge, and their core, cracks, eyes and horn glow.
+- [ ] Three Sentinels guard the inside of the Sentinel Ruins. They stride, raise both arms for the slam, and their core, visor and cracks glow.
+- [ ] Without the art in ServerStorage, both fall back to the greybox models.
