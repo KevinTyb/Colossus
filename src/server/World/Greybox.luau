@@ -1594,9 +1594,7 @@ local function buildRuins(world: Instance)
     end
 end
 
-local function buildComplex(world: Instance)
-    local complex = Build.folder("ResearchComplex", world)
-    local c = COMPLEX
+local function buildArchiveGreybox(c: Vector3, complex: Instance)
     Build.onGround("VV_Ancient_Complex_Hall", Vector3.new(96, 28, 72), c.X, 0, c.Z, Palette.StoneLight, complex, {
         material = Enum.Material.Slate,
     })
@@ -1633,9 +1631,62 @@ local function buildComplex(world: Instance)
         { material = Enum.Material.Neon }
     )
     vaultSeam.CastShadow = false
+end
+
+-- The Archive set from the second Valley kit: hall, sealed door and the Vault courtyard,
+-- all sharing one origin (the middle of the whole footprint), front (+Z) to the Basin.
+local ARCHIVE_SCALE = 1.5
+-- The hall's middle (and its door) sits this far along the set's -X from the origin.
+local ARCHIVE_HALL_X = -8.5
+local ARCHIVE_VAULT_X = 27.5
+
+local function buildArchiveFromKit(c: Vector3, complex: Instance): Vector3?
+    local kit = MeadowFinds.KitName
+    if not Kit.has(kit, "VV_Valley_Archive_Hall") then
+        return nil
+    end
+    local towardBasin = (Vector3.new(BASIN.X, 0, BASIN.Z) - c).Unit
+    -- lookAt aims -Z, so aim away from the Basin to turn the set's front towards it, then
+    -- slide the set sideways so the hall's door lines up with the trail.
+    local facing = CFrame.lookAt(c, c - towardBasin)
+    local origin = facing * CFrame.new(-ARCHIVE_HALL_X * ARCHIVE_SCALE, 0, 0)
+    local scale = Vector3.one * ARCHIVE_SCALE
+    Kit.place(kit, "VV_Valley_Archive_Hall", "VV_Valley_Archive_Hall", origin, scale, complex)
+    Kit.place(kit, "VV_Valley_Archive_Door", "VV_Ancient_Door_Sealed", origin, scale, complex)
+    Kit.place(kit, "VV_Valley_Archive_VaultHatch", "VV_Ancient_VaultHatch_Sealed", origin, scale, complex)
+    -- Glow pieces a hair bigger than the solid so their faces never coincide (flicker).
+    for _, glowSpec in
+        {
+            { name = "VV_Valley_Archive_Door_Glow", color = Palette.CoreTeal, corrupt = false },
+            { name = "VV_Valley_Archive_VaultHatch_Glow", color = Palette.CorruptMagenta, corrupt = true },
+        }
+    do
+        local glow = Kit.place(kit, glowSpec.name, glowSpec.name, origin, scale * 1.01, complex)
+        if glow ~= nil then
+            glow.Material = Enum.Material.Neon
+            glow.Color = glowSpec.color
+            glow.CastShadow = false
+            glow.CanCollide = false
+            if glowSpec.corrupt then
+                CollectionService:AddTag(glow, "CorruptGlow")
+            end
+        end
+    end
+    return (origin * CFrame.new(ARCHIVE_VAULT_X * ARCHIVE_SCALE, 0, 0)).Position
+end
+
+local function buildComplex(world: Instance)
+    local complex = Build.folder("ResearchComplex", world)
+    local c = COMPLEX
+    local vaultSpot = buildArchiveFromKit(c, complex)
+    if vaultSpot == nil then
+        vaultSpot = c + Vector3.new(78, 0, 20)
+        buildArchiveGreybox(c, complex)
+    end
+    local vault = vaultSpot :: Vector3
     Build.label("Sealed Archive", "Level 6 to 8 · sealed", c + Vector3.new(0, 44, 0), complex)
     -- Only shown close up, so from the road it never overlaps the Archive's own label.
-    Build.label("Warden's Vault", "Level 8 to 10 · below the Archive", c + Vector3.new(78, 12, 20), complex, 110)
+    Build.label("Warden's Vault", "Level 8 to 10 · below the Archive", vault + Vector3.new(0, 12, 0), complex, 110)
 end
 
 --[[

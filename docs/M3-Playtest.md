@@ -159,3 +159,27 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 
 - [ ] With ServerStorage.Art.DiscoveryKit imported, all eight discoveries use their new props: the journal on its stone, the brass insignia, the stone gear in the Quarry cliff (facing the pit), the crystal Heart on its plinth (still pulsing), the Directive tablet on the Ruins altar with glowing script, the abandoned camp, the toppled telescope on the ridge, and the sun emblem in the Basin.
 - [ ] Each still shows its Examine prompt and scanner mark; in the camp the prompt is on the crate with the gauntlet, at the observatory on the telescope.
+
+## Eighth round: the end-of-M3 playtest fixes
+
+- [ ] The Directive tablet and the Emblem no longer flicker; every crystal in the game (Caverns, Grove greybox, Ruins corruption) is solid to walk into.
+- [ ] The Warden's Vault name floats over its hatch, clear of the Archive building, and only shows close up.
+- [ ] The end of the Camp stream doesn't flicker; the stream is a clean channel with the grass as its banks.
+- [ ] The black block east of the Quarry is gone: a grassy hill with rocky knolls sits over the Caverns, and the cave below is still clear (walk the tunnel and the hidden chamber).
+- [ ] The valley edges are grassy Terrain hills rising to a rocky crest instead of flat walls; you can walk partway up but not out of the valley.
+- [ ] The brown strips are gone. Grey flagstone trails curve between the places, with stones along their edges, and each one arrives somewhere: the Camp square, the Grove clearing, a timber gateway signed IRONWOOD QUARRY at the Quarry mouth, a paved landing on the Basin rim, the Ruins' gate, the Archive door, and the foot of the observatory climb.
+- [ ] Signposts at the Basin landing and at the fork towards the Ruins point the right ways, and their text is readable from both sides.
+- [ ] The footbridge sits square over the stream where the Quarry trail crosses, and doesn't clip into anything.
+- [ ] The Sentinel Ruins are a rectangular temple on a low stepped platform: walls along four sides with gaps, an arched gate on the south side, a colonnade of columns (some toppled) leading up to it from the trail, and corruption creeping out along it. The Sentinels, salvage and altar still work.
+- [ ] The Grove clearing is an uneven shape with trees following its edge and two or three small copses inside it, not a circle. Nodes, the workshop and the crystal nook stay clear of trees.
+- [ ] The observatory climb: a boardwalk up the side of a rock bluff with a landing halfway, a rope ladder up the bluff's west face, then a rope bridge across a cleft to the observatory spire. Nothing on it floats or flickers, and the ladder climbs smoothly.
+- [ ] The open meadows have things to find: a half-buried colossus hand (west and south), standing-stone ring (east), broken conduit pylons running off behind the Quarry and in the west, fallen columns, copses, and a few ore and scrap nodes beside them. Flowers and boulders stay off the trails.
+
+### Valley art (after importing ValleyKit and ValleyKit2)
+
+- [ ] Import `Documents/ValleyKit/ValleyKit.fbx` as ServerStorage.Art.ValleyKit and `Documents/ValleyKit2/ValleyKit2.fbx` as ServerStorage.Art.ValleyKit2 (Scale Unit: Stud).
+- [ ] On VV_Valley_Archive_Hall, set CollisionFidelity to PreciseConvexDecomposition so you can walk into its broken corners (scripts can't set this).
+- [ ] Trails use the textured flagstone pieces with no gaps on curves and no flicker where pieces overlap; ends fade out.
+- [ ] Signposts, the stream bridge, the boardwalk, landings, rope ladder and rope bridge use the kit art and line up with where you walk.
+- [ ] The Archive is a ruined library hall facing the Basin with its sealed teal door on the trail, and the Vault courtyard beside it with a flickering magenta hatch seal.
+- [ ] The meadow finds use their textured meshes; the hand's seams and the pylons' cores glow a dim teal.
