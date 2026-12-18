@@ -54,10 +54,24 @@ local BED_Y = -9.5
 local WATER_WIDTH = 9.5
 local WATER_BOTTOM = -5.4
 
-local function samples(step: number): { TrailPath.Segment }
+-- How far the water runs on past the last point, into the intake's tunnel (9 deep).
+local INTO_INTAKE = 7
+
+-- Which way the water flows at the intake.
+local function intakeFlow(): Vector3
+    local last, before = Stream.Points[#Stream.Points], Stream.Points[#Stream.Points - 1]
+    return Vector3.new(last.X - before.X, 0, last.Z - before.Z).Unit
+end
+
+-- Pieces along the stream; `intoIntake` carries the last one on into the intake's tunnel.
+local function samples(step: number, intoIntake: boolean?): { TrailPath.Segment }
     local points: { TrailPath.Point } = {}
     for _, point in Stream.Points do
         table.insert(points, { x = point.X, z = point.Z })
+    end
+    if intoIntake then
+        local beyond = Stream.Points[#Stream.Points] + intakeFlow() * INTO_INTAKE
+        table.insert(points, { x = beyond.X, z = beyond.Z })
     end
     return TrailPath.segments(points, step)
 end
@@ -83,7 +97,7 @@ end
 local function carve()
     local terrain = workspace.Terrain
     terrain:SetMaterialColor(Enum.Material.Mud, Palette.Soil)
-    local path = samples(2.5)
+    local path = samples(2.5, true)
     -- Mud under the whole course first, then hollow it out, then fill the water, so no
     -- later ball refills an earlier hollow.
     for _, segment in path do
@@ -124,15 +138,22 @@ local function spring(parent: Instance)
     Kit.place(Stream.KitName, "VV_Valley_Spring_A", "VV_Valley_Spring", along(first, downstream), nil, parent)
 end
 
+-- A low leafy mound behind the intake, as if the water runs into the hillside. Built
+-- before the channel is carved, so the water runs on into the arch.
+local function intakeMound()
+    local last = Stream.Points[#Stream.Points]
+    workspace.Terrain:FillBall(last + intakeFlow() * 12 + Vector3.new(0, -3, 0), 12, Enum.Material.LeafyGrass)
+end
+
 -- The intake at the end: an old stone arch the water runs into and vanishes.
 local function intake(parent: Instance)
-    local last, before = Stream.Points[#Stream.Points], Stream.Points[#Stream.Points - 1]
-    local flow = Vector3.new(last.X - before.X, 0, last.Z - before.Z).Unit
-    -- The kit piece's front faces upstream, towards the water coming in.
+    local last = Stream.Points[#Stream.Points]
+    local flow = intakeFlow()
+    -- The kit piece's front faces upstream, towards the water coming in. Its tunnel floor
+    -- sits a little under the water, so the water visibly runs in.
     local frame = along(last, -flow)
-    -- A grassy mound behind the arch, as if the water runs into the hillside.
-    workspace.Terrain:FillBall(last + flow * 10 + Vector3.new(0, -2, 0), 12, Enum.Material.Grass)
-    if Kit.place(Stream.KitName, "VV_Valley_Culvert_A", "VV_Valley_Culvert", frame, nil, parent) ~= nil then
+    local kitFrame = frame + Vector3.new(0, Stream.SurfaceY - 0.7, 0)
+    if Kit.place(Stream.KitName, "VV_Valley_Culvert_A", "VV_Valley_Culvert", kitFrame, nil, parent) ~= nil then
         return
     end
     local model = Build.model("VV_Valley_Culvert", parent)
@@ -211,7 +232,15 @@ end
 -- Builds the stream, its spring and intake, and the spout into the Basin centred at `basin`.
 function Stream.build(basin: Vector3, basinRim: number, parent: Instance)
     local folder = Build.folder("Stream", parent)
+    intakeMound()
     carve()
+    -- Close the notch the carving leaves in the mound behind the tunnel's back wall.
+    local last = Stream.Points[#Stream.Points]
+    workspace.Terrain:FillBall(
+        last + intakeFlow() * (INTO_INTAKE + 10) + Vector3.new(0, -2, 0),
+        7,
+        Enum.Material.LeafyGrass
+    )
     spring(folder)
     intake(folder)
     -- The spout faces the Guardian from the side of the Basin nearest the intake.
