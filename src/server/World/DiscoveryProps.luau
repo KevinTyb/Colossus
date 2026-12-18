@@ -7,13 +7,15 @@
 
     Each discovery's main part is tagged "Discovery" with a "DiscoveryId" attribute;
     DiscoveryService gives it an Examine prompt. Props are small and easy to miss on
-    purpose: the scanner is how players find them. The Discovery props art pass will
-    replace these parts later.
+    purpose: the scanner is how players find them. When the place has the discovery art
+    (ServerStorage.Art.DiscoveryKit) each one uses its kit pieces instead, all placed on
+    the same pivot; teal "_Glow" pieces turn into Neon.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
 
 local DiscoveryProps = {}
@@ -285,13 +287,61 @@ builders.FirstRestorersEmblem = function(ground, parent)
 end
 
 -- Places discovery `id` on `ground`. Returns false if there is no prop for it.
+local DISCOVERY_KIT = "DiscoveryKit"
+
+-- The kit pieces for each discovery: which suffixes to place (after VV_Discovery_<id>),
+-- which one gets the Examine prompt, and which one glows.
+type KitSpec = { pieces: { string }, examine: string, glow: string?, light: number?, pulse: boolean? }
+local KIT_SPECS: { [string]: KitSpec } = {
+    RestorersJournal = { pieces = { "" }, examine = "" },
+    MiningInsignia = { pieces = { "" }, examine = "" },
+    FossilisedFragment = { pieces = { "" }, examine = "" },
+    LuminousHeart = { pieces = { "", "_Glow" }, examine = "_Glow", glow = "_Glow", light = 24, pulse = true },
+    OriginalDirective = { pieces = { "", "_Glow" }, examine = "", glow = "_Glow", light = 8 },
+    AbandonedCamp = { pieces = { "_Tent", "_FireRing", "_Crate" }, examine = "_Crate" },
+    BrokenObservatory = { pieces = { "_Mount", "_Telescope" }, examine = "_Telescope" },
+    FirstRestorersEmblem = { pieces = { "", "_Glow" }, examine = "", glow = "_Glow", light = 8 },
+}
+
+-- Places the kit version of a discovery. False (placing nothing) without the art.
+local function placeFromKit(id: string, ground: CFrame, parent: Instance): boolean
+    local spec = KIT_SPECS[id]
+    local base = `VV_Discovery_{id}`
+    if spec == nil or not Kit.has(DISCOVERY_KIT, base .. spec.pieces[1]) then
+        return false
+    end
+    for _, suffix in spec.pieces do
+        local part = Kit.place(DISCOVERY_KIT, base .. suffix, base .. suffix, ground, nil, parent)
+        if part == nil then
+            continue
+        end
+        if suffix == spec.glow then
+            part.Material = Enum.Material.Neon
+            part.Color = Palette.CoreTeal
+            part.CastShadow = false
+            if spec.light ~= nil then
+                glow(part, Palette.CoreTeal, spec.light, if spec.pulse then 2 else 0.8)
+            end
+            if spec.pulse then
+                CollectionService:AddTag(part, "HeartPulse")
+            end
+        end
+        if suffix == spec.examine then
+            tag(part, id)
+        end
+    end
+    return true
+end
+
 function DiscoveryProps.place(id: string, ground: CFrame, parent: Instance): boolean
     local builder = builders[id]
     if builder == nil then
         return false
     end
     local folder = Build.model(`VV_Discovery_{id}`, parent)
-    builder(ground, folder)
+    if not placeFromKit(id, ground, folder) then
+        builder(ground, folder)
+    end
     return true
 end
 
