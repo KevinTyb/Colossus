@@ -419,8 +419,8 @@ end
 local ARCHIVE_KIT = "ArchiveKit"
 -- The broken scholar (StoneKit): where its fallen top half lies from the base's origin
 -- (studs at scale 1, base's frame), and its turn in degrees.
-local STATUE_TOP_OFFSET = Vector3.new(7, -4, 3)
-local STATUE_TOP_TURN = 70
+local STATUE_TOP_OFFSET = Vector3.new(2.6, -4, 3.2)
+local STATUE_TOP_TURN = -135
 local ARCHIVE_V2_SCALE = 1.25
 -- The stairs' foot and the door are on this line, this far along +X from the origin.
 local ARCHIVE_DOOR_X = 8.5
@@ -1279,7 +1279,7 @@ end
 -- the Camp, so the walk in crosses the clearing and passes the garden gate first.
 local KEEPER_OFFSET = Vector3.new(-43, 0, -14)
 -- The nursery's trellis gate, well out in front of him (see NURSERY).
-local GARDEN_GATE_OFFSET = Vector3.new(11, 0, 8)
+local GARDEN_GATE_OFFSET = Vector3.new(3, 0, 5)
 -- The crystal nook (the scanner tutorial), on the north side of the clearing.
 local CRYSTAL_NOOK_OFFSET = Vector3.new(-30, 0, -85)
 
@@ -1519,13 +1519,13 @@ local NURSERY: { { prop: string, at: Vector3, turn: number } } = {
     { prop = "VV_Nursery_Planter_B", at = Vector3.new(24, 0, 14), turn = -100 },
     -- The gate stands well out in front of him (GARDEN_GATE_OFFSET), so you walk in
     -- through it and cross the garden to reach him.
-    { prop = "VV_Nursery_TrellisArch_A", at = Vector3.new(-4, 0, 58), turn = 0 },
-    { prop = "VV_Nursery_TrellisRun_A", at = Vector3.new(-14, 0, 56), turn = 8 },
-    { prop = "VV_Nursery_TrellisRun_B", at = Vector3.new(7, 0, 59), turn = -6 },
+    { prop = "VV_Nursery_TrellisArch_A", at = Vector3.new(-4, 0, 50), turn = 0 },
+    { prop = "VV_Nursery_TrellisRun_A", at = Vector3.new(-14.6, 0, 50), turn = 0 },
+    { prop = "VV_Nursery_TrellisRun_B", at = Vector3.new(6.6, 0, 50), turn = 0 },
     { prop = "VV_Nursery_PottingBench_A", at = Vector3.new(-25, 0, 6), turn = 95 },
     { prop = "VV_Nursery_PotStack_A", at = Vector3.new(-21, 0, 12), turn = 40 },
     { prop = "VV_Nursery_SeedlingRow_A", at = Vector3.new(-18, 0, -26), turn = 20 },
-    { prop = "VV_Nursery_Signpost_A", at = Vector3.new(-10, 0, 64), turn = 10 },
+    { prop = "VV_Nursery_Signpost_A", at = Vector3.new(-12, 0, 56), turn = 10 },
 }
 
 -- Places the nursery round `keeperFrame` (the Groundskeeper's spot), skipping any piece
