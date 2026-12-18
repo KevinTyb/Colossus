@@ -154,3 +154,8 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] The five salvage nodes are fallen Sentinel hulks and piles of machine parts, and still give Circuit Fragments.
 - [ ] The Original Directive tablet stands on a stone altar, and its Examine prompt still works.
 - [ ] Without the kit, the Ruins look as before.
+
+### Discovery props art (after importing DiscoveryKit)
+
+- [ ] With ServerStorage.Art.DiscoveryKit imported, all eight discoveries use their new props: the journal on its stone, the brass insignia, the stone gear in the Quarry cliff (facing the pit), the crystal Heart on its plinth (still pulsing), the Directive tablet on the Ruins altar with glowing script, the abandoned camp, the toppled telescope on the ridge, and the sun emblem in the Basin.
+- [ ] Each still shows its Examine prompt and scanner mark; in the camp the prompt is on the crate with the gauntlet, at the observatory on the telescope.
