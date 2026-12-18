@@ -66,6 +66,8 @@ local floor: ValleyFloor.Floor<Enum.Material> =
     ValleyFloor.new(GROUND_CENTRE.X, GROUND_CENTRE.Z, GROUND_SIZE.X, GROUND_SIZE.Y, Enum.Material.LeafyGrass)
 
 local GROVE_KIT = "GroveKit"
+-- The Groundskeeper's garden dais (ServerStorage.Art.KeeperDais), at his feet.
+local KEEPER_DAIS = "KeeperDais"
 local CAMP_KIT = "CampKit"
 local CAMP_EXTRAS = "CampExtras"
 -- Tiered rock ledges and outcrops for the slopes (ServerStorage.Art.HillKit).
@@ -1413,8 +1415,32 @@ local function buildGrove(world: Instance)
 
     -- The Groundskeeper, facing the Camp. It is built facing its own +Z, so turn the look-at frame round.
     local facing = CFrame.lookAt(GROVE, Vector3.new(CAMP.X, 0, CAMP.Z)) * CFrame.Angles(0, math.pi, 0)
-    Groundskeeper.build(facing, grove)
-    dressGroundskeeperSpot(grove)
+    -- His garden dais from the art when the place has it (he stands 0.4 up, on its top),
+    -- otherwise cracked slabs and fallen stones round his feet.
+    local dais = Kit.place(KEEPER_DAIS, "VV_Grove_KeeperDais_A", "VV_Grove_KeeperDais", facing, nil, grove)
+    local keeper = Groundskeeper.build(if dais ~= nil then facing + Vector3.new(0, 0.4, 0) else facing, grove)
+    if dais == nil then
+        dressGroundskeeperSpot(grove)
+    else
+        -- The lantern crystals glow teal once his core is back, like his own heart.
+        local glow = Kit.place(
+            KEEPER_DAIS,
+            "VV_Grove_KeeperDais_A_Glow",
+            "VV_Grove_KeeperDais_Glow",
+            facing,
+            Vector3.one * 1.01,
+            grove
+        )
+        local core = keeper:FindFirstChild("Core")
+        if glow ~= nil and core ~= nil then
+            glow.CanCollide = false
+            glow.CastShadow = false
+            glow.Color = Palette.TealDeep
+            glow.Material = Enum.Material.SmoothPlastic
+            Build.restoredLook(glow, Palette.CoreTeal, Enum.Material.Neon)
+            glow.Parent = core
+        end
+    end
 
     -- Resource nodes near the Groundskeeper.
     local nodes = Build.folder("ResourceNodes", grove)
