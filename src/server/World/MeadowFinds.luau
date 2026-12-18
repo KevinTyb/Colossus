@@ -19,6 +19,8 @@ local Palette = require(script.Parent.Palette)
 local MeadowFinds = {}
 
 MeadowFinds.KitName = "ValleyKit2"
+-- Angular rocks and the Grove crystal shrine (ServerStorage.Art.StoneKit).
+MeadowFinds.StoneKitName = "StoneKit"
 
 -- A circle the scattered flowers and boulders stay out of (places, trails' ends).
 export type Area = { centre: Vector3, radius: number }
@@ -46,6 +48,15 @@ local function place(propName: string, frame: CFrame, scale: number, parent: Ins
     return true
 end
 
+-- An angular boulder cluster from the stone kit. The old round clusters are retired, so
+-- without the kit there is nothing here.
+local function boulders(frame: CFrame, scale: number, parent: Instance)
+    local propName = if (math.floor(frame.X) + math.floor(frame.Z)) % 2 == 0
+        then "VV_Valley_BoulderCluster_B"
+        else "VV_Valley_BoulderCluster_C"
+    Kit.place(MeadowFinds.StoneKitName, propName, propName, frame, Vector3.one * scale, parent)
+end
+
 local function stone(name: string, size: Vector3, frame: CFrame, parent: Instance): Part
     return Build.part(name, size, frame, Palette.StoneMid, parent, { material = Enum.Material.Slate })
 end
@@ -64,7 +75,7 @@ local function colossusHand(position: Vector3, turn: number, parent: Instance)
             )
         end
     end
-    place("VV_Valley_BoulderCluster_A", frame * CFrame.new(11, 0, -6), 1, parent)
+    boulders(frame * CFrame.new(11, 0, -6), 1, parent)
     place("VV_Valley_Wildflowers_A", frame * CFrame.new(-9, 0, 5), 1.2, parent)
 end
 
@@ -176,24 +187,25 @@ function MeadowFinds.build(keepOut: { Area }, parent: Instance)
         return
     end
     local scatter = Build.folder("Scatter", folder)
-    local function spread(propName: string, count: number, minScale: number, maxScale: number)
+    local function spread(propName: string, count: number, minScale: number, maxScale: number, isBoulder: boolean?)
         local placed, tries = 0, 0
         while placed < count and tries < count * 12 do
             tries += 1
             local spot = Vector3.new(rng:NextNumber(-320, 480), 0, rng:NextNumber(-350, 390))
             if not inside(keepOut, spot) then
-                place(
-                    propName,
-                    ground(spot, rng:NextNumber(0, math.pi * 2)),
-                    rng:NextNumber(minScale, maxScale),
-                    scatter
-                )
+                local frame = ground(spot, rng:NextNumber(0, math.pi * 2))
+                local scale = rng:NextNumber(minScale, maxScale)
+                if isBoulder then
+                    boulders(frame, scale, scatter)
+                else
+                    place(propName, frame, scale, scatter)
+                end
                 placed += 1
             end
         end
     end
     spread("VV_Valley_Wildflowers_A", 46, 0.9, 1.6)
-    spread("VV_Valley_BoulderCluster_A", 16, 0.8, 1.4)
+    spread("BoulderCluster", 16, 0.8, 1.4, true)
 end
 
 return MeadowFinds

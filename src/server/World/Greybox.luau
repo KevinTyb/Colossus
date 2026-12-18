@@ -84,8 +84,15 @@ end
     Places a kit prop filling the box `size` centred at `centre`, or returns nil if the
     place has no such prop. A box that is long along Z uses the prop turned 90 degrees.
 ]]
-local function kitBox(propName: string, name: string, size: Vector3, centre: CFrame, parent: Instance): BasePart?
-    local propSize = Kit.size(GROVE_KIT, propName)
+local function kitBoxFrom(
+    kitName: string,
+    propName: string,
+    name: string,
+    size: Vector3,
+    centre: CFrame,
+    parent: Instance
+): BasePart?
+    local propSize = Kit.size(kitName, propName)
     if propSize == nil then
         return nil
     end
@@ -96,7 +103,11 @@ local function kitBox(propName: string, name: string, size: Vector3, centre: CFr
         boxSize = Vector3.new(size.Z, size.Y, size.X)
     end
     local ground = centre * CFrame.new(0, -size.Y / 2, 0) * turn
-    return Kit.place(GROVE_KIT, propName, name, ground, boxSize / propSize, parent)
+    return Kit.place(kitName, propName, name, ground, boxSize / propSize, parent)
+end
+
+local function kitBox(propName: string, name: string, size: Vector3, centre: CFrame, parent: Instance): BasePart?
+    return kitBoxFrom(GROVE_KIT, propName, name, size, centre, parent)
 end
 
 local NODE_PROPS: { [string]: string } = {
@@ -235,9 +246,16 @@ local function tree(position: Vector3, height: number, parent: Instance)
     )
 end
 
+-- A rock: the stone kit's angular ones, else the Grove kit's, else a plain block.
 local function rock(position: Vector3, size: Vector3, parent: Instance)
-    local propName = if pick(position, 2) == 0 then "VV_Prop_Rock_A" else "VV_Prop_Rock_B"
-    if kitBox(propName, propName, size, CFrame.new(position.X, size.Y / 2, position.Z), parent) ~= nil then
+    local variant = pick(position, 2)
+    local centre = CFrame.new(position.X, size.Y / 2, position.Z)
+    local stoneName = if variant == 0 then "VV_Valley_Rock_A" else "VV_Valley_Rock_B"
+    if kitBoxFrom(MeadowFinds.StoneKitName, stoneName, stoneName, size, centre, parent) ~= nil then
+        return
+    end
+    local propName = if variant == 0 then "VV_Prop_Rock_A" else "VV_Prop_Rock_B"
+    if kitBox(propName, propName, size, centre, parent) ~= nil then
         return
     end
     Build.onGround("VV_Prop_Rock", size, position.X, 0, position.Z, Palette.StoneMid, parent, {
@@ -399,6 +417,10 @@ end
 
 -- The second Archive set (ArchiveKit): hall, terrace and stairs sharing one origin.
 local ARCHIVE_KIT = "ArchiveKit"
+-- The broken scholar (StoneKit): where its fallen top half lies from the base's origin
+-- (studs at scale 1, base's frame), and its turn in degrees.
+local STATUE_TOP_OFFSET = Vector3.new(7, -4, 3)
+local STATUE_TOP_TURN = 70
 local ARCHIVE_V2_SCALE = 1.25
 -- The stairs' foot and the door are on this line, this far along +X from the origin.
 local ARCHIVE_DOOR_X = 8.5
@@ -834,7 +856,7 @@ local WAYSIDE: { { Piece } } = {
     {
         { kit = MeadowFinds.KitName, prop = "VV_Valley_FallenColumn_A", at = Vector3.new(0, 0, 0), turn = 35 },
         { kit = MeadowFinds.KitName, prop = "VV_Valley_ColumnDrum", at = Vector3.new(7, 0, 4), turn = 10 },
-        { kit = MeadowFinds.KitName, prop = "VV_Valley_BoulderCluster_A", at = Vector3.new(-6, 0, -4), turn = 0 },
+        { kit = MeadowFinds.StoneKitName, prop = "VV_Valley_BoulderCluster_B", at = Vector3.new(-6, 0, -4), turn = 0 },
     },
     {
         { kit = QuarryKit.Name, prop = "VV_Quarry_Scaffold_8x8_A", at = Vector3.new(0, 0, 0), turn = 0 },
@@ -1541,6 +1563,42 @@ local function buildNursery(keeperFrame: CFrame, grove: Instance)
     end
 end
 
+-- The crystal shrine (StoneKit): three carved standing stones in a loose arc behind a
+-- cracked altar slab, facing the clearing (south). Where each stands from the crystal
+-- spot, and its turn in degrees. Returns false without the kit.
+local CRYSTAL_SHRINE: { { prop: string, at: Vector3, turn: number } } = {
+    { prop = "VV_Valley_ShrineStone_A", at = Vector3.new(-9, 0, -4), turn = 35 },
+    { prop = "VV_Valley_ShrineStone_B", at = Vector3.new(-1, 0, -10), turn = -5 },
+    { prop = "VV_Valley_ShrineStone_C", at = Vector3.new(8, 0, -7), turn = -40 },
+    { prop = "VV_Valley_ShrineSlab_A", at = Vector3.new(0, 0, -4.5), turn = 8 },
+}
+
+local function buildCrystalShrine(spot: Vector3, parent: Instance): boolean
+    if not Kit.has(MeadowFinds.StoneKitName, "VV_Valley_ShrineStone_A") then
+        return false
+    end
+    local folder = Build.folder("CrystalShrine", parent)
+    for _, piece in CRYSTAL_SHRINE do
+        local ground = CFrame.new(spot + piece.at) * CFrame.Angles(0, math.rad(piece.turn), 0)
+        Kit.place(MeadowFinds.StoneKitName, piece.prop, piece.prop, ground, nil, folder)
+        local glow = Kit.place(
+            MeadowFinds.StoneKitName,
+            `{piece.prop}_Glow`,
+            `{piece.prop}_Glow`,
+            ground,
+            Vector3.one * 1.01,
+            folder
+        )
+        if glow ~= nil then
+            glow.Material = Enum.Material.Neon
+            glow.Color = Palette.TealDeep
+            glow.CastShadow = false
+            glow.CanCollide = false
+        end
+    end
+    return true
+end
+
 local function buildGrove(world: Instance)
     local grove = Build.folder("ForgottenGrove", world)
     if Kit.has(GROVE_KIT, "VV_Prop_Tree_A") then
@@ -1607,11 +1665,14 @@ local function buildGrove(world: Instance)
         end
     end
 
-    -- The soft crystal cluster, tucked against rocks at the edge of the clearing (the scanner tutorial).
-    -- The rocks sit on the outer side, so the way in from the clearing is open.
+    -- The soft crystal cluster, tucked against an old shrine at the edge of the clearing
+    -- (the scanner tutorial). The stones stand on the outer side, so the way in from the
+    -- clearing is open; their carved runes glow faintly, which draws you over to scan.
     local crystalSpot = GROVE + CRYSTAL_NOOK_OFFSET
-    for _, rockOffset in { Vector3.new(-10, 0, -1), Vector3.new(-4, 0, -11), Vector3.new(8, 0, -9) } do
-        rock(crystalSpot + rockOffset, Vector3.new(8, 7, 6), grove)
+    if not buildCrystalShrine(crystalSpot, grove) then
+        for _, rockOffset in { Vector3.new(-10, 0, -1), Vector3.new(-4, 0, -11), Vector3.new(8, 0, -9) } do
+            rock(crystalSpot + rockOffset, Vector3.new(8, 7, 6), grove)
+        end
     end
     for i, offset in { Vector3.new(-2, 0, -2), Vector3.new(3, 0, -4) } do
         local crystal = node(
@@ -2352,6 +2413,27 @@ local function archiveGlow(
     end
 end
 
+-- The scholar on the east stair cheek, snapped at the waist: its legs still on the plinth
+-- and its top half lying on the ground below (StoneKit), else the old leaning statue.
+local function placeBrokenStatue(origin: CFrame, scale: Vector3, parent: Instance)
+    local stoneKit = MeadowFinds.StoneKitName
+    if
+        Kit.place(
+            stoneKit,
+            "VV_Valley_Archive_StatueBroken_Base",
+            "VV_Valley_Archive_StatueBase",
+            origin,
+            scale,
+            parent
+        ) == nil
+    then
+        Kit.place(ARCHIVE_KIT, "VV_Valley_Archive_Statue_B", "VV_Valley_Archive_StatueFallen", origin, scale, parent)
+        return
+    end
+    local top = origin * CFrame.new(STATUE_TOP_OFFSET * scale) * CFrame.Angles(0, math.rad(STATUE_TOP_TURN), 0)
+    Kit.place(stoneKit, "VV_Valley_Archive_StatueBroken_Top", "VV_Valley_Archive_StatueTop", top, scale, parent)
+end
+
 --[[
     The second Archive set (ArchiveKit): the hall in four pieces on its stone terrace,
     grand stairs down to the trail, scholar statues on the stair cheeks, lecterns and
@@ -2396,14 +2478,7 @@ local function buildArchiveV2(c: Vector3, complex: Instance): Vector3?
         scale,
         complex
     )
-    Kit.place(
-        ARCHIVE_KIT,
-        "VV_Valley_Archive_Statue_B",
-        "VV_Valley_Archive_StatueFallen",
-        at(ARCHIVE_DOOR_X + 11.8, 4, 31.4),
-        scale,
-        complex
-    )
+    placeBrokenStatue(at(ARCHIVE_DOOR_X + 11.8, 4, 31.4), scale, complex)
     -- Lecterns and fallen tablets on the terrace and just inside the door.
     for _, prop in
         {
