@@ -240,6 +240,10 @@ local function buildTrees(centre: Vector3, parent: Instance)
     for _, name in ironwoods do
         table.insert(species, { kit = QuarryKit.Name, name = name, weight = 6 / #ironwoods, min = 0.75, max = 1.3 })
     end
+    -- The dead ironwood snag, if the kit has it (QuarryVariety art).
+    for _, name in Kit.findAll(QuarryKit.Name, "VV_Quarry_IronwoodDead_") do
+        table.insert(species, { kit = QuarryKit.Name, name = name, weight = 1, min = 0.8, max = 1.2 })
+    end
     for _, extra in
         {
             { name = "VV_Prop_Tree_Pine", weight = 1.6, min = 0.7, max = 1.1 },
@@ -270,12 +274,22 @@ local function buildTrees(centre: Vector3, parent: Instance)
         return species[1]
     end
     local bush = if Kit.has(GROVE_KIT, "VV_Prop_Bush_A") then "VV_Prop_Bush_A" else nil
+    -- Saplings and stumps go between the clumps.
+    local fillers: { string } = Kit.findAll(QuarryKit.Name, "VV_Quarry_IronwoodSapling_")
+    for _, name in Kit.findAll(QuarryKit.Name, "VV_Quarry_IronwoodStump_") do
+        table.insert(fillers, name)
+    end
 
     local function plant(offset: Vector3)
         local kind = pickSpecies()
         local ground = groundAt(centre + offset, folder)
-        local lean =
-            CFrame.Angles(rng:NextNumber(-0.09, 0.09), rng:NextNumber(0, math.pi * 2), rng:NextNumber(-0.09, 0.09))
+        local yaw = rng:NextNumber(0, math.pi * 2)
+        -- The leaning ironwood (it leans towards its +Z) leans out over the pit.
+        if string.find(kind.name, "_G", 1, true) ~= nil then
+            yaw = math.atan2(-offset.X, -offset.Z)
+        end
+        local lean = CFrame.Angles(0, yaw, 0)
+            * CFrame.Angles(rng:NextNumber(-0.08, 0.08), 0, rng:NextNumber(-0.08, 0.08))
         local size = rng:NextNumber(kind.min, kind.max)
         Kit.place(
             kind.kit,
@@ -316,11 +330,20 @@ local function buildTrees(centre: Vector3, parent: Instance)
         { at = Vector3.new(-104, 0, -66), count = 1, spread = 0 },
         { at = Vector3.new(-98, 0, 70), count = 2, spread = 8 },
     }
-    for _, clump in clumps do
+    for index, clump in clumps do
         for i = 1, clump.count do
             local angle = rng:NextNumber(0, math.pi * 2)
             local distance = if i == 1 then rng:NextNumber(0, 2) else rng:NextNumber(clump.spread * 0.5, clump.spread)
             plant(clump.at + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
+        end
+        -- A sapling or stump partway to the next clump.
+        local nextClump = clumps[index + 1]
+        if #fillers > 0 and nextClump ~= nil and (nextClump.at - clump.at).Magnitude < 70 then
+            local spot = clump.at:Lerp(nextClump.at, rng:NextNumber(0.35, 0.65))
+            local name = fillers[rng:NextInteger(1, #fillers)]
+            local ground = CFrame.new(groundAt(centre + spot, folder) - Vector3.new(0, 0.2, 0))
+                * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+            Kit.place(QuarryKit.Name, name, name, ground, Vector3.one * rng:NextNumber(0.8, 1.2), folder)
         end
     end
 end
