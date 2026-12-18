@@ -57,7 +57,7 @@ local function makeButton(prompt: ProximityPrompt, parent: Frame): TextButton
     local action = Instance.new("TextLabel")
     action.Name = "Action"
     action.BackgroundTransparency = 1
-    action.Position = UDim2.new(0, 12, 0, 6)
+    action.Position = UDim2.fromOffset(12, 6)
     action.Size = UDim2.new(1, -24, 0, 24)
     action.Font = Enum.Font.GothamBold
     action.TextColor3 = CREAM
@@ -68,7 +68,7 @@ local function makeButton(prompt: ProximityPrompt, parent: Frame): TextButton
     local object = Instance.new("TextLabel")
     object.Name = "Object"
     object.BackgroundTransparency = 1
-    object.Position = UDim2.new(0, 12, 0, 30)
+    object.Position = UDim2.fromOffset(12, 30)
     object.Size = UDim2.new(1, -24, 0, 17)
     object.Font = Enum.Font.Gotham
     object.TextColor3 = CREAM
