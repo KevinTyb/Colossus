@@ -503,6 +503,19 @@ local function buildPaths(world: Instance): { Trails.Area }
         { text = "Lookout", toward = Vector3.new(160, 0, -160) },
         { text = "Guardian's Basin", toward = Vector3.new(130, 0, 50) },
     }, paths)
+    -- Timber arches (Camp kit) where the trails and the bridge leave the Camp.
+    for _, exit in { campExit(250), campExit(170), BRIDGE_FROM - (BRIDGE_TO - BRIDGE_FROM).Unit * 3 } do
+        local outward = Vector3.new(exit.X - CAMP.X, 0, exit.Z - CAMP.Z).Unit
+        -- Kit fronts face +Z; lookAt aims -Z, so aim back into the Camp.
+        Kit.place(
+            CAMP_KIT,
+            "VV_Camp_EntranceArch_A",
+            "VV_Camp_EntranceArch",
+            CFrame.lookAt(exit, exit - outward),
+            nil,
+            paths
+        )
+    end
     -- From the Camp's edge, one bridge over the stream straight to the mine gateway.
     quarryBridge(paths)
     gateway(CFrame.lookAt(QUARRY_GATE, QUARRY_GATE + Vector3.xAxis), "IRONWOOD QUARRY", paths)
