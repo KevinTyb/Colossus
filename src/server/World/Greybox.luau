@@ -718,6 +718,7 @@ local function meadowKeepOut(corridors: { Trails.Area }): { MeadowFinds.Area }
         { centre = CAVE_MASS, radius = 125 },
         { centre = BASIN, radius = 126 },
         { centre = BASIN + Vector3.new(0, 0, -120), radius = 62 }, -- the repair scaffold
+        { centre = BASIN + Vector3.new(100, 0, -80), radius = 30 }, -- its crane
         { centre = RUINS, radius = 96 },
         { centre = RUINS + Vector3.new(0, 0, 100), radius = 30 },
         { centre = COMPLEX, radius = 72 },
@@ -2001,8 +2002,9 @@ local SCAFFOLD: { { prop: string, at: Vector3, turn: number } } = {
     { prop = "VV_Scaffold_Tower_A", at = Vector3.new(73.9, 0, -94.6), turn = -38 },
     { prop = "VV_Scaffold_Tower_A", at = Vector3.new(45, 0, -111.3), turn = -22 },
     { prop = "VV_Scaffold_Walkway_A", at = Vector3.new(59.4, 31.4, -102.9), turn = -30 },
-    { prop = "VV_Scaffold_Crane_A", at = Vector3.new(4.5, 0, -127.9), turn = -2 },
-    { prop = "VV_Scaffold_Winch_A", at = Vector3.new(4.9, 0, -140.9), turn = -2 },
+    -- Out on his flank, so from the Camp its top shows beside his shoulder.
+    { prop = "VV_Scaffold_Crane_A", at = Vector3.new(98, 0, -78), turn = -52 },
+    { prop = "VV_Scaffold_Winch_A", at = Vector3.new(108.5, 0, -85.7), turn = -52 },
     { prop = "VV_Scaffold_Tower_B", at = Vector3.new(-40.4, 0, -110.9), turn = 20 },
     { prop = "VV_Scaffold_Tower_A", at = Vector3.new(-69.4, 0, -95.5), turn = 36 },
     { prop = "VV_Scaffold_Walkway_B", at = Vector3.new(-54.9, 31.4, -103.2), turn = 28 },
