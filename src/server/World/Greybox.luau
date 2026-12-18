@@ -294,8 +294,8 @@ end
 -- The second Archive set (ArchiveKit): hall, terrace and stairs sharing one origin.
 local ARCHIVE_KIT = "ArchiveKit"
 local ARCHIVE_V2_SCALE = 1.25
--- The stairs' foot and the door are on this line, this far along -X from the origin.
-local ARCHIVE_DOOR_X = -8.5
+-- The stairs' foot and the door are on this line, this far along +X from the origin.
+local ARCHIVE_DOOR_X = 8.5
 local ARCHIVE_STAIR_Z = 32.2
 
 local function archiveTowardBasin(): Vector3
@@ -1712,9 +1712,9 @@ end
 -- The Archive set from the second Valley kit: hall, sealed door and the Vault courtyard,
 -- all sharing one origin (the middle of the whole footprint), front (+Z) to the Basin.
 local ARCHIVE_SCALE = 1.5
--- The hall's middle (and its door) sits this far along the set's -X from the origin.
-local ARCHIVE_HALL_X = -8.5
-local ARCHIVE_VAULT_X = 27.5
+-- The hall's middle (and its door) sits this far along the set's +X from the origin.
+local ARCHIVE_HALL_X = 8.5
+local ARCHIVE_VAULT_X = -27.5
 
 -- Neon glow over a kit piece's glow mesh, a hair bigger than the solid so their faces
 -- never coincide (that flickers). Corrupt glow flickers magenta on the clients.
@@ -1794,10 +1794,11 @@ local function buildArchiveV2(c: Vector3, complex: Instance): Vector3?
     -- Lecterns and fallen tablets on the terrace in front of the hall.
     for _, prop in
         {
-            { name = "VV_Valley_Archive_Lectern_A", x = -24, z = 22, turn = 20 },
-            { name = "VV_Valley_Archive_Lectern_A", x = 8, z = 21, turn = -35 },
-            { name = "VV_Valley_Archive_Tablets_A", x = -31, z = 12, turn = 70 },
-            { name = "VV_Valley_Archive_Tablets_A", x = 14, z = 25, turn = -10 },
+            { name = "VV_Valley_Archive_Lectern_A", x = -24, z = 19.5, turn = 0 },
+            { name = "VV_Valley_Archive_Tablets_A", x = -31, z = 20.5, turn = 25 },
+            { name = "VV_Valley_Archive_Lectern_A", x = 18, z = 8, turn = 0 },
+            { name = "VV_Valley_Archive_Tablets_A", x = 4, z = 10, turn = -30 },
+        },
         }
     do
         Kit.place(
@@ -1809,7 +1810,7 @@ local function buildArchiveV2(c: Vector3, complex: Instance): Vector3?
             complex
         )
     end
-    return at(27.5, 3.8, 2).Position
+    return at(-27.5, 3.8, 2).Position
 end
 
 local function buildArchiveFromKit(c: Vector3, complex: Instance): Vector3?
