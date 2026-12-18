@@ -1476,6 +1476,57 @@ local function dressGroundskeeperSpot(grove: Instance)
     end
 end
 
+-- The Restorers' overgrown nursery round the Groundskeeper's garden (NurseryKit): where
+-- each piece stands in his frame (X right, Z towards the Camp) and its turn in degrees.
+local NURSERY_KIT = "NurseryKit"
+local NURSERY: { { prop: string, at: Vector3, turn: number } } = {
+    { prop = "VV_Nursery_Greenhouse_A", at = Vector3.new(30, 0, -22), turn = -15 },
+    { prop = "VV_Nursery_Planter_A", at = Vector3.new(-22, 0, -12), turn = 75 },
+    { prop = "VV_Nursery_Planter_B", at = Vector3.new(24, 0, 14), turn = -100 },
+    { prop = "VV_Nursery_TrellisArch_A", at = Vector3.new(-4, 0, 30), turn = 0 },
+    { prop = "VV_Nursery_TrellisRun_A", at = Vector3.new(-14, 0, 28), turn = 8 },
+    { prop = "VV_Nursery_TrellisRun_B", at = Vector3.new(7, 0, 31), turn = -6 },
+    { prop = "VV_Nursery_PottingBench_A", at = Vector3.new(-25, 0, 6), turn = 95 },
+    { prop = "VV_Nursery_PotStack_A", at = Vector3.new(-21, 0, 12), turn = 40 },
+    { prop = "VV_Nursery_SeedlingRow_A", at = Vector3.new(-18, 0, -26), turn = 20 },
+    { prop = "VV_Nursery_Signpost_A", at = Vector3.new(-10, 0, 36), turn = 10 },
+}
+
+-- Places the nursery round `keeperFrame` (the Groundskeeper's spot), skipping any piece
+-- that would crowd a resource node, the crystal nook or the workshop.
+local function buildNursery(keeperFrame: CFrame, grove: Instance)
+    if not Kit.has(NURSERY_KIT, "VV_Nursery_Planter_A") then
+        return
+    end
+    local folder = Build.folder("Nursery", grove)
+    for _, piece in NURSERY do
+        local ground = keeperFrame * CFrame.new(piece.at) * CFrame.Angles(0, math.rad(piece.turn), 0)
+        local size = Kit.size(NURSERY_KIT, piece.prop) or Vector3.one
+        local reach = math.max(size.X, size.Z) / 2
+        local offset = ground.Position - GROVE
+        local crowded = false
+        for _, keep in GROVE_KEEP_CLEAR do
+            if
+                keep.offset ~= Vector3.zero
+                and (Vector3.new(offset.X, 0, offset.Z) - keep.offset).Magnitude < keep.radius + reach + 3
+            then
+                crowded = true
+                break
+            end
+        end
+        if crowded then
+            continue
+        end
+        Kit.place(NURSERY_KIT, piece.prop, piece.prop, ground, nil, folder)
+        local glass = Kit.place(NURSERY_KIT, `{piece.prop}_Glass`, `{piece.prop}_Glass`, ground, nil, folder)
+        if glass ~= nil then
+            glass.Material = Enum.Material.Glass
+            glass.Transparency = 0.5
+            glass.CastShadow = false
+        end
+    end
+end
+
 local function buildGrove(world: Instance)
     local grove = Build.folder("ForgottenGrove", world)
     if Kit.has(GROVE_KIT, "VV_Prop_Tree_A") then
@@ -1494,6 +1545,7 @@ local function buildGrove(world: Instance)
     -- otherwise cracked slabs and fallen stones round his feet.
     local dais = Kit.place(KEEPER_DAIS, "VV_Grove_KeeperDais_A", "VV_Grove_KeeperDais", facing, nil, grove)
     local keeper = Groundskeeper.build(if dais ~= nil then facing + Vector3.new(0, 0.4, 0) else facing, grove)
+    buildNursery(facing, grove)
     if dais == nil then
         dressGroundskeeperSpot(grove)
     else
