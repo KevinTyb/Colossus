@@ -1288,9 +1288,24 @@ local DIRECTIVE_TURN = 20
 
 local function buildRuins(world: Instance)
     local ruins = Build.folder("SentinelRuins", world)
-    Build.disc("VV_Ground_RuinsFloor", 180, 0.4, RUINS + Vector3.new(0, 0.15, 0), Palette.StoneShadow, ruins, {
-        material = Enum.Material.Cobblestone,
-    })
+    -- A rectangular temple floor on a low stepped plinth (not another round clearing).
+    local hx, hz = RuinsKit.HALF_X, RuinsKit.HALF_Z
+    Build.part(
+        "VV_Ground_RuinsPlinth",
+        Vector3.new(hx * 2 + 8, 0.2, hz * 2 + 8),
+        CFrame.new(RUINS + Vector3.new(0, 0.1, 0)),
+        Palette.StoneMid,
+        ruins,
+        { material = Enum.Material.Slate }
+    )
+    Build.part(
+        "VV_Ground_RuinsFloor",
+        Vector3.new(hx * 2, 0.4, hz * 2),
+        CFrame.new(RUINS + Vector3.new(0, 0.15, 0)),
+        Palette.StoneShadow,
+        ruins,
+        { material = Enum.Material.Cobblestone }
+    )
     -- Fallen Sentinels to salvage for circuit fragments (Sentinels drop them too).
     local wrecks = {
         Vector3.new(-20, 0, 10),
@@ -1308,19 +1323,72 @@ local function buildRuins(world: Instance)
         table.insert(keepClear, offset)
     end
 
-    -- Final art when the place has the Ruins kit, otherwise a ring of plain broken walls.
+    -- Final art when the place has the Ruins kit, otherwise plain broken walls with the
+    -- same gate and gaps, and plain columns along the approach.
     if not RuinsKit.dress(RUINS, keepClear, ruins) then
-        for i = 0, 9 do
-            local angle = math.rad(i * 36)
-            local position = RUINS + Vector3.new(math.sin(angle) * 60, 0, math.cos(angle) * 60)
-            local height = 6 + (i % 3) * 5
-            Build.part(
-                "VV_Ancient_Wall_16x16_Broken",
-                Vector3.new(16, height, 2),
-                CFrame.lookAt(position, RUINS) + Vector3.new(0, height / 2, 0),
+        for i, slot in RuinsKit.wallSlots() do
+            local position = RUINS + slot.offset
+            local facing = CFrame.lookAt(position, position + slot.inward)
+            if slot.kind == "Pillar" then
+                Build.onGround(
+                    "VV_Ancient_Pillar",
+                    Vector3.new(4, 14, 4),
+                    position.X,
+                    0.35,
+                    position.Z,
+                    Palette.StoneMid,
+                    ruins,
+                    {
+                        material = Enum.Material.Slate,
+                    }
+                )
+            elseif slot.kind == "Arch" then
+                for _, side in { -1, 1 } do
+                    Build.part(
+                        "VV_Ancient_Gate_Post",
+                        Vector3.new(3, 16, 3),
+                        facing * CFrame.new(side * 7, 8.35, 0),
+                        Palette.StoneLight,
+                        ruins,
+                        { material = Enum.Material.Slate }
+                    )
+                end
+                Build.part(
+                    "VV_Ancient_Gate_Lintel",
+                    Vector3.new(18, 3, 3.4),
+                    facing * CFrame.new(0, 17.8, 0),
+                    Palette.StoneLight,
+                    ruins,
+                    {
+                        material = Enum.Material.Slate,
+                    }
+                )
+            elseif slot.kind ~= "Gap" then
+                local height = 6 + (i % 3) * 5
+                Build.part(
+                    "VV_Ancient_Wall_16x16_Broken",
+                    Vector3.new(15.8, height, 2),
+                    facing + Vector3.new(0, height / 2 + 0.35, 0),
+                    Palette.StoneMid,
+                    ruins,
+                    { material = Enum.Material.Slate }
+                )
+            end
+        end
+        for _, column in RuinsKit.approachColumns() do
+            local position = RUINS + column.offset
+            local height = if column.standing then 14 else 3
+            Build.onGround(
+                "VV_Ancient_Pillar",
+                Vector3.new(4, height, 4),
+                position.X,
+                0,
+                position.Z,
                 Palette.StoneMid,
                 ruins,
-                { material = Enum.Material.Slate }
+                {
+                    material = Enum.Material.Slate,
+                }
             )
         end
     end

@@ -2,7 +2,8 @@
 
 --[[
     Dresses the Sentinel Ruins with the Ruins art kit (ServerStorage.Art.RuinsKit), when
-    the place has it: a broken ring of stone walls with pillars and an arch, fallen
+    the place has it: a ruined rectangular temple (broken walls along its sides, an arch
+    gate on the south side at the end of a colonnade, a nave of columns inside), fallen
     columns, rubble and cracked floor, magenta corruption growing over it, fallen
     Sentinels to salvage, and a stone altar for the Guardian's Original Directive.
 
@@ -21,9 +22,60 @@ local RuinsKit = {}
 
 RuinsKit.Name = "RuinsKit"
 
--- The ring of walls around the Ruins, and its gaps.
-local RING_RADIUS = 60
-local RING_SEGMENTS = 14
+-- The temple's footprint: its floor runs HALF_X either side of the centre along X and
+-- HALF_Z along Z. The gate is in the middle of the south (+Z) side.
+RuinsKit.HALF_X = 70
+RuinsKit.HALF_Z = 56
+-- The colonnade runs south from the gate this far.
+RuinsKit.APPROACH_LENGTH = 76
+
+-- One place along a wall: what stands there and where (offset from the centre), facing in.
+type WallSlot = { kind: string, offset: Vector3, inward: Vector3 }
+
+--[[
+    Every place along the temple's four walls, 16 studs apart, and what stands at each:
+    "A"/"B"/"C" broken wall variants, "Pillar", "Arch" (the gate) or "Gap" (rubble you can
+    walk through). Shared with the greybox so both have the same openings.
+]]
+function RuinsKit.wallSlots(): { WallSlot }
+    local hx, hz = RuinsKit.HALF_X, RuinsKit.HALF_Z
+    local slots: { WallSlot } = {}
+    local function side(kinds: { string }, from: Vector3, step: Vector3, inward: Vector3)
+        for i, kind in kinds do
+            table.insert(slots, { kind = kind, offset = from + step * (i - 1), inward = inward })
+        end
+    end
+    side(
+        { "A", "B", "C", "Pillar", "A", "Gap", "B", "C", "A" },
+        Vector3.new(-64, 0, -hz),
+        Vector3.new(16, 0, 0),
+        Vector3.zAxis
+    )
+    side(
+        { "A", "Gap", "B", "Pillar", "Arch", "Pillar", "C", "Gap", "B" },
+        Vector3.new(-64, 0, hz),
+        Vector3.new(16, 0, 0),
+        -Vector3.zAxis
+    )
+    side({ "B", "Gap", "A", "C", "Pillar", "B", "A" }, Vector3.new(-hx, 0, -48), Vector3.new(0, 0, 16), Vector3.xAxis)
+    side({ "C", "A", "Pillar", "B", "Gap", "C", "A" }, Vector3.new(hx, 0, -48), Vector3.new(0, 0, 16), -Vector3.xAxis)
+    return slots
+end
+
+-- The colonnade's columns, as offsets from the centre, and whether each still stands.
+function RuinsKit.approachColumns(): { { offset: Vector3, standing: boolean } }
+    local columns = {}
+    local standing = { true, true, false, true, true, true, false, true, true, false }
+    for i = 0, 4 do
+        for j, side in { -1, 1 } do
+            table.insert(columns, {
+                offset = Vector3.new(side * 11, 0, RuinsKit.HALF_Z + 12 + i * 15),
+                standing = standing[i * 2 + j],
+            })
+        end
+    end
+    return columns
+end
 
 -- True if the place has the kit (its walls are the part that matters most).
 function RuinsKit.isImported(): boolean
@@ -64,33 +116,71 @@ local function corruption(propName: string, ground: CFrame, scale: number, paren
     end
 end
 
-local function buildRing(centre: Vector3, parent: Instance, rng: Random)
+local function buildWalls(centre: Vector3, parent: Instance, rng: Random)
     local folder = Instance.new("Folder")
     folder.Name = "Walls"
     folder.Parent = parent
-    -- What stands at each place round the ring: mostly broken walls, a few pillars, an
-    -- arch facing the road in from the Basin, and gaps to walk through.
-    local pattern = { "A", "B", "Gap", "C", "B", "Pillar", "A", "C", "Gap", "B", "Arch", "C", "A", "Pillar" }
-    for i = 1, RING_SEGMENTS do
-        local angle = (i / RING_SEGMENTS) * math.pi * 2
-        local position = centre + Vector3.new(math.sin(angle), 0, math.cos(angle)) * RING_RADIUS
-        local ground = facing(position, centre) * CFrame.Angles(0, rng:NextNumber(-0.06, 0.06), 0)
-        local kind = pattern[i]
+    for _, slot in RuinsKit.wallSlots() do
+        local position = centre + slot.offset
+        local ground = facing(position, position + slot.inward) * CFrame.Angles(0, rng:NextNumber(-0.04, 0.04), 0)
+        local kind = slot.kind
         if kind == "Gap" then
             place("VV_Ruins_Rubble_M_A", ground, rng:NextNumber(0.9, 1.3), folder)
         elseif kind == "Pillar" then
-            place("VV_Ruins_Pillar_14_A", ground, rng:NextNumber(0.9, 1.1), folder)
+            place("VV_Ruins_Pillar_14_A", ground, rng:NextNumber(1, 1.15), folder)
             place("VV_Ruins_Rubble_S_A", ground * CFrame.new(3, 0, 3), 1, folder)
         elseif kind == "Arch" then
-            place("VV_Ruins_Arch_12x14_A", ground, 1.2, folder)
+            place("VV_Ruins_Arch_12x14_A", ground, 1.25, folder)
         else
             place(`VV_Ruins_Wall_16x16_{kind}`, ground, rng:NextNumber(0.95, 1.05), folder)
         end
     end
-    -- Two corner fragments where the ring is most complete.
-    for _, angle in { 0.9, 4.1 } do
-        local position = centre + Vector3.new(math.sin(angle), 0, math.cos(angle)) * (RING_RADIUS + 6)
-        place("VV_Ruins_WallCorner_8x8_A", facing(position, centre), 1, folder)
+    -- Corner pieces where the walls meet, each facing the middle.
+    for _, sx in { -1, 1 } do
+        for _, sz in { -1, 1 } do
+            local position = centre + Vector3.new(sx * RuinsKit.HALF_X, 0, sz * RuinsKit.HALF_Z)
+            place("VV_Ruins_WallCorner_8x8_A", facing(position, centre), 1, folder)
+        end
+    end
+end
+
+-- The colonnade south of the gate: two rows of columns, some toppled across the way's
+-- edge, with corruption creeping out of the temple along it.
+local function buildApproach(centre: Vector3, parent: Instance, rng: Random)
+    local folder = Instance.new("Folder")
+    folder.Name = "Approach"
+    folder.Parent = parent
+    for _, column in RuinsKit.approachColumns() do
+        local position = centre + column.offset
+        if column.standing then
+            local ground = facing(position, Vector3.new(centre.X, position.Y, position.Z))
+            place("VV_Ruins_Pillar_14_A", ground, rng:NextNumber(0.95, 1.1), folder)
+        else
+            -- Fallen outwards, away from the path, with its stump left behind.
+            local outward = if column.offset.X < 0 then -1 else 1
+            local ground = CFrame.new(position + Vector3.new(outward * 7, 0, 0))
+                * CFrame.Angles(0, math.rad(90 + rng:NextNumber(-20, 20)), 0)
+            place("VV_Ruins_PillarFallen_12_A", ground, 1, folder)
+            place("VV_Ruins_Rubble_S_A", CFrame.new(position), 1.2, folder)
+        end
+    end
+    local corrupt = Instance.new("Folder")
+    corrupt.Name = "Corruption"
+    corrupt.Parent = folder
+    for _, spec in
+        {
+            { at = Vector3.new(-16, 0, 66), size = "M" },
+            { at = Vector3.new(17, 0, 74), size = "M" },
+            { at = Vector3.new(-17, 0, 96), size = "M" },
+        }
+    do
+        local ground = CFrame.new(centre + spec.at) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+        corruption(`VV_Ruins_CorruptCrystals_{spec.size}_A`, ground, rng:NextNumber(0.8, 1.1), corrupt)
+    end
+    for i = 0, 3 do
+        local ground = CFrame.new(centre + Vector3.new(rng:NextNumber(-4, 4), 0.05, RuinsKit.HALF_Z + 6 + i * 9))
+            * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+        corruption("VV_Ruins_CorruptVein_8_A", ground, 1.3 - i * 0.2, corrupt)
     end
 end
 
@@ -110,18 +200,32 @@ local function buildDressing(centre: Vector3, keepClear: { Vector3 }, parent: In
         local placed, tries = 0, 0
         while placed < count and tries < count * 10 do
             tries += 1
-            local angle = rng:NextNumber(0, math.pi * 2)
-            local offset = Vector3.new(math.sin(angle), 0, math.cos(angle)) * rng:NextNumber(minRadius, maxRadius)
-            if clear(offset, 9) then
+            -- Anywhere inside the temple, `minRadius` from the middle and `maxRadius` in
+            -- from the walls' line (bigger radius = closer to the walls).
+            local inset = math.max(4, 60 - maxRadius)
+            local offset = Vector3.new(
+                rng:NextNumber(-RuinsKit.HALF_X + inset, RuinsKit.HALF_X - inset),
+                0,
+                rng:NextNumber(-RuinsKit.HALF_Z + inset, RuinsKit.HALF_Z - inset)
+            )
+            if offset.Magnitude >= minRadius and clear(offset, 9) then
                 local ground = CFrame.new(centre + offset) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
                 place(propName, ground, scale * rng:NextNumber(0.85, 1.2), folder)
                 placed += 1
             end
         end
     end
-    -- Standing and fallen columns inside the ring, like the remains of a hall.
-    for _, offset in { Vector3.new(-28, 0, -20), Vector3.new(-28, 0, 14), Vector3.new(22, 0, -32) } do
-        if clear(offset, 8) then
+    -- A nave: two rows of columns down the temple, most fallen or gone.
+    for _, offset in
+        {
+            Vector3.new(-30, 0, -36),
+            Vector3.new(-30, 0, 12),
+            Vector3.new(-30, 0, 36),
+            Vector3.new(30, 0, -36),
+            Vector3.new(30, 0, 36),
+        }
+    do
+        if clear(offset, 9) then
             local ground = CFrame.new(centre + offset) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
             place("VV_Ruins_Pillar_14_A", ground, rng:NextNumber(0.85, 1.15), folder)
         end
@@ -153,7 +257,8 @@ local function buildDressing(centre: Vector3, keepClear: { Vector3 }, parent: In
     end
     for _ = 1, 9 do
         local angle = rng:NextNumber(0, math.pi * 2)
-        local offset = Vector3.new(math.sin(angle), 0, math.cos(angle)) * rng:NextNumber(10, 52)
+        local offset =
+            Vector3.new(math.sin(angle) * rng:NextNumber(10, 60), 0, math.cos(angle) * rng:NextNumber(10, 48))
         local ground = CFrame.new(centre + offset + Vector3.new(0, 0.3, 0))
             * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
         corruption("VV_Ruins_CorruptVein_8_A", ground, rng:NextNumber(0.9, 1.5), corrupt)
@@ -174,8 +279,9 @@ function RuinsKit.dress(centre: Vector3, keepClear: { Vector3 }, parent: Instanc
     folder.Parent = parent
     local rng = Random.new(4409)
     local floor = centre + Vector3.new(0, 0.35, 0)
-    buildRing(floor, folder, rng)
+    buildWalls(floor, folder, rng)
     buildDressing(floor, keepClear, folder, rng)
+    buildApproach(centre, folder, rng)
     return true
 end
 
