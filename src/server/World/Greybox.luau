@@ -189,6 +189,8 @@ local function wall(name: string, size: Vector3, cframe: CFrame, color: Color3, 
     Build.part(name, size, cframe, color, parent, { material = Enum.Material.Slate })
 end
 
+local buildRidges: (world: Instance) -> ()
+
 local function buildGround(world: Instance)
     -- One slab, with a hole over the shaft down into the Luminous Caverns.
     local half = GROUND_SIZE / 2
@@ -208,28 +210,77 @@ local function buildGround(world: Instance)
     for _, slab in slabs do
         slab.Locked = true
     end
-    -- Low hills at the valley edges, so the world reads as a valley.
-    local halfX = GROUND_SIZE.X / 2
-    local halfZ = GROUND_SIZE.Y / 2
+    buildRidges(world)
+end
+
+--[[
+    The hills around the valley, in Terrain: a grassy slope rising from where the old
+    ridge walls stood to a crest 64 studs up, rocky bumps along the crest, and a flat top
+    out to the edge of the world. An invisible wall on each crest keeps players in.
+]]
+local RIDGE_HEIGHT = 64
+local RIDGE_SLOPE = 90
+
+buildRidges = function(world: Instance)
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.Grass, Palette.LeafMid)
+    local rng = Random.new(5150)
     local cx, cz = GROUND_CENTRE.X, GROUND_CENTRE.Z
-    for _, hill in
-        {
-            { cx - halfX - 20, cz, 200, GROUND_SIZE.Y + 200 },
-            { cx + halfX + 20, cz, 200, GROUND_SIZE.Y + 200 },
-            { cx, cz - halfZ - 20, GROUND_SIZE.X + 200, 200 },
-            { cx, cz + halfZ + 20, GROUND_SIZE.X + 200, 200 },
-        }
-    do
-        Build.onGround(
-            "VV_Ground_Ridge",
-            Vector3.new(hill[3], 60, hill[4]),
-            hill[1],
-            0,
-            hill[2],
-            Palette.LeafDeep,
-            world,
-            { material = Enum.Material.Grass }
+    local halfX, halfZ = GROUND_SIZE.X / 2, GROUND_SIZE.Y / 2
+    -- Where each slope starts (its foot, 80 studs in from the ground's edge, where the
+    -- old walls stood), which way is outwards, and how long it runs.
+    type Side = { foot: Vector3, outward: Vector3, length: number }
+    local sides: { Side } = {
+        { foot = Vector3.new(cx - halfX + 80, 0, cz), outward = -Vector3.xAxis, length = GROUND_SIZE.Y + 400 },
+        { foot = Vector3.new(cx + halfX - 80, 0, cz), outward = Vector3.xAxis, length = GROUND_SIZE.Y + 400 },
+        { foot = Vector3.new(cx, 0, cz - halfZ + 90), outward = -Vector3.zAxis, length = GROUND_SIZE.X + 400 },
+        { foot = Vector3.new(cx, 0, cz + halfZ - 70), outward = Vector3.zAxis, length = GROUND_SIZE.X + 400 },
+    }
+    local walls = Build.folder("ValleyBounds", world)
+    for _, side in sides do
+        -- The slope starts 8 below the grass, so its surface never lies level with the
+        -- ground slab's top (coplanar faces flicker); it comes out of the grass a few
+        -- studs in from the foot.
+        local height = RIDGE_HEIGHT + 8
+        -- The slope: a wedge whose front (low edge) faces the valley.
+        local middle = side.foot + side.outward * (RIDGE_SLOPE / 2)
+        local centre = Vector3.new(middle.X, height / 2 - 8, middle.Z)
+        terrain:FillWedge(
+            CFrame.lookAt(centre, centre - side.outward),
+            Vector3.new(side.length, height, RIDGE_SLOPE),
+            Enum.Material.Grass
         )
+        -- The flat top behind the crest, out past the edge of the ground.
+        local crest = side.foot + side.outward * RIDGE_SLOPE
+        local top = crest + side.outward * 60
+        local along = Vector3.new(side.outward.Z, 0, -side.outward.X)
+        local blockSize = if math.abs(side.outward.X) > 0
+            then Vector3.new(120, height, side.length)
+            else Vector3.new(side.length, height, 120)
+        terrain:FillBlock(CFrame.new(top.X, height / 2 - 8, top.Z), blockSize, Enum.Material.Grass)
+        -- Rocky and grassy bumps along the crest so it isn't one straight line.
+        local spacing = 40
+        for offset = -side.length / 2, side.length / 2, spacing do
+            local point = crest + along * (offset + rng:NextNumber(-12, 12)) + side.outward * rng:NextNumber(-20, 25)
+            local radius = rng:NextNumber(14, 30)
+            local material = if rng:NextNumber() < 0.45 then Enum.Material.Rock else Enum.Material.Grass
+            terrain:FillBall(Vector3.new(point.X, RIDGE_HEIGHT - radius * 0.35, point.Z), radius, material)
+        end
+        -- Keep players inside: a tall invisible wall just behind the crest.
+        local wallAt = crest + side.outward * 30
+        local wallSize = if math.abs(side.outward.X) > 0
+            then Vector3.new(4, 300, side.length)
+            else Vector3.new(side.length, 300, 4)
+        local boundsWall = Build.part(
+            "VV_Bounds_Wall",
+            wallSize,
+            CFrame.new(wallAt.X, 150, wallAt.Z),
+            Palette.LeafDeep,
+            walls,
+            { transparency = 1, castShadow = false }
+        )
+        boundsWall.CanQuery = false
+        boundsWall.Locked = true
     end
 end
 
