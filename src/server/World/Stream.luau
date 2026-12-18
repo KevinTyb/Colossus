@@ -47,11 +47,11 @@ Stream.Points = {
 }
 
 -- How wide the channel is at the grass, roughly.
-local CARVE_RADIUS = 6.5
+local CARVE_RADIUS = 8
 local CARVE_Y = 1
-local BED_RADIUS = 9
-local BED_Y = -9.5
-local WATER_WIDTH = 9.5
+local BED_RADIUS = 11
+local BED_Y = -11.5
+local WATER_WIDTH = 13
 
 -- How far the water runs on past the last point, into the intake's tunnel (9 deep).
 local INTO_INTAKE = 7
@@ -84,6 +84,20 @@ function Stream.areas(radius: number): { { centre: Vector3, radius: number } }
     return areas
 end
 
+--[[
+    Spots along one bank, `offset` studs from the middle of the stream (positive is the
+    west bank, the Camp's side), every `step` studs, each with the stream's direction there.
+]]
+function Stream.bank(offset: number, step: number): { { at: Vector3, along: Vector3 } }
+    local spots = {}
+    for _, segment in samples(step) do
+        local along = Vector3.new(segment.dx, 0, segment.dz)
+        local across = Vector3.new(segment.dz, 0, -segment.dx)
+        table.insert(spots, { at = Vector3.new(segment.x, 0, segment.z) + across * offset, along = along })
+    end
+    return spots
+end
+
 -- A ground frame at `position` with a kit prop's front (+Z) pointing along `direction`.
 local function along(position: Vector3, direction: Vector3): CFrame
     return CFrame.lookAt(position, position - direction)
@@ -93,7 +107,11 @@ local function stone(name: string, size: Vector3, frame: CFrame, parent: Instanc
     return Build.part(name, size, frame, Palette.StoneMid, parent, { material = Enum.Material.Slate })
 end
 
-local function carve()
+-- How wide and deep a pool on the stream is (the waterwheel turns in one).
+local POOL_RADIUS = 11
+local POOL_DEPTH = 12
+
+local function carve(pools: { Vector3 })
     local terrain = workspace.Terrain
     terrain:SetMaterialColor(Enum.Material.Mud, Palette.Soil)
     local path = samples(2.5, true)
@@ -102,8 +120,19 @@ local function carve()
     for _, segment in path do
         terrain:FillBall(Vector3.new(segment.x, BED_Y, segment.z), BED_RADIUS, Enum.Material.Mud)
     end
+    for _, pool in pools do
+        terrain:FillBall(Vector3.new(pool.X, -POOL_DEPTH - 6, pool.Z), POOL_RADIUS + 6, Enum.Material.Mud)
+    end
     for _, segment in path do
         terrain:FillBall(Vector3.new(segment.x, CARVE_Y, segment.z), CARVE_RADIUS, Enum.Material.Air)
+    end
+    for _, pool in pools do
+        terrain:FillCylinder(
+            CFrame.new(pool.X, -POOL_DEPTH / 2 + 1, pool.Z),
+            POOL_DEPTH + 2,
+            POOL_RADIUS,
+            Enum.Material.Air
+        )
     end
     -- The water goes in voxel column by voxel column with WriteVoxels: a Fill call rounds
     -- a part-full voxel up to full, which would put the surface 2 studs above the grass.
@@ -122,12 +151,33 @@ local function carve()
             columns[`{x},{z}`] = Vector2.new(x, z)
         end
     end
-    -- One column, two layers: [x][y][z] with y = 1 for -8..-4 and y = 2 for -4..0.
-    local materials = { { { Enum.Material.Water }, { Enum.Material.Water } } }
-    local occupancies = { { { 1 }, { topOccupancy } } }
-    for _, corner in columns do
-        local region = Region3.new(Vector3.new(corner.X, -8, corner.Y), Vector3.new(corner.X + 4, 0, corner.Y + 4))
-        terrain:WriteVoxels(region, 4, materials, occupancies)
+    -- Pools are deeper: three layers of columns down to -12.
+    local deep: { [string]: boolean } = {}
+    for _, pool in pools do
+        for x = pool.X - POOL_RADIUS, pool.X + POOL_RADIUS, 2 do
+            for z = pool.Z - POOL_RADIUS, pool.Z + POOL_RADIUS, 2 do
+                if (Vector2.new(x - pool.X, z - pool.Z)).Magnitude <= POOL_RADIUS - 1 then
+                    local cx, cz = math.floor(x / 4) * 4, math.floor(z / 4) * 4
+                    columns[`{cx},{cz}`] = Vector2.new(cx, cz)
+                    deep[`{cx},{cz}`] = true
+                end
+            end
+        end
+    end
+    -- One column: [x][y][z], layers from the bottom up, the top one (-4..0) part full.
+    local shallow = {
+        materials = { { { Enum.Material.Water }, { Enum.Material.Water } } },
+        occupancies = { { { 1 }, { topOccupancy } } },
+    }
+    local pooled = {
+        materials = { { { Enum.Material.Water }, { Enum.Material.Water }, { Enum.Material.Water } } },
+        occupancies = { { { 1 }, { 1 }, { topOccupancy } } },
+    }
+    for key, corner in columns do
+        local fill = if deep[key] then pooled else shallow
+        local bottom = if deep[key] then -12 else -8
+        local region = Region3.new(Vector3.new(corner.X, bottom, corner.Y), Vector3.new(corner.X + 4, 0, corner.Y + 4))
+        terrain:WriteVoxels(region, 4, fill.materials, fill.occupancies)
     end
 end
 
@@ -251,11 +301,12 @@ local function spout(rim: Vector3, inward: Vector3, parent: Instance)
 end
 
 -- Builds the stream, its spring and intake, and the spout into the Basin centred at `basin`.
--- Builds the stream, its spring and its intake. The spout comes later (Stream.buildSpout).
-function Stream.build(parent: Instance)
+-- Builds the stream, its spring and its intake, with a deeper pool round each of `pools`
+-- (spots on the stream). The spout comes later (Stream.buildSpout).
+function Stream.build(parent: Instance, pools: { Vector3 })
     local folder = Build.folder("Stream", parent)
     intakeMound()
-    carve()
+    carve(pools)
     -- Close the notch the carving leaves in the mound behind the tunnel's back wall.
     local last = Stream.Points[#Stream.Points]
     workspace.Terrain:FillBall(
