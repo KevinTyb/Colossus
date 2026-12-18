@@ -1,0 +1,223 @@
+--!strict
+
+--[[
+    The Camp stream, carved into the Terrain valley floor: it rises from a rocky spring
+    in the south hill, winds past the Camp and the waterwheel, and runs into an old stone
+    intake where it drops underground. It comes out again from an ancient conduit spout
+    in the Guardian's Basin wall and pours into the Guardian's pool: the old builders fed
+    the Guardian on purpose.
+
+    The channel is carved with overlapping balls along a smooth curve (TrailPath), so it
+    winds with soft round banks and rounded ends instead of a straight box. A bed of mud
+    goes under it first (the valley floor is only one voxel deep), then the channel is
+    hollowed out, then the water goes in a little below the grass, so the water surface
+    never lies level with any ground (that flickers).
+
+    With the Valley art kits the spring, intake and spout are kit pieces; without them,
+    plain stone parts stand in.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Build = require(script.Parent.Build)
+local Kit = require(script.Parent.Kit)
+local Palette = require(script.Parent.Palette)
+local TrailPath = require(ReplicatedStorage.Shared.World.TrailPath)
+
+local Stream = {}
+
+-- Where the water surface sits, a little below the grass.
+Stream.SurfaceY = -0.8
+-- The kit the stream pieces (spring, intake, spout) come from.
+Stream.KitName = "StreamKit"
+
+-- The stream's course from the spring to the intake. It runs straight north past the
+-- waterwheel (x 90, z 270) and under the Quarry bridge (x 90, z 220).
+Stream.Points = {
+    Vector3.new(108, 0, 432),
+    Vector3.new(101, 0, 392),
+    Vector3.new(93, 0, 340),
+    Vector3.new(90, 0, 300),
+    Vector3.new(90, 0, 270),
+    Vector3.new(90, 0, 232),
+    Vector3.new(88, 0, 205),
+    Vector3.new(78, 0, 172),
+    Vector3.new(64, 0, 146),
+    Vector3.new(60, 0, 134),
+}
+
+-- How wide the channel is at the grass, roughly.
+local CARVE_RADIUS = 6.5
+local CARVE_Y = 1
+local BED_RADIUS = 9
+local BED_Y = -9.5
+local WATER_WIDTH = 9.5
+local WATER_BOTTOM = -5.4
+
+local function samples(step: number): { TrailPath.Segment }
+    local points: { TrailPath.Point } = {}
+    for _, point in Stream.Points do
+        table.insert(points, { x = point.X, z = point.Z })
+    end
+    return TrailPath.segments(points, step)
+end
+
+-- Circles along the stream, for scatter and paths that should keep off it.
+function Stream.areas(radius: number): { { centre: Vector3, radius: number } }
+    local areas = {}
+    for _, segment in samples(radius) do
+        table.insert(areas, { centre = Vector3.new(segment.x, 0, segment.z), radius = radius })
+    end
+    return areas
+end
+
+-- A ground frame at `position` with a kit prop's front (+Z) pointing along `direction`.
+local function along(position: Vector3, direction: Vector3): CFrame
+    return CFrame.lookAt(position, position - direction)
+end
+
+local function stone(name: string, size: Vector3, frame: CFrame, parent: Instance): Part
+    return Build.part(name, size, frame, Palette.StoneMid, parent, { material = Enum.Material.Slate })
+end
+
+local function carve()
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.Mud, Palette.Soil)
+    local path = samples(2.5)
+    -- Mud under the whole course first, then hollow it out, then fill the water, so no
+    -- later ball refills an earlier hollow.
+    for _, segment in path do
+        terrain:FillBall(Vector3.new(segment.x, BED_Y, segment.z), BED_RADIUS, Enum.Material.Mud)
+    end
+    for _, segment in path do
+        terrain:FillBall(Vector3.new(segment.x, CARVE_Y, segment.z), CARVE_RADIUS, Enum.Material.Air)
+    end
+    local height = Stream.SurfaceY - WATER_BOTTOM
+    for _, segment in path do
+        local middle = Vector3.new(segment.x, WATER_BOTTOM + height / 2, segment.z)
+        local direction = Vector3.new(segment.dx, 0, segment.dz)
+        terrain:FillBlock(
+            CFrame.lookAt(middle, middle + direction),
+            Vector3.new(WATER_WIDTH, height, segment.length + 1.5),
+            Enum.Material.Water
+        )
+    end
+end
+
+-- The spring: the stream comes out of a rocky face in the south hill.
+local function spring(parent: Instance)
+    local first, second = Stream.Points[1], Stream.Points[2]
+    local downstream = Vector3.new(second.X - first.X, 0, second.Z - first.Z).Unit
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.Rock, Palette.StoneShadow)
+    -- Rocks round the spring, behind and either side of the channel's head.
+    local right = Vector3.new(downstream.Z, 0, -downstream.X)
+    for _, rock in
+        {
+            { at = -downstream * 10 + Vector3.new(0, 6, 0), radius = 10 },
+            { at = right * 10 - downstream * 4 + Vector3.new(0, 3, 0), radius = 7 },
+            { at = -right * 10 - downstream * 4 + Vector3.new(0, 4, 0), radius = 8 },
+        }
+    do
+        terrain:FillBall(first + rock.at, rock.radius, Enum.Material.Rock)
+    end
+    Kit.place(Stream.KitName, "VV_Valley_Spring_A", "VV_Valley_Spring", along(first, downstream), nil, parent)
+end
+
+-- The intake at the end: an old stone arch the water runs into and vanishes.
+local function intake(parent: Instance)
+    local last, before = Stream.Points[#Stream.Points], Stream.Points[#Stream.Points - 1]
+    local flow = Vector3.new(last.X - before.X, 0, last.Z - before.Z).Unit
+    -- The kit piece's front faces upstream, towards the water coming in.
+    local frame = along(last, -flow)
+    -- A grassy mound behind the arch, as if the water runs into the hillside.
+    workspace.Terrain:FillBall(last + flow * 10 + Vector3.new(0, -2, 0), 12, Enum.Material.Grass)
+    if Kit.place(Stream.KitName, "VV_Valley_Culvert_A", "VV_Valley_Culvert", frame, nil, parent) ~= nil then
+        return
+    end
+    local model = Build.model("VV_Valley_Culvert", parent)
+    -- An arch set into a low mound: two piers, a lintel with a teal glyph, a dark mouth.
+    for _, side in { -1, 1 } do
+        stone("Pier", Vector3.new(3, 9, 5), frame * CFrame.new(side * 7.5, 3.5, 0), model)
+    end
+    stone("Lintel", Vector3.new(18, 3, 5.4), frame * CFrame.new(0, 8.5, 0), model)
+    stone("Back", Vector3.new(14, 10, 3), frame * CFrame.new(0, 2, 3.5), model)
+    local mouth = Build.part(
+        "Mouth",
+        Vector3.new(11.8, 6.4, 0.4),
+        frame * CFrame.new(0, 0.6, 1.9),
+        Palette.Ink,
+        model,
+        { material = Enum.Material.SmoothPlastic, canCollide = false }
+    )
+    mouth.CastShadow = false
+    local glyph = Build.part(
+        "Glyph",
+        Vector3.new(3, 1, 0.2),
+        frame * CFrame.new(0, 8.5, -2.75),
+        Palette.TealDeep,
+        model,
+        { material = Enum.Material.Neon, canCollide = false }
+    )
+    glyph.CastShadow = false
+end
+
+--[[
+    The spout in the Basin wall at `rim` (on the rim, ground level), facing `inward`
+    (towards the Guardian), with water falling from it into the pool.
+]]
+local function spout(rim: Vector3, inward: Vector3, parent: Instance)
+    local frame = along(rim, inward)
+    local model = Build.model("VV_Valley_BasinSpout", parent)
+    local lip: CFrame
+    if Kit.place(Stream.KitName, "VV_Valley_Spout_A", "Spout", frame, nil, model) ~= nil then
+        lip = frame * CFrame.new(0, 5.8, 3.3)
+    else
+        stone("Wall", Vector3.new(12, 8, 4), frame * CFrame.new(0, 4, 0), model)
+        Build.part(
+            "Pipe",
+            Vector3.new(2.6, 2.6, 4),
+            frame * CFrame.new(0, 6, 3.4),
+            Palette.BrassShadow,
+            model,
+            { material = Enum.Material.Metal }
+        )
+        lip = frame * CFrame.new(0, 6, 5.4)
+    end
+    -- The falling water: a pale sheet with a little spray where it lands.
+    local fall = Build.part(
+        "Waterfall",
+        Vector3.new(2.2, 6, 0.5),
+        lip * CFrame.new(0, -3, 0.4),
+        Palette.River,
+        model,
+        { material = Enum.Material.Glass, transparency = 0.35, canCollide = false }
+    )
+    fall.CastShadow = false
+    local splash = Instance.new("Attachment")
+    splash.Position = Vector3.new(0, -3, 0)
+    splash.Parent = fall
+    local spray = Instance.new("ParticleEmitter")
+    spray.Color = ColorSequence.new(Palette.TealPale)
+    spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1.6) })
+    spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
+    spray.Lifetime = NumberRange.new(0.5, 1)
+    spray.Rate = 18
+    spray.Speed = NumberRange.new(2, 4)
+    spray.SpreadAngle = Vector2.new(60, 60)
+    spray.Parent = splash
+end
+
+-- Builds the stream, its spring and intake, and the spout into the Basin centred at `basin`.
+function Stream.build(basin: Vector3, basinRim: number, parent: Instance)
+    local folder = Build.folder("Stream", parent)
+    carve()
+    spring(folder)
+    intake(folder)
+    -- The spout faces the Guardian from the side of the Basin nearest the intake.
+    local intakeAt = Stream.Points[#Stream.Points]
+    local outward = Vector3.new(intakeAt.X - basin.X, 0, intakeAt.Z - basin.Z).Unit
+    spout(Vector3.new(basin.X, 0, basin.Z) + outward * basinRim, -outward, folder)
+end
+
+return Stream

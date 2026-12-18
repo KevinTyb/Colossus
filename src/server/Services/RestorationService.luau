@@ -28,6 +28,7 @@ local GauntletService = require(script.Parent.GauntletService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local XpOrbService = require(script.Parent.XpOrbService)
 local Proximity = require(script.Parent.Proximity)
 
 local PROMPT_DISTANCE = 16
@@ -103,6 +104,25 @@ local function onPickup(player: Player, anchor: BasePart, questItemId: QuestItem
     end
 end
 
+-- The awakening's XP bursts out as orbs on the ground between the player and the
+-- Colossus, in a few clusters, for the player to gather (like a defeated enemy's XP).
+local AWAKENING_ORB_CLUSTERS = 3
+
+local function dropAwakeningXp(player: Player, anchor: BasePart, xp: number)
+    local character = player.Character
+    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+    local from = if root ~= nil and root:IsA("BasePart") then root.Position else anchor.Position
+    local toward = Vector3.new(anchor.Position.X - from.X, 0, anchor.Position.Z - from.Z)
+    local forward = if toward.Magnitude > 0.1 then toward.Unit else Vector3.zAxis
+    local right = Vector3.new(forward.Z, 0, -forward.X)
+    local share = math.floor(xp / AWAKENING_ORB_CLUSTERS)
+    for i = 1, AWAKENING_ORB_CLUSTERS do
+        local amount = if i == AWAKENING_ORB_CLUSTERS then xp - share * (AWAKENING_ORB_CLUSTERS - 1) else share
+        local spot = from + forward * 7 + right * (i - (AWAKENING_ORB_CLUSTERS + 1) / 2) * 5
+        XpOrbService.drop(player, Vector3.new(spot.X, from.Y, spot.Z), amount)
+    end
+end
+
 local function onAwaken(player: Player, anchor: BasePart, colossusId: Colossi.ColossusId)
     local data = PlayerDataService.getData(player)
     if data == nil or Proximity.distanceTo(player, anchor) > PROMPT_DISTANCE then
@@ -137,7 +157,7 @@ local function onAwaken(player: Player, anchor: BasePart, colossusId: Colossi.Co
                 "Success"
             )
         end
-        ProgressionService.award(player, data, Colossi.get(colossusId).awakeningXp)
+        dropAwakeningXp(player, anchor, Colossi.get(colossusId).awakeningXp)
         PlayerDataService.replicate(player)
     elseif reason == "NotAllRestored" then
         local count = Restoration.restoredCount(data.Restoration, colossusId)

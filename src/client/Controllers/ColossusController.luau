@@ -31,14 +31,10 @@ type Original = {
     transparency: number,
 }
 
-local FLOWER_COLOURS = { Color3.fromHex("#F4A3B8"), Color3.fromHex("#FFD36B"), Color3.fromHex("#8CCB5E") }
-local FLOWER_RING_RADIUS = 20
-
 local ColossusController = {}
 
 local originals: { [BasePart]: Original } = {}
 local originalPivots: { [Model]: CFrame } = {}
-local flowerFolders: { [string]: Folder } = {}
 -- While a Colossus's cinematic plays, its awakened look waits for the cinematic to reveal it.
 local cinematicPlaying: { [string]: boolean } = {}
 local markSeen: RemoteEvent? = nil
@@ -145,44 +141,6 @@ local function applyPickup(part: Instance, state: StateSnapshot)
     setPromptsEnabled(part, "PickupPrompt", available)
 end
 
-local function flowerRing(colossusRoot: Model, colossusId: string, animate: boolean)
-    local existing: Folder? = flowerFolders[colossusId]
-    if existing ~= nil then
-        return
-    end
-    local folder = Instance.new("Folder")
-    folder.Name = `{colossusId}_Flowers`
-    folder.Parent = workspace
-    flowerFolders[colossusId] = folder
-
-    local centre = colossusRoot:GetPivot().Position
-    local count = 36
-    for i = 1, count do
-        local angle = (i / count) * math.pi * 2
-        local radius = FLOWER_RING_RADIUS + (i % 3) * 2
-        local position = Vector3.new(centre.X + math.cos(angle) * radius, 0.8, centre.Z + math.sin(angle) * radius)
-        local flower = Instance.new("Part")
-        flower.Name = "VV_Prop_Flower_S"
-        flower.Shape = Enum.PartType.Ball
-        flower.Anchored = true
-        flower.CanCollide = false
-        flower.CanQuery = false
-        flower.Material = Enum.Material.SmoothPlastic
-        flower.Color = FLOWER_COLOURS[(i % #FLOWER_COLOURS) + 1]
-        flower.Position = position
-        local finalSize = Vector3.new(1.6, 1.6, 1.6)
-        flower.Size = if animate then Vector3.new(0.1, 0.1, 0.1) else finalSize
-        flower.Parent = folder
-        if animate then
-            TweenService:Create(
-                flower,
-                TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, i * 0.04),
-                { Size = finalSize }
-            ):Play()
-        end
-    end
-end
-
 local function applyAwakened(colossusRoot: Instance, state: StateSnapshot, animate: boolean)
     if not colossusRoot:IsA("Model") then
         return
@@ -211,7 +169,6 @@ local function applyAwakened(colossusRoot: Instance, state: StateSnapshot, anima
             end
         end
     end
-    flowerRing(colossusRoot, colossusId, animate)
 end
 
 local function colossusRoots(): { Model }
@@ -250,9 +207,9 @@ local function playAwakening(colossusId: string)
         if root:GetAttribute("ColossusId") == id and not cinematicPlaying[id] then
             cinematicPlaying[id] = true
             AwakeningCinematic.play(root, {
-                onBloom = function()
-                    flowerRing(root, id, true)
-                end,
+                -- The awakening's reward bursts out as XP orbs (from the server), so
+                -- nothing extra blooms here.
+                onBloom = function() end,
                 awardTier = awardTier,
             })
             cinematicPlaying[id] = nil
