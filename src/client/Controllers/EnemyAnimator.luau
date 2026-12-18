@@ -4,13 +4,13 @@
     Brings the enemies to life on each screen, in code (no animation uploads).
 
     Scavengers scuttle on a tripod gait, bob their shell, look around while idle, rear
-    up during the wind-up and lunge when they strike. Sentinels stride, swing their
-    arms, raise both fists over their head to wind up, and slam them down.
+    up during the wind-up and lunge when they strike. Sentinels stride with their glaive,
+    draw it back to the side to wind up, and cut across.
     Both flinch when hit, and their core light pulses (and flares in the wind-up).
 
     Second attacks: a Scavenger crouches low and trembles before its charge, then
-    dashes head down. A Sentinel crouches with its fists raised before its slam, tucks
-    its legs in the leap, and brings both fists down as it lands.
+    dashes head down. A Sentinel crouches with its glaive low behind before its slam,
+    swings it up over its head in the leap, and drives it down as it lands.
 
     Only the joints' Transform is changed, which never replicates, so the server's
     model stays exactly where the game logic put it.
@@ -185,33 +185,80 @@ local function animateScavenger(entry: Animated, now: number, speed: number)
     setTransform(entry, "Shell", CFrame.new(0, height, -lunge * 0.4 * s) * CFrame.Angles(pitch, yaw, roll))
 end
 
+-- Where a swing is, 0 to 1, from the moment it landed (`slam`, 1 easing to 0).
+local function sweepPose(slam: number, from: number, to: number): number
+    if slam <= 0 then
+        return 0
+    end
+    local done = 1 - slam
+    -- A fast cut to the end of the swing, then an easy return to rest.
+    if done < 0.3 then
+        local cut = done / 0.3
+        return from + (to - from) * (1 - (1 - cut) * (1 - cut))
+    end
+    return to * (1 - (done - 0.3) / 0.7)
+end
+
+--[[
+    The Sentinel carries its glaive in the right hand (ArmR). A normal attack draws the
+    glaive back to the side, its free arm up on guard, then cuts across in one sweep. The
+    slam crouches with the glaive held low behind, swings it up over the head through the
+    leap, and drives it down as it lands. Its arms never both go up at once.
+]]
 local function animateSentinel(entry: Animated, now: number, speed: number)
     local moving = math.clamp(speed / 5, 0, 1)
     local t = now + entry.seed
-    local windup = windupAmount(entry, now)
-    -- In the leap the fists stay up and the legs tuck in.
-    local leaping = if entry.specialAt ~= nil then 1 else 0
-    local crouch = if entry.specialWindup then windup else 0
-    local slam = decay(entry.lungeAt, now, 0.45)
+    local amount = windupAmount(entry, now)
+    local windup = if entry.specialWindup then 0 else amount
+    local crouch = if entry.specialWindup then amount else 0
+    local leapStart = entry.specialAt
+    local leap = if leapStart ~= nil then math.clamp((now - leapStart) / 0.6, 0, 1) else 0
+    local leaping = if leapStart ~= nil then 1 else 0
+    local landed = decay(entry.lungeAt, now, 0.5)
     local flinch = decay(entry.flinchAt, now, 0.3)
+    -- Whether the blow that just landed was the slam (it came out of a leap).
+    local slamming = entry.specialWindup and landed > 0
+    local cut = if slamming then 0 else landed
+    local drive = if slamming then landed else 0
 
     local stride = math.sin(entry.phase) * 0.5 * moving * (1 - leaping)
-    local tuck = leaping * 0.55 + crouch * 0.25
+    local tuck = leaping * 0.45 + crouch * 0.35 + drive * 0.3
     setTransform(entry, "LegL", CFrame.Angles(stride + tuck, 0, 0))
-    setTransform(entry, "LegR", CFrame.Angles(-stride + tuck, 0, 0))
+    setTransform(entry, "LegR", CFrame.Angles(-stride + tuck - crouch * 0.15, 0, 0))
 
-    -- Both fists go up over the head in the wind-up, then come down hard.
-    local raise = math.max(windup, leaping) * 2.6 + slam * 0.9
     local sway = math.sin(t * 1.4) * 0.05 * (1 - moving)
-    setTransform(entry, "ArmL", CFrame.Angles(-stride * 0.8 + raise + sway, 0, 0))
-    setTransform(entry, "ArmR", CFrame.Angles(stride * 0.8 + raise - sway, 0, 0))
+    -- Glaive arm. Walking: a small carry swing. Normal attack: out and back to the side,
+    -- then a cut across the body. Slam: low behind in the crouch, up over the head in the
+    -- leap, then down hard on landing.
+    local carry = stride * 0.35 + 0.25 + sway
+    local reach = windup * 0.9 + cut * 1.0
+    local across = windup * 1.1 + sweepPose(cut, 1.1, -1.3)
+    local back = crouch * -0.7
+    local over = leap * 2.9 * leaping
+    local down = if drive > 0 then 2.9 * drive * drive + 0.5 * (1 - drive) else 0
+    local glaivePitch = carry + reach + back + over + down
+    setTransform(entry, "ArmR", CFrame.Angles(0, across, 0) * CFrame.Angles(glaivePitch, 0, 0))
+
+    -- Free arm: counter-swings when walking, comes up on guard in the wind-up and out
+    -- for balance in the leap.
+    local guard = windup * 0.8 + cut * 0.5
+    local balance = (leaping + crouch * 0.5 + drive) * 0.6
+    setTransform(
+        entry,
+        "ArmL",
+        CFrame.Angles(0, -guard * 0.4, 0) * CFrame.Angles(-stride * 0.8 + guard - sway, 0, -balance)
+    )
 
     local idle = if entry.state == "Idle" then 1 - moving else 0
     local look = math.sin(t * 0.5) * 0.5 * idle
     setTransform(
         entry,
         "Head",
-        CFrame.Angles(windup * 0.2 + crouch * 0.2 - flinch * 0.25, look, math.sin(t * 8) * 0.1 * flinch)
+        CFrame.Angles(
+            windup * 0.15 + crouch * 0.25 - leap * 0.2 * leaping + drive * 0.3 - flinch * 0.25,
+            look - across * 0.2,
+            math.sin(t * 8) * 0.1 * flinch
+        )
     )
 end
 

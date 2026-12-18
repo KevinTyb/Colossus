@@ -1034,7 +1034,8 @@ local function buildCampExtras(camp: Instance)
         return CFrame.lookAt(spot, centre) * TURN_ROUND
     end
 
-    local gateGround = facingSquare(110, 66)
+    -- North of the Quarry bridge lane (at about 111), so it never stands in the way.
+    local gateGround = facingSquare(128, 66)
     if Kit.place(CAMP_EXTRAS, "VV_Restorer_WorldGate", "VV_Restorer_WorldGate", gateGround, nil, camp) ~= nil then
         local glow =
             Kit.place(CAMP_EXTRAS, "VV_Restorer_WorldGate_Glow", "VV_Restorer_WorldGate_Glow", gateGround, nil, camp)
@@ -1113,7 +1114,7 @@ local function paintCampGround()
     end
     paintTerrain(CAMP + Vector3.new(-30, 0, 70), 18, Enum.Material.Cobblestone) -- workshop
     paintTerrain(campRing(68, 62), 16, Enum.Material.Cobblestone) -- Tinker's Shop
-    paintTerrain(campRing(110, 68), 15, Enum.Material.Cobblestone) -- World Gate
+    paintTerrain(campRing(128, 68), 15, Enum.Material.Cobblestone) -- World Gate
     -- Cobbled lanes out to the trail arches and the Quarry bridge, so the paths run on
     -- from the square instead of starting in the grass.
     for _, exit in { campExit(250), campExit(170), BRIDGE_FROM } do

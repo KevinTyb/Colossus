@@ -131,7 +131,8 @@ function GroundskeeperMesh.build(template: Model, origin: CFrame, parent: Instan
     for _, name in { "GK_Body", "GK_Overgrowth", "GK_Eyes" } do
         parts[name].Parent = body
     end
-    parts.GK_Overgrowth.CanCollide = false
+    -- The mossy cape is solid too, so you can climb his back without passing through it.
+    parts.GK_Overgrowth.CanCollide = true
     local eyes = parts.GK_Eyes
     glow(eyes, Palette.Ink, Enum.Material.SmoothPlastic)
     eyes:SetAttribute("AwakenedColor", Palette.CoreTeal)
