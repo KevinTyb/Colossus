@@ -59,6 +59,8 @@ local GROUND_SIZE = Vector2.new(1000, 940)
 local GROVE_KIT = "GroveKit"
 local CAMP_KIT = "CampKit"
 local CAMP_EXTRAS = "CampExtras"
+-- Tiered rock ledges and outcrops for the slopes (ServerStorage.Art.HillKit).
+local HILL_KIT = "HillKit"
 -- Kit props face +Z; CFrame.lookAt faces -Z, so turn a look-at frame round for them.
 local TURN_ROUND = CFrame.Angles(0, math.pi, 0)
 
@@ -1222,7 +1224,7 @@ local function bank(from: Vector3, to: Vector3, outward: Vector3, depth: number)
     )
 end
 
-local function buildQuarryBanks()
+local function buildQuarryBanks(quarryRocks: Instance)
     local terrain = workspace.Terrain
     terrain:SetMaterialColor(Enum.Material.Grass, Palette.LeafMid)
     local o, top = QUARRY_OUTER, QUARRY_TOP
@@ -1259,6 +1261,12 @@ local function buildQuarryBanks()
     -- the grass with a rock face on its downhill side, so the banks aren't one even ramp.
     terrain:SetMaterialColor(Enum.Material.Rock, Palette.StoneShadow)
     local rng = Random.new(2211)
+    local hillPieces: { string } = {}
+    for _, prefix in { "VV_Valley_RockLedge_", "VV_Valley_RockOutcrop_" } do
+        for _, name in Kit.findAll(HILL_KIT, prefix) do
+            table.insert(hillPieces, name)
+        end
+    end
     local function ledges(from: Vector3, to: Vector3, outward: Vector3, depth: number)
         local span = to - from
         local count = math.max(1, math.floor(span.Magnitude / 42))
@@ -1269,6 +1277,15 @@ local function buildQuarryBanks()
                 + span.Unit * rng:NextNumber(-6, 6)
                 + outward * (depth * outT)
             local slopeTop = top - (top + 4) * outT
+            -- With the Hill kit: a tiered rock piece, its climbable face (+Z) downhill and
+            -- its back sunk into the slope.
+            if #hillPieces > 0 then
+                local name = hillPieces[rng:NextInteger(1, #hillPieces)]
+                local foot = Vector3.new(base.X, slopeTop - 2, base.Z)
+                local turn = CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0)
+                Kit.place(HILL_KIT, name, name, CFrame.lookAt(foot, foot - outward) * turn, nil, quarryRocks)
+                continue
+            end
             local ledgeTop = slopeTop + rng:NextNumber(3, 6)
             local middle = Vector3.new(base.X, (ledgeTop - 4) / 2, base.Z)
             terrain:FillBlock(
@@ -1362,7 +1379,7 @@ local function buildQuarryAndCaverns(world: Instance)
             )
         end
     end
-    buildQuarryBanks()
+    buildQuarryBanks(quarry)
     if not QuarryKit.isImported() then
         for i = 1, 4 do
             local angle = math.rad(i * 80)

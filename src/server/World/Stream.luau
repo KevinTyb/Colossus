@@ -130,6 +130,8 @@ local function intake(parent: Instance)
     local flow = Vector3.new(last.X - before.X, 0, last.Z - before.Z).Unit
     -- The kit piece's front faces upstream, towards the water coming in.
     local frame = along(last, -flow)
+    -- A grassy mound behind the arch, as if the water runs into the hillside.
+    workspace.Terrain:FillBall(last + flow * 10 + Vector3.new(0, -2, 0), 12, Enum.Material.Grass)
     if Kit.place(Stream.KitName, "VV_Valley_Culvert_A", "VV_Valley_Culvert", frame, nil, parent) ~= nil then
         return
     end
@@ -158,7 +160,6 @@ local function intake(parent: Instance)
         { material = Enum.Material.Neon, canCollide = false }
     )
     glyph.CastShadow = false
-    workspace.Terrain:FillBall(last + flow * 8 + Vector3.new(0, -2, 0), 10, Enum.Material.Grass)
 end
 
 --[[
@@ -170,7 +171,7 @@ local function spout(rim: Vector3, inward: Vector3, parent: Instance)
     local model = Build.model("VV_Valley_BasinSpout", parent)
     local lip: CFrame
     if Kit.place(Stream.KitName, "VV_Valley_Spout_A", "Spout", frame, nil, model) ~= nil then
-        lip = frame * CFrame.new(0, 6, 3)
+        lip = frame * CFrame.new(0, 5.8, 3.3)
     else
         stone("Wall", Vector3.new(12, 8, 4), frame * CFrame.new(0, 4, 0), model)
         Build.part(
