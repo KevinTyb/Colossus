@@ -218,7 +218,7 @@ local function buildTrees(centre: Vector3, parent: Instance, rng: Random)
     folder.Name = "Ironwoods"
     folder.Parent = parent
     -- On top of the 24-stud terraces (north, south, and the strip of east terrace before
-    -- the Caverns rock), and a few by the road in from the Camp.
+    -- the Caverns rock), and a few at the Quarry mouth by the road in from the Camp.
     local spots: { Vector3 } = {
         Vector3.new(-90, 24, -128),
         Vector3.new(-55, 24, -136),
@@ -233,7 +233,7 @@ local function buildTrees(centre: Vector3, parent: Instance, rng: Random)
         Vector3.new(45, 24, 126),
         Vector3.new(-104, 0, -66),
         Vector3.new(-96, 0, 84),
-        Vector3.new(-124, 0, 62),
+        Vector3.new(-100, 0, 55),
     }
     for _, offset in spots do
         local jitter = Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4))
