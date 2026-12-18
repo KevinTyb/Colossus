@@ -52,7 +52,6 @@ local CARVE_Y = 1
 local BED_RADIUS = 9
 local BED_Y = -9.5
 local WATER_WIDTH = 9.5
-local WATER_BOTTOM = -5.4
 
 -- How far the water runs on past the last point, into the intake's tunnel (9 deep).
 local INTO_INTAKE = 7
@@ -106,15 +105,29 @@ local function carve()
     for _, segment in path do
         terrain:FillBall(Vector3.new(segment.x, CARVE_Y, segment.z), CARVE_RADIUS, Enum.Material.Air)
     end
-    local height = Stream.SurfaceY - WATER_BOTTOM
+    -- The water goes in voxel column by voxel column with WriteVoxels: a Fill call rounds
+    -- a part-full voxel up to full, which would put the surface 2 studs above the grass.
+    -- A voxel's surface sits 4 x (occupancy - 0.5) above its top (measured in Studio), so
+    -- the top layer (y -4 to 0) is written part full to put the surface at SurfaceY, with
+    -- a full layer of water under it.
+    local topOccupancy = 0.5 + Stream.SurfaceY / 4
+    -- Each column once, by its corner (x, z on the 4-stud grid).
+    local columns: { [string]: Vector2 } = {}
+    local half = WATER_WIDTH / 2
     for _, segment in path do
-        local middle = Vector3.new(segment.x, WATER_BOTTOM + height / 2, segment.z)
-        local direction = Vector3.new(segment.dx, 0, segment.dz)
-        terrain:FillBlock(
-            CFrame.lookAt(middle, middle + direction),
-            Vector3.new(WATER_WIDTH, height, segment.length + 1.5),
-            Enum.Material.Water
-        )
+        local across = Vector3.new(segment.dz, 0, -segment.dx)
+        for offset = -half, half, 2 do
+            local spot = Vector3.new(segment.x, 0, segment.z) + across * offset
+            local x, z = math.floor(spot.X / 4) * 4, math.floor(spot.Z / 4) * 4
+            columns[`{x},{z}`] = Vector2.new(x, z)
+        end
+    end
+    -- One column, two layers: [x][y][z] with y = 1 for -8..-4 and y = 2 for -4..0.
+    local materials = { { { Enum.Material.Water }, { Enum.Material.Water } } }
+    local occupancies = { { { 1 }, { topOccupancy } } }
+    for _, corner in columns do
+        local region = Region3.new(Vector3.new(corner.X, -8, corner.Y), Vector3.new(corner.X + 4, 0, corner.Y + 4))
+        terrain:WriteVoxels(region, 4, materials, occupancies)
     end
 end
 

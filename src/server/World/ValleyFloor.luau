@@ -4,14 +4,14 @@
     The valley floor: one layer of Terrain voxels, painted in materials column by column
     and then written in one go.
 
-    Roblox draws a terrain surface past the voxels it fills. A full voxel layer from
-    y -4 to 0 showed its top at about y 1.8 in a playtest (18 Dec 2026), which buried
-    every path, floor and prop placed at y 0. So the floor's top layer is written only
-    partly full, which puts the visible surface at y 0 (`TopOccupancy`, measured in
-    Studio).
+    Roblox draws a voxel's surface 4 x (occupancy - 0.5) studs above the voxel's top
+    (measured in a playtest, 18 Dec 2026): a full layer from y -4 to 0 shows its top at
+    y +2, which buried every path, floor and prop placed at y 0. So the floor is one layer
+    written half full: its surface sits at y 0 and its underside at y -4.
 
     Painting only changes which material each 4 x 4 stud column gets, never how full it
-    is, so paints can overlap in any order and the ground stays level. The painting is
+    is, so paints can overlap in any order and the ground stays level. Terrain Fill calls
+    round a part-full voxel up to full, so nothing may paint the floor with them later. The painting is
     plain data (cells hold any value, a material in the game and a string in the tests);
     `ValleyFloor.write` is the only part that touches Terrain.
 ]]
@@ -19,7 +19,7 @@
 local ValleyFloor = {}
 
 ValleyFloor.Voxel = 4
--- How full the floor's top voxel layer (y -4 to 0) is, so its visible surface sits at y 0.
+-- How full the floor's voxel layer (y -4 to 0) is, so its visible surface sits at y 0.
 ValleyFloor.TopOccupancy = 0.5
 -- The floor's top voxel layer runs from this height up to 0.
 ValleyFloor.Bottom = -4
