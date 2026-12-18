@@ -219,3 +219,8 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] The stream runs on into its stone arch and disappears into the dark tunnel
 - [ ] The stream's water sits a little below its banks, not above them
 - [ ] The Groundskeeper stands centred on his spot (feet, not his box, on the spot)
+- [ ] The stream's mound stays off the stone trail (trail bends a little south of it)
+- [ ] The Basin spout stands on the rim with no flicker under its mossy stones
+- [ ] Camp to Grove is a cobbled lane that carries on from the Camp's cobbles and wears into earth at the Grove
+- [ ] The abandoned camp and its little wood stand west of the Archive trail, further up from the Basin, off the stones
+- [ ] Worn paving, cracked slabs and fallen column pieces round the Groundskeeper's feet
