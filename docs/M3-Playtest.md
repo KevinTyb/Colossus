@@ -126,3 +126,11 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] Sounds: Scavengers skitter as they walk and screech when they spot you; Sentinels thud as they walk and roar when they spot you. Each has an attack sound, and makes a sound when it falls apart.
 - [ ] Your punch whooshes, and makes a clang when it lands on an enemy. You hear other players' punches too.
 - [ ] Sounds fade with distance, and far-away enemies are silent.
+
+### Effects and cave art (after importing FXKit and CaveKit)
+
+- [ ] With ReplicatedStorage.Art.FXKit imported: a Sentinel slam sends out a ring of stone shards to the edge of its circle and throws up a few rocks that fall back and fade. With the texture ids set in Config/EffectsArt, cracks show where it lands, and the dust puffs (slam and Scavenger dash) look painted.
+- [ ] With ServerStorage.Art.CaveKit imported: the tunnel-mouth lantern hangs on an iron bracket on the cave's west wall, a few steps from the tunnel, with a warm light, and you can walk under it.
+- [ ] The crystal clumps are the kit's teal clusters (big ones with a small one beside them) and still pulse with the Luminous Heart.
+- [ ] The three pools have mossy rock rims and a teal water surface that pulses. You can walk straight in and still heal.
+- [ ] Without the kits, everything still looks like the greybox version.

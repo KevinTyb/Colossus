@@ -12,13 +12,22 @@
     All positions are offsets from the Quarry centre. The shaft runs east: the ramp
     starts at the Quarry floor at x +28 and reaches the chamber floor (y -36) at x +130.
     The valley ground and the Quarry floor leave a hole over the open part of the shaft.
+
+    The lantern, crystal clusters and pool rims use the cave kit art when the place has
+    it (ServerStorage.Art.CaveKit), and greybox parts otherwise.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local CollisionGroups = require(script.Parent.CollisionGroups)
+local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
+
+-- The cave props from Blender (ServerStorage.Art.CaveKit). Each prop has a "_Glow"
+-- piece modelled around the same origin, so both are placed on the same pivot.
+local CAVE_KIT = "CaveKit"
+local WARM_GLOW = Color3.fromHex("#FFC27A")
 
 export type Hooks = {
     -- Places a resource node (the Greybox's node builder).
@@ -93,8 +102,62 @@ local function box(
     })
 end
 
+-- Places a kit prop and its glow piece on one pivot. The glow piece turns into Neon
+-- of `glowColor`. Returns nil (placing nothing) when the place has no such prop.
+local function kitPair(
+    propName: string,
+    name: string,
+    ground: CFrame,
+    scale: Vector3,
+    glowColor: Color3,
+    parent: Instance
+): (BasePart?, BasePart?)
+    if not Kit.has(CAVE_KIT, propName) then
+        return nil, nil
+    end
+    local solid = Kit.place(CAVE_KIT, propName, name, ground, scale, parent)
+    local glow = Kit.place(CAVE_KIT, `{propName}_Glow`, `{name}_Glow`, ground, scale, parent)
+    if glow ~= nil then
+        glow.Material = Enum.Material.Neon
+        glow.Color = glowColor
+        glow.CanCollide = false
+        glow.CastShadow = false
+    end
+    return solid, glow
+end
+
+-- A crystal cluster from the cave kit, with a small one beside it. Nil if no kit.
+local function kitCrystals(name: string, position: Vector3, scale: number, rng: Random, parent: Instance): Model?
+    local size = if scale > 1.2 then "L" else "M"
+    if not Kit.has(CAVE_KIT, `VV_Cave_Crystals_{size}_A`) then
+        return nil
+    end
+    local clump = Build.model(name, parent)
+    local function place(propName: string, at: Vector3, factor: number, withLight: boolean)
+        local turn = CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+        local _, glow =
+            kitPair(propName, propName, CFrame.new(at) * turn, Vector3.one * factor, Palette.CoreTeal, clump)
+        if glow ~= nil then
+            if withLight then
+                light(glow, Palette.CoreTeal, 18 * scale, 1.6)
+            end
+            CollectionService:AddTag(glow, "HeartPulse")
+        end
+    end
+    place(`VV_Cave_Crystals_{size}_A`, position, scale * 1.3, true)
+    if Kit.has(CAVE_KIT, "VV_Cave_Crystals_S_A") then
+        local angle = rng:NextNumber(0, math.pi * 2)
+        local beside = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (2.5 + scale * 1.5)
+        place("VV_Cave_Crystals_S_A", beside, rng:NextNumber(0.9, 1.3), false)
+    end
+    return clump
+end
+
 -- A clump of teal crystal shards with a glow, for dressing (not minable).
 local function crystalClump(name: string, position: Vector3, scale: number, rng: Random, parent: Instance)
+    if kitCrystals(name, position, scale, rng, parent) ~= nil then
+        return
+    end
     local clump = Build.model(name, parent)
     for i = 1, 4 do
         local height = rng:NextNumber(3, 7) * scale
@@ -405,6 +468,50 @@ local function buildDescent(quarry: Vector3, parent: Instance)
     end
 end
 
+-- The greybox lantern: a timber post with an arm and a glowing glass.
+local function buildLanternPost(postBase: Vector3, chamber: Instance)
+    Build.part(
+        "VV_Cave_LanternPost",
+        Vector3.new(0.6, 7, 0.6),
+        CFrame.new(postBase + Vector3.new(0, 3.5, 0)),
+        Palette.Timber,
+        chamber,
+        {
+            material = Enum.Material.Wood,
+        }
+    )
+    Build.part(
+        "VV_Cave_LanternArm",
+        Vector3.new(0.4, 0.4, 2),
+        CFrame.new(postBase + Vector3.new(0, 6.8, 0.8)),
+        Palette.Timber,
+        chamber,
+        {
+            material = Enum.Material.Wood,
+        }
+    )
+    Build.part(
+        "VV_Cave_LanternCap",
+        Vector3.new(1, 0.3, 1),
+        CFrame.new(postBase + Vector3.new(0, 6.4, 1.6)),
+        Palette.BrassShadow,
+        chamber,
+        {
+            material = Enum.Material.Metal,
+            canCollide = false,
+        }
+    )
+    local glass = Build.part(
+        "VV_Cave_LanternGlass",
+        Vector3.new(0.7, 0.9, 0.7),
+        CFrame.new(postBase + Vector3.new(0, 5.8, 1.6)),
+        WARM_GLOW,
+        chamber,
+        { material = Enum.Material.Neon, canCollide = false, castShadow = false }
+    )
+    light(glass, WARM_GLOW, 20, 1.5)
+end
+
 local function buildChamber(quarry: Vector3, parent: Instance, hooks: Hooks)
     local chamber = Build.folder("Chamber", parent)
     local min, max = CHAMBER_MIN, CHAMBER_MAX
@@ -515,7 +622,31 @@ local function buildChamber(quarry: Vector3, parent: Instance, hooks: Hooks)
         sparkles.Size = NumberSequence.new(0.25, 0)
         sparkles.EmissionDirection = Enum.NormalId.Right
         sparkles.Parent = pool
-        -- A ring of low rocks around the water.
+        -- The kit's ring of mossy rocks and its water surface (art is 14 studs across).
+        -- The rocks don't block, so you can walk straight in.
+        local poolScale = spec.size / 14
+        local rim, surface = kitPair(
+            "VV_Cave_PoolRim_A",
+            "VV_Cave_PoolRim",
+            CFrame.new(centre) * CFrame.Angles(0, i, 0),
+            Vector3.new(poolScale, 1, poolScale),
+            Palette.CoreTeal,
+            chamber
+        )
+        if rim ~= nil then
+            rim.CanCollide = false
+            -- The kit surface shows the water, so the greybox disc only keeps the
+            -- light, sparkles and the healing area.
+            pool.Transparency = 1
+            CollectionService:RemoveTag(pool, "HeartPulse")
+            if surface ~= nil then
+                surface.Transparency = 0.45
+                surface.CanQuery = false
+                CollectionService:AddTag(surface, "HeartPulse")
+            end
+            continue
+        end
+        -- Greybox: a ring of low rocks around the water.
         local stones = math.floor(spec.size * 0.9)
         for k = 1, stones do
             local angle = (k / stones) * math.pi * 2 + i
@@ -553,48 +684,25 @@ local function buildChamber(quarry: Vector3, parent: Instance, hooks: Hooks)
             chamber
         )
     end
-    -- An old miners' lantern on a post by the tunnel mouth, the last warm light.
-    local postBase = quarry + Vector3.new(min.X + 4, FLOOR_Y, z0 - 3)
-    Build.part(
-        "VV_Cave_LanternPost",
-        Vector3.new(0.6, 7, 0.6),
-        CFrame.new(postBase + Vector3.new(0, 3.5, 0)),
-        Palette.Timber,
-        chamber,
-        {
-            material = Enum.Material.Wood,
-        }
+    -- An old miners' lantern by the tunnel mouth, the last warm light. The kit's lantern
+    -- hangs on a bracket on the west wall, facing into the cave; the greybox one on a post.
+    local wallPoint = quarry + Vector3.new(min.X, FLOOR_Y + 5.5, z0 - 6)
+    local lantern, lanternGlow = kitPair(
+        "VV_Cave_Lantern_A",
+        "VV_Cave_Lantern",
+        CFrame.lookAt(wallPoint, wallPoint - Vector3.xAxis),
+        Vector3.one * 1.4,
+        WARM_GLOW,
+        chamber
     )
-    Build.part(
-        "VV_Cave_LanternArm",
-        Vector3.new(0.4, 0.4, 2),
-        CFrame.new(postBase + Vector3.new(0, 6.8, 0.8)),
-        Palette.Timber,
-        chamber,
-        {
-            material = Enum.Material.Wood,
-        }
-    )
-    Build.part(
-        "VV_Cave_LanternCap",
-        Vector3.new(1, 0.3, 1),
-        CFrame.new(postBase + Vector3.new(0, 6.4, 1.6)),
-        Palette.BrassShadow,
-        chamber,
-        {
-            material = Enum.Material.Metal,
-            canCollide = false,
-        }
-    )
-    local glass = Build.part(
-        "VV_Cave_LanternGlass",
-        Vector3.new(0.7, 0.9, 0.7),
-        CFrame.new(postBase + Vector3.new(0, 5.8, 1.6)),
-        Color3.fromHex("#FFC27A"),
-        chamber,
-        { material = Enum.Material.Neon, canCollide = false, castShadow = false }
-    )
-    light(glass, Color3.fromHex("#FFC27A"), 20, 1.5)
+    if lantern ~= nil then
+        lantern.CanCollide = false
+    end
+    if lanternGlow ~= nil then
+        light(lanternGlow, WARM_GLOW, 20, 1.5)
+    elseif lantern == nil then
+        buildLanternPost(quarry + Vector3.new(min.X + 4, FLOOR_Y, z0 - 3), chamber)
+    end
 
     -- Deposits: energy crystals are the Caverns' speciality, with copper; richer seams from level 4.
     local nodes = Build.folder("ResourceNodes", chamber)
