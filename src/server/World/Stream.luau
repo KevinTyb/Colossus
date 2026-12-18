@@ -155,7 +155,7 @@ end
 -- before the channel is carved, so the water runs on into the arch.
 local function intakeMound()
     local last = Stream.Points[#Stream.Points]
-    workspace.Terrain:FillBall(last + intakeFlow() * 12 + Vector3.new(0, -3, 0), 12, Enum.Material.LeafyGrass)
+    workspace.Terrain:FillBall(last + intakeFlow() * 11 + Vector3.new(0, -3, 0), 10, Enum.Material.LeafyGrass)
 end
 
 -- The intake at the end: an old stone arch the water runs into and vanishes.
@@ -201,7 +201,15 @@ end
     (towards the Guardian), with water falling from it into the pool.
 ]]
 local function spout(rim: Vector3, inward: Vector3, parent: Instance)
-    local frame = along(rim, inward)
+    -- Stand it on the rim's real surface (the Basin's terrain rim is higher than the
+    -- valley floor), a little sunk in, so its base never lies along the terrain surface
+    -- (that flickers).
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances = { workspace.Terrain }
+    local hit = workspace:Raycast(rim + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0), params)
+    local groundY = if hit ~= nil then hit.Position.Y - 0.5 else rim.Y
+    local frame = along(Vector3.new(rim.X, groundY, rim.Z), inward)
     local model = Build.model("VV_Valley_BasinSpout", parent)
     local lip: CFrame
     if Kit.place(Stream.KitName, "VV_Valley_Spout_A", "Spout", frame, nil, model) ~= nil then
@@ -243,7 +251,8 @@ local function spout(rim: Vector3, inward: Vector3, parent: Instance)
 end
 
 -- Builds the stream, its spring and intake, and the spout into the Basin centred at `basin`.
-function Stream.build(basin: Vector3, basinRim: number, parent: Instance)
+-- Builds the stream, its spring and its intake. The spout comes later (Stream.buildSpout).
+function Stream.build(parent: Instance)
     local folder = Build.folder("Stream", parent)
     intakeMound()
     carve()
@@ -256,10 +265,17 @@ function Stream.build(basin: Vector3, basinRim: number, parent: Instance)
     )
     spring(folder)
     intake(folder)
-    -- The spout faces the Guardian from the side of the Basin nearest the intake.
+end
+
+--[[
+    The spout where the stream comes out into the Basin centred at `basin`, on its rim
+    `basinRim` studs out, on the side nearest the intake. Call it once the Basin's
+    terrain rim is built, so the spout stands on it.
+]]
+function Stream.buildSpout(basin: Vector3, basinRim: number, parent: Instance)
     local intakeAt = Stream.Points[#Stream.Points]
     local outward = Vector3.new(intakeAt.X - basin.X, 0, intakeAt.Z - basin.Z).Unit
-    spout(Vector3.new(basin.X, 0, basin.Z) + outward * basinRim, -outward, folder)
+    spout(Vector3.new(basin.X, 0, basin.Z) + outward * basinRim, -outward, parent)
 end
 
 return Stream

@@ -15,6 +15,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Build = require(script.Parent.Build)
 local Caverns = require(script.Parent.Caverns)
@@ -28,6 +29,7 @@ local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
 local Stream = require(script.Parent.Stream)
+local TrailPath = require(ReplicatedStorage.Shared.World.TrailPath)
 local Trails = require(script.Parent.Trails)
 local ValleyFloor = require(script.Parent.ValleyFloor)
 
@@ -47,6 +49,8 @@ local RUINS = Vector3.new(240, 0, -280)
 local COMPLEX = Vector3.new(-240, 0, -300)
 -- The rock bluff on the northern ridge with the observatory climb (LookoutClimb).
 local LOOKOUT = Vector3.new(80, 0, -360)
+-- The small wood with the abandoned camp (a discovery), just west of the Archive trail.
+local SHORTCUT = Vector3.new(-186, 0, 8)
 
 -- The waterwheel turns in the Camp stream (Stream.luau), which runs north past it.
 local WHEEL_AT = Vector3.new(90, 0, CAMP.Z + 20)
@@ -469,6 +473,30 @@ end
     rim, the Ruins' gate, the Archive door, the foot of the observatory climb), with
     signposts at the forks. Each place's own ground is kept out of the path list.
 ]]
+-- Paints a winding cobbled lane through `points` into the floor, with a ragged edge, that
+-- wears into patchy earth over its last quarter.
+local function paintCobbledLane(points: { Vector3 }, seed: number)
+    local rng = Random.new(seed)
+    local path: { TrailPath.Point } = {}
+    for _, point in points do
+        table.insert(path, { x = point.X, z = point.Z })
+    end
+    local segments = TrailPath.segments(path, 3)
+    for i, segment in segments do
+        local t = i / #segments
+        local spot = Vector3.new(segment.x, 0, segment.z)
+        local wear = math.clamp((t - 0.75) / 0.25, 0, 1)
+        local material = if rng:NextNumber() < wear then Enum.Material.Ground else Enum.Material.Cobblestone
+        paintTerrain(spot, rng:NextNumber(4.5, 6), material)
+        -- Loose cobbles and worn earth along the edges.
+        if rng:NextNumber() < 0.3 then
+            local side = Vector3.new(segment.dz, 0, -segment.dx) * (if rng:NextNumber() < 0.5 then -1 else 1)
+            local edge = if rng:NextNumber() < 0.6 then Enum.Material.Cobblestone else Enum.Material.Ground
+            paintTerrain(spot + side * rng:NextNumber(5, 7), rng:NextNumber(1.5, 3), edge)
+        end
+    end
+end
+
 local function buildPaths(world: Instance): { Trails.Area }
     local paths = Build.folder("Paths", world)
     local basinLanding = BASIN + Vector3.new(0, 0, 124)
@@ -481,13 +509,6 @@ local function buildPaths(world: Instance): { Trails.Area }
     local groveEdge = GROVE + (Vector3.new(CAMP.X, 0, CAMP.Z) - GROVE).Unit * 78
     local trails: { Trails.Trail } = {
         {
-            name = "Trail_CampGrove",
-            points = { campExit(250), Vector3.new(-100, 0, 226), groveEdge },
-            fadeStart = true,
-            fadeEnd = true,
-            layer = 1,
-        },
-        {
             name = "Trail_CampBasin",
             points = { campExit(170), Vector3.new(4, 0, 152), basinLanding },
             fadeStart = true,
@@ -497,7 +518,7 @@ local function buildPaths(world: Instance): { Trails.Area }
             name = "Trail_BasinRuins",
             points = {
                 basinLanding,
-                Vector3.new(60, 0, 104),
+                Vector3.new(60, 0, 96),
                 Vector3.new(130, 0, 50),
                 fork,
                 Vector3.new(222, 0, -150),
@@ -531,9 +552,16 @@ local function buildPaths(world: Instance): { Trails.Area }
             layer = 5,
         },
     }
-    local corridors: { Trails.Area } = {}
+    -- Camp to Grove: a cobbled lane painted into the ground, carrying on from the Camp's
+    -- cobbles and wearing into earth as it reaches the Grove, instead of flagstones.
+    local groveLane: Trails.Trail = {
+        name = "Trail_CampGrove",
+        points = { campExit(250), Vector3.new(-100, 0, 226), groveEdge },
+    }
+    paintCobbledLane(groveLane.points, 7301)
+    local corridors: { Trails.Area } = Trails.corridor(groveLane, 12)
     for i, trail in trails do
-        Trails.build(trail, keepOut, 4400 + i, paths)
+        Trails.build(trail, keepOut, 4401 + i, paths)
         for _, area in Trails.corridor(trail, 12) do
             table.insert(corridors, area)
         end
@@ -629,7 +657,7 @@ local function meadowKeepOut(corridors: { Trails.Area }): { MeadowFinds.Area }
         { centre = RUINS + Vector3.new(0, 0, 100), radius = 30 },
         { centre = COMPLEX, radius = 72 },
         { centre = LOOKOUT, radius = 62 },
-        { centre = Vector3.new(-110, 0, 70), radius = 36 },
+        { centre = SHORTCUT, radius = 36 },
         { centre = BASIN + Vector3.new(40, 0, 60), radius = 12 },
     }
     for _, area in Stream.areas(14) do
@@ -953,10 +981,9 @@ local function buildCampExtras(camp: Instance)
     end
 end
 
--- The Camp stream in Terrain: a muddy bed and water a little below the grass, in the
--- gap the ground slab leaves for it. Its north end runs into the ridge.
+-- The Camp stream in Terrain, from the spring in the south hill to the intake by the Basin.
 local function buildStream(world: Instance)
-    Stream.build(BASIN, BASIN_RIM, world)
+    Stream.build(world)
 end
 
 --[[
@@ -1329,6 +1356,47 @@ local function paintGroveGround(corridors: { Trails.Area })
             )
         end
     end
+    -- The Groundskeeper's old standing place: worn paving with moss breaking through,
+    -- an uneven patch rather than a ring.
+    for _ = 1, 14 do
+        local angle = rng:NextNumber(0, math.pi * 2)
+        local spot = GROVE + Vector3.new(math.sin(angle), 0, math.cos(angle)) * rng:NextNumber(0, 12)
+        local material = if rng:NextNumber() < 0.6 then Enum.Material.Slate else Enum.Material.Cobblestone
+        paintTerrain(spot, rng:NextNumber(4, 8), material)
+    end
+    for _ = 1, 6 do
+        local angle = rng:NextNumber(0, math.pi * 2)
+        local spot = GROVE + Vector3.new(math.sin(angle), 0, math.cos(angle)) * rng:NextNumber(4, 16)
+        paintTerrain(spot, rng:NextNumber(1.5, 3), Enum.Material.LeafyGrass)
+    end
+end
+
+-- Cracked slabs round the Groundskeeper's feet and a few fallen stones from what once
+-- stood there (Ruins and Valley kits; skipped without them).
+local function dressGroundskeeperSpot(grove: Instance)
+    local folder = Build.folder("KeeperSpot", grove)
+    local rng = Random.new(2918)
+    for i = 1, 7 do
+        local angle = math.rad(i * (360 / 7) + rng:NextNumber(-18, 18))
+        local spot = GROVE + Vector3.new(math.sin(angle), 0, math.cos(angle)) * rng:NextNumber(10, 16)
+        -- Each a hair higher than the last, so overlapping slabs never share a plane.
+        local ground = CFrame.new(spot + Vector3.new(0, 0.02 * i - 0.25, 0))
+            * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), math.rad(rng:NextNumber(-3, 3)))
+        Kit.place(
+            RuinsKit.Name,
+            "VV_Ruins_FloorSlab_Cracked_8_A",
+            "VV_Ruins_FloorSlab_Cracked",
+            ground,
+            Vector3.one * rng:NextNumber(0.6, 0.85),
+            folder
+        )
+    end
+    for i, prop in { "VV_Valley_ColumnDrum", "VV_Valley_ColumnDrum", "VV_Valley_FallenColumn_A" } do
+        local angle = math.rad(40 + i * 105)
+        local spot = GROVE + Vector3.new(math.sin(angle), 0, math.cos(angle)) * (20 + i * 2)
+        local ground = CFrame.new(spot) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+        Kit.place(MeadowFinds.KitName, prop, prop, ground, Vector3.one * (if i == 3 then 0.8 else 1), folder)
+    end
 end
 
 local function buildGrove(world: Instance)
@@ -1346,6 +1414,7 @@ local function buildGrove(world: Instance)
     -- The Groundskeeper, facing the Camp. It is built facing its own +Z, so turn the look-at frame round.
     local facing = CFrame.lookAt(GROVE, Vector3.new(CAMP.X, 0, CAMP.Z)) * CFrame.Angles(0, math.pi, 0)
     Groundskeeper.build(facing, grove)
+    dressGroundskeeperSpot(grove)
 
     -- Resource nodes near the Groundskeeper.
     local nodes = Build.folder("ResourceNodes", grove)
@@ -1784,6 +1853,8 @@ local function buildBasin(world: Instance)
     -- inside of the rim to air first.
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Air)
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Water)
+    -- The stream's spout stands on the rim, so it goes in once the rim is there.
+    Stream.buildSpout(BASIN, BASIN_RIM, basin)
 
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
     local guardian = Build.model("VV_Guardian_Silhouette", basin)
@@ -2220,8 +2291,8 @@ end
 
 --[[
     The hidden discoveries placed in M3, and the set pieces two of them need: a small
-    wood on the forest shortcut between the Grove and the Basin around an abandoned
-    camp, and the climb up a rock bluff on the northern ridge to the observatory.
+    wood beside the Archive trail (west of it) around an abandoned camp, and the climb up
+    a rock bluff on the northern ridge to the observatory.
     The Archive and Vault discoveries come in M4 with those rooms.
 ]]
 local function buildDiscoveries(world: Instance)
@@ -2242,13 +2313,14 @@ local function buildDiscoveries(world: Instance)
     DiscoveryProps.place("OriginalDirective", directive + Vector3.new(0, standOn, 0), folder)
     DiscoveryProps.place("FirstRestorersEmblem", at(BASIN + Vector3.new(40, 0, 60), 45), folder)
 
-    local shortcut = Vector3.new(-110, 0, 70)
+    local shortcut = SHORTCUT
     for i = 0, 6 do
         local angle = math.rad(i * 51 + 10)
         local radius = 16 + (i % 3) * 5
         tree(shortcut + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius), 20 + (i % 3) * 4, folder)
     end
-    DiscoveryProps.place("AbandonedCamp", at(shortcut, 200), folder)
+    -- Its front towards the trail, which runs past it to the east.
+    DiscoveryProps.place("AbandonedCamp", at(shortcut, 105), folder)
 
     -- Up a boardwalk, a rope ladder and a rope bridge to the observatory's spire.
     DiscoveryProps.place("BrokenObservatory", LookoutClimb.build(LOOKOUT, folder), folder)
