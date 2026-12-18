@@ -145,3 +145,12 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] From outside, the Quarry's north and south walls are grassy slopes up to the rim (you can walk up them), with rounded corners, instead of flat brown walls.
 - [ ] From the Camp you see only the Ironwood Quarry label; the Luminous Caverns label shows once you're inside the Quarry.
 - [ ] The trees on the Quarry rim and its outer slopes stand in loose clumps with gaps: mostly ironwoods of different sizes, mixed with pines, broadleaf trees and the odd dead tree, each leaning slightly, some with bushes at their feet. None float or sink on the slopes.
+
+### Sentinel Ruins art (after importing RuinsKit)
+
+- [ ] With ServerStorage.Art.RuinsKit imported, the Ruins are a broken ring of pale stone walls of different heights, with pillars, a corner fragment, an arch and gaps to walk through.
+- [ ] Inside: standing and fallen columns, cracked floor slabs, loose tiles and rubble, none of it on top of a salvage node, a Sentinel spawn or the altar.
+- [ ] Magenta corruption crystals and floor veins flicker unevenly, each on its own rhythm (unlike the Caverns' calm teal beat).
+- [ ] The five salvage nodes are fallen Sentinel hulks and piles of machine parts, and still give Circuit Fragments.
+- [ ] The Original Directive tablet stands on a stone altar, and its Examine prompt still works.
+- [ ] Without the kit, the Ruins look as before.

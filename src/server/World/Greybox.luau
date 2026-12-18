@@ -24,6 +24,7 @@ local GuardianMesh = require(script.Parent.GuardianMesh)
 local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
+local RuinsKit = require(script.Parent.RuinsKit)
 
 local Greybox = {}
 
@@ -1064,24 +1065,15 @@ local function buildBasin(world: Instance)
     Build.label("Guardian's Basin", "Level 1 to 10 · the Guardian sleeps", BASIN + Vector3.new(0, 125, 0), basin, 450)
 end
 
+-- Where the Original Directive's altar stands in the Ruins, and which way it turns.
+local DIRECTIVE_OFFSET = Vector3.new(8, 0, -6)
+local DIRECTIVE_TURN = 20
+
 local function buildRuins(world: Instance)
     local ruins = Build.folder("SentinelRuins", world)
     Build.disc("VV_Ground_RuinsFloor", 180, 0.4, RUINS + Vector3.new(0, 0.15, 0), Palette.StoneShadow, ruins, {
         material = Enum.Material.Cobblestone,
     })
-    for i = 0, 9 do
-        local angle = math.rad(i * 36)
-        local position = RUINS + Vector3.new(math.sin(angle) * 60, 0, math.cos(angle) * 60)
-        local height = 6 + (i % 3) * 5
-        Build.part(
-            "VV_Ancient_Wall_16x16_Broken",
-            Vector3.new(16, height, 2),
-            CFrame.lookAt(position, RUINS) + Vector3.new(0, height / 2, 0),
-            Palette.StoneMid,
-            ruins,
-            { material = Enum.Material.Slate }
-        )
-    end
     -- Fallen Sentinels to salvage for circuit fragments (Sentinels drop them too).
     local wrecks = {
         Vector3.new(-20, 0, 10),
@@ -1090,21 +1082,46 @@ local function buildRuins(world: Instance)
         Vector3.new(-10, 0, -45),
         Vector3.new(40, 0, 0),
     }
+    local sentinels = { Vector3.new(0, 0, -30), Vector3.new(-35, 0, -5), Vector3.new(30, 0, 20) }
+    local keepClear: { Vector3 } = { DIRECTIVE_OFFSET }
+    for _, offset in wrecks do
+        table.insert(keepClear, offset)
+    end
+    for _, offset in sentinels do
+        table.insert(keepClear, offset)
+    end
+
+    -- Final art when the place has the Ruins kit, otherwise a ring of plain broken walls.
+    if not RuinsKit.dress(RUINS, keepClear, ruins) then
+        for i = 0, 9 do
+            local angle = math.rad(i * 36)
+            local position = RUINS + Vector3.new(math.sin(angle) * 60, 0, math.cos(angle) * 60)
+            local height = 6 + (i % 3) * 5
+            Build.part(
+                "VV_Ancient_Wall_16x16_Broken",
+                Vector3.new(16, height, 2),
+                CFrame.lookAt(position, RUINS) + Vector3.new(0, height / 2, 0),
+                Palette.StoneMid,
+                ruins,
+                { material = Enum.Material.Slate }
+            )
+        end
+    end
     for i, offset in wrecks do
-        local wreck = node(
-            `VV_Prop_SentinelWreck_{i}`,
-            "RuinSalvage",
-            Vector3.new(6, 9, 5),
-            RUINS + offset,
-            Palette.CorruptDusk,
-            ruins
-        )
-        wreck.Material = Enum.Material.Slate
+        local name = `VV_Prop_SentinelWreck_{i}`
+        local kitWreck = RuinsKit.salvage(name, RUINS + offset, math.rad(i * 67), i % 2 == 1, ruins)
+        if kitWreck ~= nil then
+            kitWreck:SetAttribute("NodeType", "RuinSalvage")
+            CollectionService:AddTag(kitWreck, "ResourceNode")
+        else
+            local wreck = node(name, "RuinSalvage", Vector3.new(6, 9, 5), RUINS + offset, Palette.CorruptDusk, ruins)
+            wreck.Material = Enum.Material.Slate
+        end
     end
     Build.label("Sentinel Ruins", "Level 4 to 6", RUINS + Vector3.new(0, 34, 0), ruins)
 
     -- Sentinels guard the inside of the broken ring of walls.
-    for i, offset in { Vector3.new(0, 0, -30), Vector3.new(-35, 0, -5), Vector3.new(30, 0, 20) } do
+    for i, offset in sentinels do
         enemySpawn(`VV_EnemySpawn_Sentinel_{i}`, "Sentinel", RUINS + offset, ruins)
     end
 end
@@ -1168,7 +1185,10 @@ local function buildDiscoveries(world: Instance)
     -- Set into the foot of the Quarry's east cliff, face towards the pit (-X).
     DiscoveryProps.place("FossilisedFragment", at(QUARRY + Vector3.new(94, 0, 62), -90), folder)
     DiscoveryProps.place("LuminousHeart", at(Caverns.hiddenChamberCentre(QUARRY)), folder)
-    DiscoveryProps.place("OriginalDirective", at(RUINS + Vector3.new(8, 0, -6), 20), folder)
+    -- The Directive tablet stands on the Ruins kit's altar when there is one.
+    local directive = at(RUINS + DIRECTIVE_OFFSET + Vector3.new(0, 0.35, 0), DIRECTIVE_TURN)
+    local altarTop = RuinsKit.altar(directive, folder)
+    DiscoveryProps.place("OriginalDirective", directive + Vector3.new(0, altarTop or -0.35, 0), folder)
     DiscoveryProps.place("FirstRestorersEmblem", at(BASIN + Vector3.new(40, 0, 60), 45), folder)
 
     local shortcut = Vector3.new(-110, 0, 70)
