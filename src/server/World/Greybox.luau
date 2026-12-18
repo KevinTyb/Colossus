@@ -781,6 +781,39 @@ local GROVE_KEEP_CLEAR: { { offset: Vector3, radius: number } } = {
     { offset = Vector3.new(-65, 0, -5), radius = 6 },
 }
 
+-- The Grove clearing's outline: overlapping round lobes of soil (and moss inside), so
+-- the clearing is an uneven blob instead of another circle. Offsets from the Grove centre.
+type Lobe = { at: Vector3, radius: number }
+local GROVE_SOIL: { Lobe } = {
+    { at = Vector3.new(0, 0, 0), radius = 84 },
+    { at = Vector3.new(-52, 0, 30), radius = 58 },
+    { at = Vector3.new(46, 0, -42), radius = 60 },
+    { at = Vector3.new(-40, 0, -62), radius = 50 },
+    { at = Vector3.new(58, 0, 44), radius = 50 },
+    { at = Vector3.new(-78, 0, -18), radius = 40 },
+}
+local GROVE_MOSS: { Lobe } = {
+    { at = Vector3.new(6, 0, 4), radius = 52 },
+    { at = Vector3.new(-36, 0, 22), radius = 38 },
+    { at = Vector3.new(30, 0, -28), radius = 36 },
+    { at = Vector3.new(-12, 0, -40), radius = 28 },
+}
+
+-- How far the soil reaches from the Grove centre in the direction `angle` (radians).
+local function groveEdge(angle: number): number
+    local dx, dz = math.sin(angle), math.cos(angle)
+    local reach = 0
+    for _, lobe in GROVE_SOIL do
+        local along = dx * lobe.at.X + dz * lobe.at.Z
+        local across2 = lobe.at.X * lobe.at.X + lobe.at.Z * lobe.at.Z - along * along
+        local inside2 = lobe.radius * lobe.radius - across2
+        if inside2 >= 0 then
+            reach = math.max(reach, along + math.sqrt(inside2))
+        end
+    end
+    return reach
+end
+
 local function groveSpotIsClear(offset: Vector3): boolean
     for _, keep in GROVE_KEEP_CLEAR do
         if (offset - keep.offset).Magnitude < keep.radius then
@@ -806,11 +839,15 @@ local function buildGroveFlora(grove: Instance)
         end
     end
 
-    -- Two loose rings of trees with gaps, jittered so no two look evenly spaced.
-    for i = 0, 21 do
-        local angle = math.rad(i * (360 / 22) + rng:NextNumber(-6, 6))
-        local radius = (if i % 2 == 0 then 96 else 112) + rng:NextNumber(-8, 8)
+    -- Trees along the clearing's uneven edge, two deep in places, jittered so no two look
+    -- evenly spaced.
+    for i = 0, 25 do
+        local angle = math.rad(i * (360 / 26) + rng:NextNumber(-5, 5))
+        local radius = groveEdge(angle) + (if i % 2 == 0 then 2 else 16) + rng:NextNumber(-4, 8)
         local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+        if not groveSpotIsClear(offset) then
+            continue
+        end
         local name = species[rng:NextInteger(1, #species)]
         if rng:NextNumber() < 0.12 and Kit.has(GROVE_KIT, "VV_Prop_Tree_Dead") then
             name = "VV_Prop_Tree_Dead"
@@ -818,6 +855,18 @@ local function buildGroveFlora(grove: Instance)
         local size = Kit.size(GROVE_KIT, name) :: Vector3
         local height = rng:NextNumber(22, 34)
         scatterProp(name, GROVE + offset, height / size.Y, 4, rng, flora)
+    end
+
+    -- Two small copses out in the clearing break up the open middle.
+    for _, copse in { Vector3.new(-62, 0, 52), Vector3.new(62, 0, -74), Vector3.new(-48, 0, -78) } do
+        for k = 1, 3 do
+            local offset = copse + Vector3.new(rng:NextNumber(-9, 9), 0, rng:NextNumber(-9, 9))
+            if k == 1 or groveSpotIsClear(offset) then
+                local name = species[rng:NextInteger(1, #species)]
+                local size = Kit.size(GROVE_KIT, name) :: Vector3
+                scatterProp(name, GROVE + offset, rng:NextNumber(18, 28) / size.Y, 2, rng, flora)
+            end
+        end
     end
 
     -- A landmark: one huge ancient tree at the clearing's north-east edge.
@@ -846,7 +895,7 @@ local function buildGroveFlora(grove: Instance)
         while placed < kind.count and tries < kind.count * 6 do
             tries += 1
             local angle = rng:NextNumber(0, math.pi * 2)
-            local radius = rng:NextNumber(35, 118)
+            local radius = rng:NextNumber(35, groveEdge(angle) + 10)
             local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
             if groveSpotIsClear(offset) then
                 local part = scatterProp(kind.name, GROVE + offset, rng:NextNumber(kind.min, kind.max), 0, rng, flora)
@@ -862,19 +911,43 @@ end
 
 local function buildGrove(world: Instance)
     local grove = Build.folder("ForgottenGrove", world)
-    Build.disc("VV_Ground_GroveClearing", 220, 0.4, GROVE + Vector3.new(0, 0.1, 0), Palette.Soil, grove, {
-        material = Enum.Material.Ground,
-    })
-    Build.disc("VV_Ground_GroveMoss", 150, 0.4, GROVE + Vector3.new(0, 0.2, 0), Palette.Moss, grove, {
-        material = Enum.Material.Grass,
-    })
+    -- Overlapping lobes; each one's top is 0.02 higher than the last so no two overlapping
+    -- surfaces share a plane (that flickers). The lowest top, 0.22, still covers the paths.
+    for i, lobe in GROVE_SOIL do
+        local top = 0.2 + i * 0.02
+        Build.disc(
+            "VV_Ground_GroveClearing",
+            lobe.radius * 2,
+            0.4,
+            GROVE + lobe.at + Vector3.new(0, top - 0.2, 0),
+            Palette.Soil,
+            grove,
+            {
+                material = Enum.Material.Ground,
+            }
+        )
+    end
+    for i, lobe in GROVE_MOSS do
+        local top = 0.36 + i * 0.02
+        Build.disc(
+            "VV_Ground_GroveMoss",
+            lobe.radius * 2,
+            0.4,
+            GROVE + lobe.at + Vector3.new(0, top - 0.2, 0),
+            Palette.Moss,
+            grove,
+            {
+                material = Enum.Material.Grass,
+            }
+        )
+    end
 
     if Kit.has(GROVE_KIT, "VV_Prop_Tree_A") then
         buildGroveFlora(grove)
     else
         for i = 0, 13 do
             local angle = math.rad(i * (360 / 14) + 7)
-            local radius = 95 + (i % 3) * 8
+            local radius = groveEdge(angle) + (i % 3) * 8
             tree(GROVE + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius), 22 + (i % 4) * 4, grove)
         end
     end

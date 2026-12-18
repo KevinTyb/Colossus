@@ -10,7 +10,7 @@
     each end to hide the seams on curves, so every other piece sits a hair higher: two
     surfaces at the same height flicker. A piece whose middle is inside a place's own
     ground (the Camp square, the Grove clearing and so on) is left out, since that
-    ground covers it anyway; paths stay below 0.3 so they tuck under every disc.
+    ground covers it anyway; paths stay below 0.2 so they tuck under every disc.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -236,7 +236,7 @@ end
 function Trails.landing(position: Vector3, facing: Vector3, parent: Instance)
     local plaza = Kit.first(Trails.KitName, "VV_Valley_Path_Plaza")
     if plaza ~= nil then
-        Kit.place(Trails.KitName, plaza, plaza, along(position + Vector3.new(0, 0.02, 0), facing), nil, parent)
+        Kit.place(Trails.KitName, plaza, plaza, along(position + Vector3.new(0, 0.08, 0), facing), nil, parent)
         return
     end
     Build.disc(
