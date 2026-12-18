@@ -1327,13 +1327,35 @@ local function groveEdge(angle: number): number
     return reach
 end
 
+-- Whether a spot (offset from the Grove centre) is inside the clearing, at least
+-- `margin` studs in from its edge.
+local function insideGroveClearing(offset: Vector3, margin: number): boolean
+    local flat = Vector3.new(offset.X, 0, offset.Z)
+    for _, lobe in GROVE_SOIL do
+        if (flat - lobe.at).Magnitude < lobe.radius - margin then
+            return true
+        end
+    end
+    return false
+end
+
+-- The garden fence runs right across the clearing through the gate, square to the way
+-- in from the Camp (TOWARD_CAMP, the way the Groundskeeper faces).
+local TOWARD_CAMP = (Vector3.new(CAMP.X, 0, CAMP.Z) - (GROVE + KEEPER_OFFSET)).Unit
+
+-- Whether a spot (offset from the Grove centre) is on the garden fence's line.
+local function onGardenFence(offset: Vector3, margin: number): boolean
+    local across = (Vector3.new(offset.X, 0, offset.Z) - GARDEN_GATE_OFFSET):Dot(TOWARD_CAMP)
+    return math.abs(across) < margin and insideGroveClearing(offset, 0)
+end
+
 local function groveSpotIsClear(offset: Vector3): boolean
     for _, keep in GROVE_KEEP_CLEAR do
         if (offset - keep.offset).Magnitude < keep.radius then
             return false
         end
     end
-    return true
+    return not onGardenFence(offset, 5)
 end
 
 --[[
@@ -1535,22 +1557,23 @@ local function buildNursery(keeperFrame: CFrame, grove: Instance)
         return
     end
     local folder = Build.folder("Nursery", grove)
-    for _, piece in NURSERY do
-        local ground = keeperFrame * CFrame.new(piece.at) * CFrame.Angles(0, math.rad(piece.turn), 0)
-        local size = Kit.size(NURSERY_KIT, piece.prop) or Vector3.one
+    local function crowded(ground: CFrame, prop: string): boolean
+        local size = Kit.size(NURSERY_KIT, prop) or Vector3.one
         local reach = math.max(size.X, size.Z) / 2
         local offset = ground.Position - GROVE
-        local crowded = false
         for _, keep in GROVE_KEEP_CLEAR do
             if
                 not keep.garden
                 and (Vector3.new(offset.X, 0, offset.Z) - keep.offset).Magnitude < keep.radius + reach + 3
             then
-                crowded = true
-                break
+                return true
             end
         end
-        if crowded then
+        return false
+    end
+    for _, piece in NURSERY do
+        local ground = keeperFrame * CFrame.new(piece.at) * CFrame.Angles(0, math.rad(piece.turn), 0)
+        if crowded(ground, piece.prop) then
             continue
         end
         Kit.place(NURSERY_KIT, piece.prop, piece.prop, ground, nil, folder)
@@ -1559,6 +1582,30 @@ local function buildNursery(keeperFrame: CFrame, grove: Instance)
             glass.Material = Enum.Material.Glass
             glass.Transparency = 0.5
             glass.CastShadow = false
+        end
+    end
+    -- The trellis fence carries on out from both sides of the gate, right across the
+    -- clearing to the trees, leaving a gap where it would crowd a resource node.
+    local runs = { "VV_Nursery_TrellisRun_A", "VV_Nursery_TrellisRun_B" }
+    local runSize = Kit.size(NURSERY_KIT, runs[1])
+    if runSize == nil then
+        return
+    end
+    local step = runSize.X - 0.3
+    for side, from in { -14.6, 6.6 } do
+        local direction = if side == 1 then -1 else 1
+        for i = 1, 30 do
+            local x = from + direction * step * i
+            -- Mostly whole runs, with a broken one every so often.
+            local prop = if (i + side) % 4 == 0 then runs[2] else runs[1]
+            -- Every other run a hair forward, so the overlapping ends never share a plane.
+            local ground = keeperFrame * CFrame.new(x, 0, 50 + (i % 2) * 0.15)
+            if not insideGroveClearing(ground.Position - GROVE, 6) then
+                break
+            end
+            if not crowded(ground, prop) then
+                Kit.place(NURSERY_KIT, prop, prop, ground, nil, folder)
+            end
         end
     end
 end
