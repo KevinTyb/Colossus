@@ -11,8 +11,10 @@
       whoosh and a dust trail as it dashes.
     - Sentinel slam: a roar as it crouches, a whoosh as it leaps, a warning circle on
       the ground where it will land (filling up as it falls), then a thud and rumble,
-      a shockwave ring rolling out from its feet, a dust burst and a camera shake for
-      anyone close.
+      a shockwave ring rolling out from its feet, rocks thrown up, cracks in the
+      ground, a dust burst and a camera shake for anyone close.
+    The ring, rocks, cracks and dust use the FX kit art (Config/EffectsArt) when the
+    place has it, and plain parts otherwise.
     Everything here is local decoration; the server decides who gets hurt.
 ]]
 
@@ -23,6 +25,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EffectsArt = require(Shared:WaitForChild("Config"):WaitForChild("EffectsArt"))
 local Enemies = require(Shared:WaitForChild("Config"):WaitForChild("Enemies"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
@@ -82,6 +85,44 @@ local function effectPart(name: string, color: Color3): Part
     part.TopSurface = Enum.SurfaceType.Smooth
     part.BottomSurface = Enum.SurfaceType.Smooth
     return part
+end
+
+local function fxKit(): Instance?
+    local art = ReplicatedStorage:FindFirstChild("Art")
+    return if art ~= nil then art:FindFirstChild(EffectsArt.KitName) else nil
+end
+
+-- A copy of a kit mesh, ready to use as an effect (or nil if the place has no kit).
+local function kitPart(name: string): BasePart?
+    local kit = fxKit()
+    local found = if kit ~= nil then kit:FindFirstChild(name, true) else nil
+    if found == nil or not found:IsA("BasePart") then
+        return nil
+    end
+    local part = found:Clone()
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.CastShadow = false
+    -- The importer can bake a tilt into pivots; effects are placed by CFrame anyway.
+    part.PivotOffset = CFrame.new()
+    return part
+end
+
+local function kitRockNames(): { string }
+    local names: { string } = {}
+    local kit = fxKit()
+    if kit == nil then
+        return names
+    end
+    for _, descendant in kit:GetDescendants() do
+        local prefix = EffectsArt.RockPrefix
+        if descendant:IsA("BasePart") and string.sub(descendant.Name, 1, #prefix) == prefix then
+            table.insert(names, descendant.Name)
+        end
+    end
+    return names
 end
 
 -- The ground under `position`, ignoring creatures, players and our own effects.
@@ -158,6 +199,11 @@ local function dust(at: Vector3, count: number, speed: number, size: number)
     emitter.Acceleration = Vector3.new(0, 2, 0)
     emitter.Drag = 3
     emitter.Rate = 0
+    if EffectsArt.DustPuffTexture ~= "" then
+        emitter.Texture = EffectsArt.DustPuffTexture
+        emitter.Rotation = NumberRange.new(0, 360)
+        emitter.RotSpeed = NumberRange.new(-40, 40)
+    end
     emitter.Parent = attachment
     emitter:Emit(count)
     task.delay(1.4, function()
@@ -180,10 +226,8 @@ local function slamWarning(position: Vector3, seconds: number, radius: number)
     end)
 end
 
--- The slam lands: a ring of dust and stone rolls out from the Sentinel's feet.
-local function shockwave(position: Vector3, radius: number)
-    local ground = groundAt(position)
-    local duration = 0.45
+-- Fallback ring: plain blocks in a circle, rolling outwards.
+local function segmentRing(ground: Vector3, radius: number, duration: number)
     for i = 1, RING_SEGMENTS do
         local angle = (i / RING_SEGMENTS) * math.pi * 2
         local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -207,6 +251,128 @@ local function shockwave(position: Vector3, radius: number)
             part:Destroy()
         end)
     end
+end
+
+-- The kit's ring of stone shards, scaled out from the Sentinel's feet to the full reach.
+local function meshRing(ring: BasePart, ground: Vector3, radius: number, duration: number): ()
+    -- The art is 1 stud in radius; it starts at 1.5 studs and grows to the reach.
+    local base = ring.Size
+    local function sized(r: number, flatten: number): Vector3
+        return Vector3.new(base.X * r, base.Y * math.max(r * 0.12, 1) * flatten, base.Z * r)
+    end
+    local spin = math.random() * math.pi * 2
+    local function at(size: Vector3): CFrame
+        return CFrame.new(ground + Vector3.new(0, size.Y / 2, 0)) * CFrame.Angles(0, spin, 0)
+    end
+    local startSize = sized(1.5, 1)
+    local endSize = sized(radius, 0.4)
+    ring.Size = startSize
+    ring.CFrame = at(startSize)
+    ring.Parent = effectsFolder()
+    TweenService:Create(ring, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Size = endSize,
+        CFrame = at(endSize),
+    }):Play()
+    TweenService:Create(
+        ring,
+        TweenInfo.new(duration * 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, duration * 0.5),
+        {
+            Transparency = 1,
+        }
+    ):Play()
+    task.delay(duration + 0.05, function()
+        ring:Destroy()
+    end)
+end
+
+-- Rocks thrown up around the landing, falling back down and fading.
+local function throwRocks(ground: Vector3, radius: number)
+    local names = kitRockNames()
+    local count = 7
+    for i = 1, count do
+        local rock: BasePart
+        local name = if #names > 0 then names[math.random(1, #names)] else nil
+        local fromKit = if name ~= nil then kitPart(name) else nil
+        if fromKit ~= nil then
+            rock = fromKit
+        else
+            local block = effectPart("Rock", Color3.fromHex("#8A7F72"))
+            block.Material = Enum.Material.Slate
+            block.Size = Vector3.one * 0.9
+            rock = block
+        end
+        local size = 0.6 + math.random() * 0.9
+        rock.Size = rock.Size * size
+        local angle = (i / count) * math.pi * 2 + math.random() * 0.6
+        local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
+        local from = ground + direction * (1 + math.random() * 2)
+        local to = ground + direction * radius * (0.4 + math.random() * 0.5)
+        local height = 4 + math.random() * 5
+        local spin = Vector3.new(math.random() * 8 - 4, math.random() * 8 - 4, math.random() * 8 - 4)
+        local flight = 0.55 + math.random() * 0.25
+        rock.CFrame = CFrame.new(from)
+        rock.Parent = effectsFolder()
+        local started = os.clock()
+        local connection: RBXScriptConnection
+        connection = RunService.Heartbeat:Connect(function()
+            local t = (os.clock() - started) / flight
+            if rock.Parent == nil then
+                connection:Disconnect()
+                return
+            end
+            if t >= 1 then
+                connection:Disconnect()
+                rock.CFrame = CFrame.new(to + Vector3.new(0, rock.Size.Y * 0.3, 0)) * rock.CFrame.Rotation
+                TweenService
+                    :Create(rock, TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.8), {
+                        Transparency = 1,
+                    })
+                    :Play()
+                task.delay(1.5, function()
+                    rock:Destroy()
+                end)
+                return
+            end
+            local point = from:Lerp(to, t) + Vector3.new(0, height * 4 * t * (1 - t), 0)
+            rock.CFrame = CFrame.new(point) * CFrame.Angles(spin.X * t, spin.Y * t, spin.Z * t)
+        end)
+    end
+end
+
+-- Cracks in the ground where it landed, fading after a moment.
+local function crack(ground: Vector3, radius: number)
+    if EffectsArt.SlamCrackTexture == "" then
+        return
+    end
+    local part = effectPart("SlamCrack", Color3.new(1, 1, 1))
+    part.Transparency = 1
+    part.Size = Vector3.new(radius * 1.3, 0.05, radius * 1.3)
+    part.CFrame = CFrame.new(ground + Vector3.new(0, 0.06, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
+    local decal = Instance.new("Decal")
+    decal.Texture = EffectsArt.SlamCrackTexture
+    decal.Face = Enum.NormalId.Top
+    decal.Parent = part
+    part.Parent = effectsFolder()
+    TweenService:Create(decal, TweenInfo.new(1.2, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 2.5), {
+        Transparency = 1,
+    }):Play()
+    task.delay(3.8, function()
+        part:Destroy()
+    end)
+end
+
+-- The slam lands: a ring of dust and stone rolls out from the Sentinel's feet.
+local function shockwave(position: Vector3, radius: number)
+    local ground = groundAt(position)
+    local duration = 0.45
+    local ring = kitPart(EffectsArt.SlamRing)
+    if ring ~= nil then
+        meshRing(ring, ground, radius, duration)
+    else
+        segmentRing(ground, radius, duration)
+    end
+    throwRocks(ground, radius)
+    crack(ground, radius)
     -- A quick flash of the whole area it reached.
     local flash = disc("SlamFlash", ground, radius * 2, WAVE, 0.55)
     TweenService:Create(flash, TweenInfo.new(0.35), { Transparency = 1 }):Play()
@@ -271,6 +437,10 @@ local function dashTrail(root: BasePart, seconds: number)
     emitter.SpreadAngle = Vector2.new(60, 60)
     emitter.Rate = 40
     emitter.Drag = 2
+    if EffectsArt.DustPuffTexture ~= "" then
+        emitter.Texture = EffectsArt.DustPuffTexture
+        emitter.Rotation = NumberRange.new(0, 360)
+    end
     emitter.Parent = attachment
     task.delay(seconds, function()
         emitter.Enabled = false
