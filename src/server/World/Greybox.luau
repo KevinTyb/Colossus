@@ -578,8 +578,8 @@ local function buildPaths(world: Instance): { Trails.Area }
             points = {
                 junction,
                 Vector3.new(-122, 0, -95),
-                Vector3.new(-30, 0, -165),
-                Vector3.new(60, 0, -168),
+                Vector3.new(-40, 0, -186),
+                Vector3.new(60, 0, -192),
                 fork,
                 Vector3.new(226, 0, -132),
                 RUINS + Vector3.new(0, 0, 75),
@@ -638,7 +638,7 @@ local function buildPaths(world: Instance): { Trails.Area }
     Trails.waymarker(fork + Vector3.new(10, 0, 8), {
         { text = "Sentinel Ruins", toward = Vector3.new(226, 0, -132) },
         { text = "Lookout", toward = Vector3.new(138, 0, -210) },
-        { text = "Guardian's Basin", toward = Vector3.new(60, 0, -168) },
+        { text = "Guardian's Basin", toward = Vector3.new(60, 0, -192) },
     }, paths)
     -- Timber arches (Camp kit) where the trails and the bridge leave the Camp.
     for _, exit in { campExit(250), campExit(170), BRIDGE_FROM - (BRIDGE_TO - BRIDGE_FROM).Unit * 3 } do
@@ -717,6 +717,8 @@ local function meadowKeepOut(corridors: { Trails.Area }): { MeadowFinds.Area }
         { centre = QUARRY, radius = 178 },
         { centre = CAVE_MASS, radius = 125 },
         { centre = BASIN, radius = 126 },
+        { centre = BASIN + Vector3.new(0, 0, -120), radius = 62 }, -- the repair scaffold
+        { centre = BASIN + Vector3.new(100, 0, -80), radius = 30 }, -- its crane
         { centre = RUINS, radius = 96 },
         { centre = RUINS + Vector3.new(0, 0, 100), radius = 30 },
         { centre = COMPLEX, radius = 72 },
@@ -1992,6 +1994,35 @@ local function buildQuarryAndCaverns(world: Instance)
     )
 end
 
+-- The Restorers' abandoned repair scaffold behind the Guardian (ScaffoldKit): offsets
+-- from his centre (Y only for walkways, whose origin is under the middle of the deck)
+-- and turns in degrees; every piece's front faces him.
+local SCAFFOLD_KIT = "ScaffoldKit"
+local SCAFFOLD: { { prop: string, at: Vector3, turn: number } } = {
+    { prop = "VV_Scaffold_Tower_A", at = Vector3.new(73.9, 0, -94.6), turn = -38 },
+    { prop = "VV_Scaffold_Tower_A", at = Vector3.new(45, 0, -111.3), turn = -22 },
+    { prop = "VV_Scaffold_Walkway_A", at = Vector3.new(59.4, 31.4, -102.9), turn = -30 },
+    -- Out on his flank, so from the Camp its top shows beside his shoulder.
+    { prop = "VV_Scaffold_Crane_A", at = Vector3.new(98, 0, -78), turn = -52 },
+    { prop = "VV_Scaffold_Winch_A", at = Vector3.new(108.5, 0, -85.7), turn = -52 },
+    { prop = "VV_Scaffold_Tower_B", at = Vector3.new(-40.4, 0, -110.9), turn = 20 },
+    { prop = "VV_Scaffold_Tower_A", at = Vector3.new(-69.4, 0, -95.5), turn = 36 },
+    { prop = "VV_Scaffold_Walkway_B", at = Vector3.new(-54.9, 31.4, -103.2), turn = 28 },
+    { prop = "VV_Scaffold_PlateRack_A", at = Vector3.new(-22.2, 0, -140.3), turn = 9 },
+    { prop = "VV_Scaffold_Tent_A", at = Vector3.new(59.8, 0, -134.3), turn = -24 },
+}
+
+local function buildScaffold(basin: Instance)
+    if not Kit.has(SCAFFOLD_KIT, "VV_Scaffold_Tower_A") then
+        return
+    end
+    local folder = Build.folder("RepairScaffold", basin)
+    for _, piece in SCAFFOLD do
+        local ground = CFrame.new(BASIN + piece.at) * CFrame.Angles(0, math.rad(piece.turn), 0)
+        Kit.place(SCAFFOLD_KIT, piece.prop, piece.prop, ground, nil, folder)
+    end
+end
+
 local function buildBasin(world: Instance)
     local basin = Build.folder("GuardiansBasin", world)
     -- Real Terrain water (waves, reflections) around the Guardian's feet, inside a low
@@ -2012,6 +2043,7 @@ local function buildBasin(world: Instance)
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Water)
     -- The stream's spout stands on the rim, so it goes in once the rim is there.
     Stream.buildSpout(BASIN, BASIN_RIM, basin)
+    buildScaffold(basin)
 
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
     local guardian = Build.model("VV_Guardian_Silhouette", basin)
