@@ -20,9 +20,9 @@ EffectsArt.SlamRing = "VV_FX_SlamRing"
 EffectsArt.RockPrefix = "VV_FX_Rock_"
 
 -- SlamCrack.png: cracks spreading from where a slam lands.
-EffectsArt.SlamCrackTexture = ""
+EffectsArt.SlamCrackTexture = "rbxassetid://71983950470142"
 -- DustPuff.png: a soft dust cloud, white so the code can tint it.
-EffectsArt.DustPuffTexture = ""
+EffectsArt.DustPuffTexture = "rbxassetid://140529567584023"
 
 -- True for an empty id (not uploaded yet) or a proper asset id.
 function EffectsArt.isValidTexture(id: string): boolean
