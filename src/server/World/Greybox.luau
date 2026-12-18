@@ -111,6 +111,50 @@ local NODE_PROPS: { [string]: string } = {
     RichCrystalDeposit = "VV_Prop_CrystalCluster",
 }
 
+-- The resource node art (ServerStorage.Art.NodeKit), by node type; crystals also have a
+-- "_Glow" piece sharing the origin.
+local NODE_KIT = "NodeKit"
+local NODE_KIT_PROPS: { [string]: string } = {
+    IronVein = "VV_Node_IronVein_A",
+    RichIronVein = "VV_Node_IronVein_L_A",
+    CopperVein = "VV_Node_CopperVein_A",
+    RichCopperVein = "VV_Node_CopperVein_L_A",
+    ScrapPile = "VV_Node_ScrapPile_A",
+    CrystalCluster = "VV_Node_CrystalCluster_A",
+    CrystalDeposit = "VV_Node_CrystalCluster_A",
+    RichCrystalDeposit = "VV_Node_CrystalCluster_A",
+}
+
+-- Places a node from the Node kit, standing on `position`, scaled so its footprint is
+-- about `size` wide. Nil if the place doesn't have it.
+local function nodeFromKit(
+    name: string,
+    nodeType: string,
+    size: Vector3,
+    position: Vector3,
+    parent: Instance
+): BasePart?
+    local propName = NODE_KIT_PROPS[nodeType]
+    local propSize = if propName ~= nil then Kit.size(NODE_KIT, propName) else nil
+    if propName == nil or propSize == nil then
+        return nil
+    end
+    -- Veins and scrap keep their art size (rich veins have their own bigger art); the
+    -- crystal types share one cluster, scaled to their footprint.
+    local factor = if propName == "VV_Node_CrystalCluster_A" then math.max(size.X / propSize.X, 0.6) else 1
+    local ground = CFrame.new(position) * CFrame.Angles(0, math.rad(pick(position, 4) * 90), 0)
+    local part = Kit.place(NODE_KIT, propName, name, ground, Vector3.one * factor, parent) :: BasePart
+    part:SetAttribute("NodeArt", NODE_KIT)
+    local glow = Kit.place(NODE_KIT, `{propName}_Glow`, `{name}_Glow`, ground, Vector3.one * factor * 1.01, part)
+    if glow ~= nil then
+        glow.Material = Enum.Material.Neon
+        glow.Color = Palette.CoreTeal
+        glow.CanCollide = false
+        glow.CastShadow = false
+    end
+    return part
+end
+
 -- `inQuarry` uses the Quarry kit's veins and scrap when the place has them.
 local function node(
     name: string,
@@ -121,6 +165,15 @@ local function node(
     parent: Instance,
     inQuarry: boolean?
 )
+    -- Outside the Quarry (whose own kit has veins to match its cliffs), the Node kit.
+    local fromKit = if inQuarry and QuarryKit.nodeProp(nodeType) ~= nil
+        then nil
+        else nodeFromKit(name, nodeType, size, position, parent)
+    if fromKit ~= nil then
+        fromKit:SetAttribute("NodeType", nodeType)
+        CollectionService:AddTag(fromKit, "ResourceNode")
+        return fromKit
+    end
     local kitName = GROVE_KIT
     local propName = NODE_PROPS[nodeType]
     local quarryProp = if inQuarry then QuarryKit.nodeProp(nodeType) else nil
@@ -1482,7 +1535,9 @@ local function buildGrove(world: Instance)
             Palette.BrassShadow,
             nodes
         )
-        pile.Material = Enum.Material.CorrodedMetal
+        if pile:GetAttribute("NodeArt") == nil then
+            pile.Material = Enum.Material.CorrodedMetal
+        end
     end
 
     -- The soft crystal cluster, tucked against rocks at the edge of the clearing (the scanner tutorial).
@@ -1500,8 +1555,10 @@ local function buildGrove(world: Instance)
             Palette.TealDeep,
             nodes
         )
-        crystal.Material = Enum.Material.Glass
-        crystal.Transparency = 0.15
+        if crystal:GetAttribute("NodeArt") == nil then
+            crystal.Material = Enum.Material.Glass
+            crystal.Transparency = 0.15
+        end
         -- Hidden from each player until their scanner finds it (the scanner tutorial).
         crystal:SetAttribute("RevealFlag", "ScannerTutorialDone")
     end

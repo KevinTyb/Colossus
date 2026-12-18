@@ -105,6 +105,14 @@ local function applyHidden(state: StateSnapshot)
             for _, child in node:GetChildren() do
                 if child:IsA("ProximityPrompt") or child:IsA("Light") then
                     child.Enabled = revealed
+                elseif child:IsA("BasePart") then
+                    -- Pieces of the node's art (such as a crystal's glow) hide with it.
+                    local childOriginal = hiddenOriginals[child]
+                    if childOriginal == nil then
+                        childOriginal = child.Transparency
+                        hiddenOriginals[child] = childOriginal
+                    end
+                    child.Transparency = if revealed then childOriginal else 1
                 end
             end
         end
