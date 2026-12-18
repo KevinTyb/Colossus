@@ -27,6 +27,7 @@ local MeadowFinds = require(script.Parent.MeadowFinds)
 local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
+local Stream = require(script.Parent.Stream)
 local Trails = require(script.Parent.Trails)
 
 local Greybox = {}
@@ -46,19 +47,10 @@ local COMPLEX = Vector3.new(-240, 0, -300)
 -- The rock bluff on the northern ridge with the observatory climb (LookoutClimb).
 local LOOKOUT = Vector3.new(80, 0, -360)
 
--- The Camp stream: real Terrain water in a channel cut through the ground, from the
--- north ridge down past the waterwheel. Terrain voxels are 4 studs, so the water runs
--- on a 4-stud grid: x 84 to 96, exactly the gap in the ground slab, so the slab's
--- edges are the banks and no terrain surface ever sits level with the grass (flicker).
-local STREAM_X = CAMP.X + 90
-local STREAM_Z0 = CAMP.Z - 122
-local STREAM_Z1 = CAMP.Z + 154
-local STREAM_HOLE: Build.Hole = {
-    min = Vector2.new(STREAM_X - 6, STREAM_Z0),
-    max = Vector2.new(STREAM_X + 6, STREAM_Z1),
-}
--- Where the water surface sits, a little below the grass.
-local STREAM_SURFACE_Y = -0.6
+-- The waterwheel turns in the Camp stream (Stream.luau), which runs north past it.
+local WHEEL_AT = Vector3.new(90, 0, CAMP.Z + 20)
+-- The Basin's stone rim: the Guardian's pool fills inside this radius.
+local BASIN_RIM = 106
 
 -- The playable ground, and the ridges just outside it.
 local GROUND_CENTRE = Vector3.new(80, 0, 10)
@@ -196,25 +188,24 @@ end
 
 local buildRidges: (world: Instance) -> ()
 
+--[[
+    The valley floor is Terrain grass, one voxel deep with its top at exactly 0, so the
+    places, the stream and the hills all grow out of the same ground instead of sitting
+    on a flat part. The shaft down into the Luminous Caverns is left open.
+]]
 local function buildGround(world: Instance)
-    -- One slab, with a hole over the shaft down into the Luminous Caverns.
-    local half = GROUND_SIZE / 2
-    local centre = Vector2.new(GROUND_CENTRE.X, GROUND_CENTRE.Z)
-    local holeMin, holeMax = Caverns.shaftHole(QUARRY)
-    local slabs = Build.slabWithHoles(
-        "VV_Ground_Valley",
-        centre - half,
-        centre + half,
-        { { min = holeMin, max = holeMax }, STREAM_HOLE },
-        0,
-        4,
-        Palette.LeafMid,
-        world,
-        { material = Enum.Material.Grass }
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.Grass, Palette.LeafMid)
+    terrain:FillBlock(
+        CFrame.new(GROUND_CENTRE.X, -2, GROUND_CENTRE.Z),
+        Vector3.new(GROUND_SIZE.X, 4, GROUND_SIZE.Y),
+        Enum.Material.Grass
     )
-    for _, slab in slabs do
-        slab.Locked = true
-    end
+    -- Clear the shaft, out to whole voxels (the Quarry floor covers the rest of them).
+    local holeMin, holeMax = Caverns.shaftHole(QUARRY)
+    local x0, z0 = math.floor(holeMin.X / 4) * 4, math.floor(holeMin.Y / 4) * 4
+    local x1, z1 = math.ceil(holeMax.X / 4) * 4, math.ceil(holeMax.Y / 4) * 4
+    terrain:FillBlock(CFrame.new((x0 + x1) / 2, -2, (z0 + z1) / 2), Vector3.new(x1 - x0, 4, z1 - z0), Enum.Material.Air)
     buildRidges(world)
 end
 
@@ -289,8 +280,83 @@ buildRidges = function(world: Instance)
     end
 end
 
--- Where the Quarry trail crosses the Camp stream, and which way it runs there.
-local STREAM_CROSSING = Vector3.new(STREAM_X, 0, CAMP.Z - 22)
+-- The bridge from the Camp's east edge over the stream to the Quarry gateway.
+local QUARRY_GATE = Vector3.new(QUARRY.X - 104, 0, 216)
+local BRIDGE_FROM = Vector3.new(CAMP.X + 68, 0, CAMP.Z - 26)
+local BRIDGE_TO = QUARRY_GATE - Vector3.new(3, 0, 0)
+
+-- Where the Camp's trails leave its edge: gaps between the houses (angles as in buildCamp).
+local function campExit(degrees: number): Vector3
+    local radians = math.rad(degrees)
+    return CAMP + Vector3.new(math.sin(radians), 0, math.cos(radians)) * 64
+end
+
+-- The second Archive set (ArchiveKit): hall, terrace and stairs sharing one origin.
+local ARCHIVE_KIT = "ArchiveKit"
+local ARCHIVE_V2_SCALE = 1.25
+-- The stairs' foot and the door are on this line, this far along -X from the origin.
+local ARCHIVE_DOOR_X = -8.5
+local ARCHIVE_STAIR_Z = 32.2
+
+local function archiveTowardBasin(): Vector3
+    return (Vector3.new(BASIN.X, 0, BASIN.Z) - COMPLEX).Unit
+end
+
+-- Where the Archive trail ends: at the foot of the new stairs, or before the old door.
+local function archiveTrailEnd(): Vector3
+    if Kit.has(ARCHIVE_KIT, "VV_Valley_Archive_Terrace") then
+        return COMPLEX + archiveTowardBasin() * (ARCHIVE_STAIR_Z * ARCHIVE_V2_SCALE + 4)
+    end
+    return COMPLEX + archiveTowardBasin() * 46
+end
+
+--[[
+    The long timber bridge from the Camp over the stream to the Quarry gateway: the
+    Valley kit's arched bridge stretched to fit, or a plank deck with rails.
+]]
+local function quarryBridge(parent: Instance)
+    local span = BRIDGE_TO - BRIDGE_FROM
+    local middle = (BRIDGE_FROM + BRIDGE_TO) / 2
+    local direction = span.Unit
+    local kitSize = Kit.size(Trails.KitName, "VV_Valley_Bridge")
+    if kitSize ~= nil then
+        -- Kit fronts face +Z; lookAt aims -Z, so aim backwards.
+        Kit.place(
+            Trails.KitName,
+            "VV_Valley_Bridge",
+            "VV_Valley_QuarryBridge",
+            CFrame.lookAt(middle, middle - direction),
+            Vector3.new(1, 1, span.Magnitude / kitSize.Z),
+            parent
+        )
+        return
+    end
+    local bridge = Build.model("VV_Valley_QuarryBridge", parent)
+    local deck = CFrame.lookAt(middle + Vector3.new(0, 0.4, 0), middle + Vector3.new(0, 0.4, 0) + direction)
+    Build.part("Deck", Vector3.new(8, 0.6, span.Magnitude), deck, Palette.Timber, bridge, {
+        material = Enum.Material.WoodPlanks,
+    })
+    for _, side in { -1, 1 } do
+        Build.part(
+            "Rail",
+            Vector3.new(0.4, 0.4, span.Magnitude),
+            deck * CFrame.new(side * 3.7, 2.6, 0),
+            Palette.Timber,
+            bridge,
+            { material = Enum.Material.Wood }
+        )
+        for step = -2, 2 do
+            Build.part(
+                "Post",
+                Vector3.new(0.6, 2.8, 0.6),
+                deck * CFrame.new(side * 3.7, 1.2, step * span.Magnitude / 4.4),
+                Palette.Timber,
+                bridge,
+                { material = Enum.Material.Wood }
+            )
+        end
+    end
+end
 
 --[[
     A timber gateway over a trail, like an old mine entrance: two posts, a beam, braces
@@ -360,36 +426,25 @@ local function buildPaths(world: Instance): { Trails.Area }
     local paths = Build.folder("Paths", world)
     local basinLanding = BASIN + Vector3.new(0, 0, 124)
     local fork = Vector3.new(185, 0, -50)
-    local archiveDoor = COMPLEX + (Vector3.new(BASIN.X, 0, BASIN.Z) - COMPLEX).Unit * 46
+    local archiveEnd = archiveTrailEnd()
+    -- Only the Ruins' floor covers a trail's end; everywhere else the trail is the ground.
     local keepOut: { Trails.Area } = {
-        { centre = CAMP, radius = 75 },
-        { centre = GROVE, radius = 108 },
-        { centre = QUARRY, radius = 100 },
-        { centre = BASIN, radius = 114 },
         { centre = RUINS, radius = 58 },
-        { centre = COMPLEX, radius = 42 },
-        { centre = STREAM_CROSSING, radius = 13 },
-        { centre = basinLanding, radius = 11 },
     }
+    local groveEdge = GROVE + (Vector3.new(CAMP.X, 0, CAMP.Z) - GROVE).Unit * 78
     local trails: { Trails.Trail } = {
         {
             name = "Trail_CampGrove",
-            points = { CAMP, Vector3.new(-60, 0, 262), Vector3.new(-110, 0, 238), GROVE },
-        },
-        {
-            name = "Trail_CampQuarry",
-            points = {
-                CAMP,
-                Vector3.new(55, 0, 236),
-                STREAM_CROSSING - Vector3.new(12, 0, 0),
-                STREAM_CROSSING + Vector3.new(12, 0, 0),
-                Vector3.new(125, 0, 214),
-                QUARRY - Vector3.new(50, 0, 0),
-            },
+            points = { campExit(250), Vector3.new(-100, 0, 226), groveEdge },
+            fadeStart = true,
+            fadeEnd = true,
+            layer = 1,
         },
         {
             name = "Trail_CampBasin",
-            points = { CAMP, Vector3.new(-8, 0, 200), Vector3.new(8, 0, 152), basinLanding },
+            points = { campExit(170), Vector3.new(4, 0, 152), basinLanding },
+            fadeStart = true,
+            layer = 2,
         },
         {
             name = "Trail_BasinRuins",
@@ -402,6 +457,7 @@ local function buildPaths(world: Instance): { Trails.Area }
                 RUINS + Vector3.new(0, 0, 75),
                 RUINS + Vector3.new(0, 0, 40),
             },
+            layer = 3,
         },
         {
             name = "Trail_BasinArchive",
@@ -411,8 +467,10 @@ local function buildPaths(world: Instance): { Trails.Area }
                 Vector3.new(-140, 0, 30),
                 Vector3.new(-172, 0, -90),
                 Vector3.new(-200, 0, -200),
-                archiveDoor,
+                archiveEnd,
             },
+            fadeEnd = not Kit.has(ARCHIVE_KIT, "VV_Valley_Archive_Terrace"),
+            layer = 4,
         },
         {
             name = "Trail_Lookout",
@@ -423,6 +481,7 @@ local function buildPaths(world: Instance): { Trails.Area }
                 LOOKOUT + LookoutClimb.FOOT + Vector3.new(4, 0, 9),
             },
             fadeEnd = true,
+            layer = 5,
         },
     }
     local corridors: { Trails.Area } = {}
@@ -432,8 +491,6 @@ local function buildPaths(world: Instance): { Trails.Area }
             table.insert(corridors, area)
         end
     end
-    Trails.landing(basinLanding, -Vector3.zAxis, paths)
-    Trails.landing(archiveDoor, (archiveDoor - COMPLEX).Unit, paths)
     Trails.waymarker(basinLanding + Vector3.new(14, 0, 8), {
         { text = "Restorer's Camp", toward = CAMP },
         { text = "Sentinel Ruins", toward = Vector3.new(130, 0, 50) },
@@ -444,9 +501,10 @@ local function buildPaths(world: Instance): { Trails.Area }
         { text = "Lookout", toward = Vector3.new(160, 0, -160) },
         { text = "Guardian's Basin", toward = Vector3.new(130, 0, 50) },
     }, paths)
-    -- A mine gateway where the trail enters the Quarry, so the road clearly arrives.
-    local mouth = Vector3.new(QUARRY.X - 104, 0, 214)
-    gateway(CFrame.lookAt(mouth, mouth + Vector3.xAxis), "IRONWOOD QUARRY", paths)
+    -- From the Camp's edge, one bridge over the stream straight to the mine gateway.
+    quarryBridge(paths)
+    gateway(CFrame.lookAt(QUARRY_GATE, QUARRY_GATE + Vector3.xAxis), "IRONWOOD QUARRY", paths)
+    table.insert(corridors, { centre = (BRIDGE_FROM + BRIDGE_TO) / 2, radius = 26 })
     return corridors
 end
 
@@ -468,8 +526,8 @@ local function buildMeadows(world: Instance, corridors: { Trails.Area })
         { centre = Vector3.new(-110, 0, 70), radius = 36 },
         { centre = BASIN + Vector3.new(40, 0, 60), radius = 12 },
     }
-    for z = STREAM_Z0, STREAM_Z1, 16 do
-        table.insert(keepOut, { centre = Vector3.new(STREAM_X, 0, z), radius = 16 })
+    for _, area in Stream.areas(14) do
+        table.insert(keepOut, area)
     end
     for _, area in corridors do
         table.insert(keepOut, area)
@@ -669,68 +727,47 @@ end
 
 -- The Camp stream in Terrain: a muddy bed and water a little below the grass, in the
 -- gap the ground slab leaves for it. Its north end runs into the ridge.
-local function buildStream(camp: Instance)
-    local terrain = workspace.Terrain
-    terrain:SetMaterialColor(Enum.Material.Grass, Palette.LeafMid)
-    local length = STREAM_Z1 - STREAM_Z0
-    local middle = (STREAM_Z0 + STREAM_Z1) / 2
-    -- A muddy bed under the channel, then the water on top of it.
-    terrain:FillBlock(CFrame.new(STREAM_X, -6, middle), Vector3.new(12, 4, length), Enum.Material.Mud)
-    local depth = STREAM_SURFACE_Y + 4
-    terrain:FillBlock(CFrame.new(STREAM_X, -4 + depth / 2, middle), Vector3.new(12, depth, length), Enum.Material.Water)
+local function buildStream(world: Instance)
+    Stream.build(BASIN, BASIN_RIM, world)
+end
 
-    -- A footbridge where the Quarry trail crosses (it runs east there): the Valley kit's
-    -- arched bridge, or a flat timber deck.
-    local along = Vector3.xAxis
-    local crossing = STREAM_CROSSING
-    if
-        Kit.place(
-            Trails.KitName,
-            "VV_Valley_Bridge",
-            "VV_Valley_Bridge",
-            CFrame.lookAt(crossing, crossing - along),
-            nil,
-            camp
-        ) ~= nil
-    then
-        return
+--[[
+    Paints the Camp's ground into the Terrain: warm grey cobbles in the middle with an
+    uneven edge, worn earth patches where it meets the grass. No part lies on top, so the
+    Camp grows out of the same ground as the rest of the valley.
+]]
+local function paintTerrain(centre: Vector3, radius: number, material: Enum.Material)
+    -- A flat disc of material in the floor's one voxel layer (y -4 to 0).
+    workspace.Terrain:FillCylinder(CFrame.new(centre.X, -2, centre.Z), 4, radius, material)
+end
+
+local function paintCampGround()
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.Cobblestone, Palette.StoneMid)
+    terrain:SetMaterialColor(Enum.Material.Ground, Palette.Soil)
+    local rng = Random.new(2507)
+    for _ = 1, 26 do
+        local angle = rng:NextNumber(0, math.pi * 2)
+        local spot = CAMP + Vector3.new(math.sin(angle), 0, math.cos(angle)) * rng:NextNumber(60, 78)
+        paintTerrain(spot, rng:NextNumber(4, 9), Enum.Material.Ground)
     end
-    local deck = CFrame.lookAt(crossing + Vector3.new(0, 0.3, 0), crossing + Vector3.new(0, 0.3, 0) + along)
-    local bridge = Build.model("VV_Restorer_Footbridge", camp)
-    Build.part("Deck", Vector3.new(12, 0.6, 24), deck, Palette.Timber, bridge, { material = Enum.Material.WoodPlanks })
-    for _, side in { -1, 1 } do
-        Build.part(
-            "Curb",
-            Vector3.new(0.6, 0.6, 24),
-            deck * CFrame.new(side * 5.7, 0.6, 0),
-            Palette.Timber,
-            bridge,
-            { material = Enum.Material.Wood }
-        )
-        for _, step in { -1, 0, 1 } do
-            Build.part(
-                "Post",
-                Vector3.new(0.7, 2.4, 0.7),
-                deck * CFrame.new(side * 5.7, 1.5, step * 11),
-                Palette.Timber,
-                bridge,
-                { material = Enum.Material.Wood }
-            )
-        end
+    paintTerrain(CAMP, 50, Enum.Material.Cobblestone)
+    for _ = 1, 30 do
+        local angle = rng:NextNumber(0, math.pi * 2)
+        local spot = CAMP + Vector3.new(math.sin(angle), 0, math.cos(angle)) * rng:NextNumber(46, 62)
+        paintTerrain(spot, rng:NextNumber(6, 13), Enum.Material.Cobblestone)
     end
 end
 
 local function buildCamp(world: Instance)
     local camp = Build.folder("RestorersCamp", world)
-    Build.disc("VV_Restorer_Square", 150, 0.6, CAMP + Vector3.new(0, 0.2, 0), Palette.Plaster, camp, {
-        material = Enum.Material.Cobblestone,
-    })
+    paintCampGround()
 
     local spawn = Instance.new("SpawnLocation")
     spawn.Name = "CampSpawn"
     spawn.Anchored = true
     spawn.Size = Vector3.new(12, 1, 12)
-    spawn.CFrame = CFrame.lookAt(CAMP + Vector3.new(0, 1, 30), BASIN + Vector3.new(0, 1, 0))
+    spawn.CFrame = CFrame.lookAt(CAMP + Vector3.new(0, 0.5, 30), BASIN + Vector3.new(0, 0.5, 0))
     spawn.Color = Palette.Brass
     spawn.Material = Enum.Material.Metal
     spawn.Neutral = true
@@ -789,7 +826,7 @@ local function buildCamp(world: Instance)
     buildStream(camp)
     -- The waterwheel turns in the stream (axle along X, across the flow), set low enough
     -- that its paddles dip into the water.
-    local wheelGround = CFrame.new(STREAM_X, -2.2, CAMP.Z + 20)
+    local wheelGround = CFrame.new(WHEEL_AT.X, Stream.SurfaceY - 1.6, WHEEL_AT.Z)
     local wheel = Kit.place(CAMP_KIT, "VV_Restorer_Waterwheel_18", "VV_Restorer_Waterwheel_18", wheelGround, nil, camp)
     if wheel ~= nil then
         Kit.place(CAMP_KIT, "VV_Restorer_Waterwheel_Frame", "VV_Restorer_Waterwheel_Frame", wheelGround, nil, camp)
@@ -798,7 +835,7 @@ local function buildCamp(world: Instance)
         wheel = Build.part(
             "VV_Restorer_Waterwheel_18",
             Vector3.new(4, 18, 18),
-            CFrame.new(STREAM_X, 6.8, CAMP.Z + 20),
+            CFrame.new(WHEEL_AT.X, 6.8, WHEEL_AT.Z),
             Palette.Timber,
             camp,
             { shape = Enum.PartType.Cylinder, material = Enum.Material.Wood }
@@ -809,7 +846,7 @@ local function buildCamp(world: Instance)
     local splash = Build.part(
         "VV_Water_WheelSplash",
         Vector3.new(4, 0.2, 6),
-        CFrame.new(STREAM_X, STREAM_SURFACE_Y, CAMP.Z + 20),
+        CFrame.new(WHEEL_AT.X, Stream.SurfaceY, WHEEL_AT.Z),
         Palette.River,
         camp,
         { transparency = 1, canCollide = false, castShadow = false }
@@ -949,26 +986,39 @@ local function buildGroveFlora(grove: Instance)
         end
     end
 
-    -- Trees along the clearing's uneven edge, two deep in places, jittered so no two look
-    -- evenly spaced.
-    for i = 0, 25 do
-        local angle = math.rad(i * (360 / 26) + rng:NextNumber(-5, 5))
-        local radius = groveEdge(angle) + (if i % 2 == 0 then 2 else 16) + rng:NextNumber(-4, 8)
-        local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
-        if not groveSpotIsClear(offset) then
-            continue
+    -- Trees in a few clumps round the clearing's edge, with wide gaps between them (and
+    -- the side towards the Camp left open), instead of an even ring.
+    type Clump = { angle: number, count: number }
+    local clumps: { Clump } = {
+        { angle = 10, count = 4 },
+        { angle = 122, count = 3 },
+        { angle = 168, count = 5 },
+        { angle = 218, count = 3 },
+        { angle = 268, count = 4 },
+        { angle = 322, count = 3 },
+    }
+    for _, clump in clumps do
+        local angle = math.rad(clump.angle)
+        local radius = groveEdge(angle) + 10
+        local centre = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+        for k = 1, clump.count do
+            local offset = centre
+                + if k == 1 then Vector3.zero else Vector3.new(rng:NextNumber(-13, 13), 0, rng:NextNumber(-13, 13))
+            if not groveSpotIsClear(offset) then
+                continue
+            end
+            local name = species[rng:NextInteger(1, #species)]
+            if rng:NextNumber() < 0.15 and Kit.has(GROVE_KIT, "VV_Prop_Tree_Dead") then
+                name = "VV_Prop_Tree_Dead"
+            end
+            local size = Kit.size(GROVE_KIT, name) :: Vector3
+            local height = if k == 1 then rng:NextNumber(30, 38) else rng:NextNumber(16, 30)
+            scatterProp(name, GROVE + offset, height / size.Y, 4, rng, flora)
         end
-        local name = species[rng:NextInteger(1, #species)]
-        if rng:NextNumber() < 0.12 and Kit.has(GROVE_KIT, "VV_Prop_Tree_Dead") then
-            name = "VV_Prop_Tree_Dead"
-        end
-        local size = Kit.size(GROVE_KIT, name) :: Vector3
-        local height = rng:NextNumber(22, 34)
-        scatterProp(name, GROVE + offset, height / size.Y, 4, rng, flora)
     end
 
     -- Two small copses out in the clearing break up the open middle.
-    for _, copse in { Vector3.new(-62, 0, 52), Vector3.new(62, 0, -74), Vector3.new(-48, 0, -78) } do
+    for _, copse in { Vector3.new(-62, 0, 52), Vector3.new(62, 0, -74) } do
         for k = 1, 3 do
             local offset = copse + Vector3.new(rng:NextNumber(-9, 9), 0, rng:NextNumber(-9, 9))
             if k == 1 or groveSpotIsClear(offset) then
@@ -990,12 +1040,12 @@ local function buildGroveFlora(grove: Instance)
 
     -- Undergrowth: bushes, flowers, ferns, grass, mushrooms and stumps, never on paths to nodes.
     local undergrowth = {
-        { name = "VV_Prop_Bush_A", count = 26, min = 0.8, max = 1.5 },
-        { name = "VV_Prop_FlowerClump_A", count = 34, min = 0.8, max = 1.4 },
-        { name = "VV_Prop_Fern_A", count = 24, min = 0.8, max = 1.5 },
-        { name = "VV_Prop_GrassTuft_A", count = 40, min = 0.8, max = 1.6 },
-        { name = "VV_Prop_Mushrooms_A", count = 12, min = 0.8, max = 1.3 },
-        { name = "VV_Prop_Stump_A", count = 6, min = 0.8, max = 1.2 },
+        { name = "VV_Prop_Bush_A", count = 16, min = 0.8, max = 1.5 },
+        { name = "VV_Prop_FlowerClump_A", count = 22, min = 0.8, max = 1.4 },
+        { name = "VV_Prop_Fern_A", count = 16, min = 0.8, max = 1.5 },
+        { name = "VV_Prop_GrassTuft_A", count = 26, min = 0.8, max = 1.6 },
+        { name = "VV_Prop_Mushrooms_A", count = 8, min = 0.8, max = 1.3 },
+        { name = "VV_Prop_Stump_A", count = 4, min = 0.8, max = 1.2 },
     }
     for _, kind in undergrowth do
         if not Kit.has(GROVE_KIT, kind.name) then
@@ -1021,35 +1071,29 @@ end
 
 local function buildGrove(world: Instance)
     local grove = Build.folder("ForgottenGrove", world)
-    -- Overlapping lobes; each one's top is 0.02 higher than the last so no two overlapping
-    -- surfaces share a plane (that flickers). The lowest top, 0.22, still covers the paths.
-    for i, lobe in GROVE_SOIL do
-        local top = 0.2 + i * 0.02
-        Build.disc(
-            "VV_Ground_GroveClearing",
-            lobe.radius * 2,
-            0.4,
-            GROVE + lobe.at + Vector3.new(0, top - 0.2, 0),
-            Palette.Soil,
-            grove,
-            {
-                material = Enum.Material.Ground,
-            }
-        )
+    -- The clearing is painted into the Terrain: soft leafy moss in uneven patches that
+    -- fade into the meadow, and a little worn earth where the Restorers worked.
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.LeafyGrass, Palette.Moss)
+    local rng = Random.new(1810)
+    for _, lobe in GROVE_MOSS do
+        paintTerrain(GROVE + lobe.at, lobe.radius * 0.7, Enum.Material.LeafyGrass)
+        for _ = 1, 8 do
+            local angle = rng:NextNumber(0, math.pi * 2)
+            local spot = GROVE
+                + lobe.at
+                + Vector3.new(math.sin(angle), 0, math.cos(angle)) * lobe.radius * rng:NextNumber(0.6, 1.05)
+            paintTerrain(spot, rng:NextNumber(5, 11), Enum.Material.LeafyGrass)
+        end
     end
-    for i, lobe in GROVE_MOSS do
-        local top = 0.36 + i * 0.02
-        Build.disc(
-            "VV_Ground_GroveMoss",
-            lobe.radius * 2,
-            0.4,
-            GROVE + lobe.at + Vector3.new(0, top - 0.2, 0),
-            Palette.Moss,
-            grove,
-            {
-                material = Enum.Material.Grass,
-            }
-        )
+    for _, keep in GROVE_KEEP_CLEAR do
+        if keep.radius <= 6 then
+            paintTerrain(
+                GROVE + keep.offset + Vector3.new(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2)),
+                5,
+                Enum.Material.Ground
+            )
+        end
     end
 
     if Kit.has(GROVE_KIT, "VV_Prop_Tree_A") then
@@ -1210,6 +1254,38 @@ local function buildQuarryBanks()
     do
         terrain:FillBall(QUARRY + corner + Vector3.new(0, -4, 0), 26, Enum.Material.Grass)
     end
+
+    -- Rocky ledges sticking out of the slopes, each a flat-topped shelf a few studs above
+    -- the grass with a rock face on its downhill side, so the banks aren't one even ramp.
+    terrain:SetMaterialColor(Enum.Material.Rock, Palette.StoneShadow)
+    local rng = Random.new(2211)
+    local function ledges(from: Vector3, to: Vector3, outward: Vector3, depth: number)
+        local span = to - from
+        local count = math.max(1, math.floor(span.Magnitude / 42))
+        for i = 1, count do
+            local outT = rng:NextNumber(0.3, 0.6)
+            local base = QUARRY
+                + from:Lerp(to, (i - 0.5) / count)
+                + span.Unit * rng:NextNumber(-6, 6)
+                + outward * (depth * outT)
+            local slopeTop = top - (top + 4) * outT
+            local ledgeTop = slopeTop + rng:NextNumber(3, 6)
+            local middle = Vector3.new(base.X, (ledgeTop - 4) / 2, base.Z)
+            terrain:FillBlock(
+                CFrame.lookAt(middle, middle + outward) * CFrame.Angles(0, rng:NextNumber(-0.25, 0.25), 0),
+                Vector3.new(rng:NextNumber(12, 22), ledgeTop + 4, rng:NextNumber(7, 11)),
+                Enum.Material.Rock
+            )
+            terrain:FillBall(
+                base + outward * 5 + Vector3.new(0, ledgeTop - 3, 0),
+                rng:NextNumber(3, 5),
+                Enum.Material.Rock
+            )
+        end
+    end
+    ledges(Vector3.new(-110, 0, -o), Vector3.new(o, 0, -o), -Vector3.zAxis, 44)
+    ledges(Vector3.new(-60, 0, o), Vector3.new(60, 0, o), Vector3.zAxis, 44)
+    ledges(Vector3.new(o, 0, -o), Vector3.new(o, 0, 110), Vector3.xAxis, 44)
 end
 
 --[[
@@ -1640,6 +1716,102 @@ local ARCHIVE_SCALE = 1.5
 local ARCHIVE_HALL_X = -8.5
 local ARCHIVE_VAULT_X = 27.5
 
+-- Neon glow over a kit piece's glow mesh, a hair bigger than the solid so their faces
+-- never coincide (that flickers). Corrupt glow flickers magenta on the clients.
+local function archiveGlow(
+    kit: string,
+    name: string,
+    origin: CFrame,
+    scale: Vector3,
+    corrupt: boolean,
+    parent: Instance
+)
+    local glow = Kit.place(kit, name, name, origin, scale * 1.01, parent)
+    if glow == nil then
+        return
+    end
+    glow.Material = Enum.Material.Neon
+    glow.Color = if corrupt then Palette.CorruptMagenta else Palette.CoreTeal
+    glow.CastShadow = false
+    glow.CanCollide = false
+    if corrupt then
+        CollectionService:AddTag(glow, "CorruptGlow")
+    end
+end
+
+--[[
+    The second Archive set (ArchiveKit): the hall in four pieces on its stone terrace,
+    grand stairs down to the trail, scholar statues on the stair cheeks, lecterns and
+    fallen tablets, teal script, and a corner of the terrace cracked open by magenta
+    corruption from the Vault. Returns where the Vault hatch is, or nil without the kit.
+]]
+local function buildArchiveV2(c: Vector3, complex: Instance): Vector3?
+    if not Kit.has(ARCHIVE_KIT, "VV_Valley_Archive_Terrace") then
+        return nil
+    end
+    local scale = Vector3.one * ARCHIVE_V2_SCALE
+    local towardBasin = archiveTowardBasin()
+    -- Front (+Z) to the Basin, slid sideways so the door and stairs sit on the trail's line.
+    local facing = CFrame.lookAt(c, c - towardBasin)
+    local origin = facing * CFrame.new(-ARCHIVE_DOOR_X * ARCHIVE_V2_SCALE, 0, 0)
+    local function at(x: number, y: number, z: number): CFrame
+        return origin * CFrame.new(x * ARCHIVE_V2_SCALE, y * ARCHIVE_V2_SCALE, z * ARCHIVE_V2_SCALE)
+    end
+    for _, name in
+        {
+            "VV_Valley_Archive_Terrace",
+            "VV_Valley_Archive_WallsWest",
+            "VV_Valley_Archive_WallsEast",
+            "VV_Valley_Archive_Portico",
+            "VV_Valley_Archive_Door",
+            "VV_Valley_Archive_VaultHatch",
+            "VV_Valley_Archive_CorruptCorner",
+        }
+    do
+        Kit.place(ARCHIVE_KIT, name, name, origin, scale, complex)
+    end
+    archiveGlow(ARCHIVE_KIT, "VV_Valley_Archive_Door_Glow", origin, scale, false, complex)
+    archiveGlow(ARCHIVE_KIT, "VV_Valley_Archive_ScriptBands_Glow", origin, scale, false, complex)
+    archiveGlow(ARCHIVE_KIT, "VV_Valley_Archive_VaultHatch_Glow", origin, scale, true, complex)
+    archiveGlow(ARCHIVE_KIT, "VV_Valley_Archive_CorruptCorner_Glow", origin, scale, true, complex)
+    -- Scholars on the stair cheeks: one still standing with its book, one fallen.
+    Kit.place(
+        ARCHIVE_KIT,
+        "VV_Valley_Archive_Statue_A",
+        "VV_Valley_Archive_Statue",
+        at(ARCHIVE_DOOR_X - 11.8, 4, 31.4),
+        scale,
+        complex
+    )
+    Kit.place(
+        ARCHIVE_KIT,
+        "VV_Valley_Archive_Statue_B",
+        "VV_Valley_Archive_StatueFallen",
+        at(ARCHIVE_DOOR_X + 11.8, 4, 31.4),
+        scale,
+        complex
+    )
+    -- Lecterns and fallen tablets on the terrace in front of the hall.
+    for _, prop in
+        {
+            { name = "VV_Valley_Archive_Lectern_A", x = -24, z = 22, turn = 20 },
+            { name = "VV_Valley_Archive_Lectern_A", x = 8, z = 21, turn = -35 },
+            { name = "VV_Valley_Archive_Tablets_A", x = -31, z = 12, turn = 70 },
+            { name = "VV_Valley_Archive_Tablets_A", x = 14, z = 25, turn = -10 },
+        }
+    do
+        Kit.place(
+            ARCHIVE_KIT,
+            prop.name,
+            prop.name,
+            at(prop.x, 3, prop.z) * CFrame.Angles(0, math.rad(prop.turn), 0),
+            scale,
+            complex
+        )
+    end
+    return at(27.5, 3.8, 2).Position
+end
+
 local function buildArchiveFromKit(c: Vector3, complex: Instance): Vector3?
     local kit = MeadowFinds.KitName
     if not Kit.has(kit, "VV_Valley_Archive_Hall") then
@@ -1678,7 +1850,10 @@ end
 local function buildComplex(world: Instance)
     local complex = Build.folder("ResearchComplex", world)
     local c = COMPLEX
-    local vaultSpot = buildArchiveFromKit(c, complex)
+    local vaultSpot = buildArchiveV2(c, complex)
+    if vaultSpot == nil then
+        vaultSpot = buildArchiveFromKit(c, complex)
+    end
     if vaultSpot == nil then
         vaultSpot = c + Vector3.new(78, 0, 20)
         buildArchiveGreybox(c, complex)

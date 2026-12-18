@@ -189,3 +189,20 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] Each XP orb you pick up plays a soft bell; grabbing a burst of orbs plays them climbing in pitch, and after a short pause it starts low again.
 - [ ] XP from mining, crafting or a discovery plays a quieter, higher bell, and picking up an orb never plays both.
 - [ ] Levelling up plays a short magical fanfare (fades out after about 2.5 s) as the level title flashes.
+
+## Ninth round: one valley floor
+
+- [ ] The valley floor is Terrain grass everywhere (with grass blades), so the Camp, Grove, Quarry and meadows look like one landscape. Nothing flickers where places meet the grass, and the Caverns shaft is still open.
+- [ ] The stream winds with soft round banks: it rises from a rocky spring in the south hill, passes the waterwheel (paddles still in the water), runs under the Quarry bridge, and ends in a stone arch where it drops underground. In the Basin, water pours from a spout in the rim into the Guardian's pool, on the side facing that arch.
+- [ ] The Caverns ceiling and tunnel roof no longer flicker anywhere.
+- [ ] The Grove clearing is soft moss with a little worn earth, no dirt ring; trees stand in a few clumps with wide gaps, open towards the Camp; fewer bushes and flowers.
+- [ ] The Camp's white square is gone: warm cobbles with an uneven edge and patches of earth fade into the grass. The spawn pad sits on the ground. Trails start at the Camp's edge with a soft fade.
+- [ ] One long timber bridge runs from the Camp's east edge over the stream straight to the IRONWOOD QUARRY gateway, with no stone path beside it.
+- [ ] The Quarry's outer slopes have rocky ledges sticking out, a few studs above the grass, that you can climb onto.
+- [ ] No circles at trail ends: the Basin trails just meet at the signpost, and the Archive trail ends at the stairs (with ArchiveKit) or fades out before the old door.
+- [ ] Awakening the Groundskeeper no longer leaves coloured balls on the ground: its XP bursts out as orbs in front of you to collect (with the orb chimes).
+
+### New art (after importing)
+
+- [ ] `Documents/ArchiveKit/ArchiveKit.fbx` as ServerStorage.Art.ArchiveKit: the Archive stands on its stone terrace with grand stairs at the trail's end, a clear door, scholar statues, lecterns and tablets, teal script and a magenta-cracked corner; the Vault hatch glows magenta on the terrace. Set CollisionFidelity to PreciseConvexDecomposition on the four hall pieces.
+- [ ] `Documents/Groundskeeper2/Groundskeeper2.fbx` replaces ServerStorage.Art.Groundskeeper: the old upright keeper with his staff and lantern; repairing and awakening still work, and asleep his arms hang down.

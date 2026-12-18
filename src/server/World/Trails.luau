@@ -32,6 +32,10 @@ export type Trail = {
     points: { Vector3 },
     -- Lay a fading end piece where the trail finishes out in the open.
     fadeEnd: boolean?,
+    -- Lay a fading piece at the start too (a trail leaving a place's edge).
+    fadeStart: boolean?,
+    -- Lifts the whole trail a hair, so trails that cross or meet never share a plane.
+    layer: number?,
 }
 -- One board on a signpost: what it says and which way it points.
 export type Sign = { text: string, toward: Vector3 }
@@ -109,14 +113,16 @@ function Trails.build(trail: Trail, keepOut: { Area }, seed: number, parent: Ins
         local direction = Vector3.new(segment.dx, 0, segment.dz)
         local covered = inside(keepOut, middle, 0)
         -- Alternate pieces sit a little higher so overlapping ends never share a plane.
-        local lift = if i % 2 == 0 then 0.04 else 0
+        local lift = (if i % 2 == 0 then 0.04 else 0) + (trail.layer or 0) * 0.012
         if not covered then
-            local isLast = i == #segments and trail.fadeEnd == true
+            local isFirst = i == 1 and trail.fadeStart == true
+            local isLast = (i == #segments and trail.fadeEnd == true) or isFirst
             if #pieces > 0 then
                 local name = if isLast and endPiece ~= nil then endPiece else pieces[rng:NextInteger(1, #pieces)]
                 -- Stretch the 10-stud piece to this trail's piece length; flip every
                 -- other middle piece end for end so the pattern doesn't repeat.
-                local flip = if not isLast and rng:NextNumber() < 0.5
+                -- The end piece fades towards its +Z: forwards at the end, backwards at the start.
+                local flip = if isFirst or (not isLast and rng:NextNumber() < 0.5)
                     then CFrame.Angles(0, math.pi, 0)
                     else CFrame.new()
                 Kit.place(

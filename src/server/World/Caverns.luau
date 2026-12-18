@@ -428,7 +428,7 @@ local function buildDescent(quarry: Vector3, parent: Instance)
         "VV_Cave_TunnelRoof",
         quarry,
         Vector3.new(x0, -5, z0 - 2),
-        Vector3.new(x1, -4, z1 + 2),
+        Vector3.new(x1, -0.5, z1 + 2),
         Palette.CaveDark,
         descent
     )
@@ -526,7 +526,10 @@ local function buildChamber(quarry: Vector3, parent: Instance, hooks: Hooks)
         dark,
         chamber
     )
-    box("VV_Cave_Ceiling", quarry, Vector3.new(min.X, CEILING_Y, min.Y), Vector3.new(max.X, -4, max.Y), dark, chamber)
+    -- The ceiling runs up to just under the valley floor, so the Terrain above it sits
+    -- inside the part: Terrain's surface can bulge a little below its voxels, and a thin
+    -- ceiling let those bulges show through (flicker).
+    box("VV_Cave_Ceiling", quarry, Vector3.new(min.X, CEILING_Y, min.Y), Vector3.new(max.X, -0.5, max.Y), dark, chamber)
     -- Walls, with the tunnel mouth in the west wall and the hidden gap in the north wall.
     local low, high = FLOOR_Y - 2, -4
     box(
@@ -576,11 +579,12 @@ local function buildChamber(quarry: Vector3, parent: Instance, hooks: Hooks)
         { at = Vector2.new(226.5, -61), size = 9 },
     }
     for _, spec in pillars do
-        local height = CEILING_Y - FLOOR_Y
+        -- A stud into the floor and the ceiling, so its ends never lie in their faces.
+        local height = CEILING_Y - FLOOR_Y + 2
         Build.part(
             "VV_Cave_Pillar",
             Vector3.new(height, spec.size, spec.size),
-            CFrame.new(quarry + Vector3.new(spec.at.X, FLOOR_Y + height / 2, spec.at.Y))
+            CFrame.new(quarry + Vector3.new(spec.at.X, FLOOR_Y - 1 + height / 2, spec.at.Y))
                 * CFrame.Angles(0, 0, math.rad(90)),
             Palette.StoneShadow,
             chamber,
