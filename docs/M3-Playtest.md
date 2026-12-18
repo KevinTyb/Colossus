@@ -137,10 +137,11 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 
 ## Seventh round: Camp stream and Quarry walls
 
-- [ ] The Camp stream is real water (waves, see-through) a little below the grass, with grassy banks, running out of the north ridge and ending in a pool past the Camp.
+- [ ] The Camp stream is real water (waves, see-through) a little below the grass, with earth banks, running out of the north ridge and ending in a pool past the Camp.
 - [ ] A timber footbridge carries the Quarry road over the stream; walking the road never drops you in the water.
 - [ ] The waterwheel's paddles dip into the water with a little spray, and it turns freely. The fence runs along the bank beside it, clear of the road.
 - [ ] No ironwood tree stands by the waterwheel; the nearest ones are at the Quarry mouth.
 - [ ] The Quarry's terraces no longer flicker at their ends from any camera angle.
 - [ ] From outside, the Quarry's north and south walls are grassy slopes up to the rim (you can walk up them), with rounded corners, instead of flat brown walls.
 - [ ] From the Camp you see only the Ironwood Quarry label; the Luminous Caverns label shows once you're inside the Quarry.
+- [ ] The trees on the Quarry rim and its outer slopes stand in loose clumps with gaps: mostly ironwoods of different sizes, mixed with pines, broadleaf trees and the odd dead tree, each leaning slightly, some with bushes at their feet. None float or sink on the slopes.

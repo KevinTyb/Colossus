@@ -42,7 +42,7 @@ local COMPLEX = Vector3.new(-240, 0, -300)
 
 -- The Camp stream: real Terrain water in a channel cut through the ground, from the
 -- north ridge down past the waterwheel. Terrain voxels are 4 studs, so the water runs
--- on a 4-stud grid: x 84 to 96 (the hole is 2 studs wider each side for grassy banks).
+-- on a 4-stud grid: x 84 to 96 (the hole is 2 studs wider each side for earth banks).
 local STREAM_X = CAMP.X + 90
 local STREAM_Z0 = CAMP.Z - 122
 local STREAM_Z1 = CAMP.Z + 154
@@ -372,7 +372,7 @@ local function buildCampExtras(camp: Instance)
     end
 end
 
--- The Camp stream in Terrain: grassy banks, a muddy bed and water a little below the
+-- The Camp stream in Terrain: earth banks, a muddy bed and water a little below the
 -- grass, in the gap the ground slab leaves for it. Its north end runs into the ridge.
 local function buildStream(camp: Instance)
     local terrain = workspace.Terrain
@@ -380,7 +380,8 @@ local function buildStream(camp: Instance)
     local length = STREAM_Z1 - STREAM_Z0
     local middle = (STREAM_Z0 + STREAM_Z1) / 2
     -- Banks and bed first (water only fills next to solid terrain), then clear the channel.
-    terrain:FillBlock(CFrame.new(STREAM_X, -4, middle), Vector3.new(24, 8, length + 8), Enum.Material.Grass)
+    -- Earth banks rather than grass, so the tall terrain grass doesn't hide the water.
+    terrain:FillBlock(CFrame.new(STREAM_X, -4, middle), Vector3.new(24, 8, length + 8), Enum.Material.Ground)
     terrain:FillBlock(CFrame.new(STREAM_X, 0, middle), Vector3.new(12, 8, length), Enum.Material.Air)
     terrain:FillBlock(CFrame.new(STREAM_X, -6, middle), Vector3.new(12, 4, length), Enum.Material.Mud)
     local depth = STREAM_SURFACE_Y + 4

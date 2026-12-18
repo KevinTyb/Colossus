@@ -16,6 +16,8 @@ local Kit = require(script.Parent.Kit)
 local QuarryKit = {}
 
 QuarryKit.Name = "QuarryKit"
+-- The Grove kit's pines, broadleaf trees and bushes are mixed in with the ironwoods.
+local GROVE_KIT = "GroveKit"
 
 -- The pit floor is a 200-stud square with its top 0.35 studs up; outside it is valley grass.
 local FLOOR_HALF = 100
@@ -209,35 +211,117 @@ local function buildBoulders(centre: Vector3, parent: Instance, rng: Random)
     end
 end
 
-local function buildTrees(centre: Vector3, parent: Instance, rng: Random)
-    local trees = Kit.findAll(QuarryKit.Name, "VV_Quarry_Ironwood_")
-    if #trees == 0 then
+-- The ground height at a point (the terrace tops, the grassy slopes outside, the valley),
+-- found by a ray from above, ignoring the trees already placed.
+local function groundAt(position: Vector3, ignore: Instance): Vector3
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { ignore }
+    local hit = workspace:Raycast(Vector3.new(position.X, 80, position.Z), Vector3.new(0, -120, 0), params)
+    return if hit ~= nil then hit.Position else position
+end
+
+--[[
+    Trees on the Quarry rim and the slopes outside it, in loose clumps with gaps rather
+    than an even row: mostly ironwoods, mixed with pines, broadleaf and the odd dead tree
+    from the Grove kit, each a different size with a slight lean, and bushes at their feet.
+]]
+local function buildTrees(centre: Vector3, parent: Instance)
+    local ironwoods = Kit.findAll(QuarryKit.Name, "VV_Quarry_Ironwood_")
+    if #ironwoods == 0 then
         return
     end
+    local rng = Random.new(2207)
     local folder = Instance.new("Folder")
-    folder.Name = "Ironwoods"
+    folder.Name = "Trees"
     folder.Parent = parent
-    -- On top of the 24-stud terraces (north, south, and the strip of east terrace before
-    -- the Caverns rock), and a few at the Quarry mouth by the road in from the Camp.
-    local spots: { Vector3 } = {
-        Vector3.new(-90, 24, -128),
-        Vector3.new(-55, 24, -136),
-        Vector3.new(-20, 24, -127),
-        Vector3.new(15, 24, -138),
-        Vector3.new(50, 24, -129),
-        Vector3.new(88, 24, -135),
-        Vector3.new(121, 24, -60),
-        Vector3.new(120, 24, 45),
-        Vector3.new(-40, 24, 128),
-        Vector3.new(10, 24, 136),
-        Vector3.new(45, 24, 126),
-        Vector3.new(-104, 0, -66),
-        Vector3.new(-96, 0, 84),
-        Vector3.new(-100, 0, 55),
+    type Species = { kit: string, name: string, weight: number, min: number, max: number }
+    local species: { Species } = {}
+    for _, name in ironwoods do
+        table.insert(species, { kit = QuarryKit.Name, name = name, weight = 6 / #ironwoods, min = 0.75, max = 1.3 })
+    end
+    for _, extra in
+        {
+            { name = "VV_Prop_Tree_Pine", weight = 1.6, min = 0.7, max = 1.1 },
+            { name = "VV_Prop_Tree_A", weight = 0.8, min = 0.6, max = 0.9 },
+            { name = "VV_Prop_Tree_C", weight = 0.8, min = 0.6, max = 0.9 },
+            { name = "VV_Prop_Tree_Dead", weight = 0.5, min = 0.7, max = 1 },
+        }
+    do
+        if Kit.has(GROVE_KIT, extra.name) then
+            table.insert(
+                species,
+                { kit = GROVE_KIT, name = extra.name, weight = extra.weight, min = extra.min, max = extra.max }
+            )
+        end
+    end
+    local totalWeight = 0
+    for _, kind in species do
+        totalWeight += kind.weight
+    end
+    local function pickSpecies(): Species
+        local roll = rng:NextNumber(0, totalWeight)
+        for _, kind in species do
+            roll -= kind.weight
+            if roll <= 0 then
+                return kind
+            end
+        end
+        return species[1]
+    end
+    local bush = if Kit.has(GROVE_KIT, "VV_Prop_Bush_A") then "VV_Prop_Bush_A" else nil
+
+    local function plant(offset: Vector3)
+        local kind = pickSpecies()
+        local ground = groundAt(centre + offset, folder)
+        local lean =
+            CFrame.Angles(rng:NextNumber(-0.09, 0.09), rng:NextNumber(0, math.pi * 2), rng:NextNumber(-0.09, 0.09))
+        local size = rng:NextNumber(kind.min, kind.max)
+        Kit.place(
+            kind.kit,
+            kind.name,
+            kind.name,
+            CFrame.new(ground - Vector3.new(0, 0.4, 0)) * lean,
+            Vector3.one * size,
+            folder
+        )
+        if bush ~= nil and rng:NextNumber() < 0.45 then
+            local angle = rng:NextNumber(0, math.pi * 2)
+            local beside = centre + offset + Vector3.new(math.cos(angle), 0, math.sin(angle)) * rng:NextNumber(3, 6)
+            local bushGround = CFrame.new(groundAt(beside, folder)) * CFrame.Angles(0, angle, 0)
+            Kit.place(GROVE_KIT, bush, bush, bushGround, Vector3.one * rng:NextNumber(0.7, 1.2), folder)
+        end
+    end
+
+    -- Clumps along each rim: a centre point and how many trees around it. The gaps
+    -- between clumps are left bare on purpose.
+    type Clump = { at: Vector3, count: number, spread: number }
+    local clumps: { Clump } = {
+        -- North rim, then down its outer slope.
+        { at = Vector3.new(-92, 0, -132), count = 2, spread = 7 },
+        { at = Vector3.new(-48, 0, -138), count = 3, spread = 9 },
+        { at = Vector3.new(6, 0, -128), count = 1, spread = 0 },
+        { at = Vector3.new(44, 0, -140), count = 4, spread = 11 },
+        { at = Vector3.new(96, 0, -130), count = 2, spread = 6 },
+        { at = Vector3.new(-30, 0, -176), count = 2, spread = 10 },
+        { at = Vector3.new(70, 0, -182), count = 3, spread = 12 },
+        -- The strip of east terrace before the Caverns rock.
+        { at = Vector3.new(124, 0, -70), count = 2, spread = 6 },
+        { at = Vector3.new(121, 0, 52), count = 1, spread = 0 },
+        -- South rim and its outer slope.
+        { at = Vector3.new(-38, 0, 132), count = 2, spread = 7 },
+        { at = Vector3.new(30, 0, 128), count = 3, spread = 9 },
+        { at = Vector3.new(0, 0, 178), count = 2, spread = 12 },
+        -- At the Quarry mouth by the road in from the Camp.
+        { at = Vector3.new(-104, 0, -66), count = 1, spread = 0 },
+        { at = Vector3.new(-98, 0, 70), count = 2, spread = 8 },
     }
-    for _, offset in spots do
-        local jitter = Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4))
-        put(anyOf(trees, rng), centre, offset + jitter, nil, Vector3.one * rng:NextNumber(0.9, 1.15), folder, rng)
+    for _, clump in clumps do
+        for i = 1, clump.count do
+            local angle = rng:NextNumber(0, math.pi * 2)
+            local distance = if i == 1 then rng:NextNumber(0, 2) else rng:NextNumber(clump.spread * 0.5, clump.spread)
+            plant(clump.at + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
+        end
     end
 end
 
@@ -372,7 +456,7 @@ function QuarryKit.dress(centre: Vector3, deposits: { Vector3 }, parent: Instanc
     local rng = Random.new(2203)
     buildCliffs(centre, folder, rng)
     buildBoulders(centre, folder, rng)
-    buildTrees(centre, folder, rng)
+    buildTrees(centre, folder)
     buildWorkings(centre, folder, rng)
     buildScatter(centre, deposits, folder, rng)
 end
