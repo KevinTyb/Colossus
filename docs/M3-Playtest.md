@@ -183,3 +183,9 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] Signposts, the stream bridge, the boardwalk, landings, rope ladder and rope bridge use the kit art and line up with where you walk.
 - [ ] The Archive is a ruined library hall facing the Basin with its sealed teal door on the trail, and the Vault courtyard beside it with a flickering magenta hatch seal.
 - [ ] The meadow finds use their textured meshes; the hand's seams and the pylons' cores glow a dim teal.
+
+### XP sounds
+
+- [ ] Each XP orb you pick up plays a soft bell; grabbing a burst of orbs plays them climbing in pitch, and after a short pause it starts low again.
+- [ ] XP from mining, crafting or a discovery plays a quieter, higher bell, and picking up an orb never plays both.
+- [ ] Levelling up plays a short magical fanfare (fades out after about 2.5 s) as the level title flashes.

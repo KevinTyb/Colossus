@@ -51,6 +51,10 @@ local SENTINEL_ROAR = "rbxassetid://9113980319"
 local WHOOSH = "rbxassetid://9120715547"
 local ROCK_IMPACT = "rbxassetid://9118617344"
 local HOLLOW_RUMBLE = "rbxassetid://9112795463"
+-- Experience (APMOfficial, Roblox-licensed): one magical bell set, so the orb chime,
+-- the XP tick and the level-up fanfare sound like they belong together.
+local XP_BELL = "rbxassetid://9048764475" -- "Magical Meetup - Hit2", 1 s
+local LEVEL_UP = "rbxassetid://9048764753" -- "Magical Meetup - Hit4", 4 s
 
 type Options = {
     pitchJitter: number?,
@@ -110,6 +114,34 @@ Sfx.creatures = creatures
 -- The player's own punch: a whoosh as the fist goes out, and a clang when it connects.
 Sfx.punch = sound(WHOOSH, 0.45, 1.6, { pitchJitter = 0.1, maxDistance = 60, cut = 0.35 })
 Sfx.punchHit = sound(ROCK_IMPACT, 0.5, 1.3, { pitchJitter = 0.1, maxDistance = 80 })
+
+--[[
+    Experience: a chime for each XP orb you pick up (climbing in pitch through a quick run
+    of them, so a burst of orbs plays like a little scale), a softer tick for XP from
+    anything else (mining, crafting, discoveries), and a fanfare on reaching a new level.
+    These play on the player themself, so they are never out of earshot.
+]]
+Sfx.xpOrb = sound(XP_BELL, 0.4, 1.15, { pitchJitter = 0.02, maxDistance = 80, cut = 0.8 })
+Sfx.xpGain = sound(XP_BELL, 0.22, 1.3, { pitchJitter = 0.08, maxDistance = 80, cut = 0.5 })
+Sfx.levelUp = sound(LEVEL_UP, 0.7, 1, { pitchJitter = 0, maxDistance = 200, cut = 2.5 })
+
+-- Orbs picked up less than this many seconds apart count as one run.
+Sfx.OrbRunGap = 0.6
+-- Each orb in a run plays this much higher than the last, up to OrbRunMax steps.
+Sfx.OrbRunStep = 0.05
+Sfx.OrbRunMax = 10
+-- Other XP within this many seconds of an orb is that orb's XP arriving: no extra tick.
+Sfx.OrbXpWindow = 1.2
+
+-- How long the run of orbs is after one more, picked up `gap` seconds after the last.
+function Sfx.nextOrbRun(run: number, gap: number): number
+    return if gap <= Sfx.OrbRunGap then run + 1 else 1
+end
+
+-- How much higher the `run`-th orb in a run plays (1 for the first).
+function Sfx.orbPitchScale(run: number): number
+    return 1 + math.clamp(run - 1, 0, Sfx.OrbRunMax) * Sfx.OrbRunStep
+end
 
 function Sfx.forCreature(id: Enemies.EnemyTypeId): CreatureSounds
     return creatures[id]

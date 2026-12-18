@@ -16,6 +16,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local XpOrbs = require(Shared:WaitForChild("Combat"):WaitForChild("XpOrbs"))
 
+local XpSounds = require(script.Parent.XpSounds)
+
 -- Warm gold: XP is the player's own progress, not ancient (teal) energy.
 local GOLD = Color3.fromHex("#FFC94D")
 local INK = Color3.fromHex("#2B2A33")
@@ -168,6 +170,7 @@ local function update(dt: number)
                 orbs[id] = nil
                 orb.part:Destroy()
                 popText(target, orb.value)
+                XpSounds.orbCollected()
                 if collectRemote ~= nil then
                     collectRemote:FireServer(id)
                 end

@@ -21,6 +21,7 @@ local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
 local PanelPeek = require(Shared:WaitForChild("Ui"):WaitForChild("PanelPeek"))
 
 local StateController = require(script.Parent.StateController)
+local XpSounds = require(script.Parent.XpSounds)
 
 local PARCHMENT = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
@@ -603,12 +604,17 @@ function HudController.start(remotes: Folder)
 
     local levelUpEvent = remotes:WaitForChild(Remotes.LevelUp) :: RemoteEvent
     levelUpEvent.OnClientEvent:Connect(function()
+        XpSounds.levelUp()
         -- A short brass flash on the level title.
         levelBar.title.TextColor3 = Color3.fromHex("#C8963E")
         TweenService:Create(levelBar.title, TweenInfo.new(1.2), { TextColor3 = INK }):Play()
     end)
 
     StateController.subscribe(function(state)
+        local previous = lastState
+        if previous ~= nil then
+            XpSounds.xpChanged(previous.xp, state.xp)
+        end
         lastState = state
         -- Earning XP opens the level panel for a few seconds.
         if PanelPeek.setKey(levelPeek, tostring(state.xp), os.clock()) then

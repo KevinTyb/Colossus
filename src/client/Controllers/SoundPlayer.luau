@@ -42,8 +42,8 @@ local function heardFrom(position: Vector3, s: Sfx.Sound): boolean
 end
 
 -- Plays `s` on `at`: a part (the sound follows it) or a point in the world.
--- `volumeScale` makes it louder or quieter for this play only.
-function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: number?): Sound?
+-- `volumeScale` makes it louder or quieter, and `pitchScale` higher or lower, for this play only.
+function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: number?, pitchScale: number?): Sound?
     local position = if typeof(at) == "Vector3" then at else (at :: BasePart).Position
     if not heardFrom(position, s) then
         return nil
@@ -51,7 +51,7 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
     local sound = Instance.new("Sound")
     sound.SoundId = s.id
     sound.Volume = s.volume * (volumeScale or 1)
-    sound.PlaybackSpeed = Sfx.pitchFor(s, rng:NextNumber())
+    sound.PlaybackSpeed = Sfx.pitchFor(s, rng:NextNumber()) * (pitchScale or 1)
     sound.RollOffMode = Enum.RollOffMode.InverseTapered
     sound.RollOffMinDistance = s.minDistance
     sound.RollOffMaxDistance = s.maxDistance
