@@ -25,6 +25,7 @@ local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
+local Trails = require(script.Parent.Trails)
 
 local Greybox = {}
 
@@ -284,24 +285,155 @@ buildRidges = function(world: Instance)
     end
 end
 
+-- Where the Quarry trail crosses the Camp stream, and which way it runs there.
+local STREAM_CROSSING = Vector3.new(STREAM_X, 0, CAMP.Z - 22)
+
+--[[
+    A timber gateway over a trail, like an old mine entrance: two posts, a beam, braces
+    and a hanging sign. `ground` stands at the middle of the gateway, facing along the trail.
+]]
+local function gateway(ground: CFrame, text: string, parent: Instance)
+    local model = Build.model("VV_Valley_Gateway", parent)
+    local wood = { material = Enum.Material.Wood }
+    for _, side in { -1, 1 } do
+        Build.part("Post", Vector3.new(1.6, 14, 1.6), ground * CFrame.new(side * 11, 7, 0), Palette.Timber, model, wood)
+        Build.part(
+            "Brace",
+            Vector3.new(0.8, 6, 0.8),
+            ground * CFrame.new(side * 8.6, 11.4, 0) * CFrame.Angles(0, 0, side * math.rad(-45)),
+            Palette.Timber,
+            model,
+            wood
+        )
+    end
+    Build.part("Beam", Vector3.new(26, 1.6, 1.8), ground * CFrame.new(0, 13.6, 0), Palette.Timber, model, wood)
+    for _, side in { -1, 1 } do
+        Build.part(
+            "Chain",
+            Vector3.new(0.2, 1.4, 0.2),
+            ground * CFrame.new(side * 4, 12.1, 0),
+            Palette.BrassShadow,
+            model,
+            { material = Enum.Material.Metal, canCollide = false }
+        )
+    end
+    local board = Build.part(
+        "Sign",
+        Vector3.new(11, 2.2, 0.4),
+        ground * CFrame.new(0, 10.3, 0),
+        Palette.Timber,
+        model,
+        { material = Enum.Material.WoodPlanks, canCollide = false }
+    )
+    for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+        local gui = Instance.new("SurfaceGui")
+        gui.Face = face
+        gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+        gui.PixelsPerStud = 30
+        gui.MaxDistance = 140
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.fromScale(0.92, 0.8)
+        label.Position = UDim2.fromScale(0.04, 0.1)
+        label.BackgroundTransparency = 1
+        label.Text = text
+        label.TextScaled = true
+        label.Font = Enum.Font.FredokaOne
+        label.TextColor3 = Palette.Plaster
+        label.TextStrokeColor3 = Palette.Ink
+        label.TextStrokeTransparency = 0.4
+        label.Parent = gui
+        gui.Parent = board
+    end
+end
+
+--[[
+    The trails between the places: curving flagstone paths that arrive somewhere (the
+    Camp square, the Grove clearing, a gateway into the Quarry, a landing on the Basin
+    rim, the Ruins' gate, the Archive door, the foot of the observatory climb), with
+    signposts at the forks. Each place's own ground is kept out of the path list.
+]]
 local function buildPaths(world: Instance)
     local paths = Build.folder("Paths", world)
-    -- Paths are thin and low (top at 0.15) so they tuck under every location's ground disc
-    -- (the lowest disc top is the Grove clearing at 0.3) instead of z-fighting with it.
-    local thickness = 0.15
-    local y = thickness / 2
-    local routes = {
-        { CAMP, GROVE },
-        { CAMP, QUARRY },
-        { CAMP, BASIN + Vector3.new(0, 0, 140) },
-        { BASIN + Vector3.new(130, 0, 0), RUINS },
-        { BASIN + Vector3.new(-130, 0, 0), COMPLEX },
+    local basinLanding = BASIN + Vector3.new(0, 0, 124)
+    local fork = Vector3.new(185, 0, -50)
+    local archiveDoor = COMPLEX + (Vector3.new(BASIN.X, 0, BASIN.Z) - COMPLEX).Unit * 46
+    local keepOut: { Trails.Area } = {
+        { centre = CAMP, radius = 75 },
+        { centre = GROVE, radius = 108 },
+        { centre = QUARRY, radius = 100 },
+        { centre = BASIN, radius = 114 },
+        { centre = RUINS, radius = 58 },
+        { centre = COMPLEX, radius = 42 },
+        { centre = STREAM_CROSSING, radius = 13 },
+        { centre = basinLanding, radius = 11 },
     }
-    for i, route in routes do
-        local from = Vector3.new(route[1].X, y, route[1].Z)
-        local to = Vector3.new(route[2].X, y, route[2].Z)
-        Build.strip(`VV_Path_Main_{i}`, from, to, 12, Palette.QuarryOchre, paths, thickness)
+    local trails: { Trails.Trail } = {
+        {
+            name = "Trail_CampGrove",
+            points = { CAMP, Vector3.new(-60, 0, 262), Vector3.new(-110, 0, 238), GROVE },
+        },
+        {
+            name = "Trail_CampQuarry",
+            points = {
+                CAMP,
+                Vector3.new(55, 0, 236),
+                STREAM_CROSSING - Vector3.new(12, 0, 0),
+                STREAM_CROSSING + Vector3.new(12, 0, 0),
+                Vector3.new(125, 0, 214),
+                QUARRY - Vector3.new(50, 0, 0),
+            },
+        },
+        {
+            name = "Trail_CampBasin",
+            points = { CAMP, Vector3.new(-8, 0, 200), Vector3.new(8, 0, 152), basinLanding },
+        },
+        {
+            name = "Trail_BasinRuins",
+            points = {
+                basinLanding,
+                Vector3.new(60, 0, 104),
+                Vector3.new(130, 0, 50),
+                fork,
+                Vector3.new(222, 0, -150),
+                RUINS + Vector3.new(0, 0, 75),
+                RUINS + Vector3.new(0, 0, 40),
+            },
+        },
+        {
+            name = "Trail_BasinArchive",
+            points = {
+                basinLanding,
+                Vector3.new(-60, 0, 104),
+                Vector3.new(-140, 0, 30),
+                Vector3.new(-172, 0, -90),
+                Vector3.new(-200, 0, -200),
+                archiveDoor,
+            },
+        },
+        {
+            name = "Trail_Lookout",
+            points = { fork, Vector3.new(160, 0, -160), Vector3.new(125, 0, -260), Vector3.new(112, 0, -336) },
+            fadeEnd = true,
+        },
+    }
+    for i, trail in trails do
+        Trails.build(trail, keepOut, 4400 + i, paths)
     end
+    Trails.landing(basinLanding, -Vector3.zAxis, paths)
+    Trails.landing(archiveDoor, (archiveDoor - COMPLEX).Unit, paths)
+    Trails.waymarker(basinLanding + Vector3.new(14, 0, 8), {
+        { text = "Restorer's Camp", toward = CAMP },
+        { text = "Sentinel Ruins", toward = Vector3.new(130, 0, 50) },
+        { text = "Sealed Archive", toward = Vector3.new(-140, 0, 30) },
+    }, paths)
+    Trails.waymarker(fork + Vector3.new(10, 0, 6), {
+        { text = "Sentinel Ruins", toward = Vector3.new(222, 0, -150) },
+        { text = "Lookout", toward = Vector3.new(160, 0, -160) },
+        { text = "Guardian's Basin", toward = Vector3.new(130, 0, 50) },
+    }, paths)
+    -- A mine gateway where the trail enters the Quarry, so the road clearly arrives.
+    local mouth = Vector3.new(QUARRY.X - 104, 0, 214)
+    gateway(CFrame.lookAt(mouth, mouth + Vector3.xAxis), "IRONWOOD QUARRY", paths)
 end
 
 local function buildGreyboxBench(benchFacing: CFrame, camp: Instance)
@@ -437,11 +569,22 @@ local function buildStream(camp: Instance)
     local depth = STREAM_SURFACE_Y + 4
     terrain:FillBlock(CFrame.new(STREAM_X, -4 + depth / 2, middle), Vector3.new(12, depth, length), Enum.Material.Water)
 
-    -- A timber footbridge where the Quarry road crosses.
-    local roadFrom = Vector3.new(CAMP.X, 0, CAMP.Z)
-    local roadTo = Vector3.new(QUARRY.X, 0, QUARRY.Z)
-    local along = (roadTo - roadFrom).Unit
-    local crossing = roadFrom + along * ((STREAM_X - roadFrom.X) / along.X)
+    -- A footbridge where the Quarry trail crosses (it runs east there): the Valley kit's
+    -- arched bridge, or a flat timber deck.
+    local along = Vector3.xAxis
+    local crossing = STREAM_CROSSING
+    if
+        Kit.place(
+            Trails.KitName,
+            "VV_Valley_Bridge",
+            "VV_Valley_Bridge",
+            CFrame.lookAt(crossing, crossing - along),
+            nil,
+            camp
+        ) ~= nil
+    then
+        return
+    end
     local deck = CFrame.lookAt(crossing + Vector3.new(0, 0.3, 0), crossing + Vector3.new(0, 0.3, 0) + along)
     local bridge = Build.model("VV_Restorer_Footbridge", camp)
     Build.part("Deck", Vector3.new(12, 0.6, 24), deck, Palette.Timber, bridge, { material = Enum.Material.WoodPlanks })
