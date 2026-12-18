@@ -23,6 +23,7 @@ local GuideController = require(Controllers:WaitForChild("GuideController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 local JournalController = require(Controllers:WaitForChild("JournalController"))
 local MusicController = require(Controllers:WaitForChild("MusicController"))
+local PlaceLabels = require(Controllers:WaitForChild("PlaceLabels"))
 local JumpController = require(Controllers:WaitForChild("JumpController"))
 local ScannerController = require(Controllers:WaitForChild("ScannerController"))
 local ShaftController = require(Controllers:WaitForChild("ShaftController"))
@@ -52,6 +53,7 @@ GuideController.start()
 SprintController.start()
 JumpController.start()
 TouchPromptController.start()
+PlaceLabels.start()
 
 -- Tell the server we're listening, so it sends our state.
 local clientReady = remotes:WaitForChild(Remotes.ClientReady) :: RemoteEvent

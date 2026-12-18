@@ -5,6 +5,7 @@
     Every part is anchored. Names follow the art bible: VV_<Family>_<Type>_<Size>_<Variant>.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SlabCut = require(ReplicatedStorage.Shared.World.SlabCut)
@@ -212,6 +213,10 @@ function Build.label(text: string, subtitle: string, position: Vector3, parent: 
     gui.MaxDistance = maxDistance or 220
     gui.AlwaysOnTop = false
     gui.Parent = anchor
+    -- The client shrinks place names on phones and with distance, and hides them in cutscenes.
+    gui:SetAttribute("BaseWidth", 320)
+    gui:SetAttribute("BaseHeight", 70)
+    CollectionService:AddTag(gui, "PlaceLabel")
 
     local title = Instance.new("TextLabel")
     title.BackgroundTransparency = 1
