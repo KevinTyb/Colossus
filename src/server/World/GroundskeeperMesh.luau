@@ -187,11 +187,12 @@ function GroundskeeperMesh.build(template: Model, origin: CFrame, parent: Instan
     light.Parent = heart
     component(root, "Core", parts.GK_Core, { parts.GK_Core, glass, heart })
 
-    -- Stand it on the ground at `origin`: the pivot is the bottom centre of the body.
+    -- Stand it on the ground at `origin`: the pivot is the art's origin, between its feet
+    -- (not the middle of the body's box, which the staff and the stoop pull off to one side).
     -- With a PrimaryPart the model's pivot is that part's pivot, so set it on the part.
     root.PrimaryPart = bodyPart
-    local bottom = bodyPart.Position - Vector3.new(0, bodyPart.Size.Y / 2, 0)
-    bodyPart.PivotOffset = bodyPart.CFrame:ToObjectSpace(CFrame.new(bottom))
+    local feet = bodyPart:GetPivot().Position
+    bodyPart.PivotOffset = bodyPart.CFrame:ToObjectSpace(CFrame.new(feet))
     root:PivotTo(origin)
 
     source:Destroy()

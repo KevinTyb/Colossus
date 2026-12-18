@@ -206,3 +206,16 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 
 - [ ] `Documents/ArchiveKit/ArchiveKit.fbx` as ServerStorage.Art.ArchiveKit: the Archive stands on its stone terrace with grand stairs at the trail's end, a clear door, scholar statues, lecterns and tablets, teal script and a magenta-cracked corner; the Vault hatch glows magenta on the terrace. Set CollisionFidelity to PreciseConvexDecomposition on the four hall pieces.
 - [ ] `Documents/Groundskeeper2/Groundskeeper2.fbx` replaces ServerStorage.Art.Groundskeeper: the old upright keeper with his staff and lantern; repairing and awakening still work, and asleep his arms hang down.
+
+## Tenth round: grass only in places
+
+- [ ] The ground sits level with everything on it: flagstone trails, the Ruins floor, the Quarry floor and the Guide board's legs all show (nothing buried)
+- [ ] Tall grass grows only in drifts in the meadows, round the Grove's edge, along the hill feet and on the stream banks; never in buildings, on paths or over resources
+- [ ] Camp: cobbles under every house, the Tinker's Shop and the World Gate, cobbled lanes out to the trail arches and the bridge, crates and woodpiles between houses
+- [ ] Quarry floor is dry: sandstone, pale dust drifts by the cliffs, slanted strata bands, grey bedrock patches, an earth haul road from the gateway to the shaft (stone apron round the shaft)
+- [ ] Ruins: slate under the temple, a cobbled way under the colonnade, broken paving round the walls
+- [ ] Archive: slate and broken paving round the terrace
+- [ ] Small built things by the trails: crate stashes, woodpiles, a mine cart, a lean-to, a tool shed, a fallen column
+- [ ] The stream runs on into its stone arch and disappears into the dark tunnel
+- [ ] The stream's water sits a little below its banks, not above them
+- [ ] The Groundskeeper stands centred on his spot (feet, not his box, on the spot)

@@ -17,6 +17,7 @@ local Palette = {
     StoneMid = hex("#A39886"),
     StoneShadow = hex("#605A55"),
     QuarryOchre = hex("#C98B4E"),
+    QuarryDust = hex("#E2C690"),
     IronRust = hex("#8C4B32"),
     Soil = hex("#7A5A3E"),
     Timber = hex("#A0683C"),

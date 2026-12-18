@@ -19,9 +19,6 @@ QuarryKit.Name = "QuarryKit"
 -- The Grove kit's pines, broadleaf trees and bushes are mixed in with the ironwoods.
 local GROVE_KIT = "GroveKit"
 
--- The pit floor is a 200-stud square with its top 0.35 studs up; outside it is valley grass.
-local FLOOR_HALF = 100
-local FLOOR_TOP = 0.35
 -- Rail tops, where the cart's wheels sit.
 local RAIL_TOP = 0.4
 
@@ -45,8 +42,9 @@ function QuarryKit.isImported(): boolean
     return Kit.first(QuarryKit.Name, "VV_Quarry_Cliff_") ~= nil
 end
 
-local function groundY(offset: Vector3): number
-    return if math.abs(offset.X) <= FLOOR_HALF and math.abs(offset.Z) <= FLOOR_HALF then FLOOR_TOP else 0
+-- The pit floor is Terrain, level with the valley (its top at 0).
+local function groundY(_offset: Vector3): number
+    return 0
 end
 
 local function anyOf(names: { string }, rng: Random): string?
