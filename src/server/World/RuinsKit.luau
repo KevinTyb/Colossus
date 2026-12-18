@@ -51,7 +51,8 @@ local function corruption(propName: string, ground: CFrame, scale: number, paren
     if glow ~= nil then
         glow.Material = Enum.Material.Neon
         glow.Color = Palette.CorruptMagenta
-        glow.CanCollide = false
+        -- Crystals are solid; the flat veins on the ground are not.
+        glow.CanCollide = string.find(propName, "Crystals", 1, true) ~= nil
         glow.CastShadow = false
         local light = Instance.new("PointLight")
         light.Color = Palette.CorruptMagenta

@@ -43,13 +43,14 @@ local COMPLEX = Vector3.new(-240, 0, -300)
 
 -- The Camp stream: real Terrain water in a channel cut through the ground, from the
 -- north ridge down past the waterwheel. Terrain voxels are 4 studs, so the water runs
--- on a 4-stud grid: x 84 to 96 (the hole is 2 studs wider each side for earth banks).
+-- on a 4-stud grid: x 84 to 96, exactly the gap in the ground slab, so the slab's
+-- edges are the banks and no terrain surface ever sits level with the grass (flicker).
 local STREAM_X = CAMP.X + 90
 local STREAM_Z0 = CAMP.Z - 122
 local STREAM_Z1 = CAMP.Z + 154
 local STREAM_HOLE: Build.Hole = {
-    min = Vector2.new(STREAM_X - 8, STREAM_Z0 - 2),
-    max = Vector2.new(STREAM_X + 8, STREAM_Z1 + 2),
+    min = Vector2.new(STREAM_X - 6, STREAM_Z0),
+    max = Vector2.new(STREAM_X + 6, STREAM_Z1),
 }
 -- Where the water surface sits, a little below the grass.
 local STREAM_SURFACE_Y = -0.6
@@ -373,17 +374,14 @@ local function buildCampExtras(camp: Instance)
     end
 end
 
--- The Camp stream in Terrain: earth banks, a muddy bed and water a little below the
--- grass, in the gap the ground slab leaves for it. Its north end runs into the ridge.
+-- The Camp stream in Terrain: a muddy bed and water a little below the grass, in the
+-- gap the ground slab leaves for it. Its north end runs into the ridge.
 local function buildStream(camp: Instance)
     local terrain = workspace.Terrain
     terrain:SetMaterialColor(Enum.Material.Grass, Palette.LeafMid)
     local length = STREAM_Z1 - STREAM_Z0
     local middle = (STREAM_Z0 + STREAM_Z1) / 2
-    -- Banks and bed first (water only fills next to solid terrain), then clear the channel.
-    -- Earth banks rather than grass, so the tall terrain grass doesn't hide the water.
-    terrain:FillBlock(CFrame.new(STREAM_X, -4, middle), Vector3.new(24, 8, length + 8), Enum.Material.Ground)
-    terrain:FillBlock(CFrame.new(STREAM_X, 0, middle), Vector3.new(12, 8, length), Enum.Material.Air)
+    -- A muddy bed under the channel, then the water on top of it.
     terrain:FillBlock(CFrame.new(STREAM_X, -6, middle), Vector3.new(12, 4, length), Enum.Material.Mud)
     local depth = STREAM_SURFACE_Y + 4
     terrain:FillBlock(CFrame.new(STREAM_X, -4 + depth / 2, middle), Vector3.new(12, depth, length), Enum.Material.Water)
@@ -783,7 +781,7 @@ end
     Grassy Terrain slopes against the outside of the Quarry's terraces, so from the valley
     the Quarry reads as a pit dug into a low hill instead of a block wall. The top step
     (24 studs) has its outer faces 158.2 studs from the centre on the north, east and south
-    sides; the east side is hidden in the Caverns rock, so only its ends get a slope.
+    sides; the east slope runs on into the hill over the Caverns.
     Every slope starts 1 stud inside the terrace and runs 4 studs under the ground.
 ]]
 local QUARRY_TOP = 24
@@ -815,6 +813,8 @@ local function buildQuarryBanks()
     )
     bank(Vector3.new(-110, 0, -o), Vector3.new(o, 0, -o), -Vector3.zAxis, 44)
     bank(Vector3.new(-60, 0, o), Vector3.new(60, 0, o), Vector3.zAxis, 44)
+    -- The east side runs into the Caverns hill.
+    bank(Vector3.new(o, 0, -o), Vector3.new(o, 0, 110), Vector3.xAxis, 44)
     -- The ends of the top steps: north terrace's west end, both ends of the south
     -- terrace, and the east terrace's south end.
     bank(Vector3.new(-110, 0, -o), Vector3.new(-110, 0, -110), -Vector3.xAxis, 36)
@@ -833,6 +833,39 @@ local function buildQuarryBanks()
     do
         terrain:FillBall(QUARRY + corner + Vector3.new(0, -4, 0), 26, Enum.Material.Grass)
     end
+end
+
+--[[
+    The hill over the Luminous Caverns, east of the Quarry: rocky knolls on a grassy
+    skirt, in Terrain. Everything below the valley floor is cleared again afterwards, so
+    no terrain pokes into the cave, the tunnel or the hidden chamber underneath.
+]]
+local function buildCaveHill()
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.Rock, Palette.StoneShadow)
+    -- Grass skirts first, then rock cores on top of them.
+    for _, mound in
+        {
+            { at = Vector3.new(0, -34, 0), radius = 62 },
+            { at = Vector3.new(-30, -40, -70), radius = 55 },
+            { at = Vector3.new(30, -40, 75), radius = 55 },
+            { at = Vector3.new(60, -36, -10), radius = 55 },
+        }
+    do
+        terrain:FillBall(CAVE_MASS + mound.at, mound.radius, Enum.Material.Grass)
+    end
+    for _, knoll in
+        {
+            { at = Vector3.new(5, -18, -5), radius = 46 },
+            { at = Vector3.new(-25, -24, -55), radius = 36 },
+            { at = Vector3.new(40, -22, 50), radius = 38 },
+            { at = Vector3.new(55, -26, -45), radius = 36 },
+        }
+    do
+        terrain:FillBall(CAVE_MASS + knoll.at, knoll.radius, Enum.Material.Rock)
+    end
+    -- Clear everything below the valley floor under the hill (the caves are down there).
+    terrain:FillBlock(CFrame.new(QUARRY + Vector3.new(190, -40, -10)), Vector3.new(280, 72, 250), Enum.Material.Air)
 end
 
 local function buildQuarryAndCaverns(world: Instance)
@@ -957,17 +990,7 @@ local function buildQuarryAndCaverns(world: Instance)
 
     -- Luminous Caverns: the rock mass over the cave, and the shaft, tunnel and chamber below.
     local caverns = Caverns.build(QUARRY, world, { node = node, enemySpawn = enemySpawn })
-    local shell = Build.onGround(
-        "VV_Ancient_CaveMass",
-        Vector3.new(140, 44, 200),
-        CAVE_MASS.X,
-        0,
-        CAVE_MASS.Z,
-        Palette.CaveDark,
-        caverns,
-        { material = Enum.Material.Slate }
-    )
-    shell.Transparency = 0
+    buildCaveHill()
     -- Shown only once you're in the Quarry, so it doesn't overlap the Quarry's own label
     -- when both are seen from the Camp.
     Build.label(
@@ -1144,11 +1167,11 @@ local function buildComplex(world: Instance)
         { material = Enum.Material.Neon, canCollide = false }
     )
     seam.CastShadow = false
-    -- The sealed descent to the Warden's Vault.
+    -- The sealed descent to the Warden's Vault, well clear of the hall.
     Build.onGround(
         "VV_Ancient_VaultHatch_Sealed",
         Vector3.new(20, 2, 20),
-        c.X + 60,
+        c.X + 78,
         0,
         c.Z + 20,
         Palette.CorruptDusk,
@@ -1157,7 +1180,7 @@ local function buildComplex(world: Instance)
     local vaultSeam = Build.onGround(
         "VV_Corrupt_VaultSeal",
         Vector3.new(16, 0.4, 2),
-        c.X + 60,
+        c.X + 78,
         2,
         c.Z + 20,
         Palette.CorruptMagenta,
@@ -1166,7 +1189,8 @@ local function buildComplex(world: Instance)
     )
     vaultSeam.CastShadow = false
     Build.label("Sealed Archive", "Level 6 to 8 · sealed", c + Vector3.new(0, 44, 0), complex)
-    Build.label("Warden's Vault", "Level 8 to 10 · below the Archive", c + Vector3.new(60, 14, 20), complex)
+    -- Only shown close up, so from the road it never overlaps the Archive's own label.
+    Build.label("Warden's Vault", "Level 8 to 10 · below the Archive", c + Vector3.new(78, 12, 20), complex, 110)
 end
 
 --[[
@@ -1185,10 +1209,12 @@ local function buildDiscoveries(world: Instance)
     -- Set into the foot of the Quarry's east cliff, face towards the pit (-X).
     DiscoveryProps.place("FossilisedFragment", at(QUARRY + Vector3.new(94, 0, 62), -90), folder)
     DiscoveryProps.place("LuminousHeart", at(Caverns.hiddenChamberCentre(QUARRY)), folder)
-    -- The Directive tablet stands on the Ruins kit's altar when there is one.
+    -- The Directive tablet stands on the Ruins kit's altar when there is one (a touch
+    -- above its top, so the two surfaces don't flicker).
     local directive = at(RUINS + DIRECTIVE_OFFSET + Vector3.new(0, 0.35, 0), DIRECTIVE_TURN)
     local altarTop = RuinsKit.altar(directive, folder)
-    DiscoveryProps.place("OriginalDirective", directive + Vector3.new(0, altarTop or -0.35, 0), folder)
+    local standOn = if altarTop ~= nil then altarTop + 0.03 else -0.35
+    DiscoveryProps.place("OriginalDirective", directive + Vector3.new(0, standOn, 0), folder)
     DiscoveryProps.place("FirstRestorersEmblem", at(BASIN + Vector3.new(40, 0, 60), 45), folder)
 
     local shortcut = Vector3.new(-110, 0, 70)

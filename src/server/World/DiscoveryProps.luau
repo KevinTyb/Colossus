@@ -291,16 +291,25 @@ local DISCOVERY_KIT = "DiscoveryKit"
 
 -- The kit pieces for each discovery: which suffixes to place (after VV_Discovery_<id>),
 -- which one gets the Examine prompt, and which one glows.
-type KitSpec = { pieces: { string }, examine: string, glow: string?, light: number?, pulse: boolean? }
+-- `nudge` moves the glow piece that far out in front of the face it sits on, so the two
+-- never share a surface (which flickers).
+type KitSpec = {
+    pieces: { string },
+    examine: string,
+    glow: string?,
+    light: number?,
+    pulse: boolean?,
+    nudge: number?,
+}
 local KIT_SPECS: { [string]: KitSpec } = {
     RestorersJournal = { pieces = { "" }, examine = "" },
     MiningInsignia = { pieces = { "" }, examine = "" },
     FossilisedFragment = { pieces = { "" }, examine = "" },
     LuminousHeart = { pieces = { "", "_Glow" }, examine = "_Glow", glow = "_Glow", light = 24, pulse = true },
-    OriginalDirective = { pieces = { "", "_Glow" }, examine = "", glow = "_Glow", light = 8 },
+    OriginalDirective = { pieces = { "", "_Glow" }, examine = "", glow = "_Glow", light = 8, nudge = 0.08 },
     AbandonedCamp = { pieces = { "_Tent", "_FireRing", "_Crate" }, examine = "_Crate" },
     BrokenObservatory = { pieces = { "_Mount", "_Telescope" }, examine = "_Telescope" },
-    FirstRestorersEmblem = { pieces = { "", "_Glow" }, examine = "", glow = "_Glow", light = 8 },
+    FirstRestorersEmblem = { pieces = { "", "_Glow" }, examine = "", glow = "_Glow", light = 8, nudge = 0.06 },
 }
 
 -- Places the kit version of a discovery. False (placing nothing) without the art.
@@ -319,6 +328,10 @@ local function placeFromKit(id: string, ground: CFrame, parent: Instance): boole
             part.Material = Enum.Material.Neon
             part.Color = Palette.CoreTeal
             part.CastShadow = false
+            if spec.nudge ~= nil then
+                -- Kit fronts face the ground frame's +Z (its LookVector points the other way).
+                part.CFrame = part.CFrame - ground.LookVector * spec.nudge
+            end
             if spec.light ~= nil then
                 glow(part, Palette.CoreTeal, spec.light, if spec.pulse then 2 else 0.8)
             end

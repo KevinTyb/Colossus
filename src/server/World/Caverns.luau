@@ -103,14 +103,16 @@ local function box(
 end
 
 -- Places a kit prop and its glow piece on one pivot. The glow piece turns into Neon
--- of `glowColor`. Returns nil (placing nothing) when the place has no such prop.
+-- of `glowColor`, solid only when `solidGlow` is set (crystals you can't walk through).
+-- Returns nil (placing nothing) when the place has no such prop.
 local function kitPair(
     propName: string,
     name: string,
     ground: CFrame,
     scale: Vector3,
     glowColor: Color3,
-    parent: Instance
+    parent: Instance,
+    solidGlow: boolean?
 ): (BasePart?, BasePart?)
     if not Kit.has(CAVE_KIT, propName) then
         return nil, nil
@@ -120,7 +122,7 @@ local function kitPair(
     if glow ~= nil then
         glow.Material = Enum.Material.Neon
         glow.Color = glowColor
-        glow.CanCollide = false
+        glow.CanCollide = solidGlow == true
         glow.CastShadow = false
     end
     return solid, glow
@@ -136,7 +138,7 @@ local function kitCrystals(name: string, position: Vector3, scale: number, rng: 
     local function place(propName: string, at: Vector3, factor: number, withLight: boolean)
         local turn = CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
         local _, glow =
-            kitPair(propName, propName, CFrame.new(at) * turn, Vector3.one * factor, Palette.CoreTeal, clump)
+            kitPair(propName, propName, CFrame.new(at) * turn, Vector3.one * factor, Palette.CoreTeal, clump, true)
         if glow ~= nil then
             if withLight then
                 light(glow, Palette.CoreTeal, 18 * scale, 1.6)
@@ -175,7 +177,6 @@ local function crystalClump(name: string, position: Vector3, scale: number, rng:
             clump,
             { material = Enum.Material.Neon, castShadow = false }
         )
-        shard.CanCollide = i == 1
         CollectionService:AddTag(shard, "HeartPulse")
         if i == 1 then
             light(shard, Palette.CoreTeal, 18 * scale, 1.6)
