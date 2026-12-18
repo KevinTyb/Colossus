@@ -502,7 +502,11 @@ end
 local function buildPaths(world: Instance): { Trails.Area }
     local paths = Build.folder("Paths", world)
     local basinLanding = BASIN + Vector3.new(0, 0, 124)
-    local fork = Vector3.new(185, 0, -50)
+    -- North of the Basin, where the trail to the Ruins splits off to the Lookout.
+    local fork = Vector3.new(150, 0, -150)
+    -- On the Archive trail, where the Ruins trail leaves it to go round behind the
+    -- Guardian (east of the Basin the Quarry's hill leaves no room for a trail).
+    local junction = Vector3.new(-140, 0, 30)
     local archiveEnd = archiveTrailEnd()
     -- Only the Ruins' floor covers a trail's end; everywhere else the trail is the ground.
     local keepOut: { Trails.Area } = {
@@ -519,11 +523,12 @@ local function buildPaths(world: Instance): { Trails.Area }
         {
             name = "Trail_BasinRuins",
             points = {
-                basinLanding,
-                Vector3.new(60, 0, 96),
-                Vector3.new(130, 0, 50),
+                junction,
+                Vector3.new(-122, 0, -95),
+                Vector3.new(-30, 0, -165),
+                Vector3.new(60, 0, -168),
                 fork,
-                Vector3.new(222, 0, -150),
+                Vector3.new(226, 0, -132),
                 RUINS + Vector3.new(0, 0, 75),
                 RUINS + Vector3.new(0, 0, 40),
             },
@@ -546,7 +551,7 @@ local function buildPaths(world: Instance): { Trails.Area }
             name = "Trail_Lookout",
             points = {
                 fork,
-                Vector3.new(160, 0, -160),
+                Vector3.new(138, 0, -210),
                 Vector3.new(128, 0, -262),
                 LOOKOUT + LookoutClimb.FOOT + Vector3.new(4, 0, 9),
             },
@@ -570,13 +575,17 @@ local function buildPaths(world: Instance): { Trails.Area }
     end
     Trails.waymarker(basinLanding + Vector3.new(14, 0, 8), {
         { text = "Restorer's Camp", toward = CAMP },
-        { text = "Sentinel Ruins", toward = Vector3.new(130, 0, 50) },
-        { text = "Sealed Archive", toward = Vector3.new(-140, 0, 30) },
+        { text = "Ruins & Archive", toward = Vector3.new(-60, 0, 104) },
     }, paths)
-    Trails.waymarker(fork + Vector3.new(10, 0, 6), {
-        { text = "Sentinel Ruins", toward = Vector3.new(222, 0, -150) },
-        { text = "Lookout", toward = Vector3.new(160, 0, -160) },
-        { text = "Guardian's Basin", toward = Vector3.new(130, 0, 50) },
+    Trails.waymarker(junction + Vector3.new(12, 0, 4), {
+        { text = "Sentinel Ruins", toward = Vector3.new(-122, 0, -95) },
+        { text = "Sealed Archive", toward = Vector3.new(-172, 0, -90) },
+        { text = "Guardian's Basin", toward = Vector3.new(-60, 0, 104) },
+    }, paths)
+    Trails.waymarker(fork + Vector3.new(10, 0, 8), {
+        { text = "Sentinel Ruins", toward = Vector3.new(226, 0, -132) },
+        { text = "Lookout", toward = Vector3.new(138, 0, -210) },
+        { text = "Guardian's Basin", toward = Vector3.new(60, 0, -168) },
     }, paths)
     -- Timber arches (Camp kit) where the trails and the bridge leave the Camp.
     for _, exit in { campExit(250), campExit(170), BRIDGE_FROM - (BRIDGE_TO - BRIDGE_FROM).Unit * 3 } do
@@ -919,10 +928,22 @@ local function buildCampScatter(camp: Instance)
         local spot = campRing(angle, 50)
         placeWayside(WAYSIDE[({ 1, 2, 5 })[i]], spot, (spot - CAMP).Unit, camp)
     end
-    -- A short fence along the stream bank by the waterwheel, clear of the Quarry road.
-    for i = 0, 3 do
-        local spot = CFrame.new(CAMP + Vector3.new(80, 0, -6 + i * 8)) * CFrame.Angles(0, math.rad(90), 0)
-        Kit.place(CAMP_KIT, "VV_Prop_Fence_8", "VV_Prop_Fence_8", spot, nil, camp)
+    -- A fence along the Camp's side of the stream, the whole way between the Camp and
+    -- the Quarry, with a gap where the bridge crosses.
+    local bridgeFrom, bridgeTo = BRIDGE_FROM, BRIDGE_TO
+    for _, spot in Stream.bank(13, 8) do
+        if spot.at.Z > CAMP.Z + 110 or spot.at.Z < CAMP.Z - 95 then
+            continue
+        end
+        -- Distance from the bridge's line.
+        local line = Vector3.new(bridgeTo.X - bridgeFrom.X, 0, bridgeTo.Z - bridgeFrom.Z)
+        local t = math.clamp((spot.at - bridgeFrom):Dot(line) / line:Dot(line), 0, 1)
+        if (spot.at - (bridgeFrom + line * t)).Magnitude < 12 then
+            continue
+        end
+        -- Fence pieces run along their X: turn the look-at frame a quarter so X follows the stream.
+        local ground = CFrame.lookAt(spot.at, spot.at + spot.along) * CFrame.Angles(0, math.rad(90), 0)
+        Kit.place(CAMP_KIT, "VV_Prop_Fence_8", "VV_Prop_Fence_8", ground, nil, camp)
     end
 end
 
@@ -985,7 +1006,8 @@ end
 
 -- The Camp stream in Terrain, from the spring in the south hill to the intake by the Basin.
 local function buildStream(world: Instance)
-    Stream.build(world)
+    -- A deeper pool for the waterwheel, so its lower half turns in water.
+    Stream.build(world, { WHEEL_AT })
 end
 
 --[[

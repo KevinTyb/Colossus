@@ -224,3 +224,9 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] Camp to Grove is a cobbled lane that carries on from the Camp's cobbles and wears into earth at the Grove
 - [ ] The abandoned camp and its little wood stand west of the Archive trail, further up from the Basin, off the stones
 - [ ] Worn paving, cracked slabs and fallen column pieces round the Groundskeeper's feet
+
+## Eleventh round: valley flow
+
+- [ ] The Ruins trail now leaves the Archive trail at a signpost west of the Basin and runs round behind the Guardian to a fork (Ruins / Lookout); no trail runs into the Quarry's hill any more
+- [ ] The stream is wider with no dirt showing between water and bank, and the waterwheel turns in a deeper pool
+- [ ] A fence runs along the Camp's side of the stream the whole way between Camp and Quarry, with a gap at the bridge
