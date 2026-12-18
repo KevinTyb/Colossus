@@ -1,0 +1,93 @@
+--!strict
+
+--[[
+    Plays one-off sound effects from Config/Sfx in the world, on this client only.
+
+    A sound follows the part it is played on (an enemy's body, a player's arm), or
+    stays at a point. Each play gets its own Sound, which is cleaned up when it ends,
+    so overlapping plays never cut each other off. Sounds far from the camera are
+    skipped. All of them go through an "Effects" SoundGroup, so one volume controls
+    them all.
+]]
+
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
+
+local SoundPlayer = {}
+
+local group: SoundGroup? = nil
+local rng = Random.new()
+
+local function effectsGroup(): SoundGroup
+    local existing = group
+    if existing ~= nil then
+        return existing
+    end
+    local created = Instance.new("SoundGroup")
+    created.Name = "Effects"
+    created.Volume = 1
+    created.Parent = SoundService
+    group = created
+    return created
+end
+
+local function heardFrom(position: Vector3, s: Sfx.Sound): boolean
+    local camera = workspace.CurrentCamera
+    return camera == nil or (camera.CFrame.Position - position).Magnitude <= s.maxDistance
+end
+
+-- Plays `s` on `at`: a part (the sound follows it) or a point in the world.
+-- `volumeScale` makes it louder or quieter for this play only.
+function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: number?): Sound?
+    local position = if typeof(at) == "Vector3" then at else (at :: BasePart).Position
+    if not heardFrom(position, s) then
+        return nil
+    end
+    local sound = Instance.new("Sound")
+    sound.SoundId = s.id
+    sound.Volume = s.volume * (volumeScale or 1)
+    sound.PlaybackSpeed = Sfx.pitchFor(s, rng:NextNumber())
+    sound.RollOffMode = Enum.RollOffMode.InverseTapered
+    sound.RollOffMinDistance = s.minDistance
+    sound.RollOffMaxDistance = s.maxDistance
+    sound.SoundGroup = effectsGroup()
+
+    local holder: Instance
+    if typeof(at) == "Vector3" then
+        local attachment = Instance.new("Attachment")
+        attachment.WorldPosition = at
+        attachment.Parent = workspace.Terrain
+        sound.Parent = attachment
+        holder = attachment
+    else
+        sound.Parent = at :: BasePart
+        holder = sound
+    end
+    sound:Play()
+
+    -- Played length in real seconds, so a higher pitch ends sooner.
+    local cut = s.cut
+    if cut ~= nil then
+        local fadeAt = cut / sound.PlaybackSpeed
+        task.delay(math.max(fadeAt - 0.12, 0), function()
+            if sound.Parent ~= nil then
+                TweenService:Create(sound, TweenInfo.new(0.12), { Volume = 0 }):Play()
+            end
+        end)
+        Debris:AddItem(holder, fadeAt + 0.2)
+    else
+        sound.Ended:Connect(function()
+            holder:Destroy()
+        end)
+        -- In case the sound never loads or never reports its end.
+        Debris:AddItem(holder, 12)
+    end
+    return sound
+end
+
+return SoundPlayer

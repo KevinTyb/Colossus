@@ -1,9 +1,9 @@
 --!strict
 
 --[[
-    The shared enemy brain: idle, chase, wind up, attack, and walk home when led too
-    far. Every enemy type runs this with its own numbers from Config/Enemies, and the
-    Warden in M4 builds on it.
+    The shared enemy brain: idle, chase, wind up, attack, a second attack (charge or
+    slam) at the right distance, and walk home when led too far. Every enemy type runs
+    this with its own numbers from Config/Enemies, and the Warden in M4 builds on it.
 
     Pure logic: the server measures distances and reads the clock, calls `step` a few
     times a second, then moves the enemy and applies any hit itself.
@@ -12,18 +12,30 @@
 local Cooldown = require("../Util/Cooldown")
 local Enemies = require("../Config/Enemies")
 
-export type Mode = "Idle" | "Chase" | "Windup" | "Return"
+export type Mode = "Idle" | "Chase" | "Windup" | "Return" | "SpecialWindup" | "Special"
 -- Where the enemy should walk this step. "Keep" carries on with the current walk
 -- (an idle stroll); "Stop" stands still.
 export type Move = "Keep" | "Stop" | "Target" | "Home"
 -- Something that just happened, for the server to act on. "Wander" asks the server
 -- to pick a spot near home to stroll to, and to set `nextWanderAt`.
-export type Event = "None" | "Windup" | "Hit" | "Miss" | "Home" | "Wander"
+-- "SpecialWindup", "SpecialStart" and "SpecialEnd" mark the second attack (a charge or
+-- a slam): the server starts the move at SpecialStart and resolves it at SpecialEnd.
+export type Event =
+    "None"
+    | "Windup"
+    | "Hit"
+    | "Miss"
+    | "Home"
+    | "Wander"
+    | "SpecialWindup"
+    | "SpecialStart"
+    | "SpecialEnd"
 
 export type Brain = {
     mode: Mode,
     modeSince: number,
     lastAttackAt: number?,
+    lastSpecialAt: number?,
     -- When an idle enemy next strolls somewhere. The server sets it after each stroll.
     nextWanderAt: number,
 }
@@ -47,9 +59,11 @@ EnemyBrain.LoseInterest = 1.5
 -- A hit still lands if the target is within this many studs past the attack range,
 -- so the hit isn't missed because of a step of lag; leaving properly still dodges it.
 EnemyBrain.HitGrace = 1.5
+-- A second attack never follows a normal one this quickly.
+EnemyBrain.SpecialAfterAttack = 1
 
 function EnemyBrain.new(now: number): Brain
-    return { mode = "Idle", modeSince = now, lastAttackAt = nil, nextWanderAt = now }
+    return { mode = "Idle", modeSince = now, lastAttackAt = nil, lastSpecialAt = nil, nextWanderAt = now }
 end
 
 local function enter(brain: Brain, mode: Mode, now: number)
@@ -76,6 +90,18 @@ function EnemyBrain.step(brain: Brain, enemy: Enemies.EnemyDefinition, input: In
             enter(brain, "Return", now)
             return { move = "Home", event = "None" }
         end
+        local special = enemy.special
+        if
+            special ~= nil
+            and target ~= nil
+            and target >= special.minRange
+            and target <= special.maxRange
+            and Cooldown.isReady(brain.lastSpecialAt, now, special.cooldownSeconds)
+            and Cooldown.isReady(brain.lastAttackAt, now, EnemyBrain.SpecialAfterAttack)
+        then
+            enter(brain, "SpecialWindup", now)
+            return { move = "Stop", event = "SpecialWindup" }
+        end
         local ready = Cooldown.isReady(brain.lastAttackAt, now, enemy.attackCooldownSeconds)
         if target ~= nil and target <= enemy.attackRange and ready then
             enter(brain, "Windup", now)
@@ -90,6 +116,27 @@ function EnemyBrain.step(brain: Brain, enemy: Enemies.EnemyDefinition, input: In
         enter(brain, "Chase", now)
         local hit = target ~= nil and target <= enemy.attackRange + EnemyBrain.HitGrace
         return { move = "Stop", event = if hit then "Hit" else "Miss" }
+    elseif brain.mode == "SpecialWindup" then
+        local special = enemy.special
+        if special == nil then
+            enter(brain, "Chase", now)
+            return { move = "Stop", event = "None" }
+        end
+        if now - brain.modeSince < special.windupSeconds then
+            return { move = "Stop", event = "None" }
+        end
+        enter(brain, "Special", now)
+        return { move = "Keep", event = "SpecialStart" }
+    elseif brain.mode == "Special" then
+        local special = enemy.special
+        if special ~= nil and now - brain.modeSince < special.activeSeconds then
+            -- The server drives the dash or the leap; nothing else happens meanwhile.
+            return { move = "Keep", event = "None" }
+        end
+        brain.lastSpecialAt = now
+        brain.lastAttackAt = now
+        enter(brain, "Chase", now)
+        return { move = "Stop", event = "SpecialEnd" }
     else
         -- Return: walks all the way home before it will chase again, so it can't be
         -- pulled back and forth at the edge of its leash.

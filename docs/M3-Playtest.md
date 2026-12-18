@@ -115,3 +115,14 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] The three cave pools have a ring of rocks and rising sparkles. Standing in one heals you fast (15 per second), even while fighting. Scanning shows a "Luminous Pool" card.
 - [ ] Underground, every crystal, pool and crystal deposit glows brighter and dimmer together in a slow double beat, in time with the Luminous Heart. Rich crystal seams stay dark and hidden below level 4.
 - [ ] Music (once tracks are set in Config/Music): each area has its own; a track fades in, plays, fades out, then a quiet gap of 25 to 60 seconds before the next. Walking into another area fades the old music out and the new in after a moment. Going down the shaft switches to the Caverns music.
+
+## Sixth round: second attacks and sounds
+
+- [ ] After clearing the shaft rubble, no blue light floats in the air at the top of the ramp; the first tunnel lamp sits on the wall.
+- [ ] Scavengers walk over the cleared shaft hole normally (no hovering) and never walk into it; they stop at its edge.
+- [ ] Scavenger charge: from 9 to 24 studs away it crouches low, trembles and glows orange for under a second with a screech, then dashes in a straight line with a dust trail and a whoosh. Sidestepping dodges it; getting run over costs 16 health. At most once every 6 seconds.
+- [ ] Sentinel slam: within 16 studs it crouches with its fists up and roars, then leaps. An orange circle on the ground shows where it lands, filling as it falls. It lands with a thud and a rumble, a ring of dust rolls out from its feet and the camera shakes if you're close. Up to 30 damage in the middle, less towards the edge, none outside the circle. At most once every 8 seconds.
+- [ ] Hulking enemies hit harder with these, and a Hulking Sentinel's circle is bigger.
+- [ ] Sounds: Scavengers skitter as they walk and screech when they spot you; Sentinels thud as they walk and roar when they spot you. Each has an attack sound, and makes a sound when it falls apart.
+- [ ] Your punch whooshes, and makes a clang when it lands on an enemy. You hear other players' punches too.
+- [ ] Sounds fade with distance, and far-away enemies are silent.

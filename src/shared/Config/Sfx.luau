@@ -1,0 +1,128 @@
+--!strict
+
+--[[
+    Sound effects for fights: what each creature sounds like, and the player's punch.
+
+    Only Roblox-licensed Creator Store audio (ProSoundEffects / APMOfficial), so every
+    sound is free to use and never gets taken down. Sounds with no exact match reuse a
+    close one at a different pitch; swap the id here when a better one turns up.
+]]
+
+local Enemies = require("./Enemies")
+
+export type Sound = {
+    id: string,
+    volume: number,
+    -- 1 is the sound as recorded; lower is deeper and slower.
+    pitch: number,
+    -- Each play picks a pitch up to this much either side, so repeats don't sound copied.
+    pitchJitter: number,
+    -- Heard at full volume within this many studs, fading out by `maxDistance`.
+    minDistance: number,
+    maxDistance: number,
+    -- Stops after this many seconds (nil plays the whole sound), with a quick fade.
+    cut: number?,
+}
+
+-- What a creature sounds like. Every field is optional except `spot` and `attack`.
+export type CreatureSounds = {
+    -- Plays when it notices a player and starts the chase.
+    spot: Sound,
+    -- Each footstep. Steps come faster the faster it walks.
+    step: Sound?,
+    -- Studs walked between footsteps, at Normal size.
+    stepEvery: number,
+    -- Its normal attack lands (or swings).
+    attack: Sound,
+    -- The wind-up before the second attack.
+    specialWindup: Sound?,
+    -- The second attack goes: the dash, or the leap.
+    special: Sound?,
+    -- A slam lands: a thud with a rumble under it.
+    impact: { Sound }?,
+    -- It falls apart.
+    defeat: Sound?,
+}
+
+local SCAVENGER_SKITTER = "rbxassetid://9113977316"
+local SCAVENGER_SKITTER_2 = "rbxassetid://9113979007"
+local SCAVENGER_SCREECH = "rbxassetid://9113980644"
+local SENTINEL_ROAR = "rbxassetid://9113980319"
+local WHOOSH = "rbxassetid://9120715547"
+local ROCK_IMPACT = "rbxassetid://9118617344"
+local HOLLOW_RUMBLE = "rbxassetid://9112795463"
+
+type Options = {
+    pitchJitter: number?,
+    minDistance: number?,
+    maxDistance: number?,
+    cut: number?,
+}
+
+local function sound(id: string, volume: number, pitch: number, options: Options?): Sound
+    local result: Sound = {
+        id = id,
+        volume = volume,
+        pitch = pitch,
+        pitchJitter = 0.06,
+        minDistance = 10,
+        maxDistance = 120,
+        cut = nil,
+    }
+    if options ~= nil then
+        result.pitchJitter = options.pitchJitter or result.pitchJitter
+        result.minDistance = options.minDistance or result.minDistance
+        result.maxDistance = options.maxDistance or result.maxDistance
+        result.cut = options.cut
+    end
+    return result
+end
+
+local creatures: { [Enemies.EnemyTypeId]: CreatureSounds } = {
+    Scavenger = {
+        spot = sound(SCAVENGER_SCREECH, 0.7, 1.05, { maxDistance = 140 }),
+        step = sound(SCAVENGER_SKITTER, 0.25, 1.2, { pitchJitter = 0.12, maxDistance = 60, cut = 0.45 }),
+        stepEvery = 5,
+        attack = sound(SCAVENGER_SKITTER_2, 0.6, 1.5, { cut = 0.5 }),
+        specialWindup = sound(SCAVENGER_SCREECH, 0.8, 1.35, { cut = 0.9 }),
+        special = sound(WHOOSH, 0.8, 1.15, { cut = 1 }),
+        defeat = sound(ROCK_IMPACT, 0.55, 1.6),
+    },
+    Sentinel = {
+        spot = sound(SENTINEL_ROAR, 0.8, 0.8, { minDistance = 16, maxDistance = 180, cut = 2.5 }),
+        step = sound(ROCK_IMPACT, 0.22, 0.55, { pitchJitter = 0.05, maxDistance = 90, cut = 0.6 }),
+        stepEvery = 7,
+        attack = sound(ROCK_IMPACT, 0.7, 0.85),
+        specialWindup = sound(SENTINEL_ROAR, 0.7, 0.65, { minDistance = 16, maxDistance = 180, cut = 1 }),
+        special = sound(WHOOSH, 0.7, 0.7, { cut = 0.9 }),
+        impact = {
+            sound(ROCK_IMPACT, 1, 0.6, { minDistance = 25, maxDistance = 220 }),
+            sound(HOLLOW_RUMBLE, 0.8, 1, { minDistance = 25, maxDistance = 220, cut = 1.6 }),
+        },
+        defeat = sound(ROCK_IMPACT, 0.9, 0.7, { minDistance = 16, maxDistance = 160 }),
+    },
+}
+
+local Sfx = {}
+
+Sfx.creatures = creatures
+
+-- The player's own punch: a whoosh as the fist goes out, and a clang when it connects.
+Sfx.punch = sound(WHOOSH, 0.45, 1.6, { pitchJitter = 0.1, maxDistance = 60, cut = 0.35 })
+Sfx.punchHit = sound(ROCK_IMPACT, 0.5, 1.3, { pitchJitter = 0.1, maxDistance = 80 })
+
+function Sfx.forCreature(id: Enemies.EnemyTypeId): CreatureSounds
+    return creatures[id]
+end
+
+-- A pitch for one play: `roll` is a random number from 0 to 1.
+function Sfx.pitchFor(s: Sound, roll: number): number
+    return s.pitch + (roll * 2 - 1) * s.pitchJitter
+end
+
+-- Studs between footsteps for a creature of this size (bigger strides further apart).
+function Sfx.stepDistance(creature: CreatureSounds, scale: number): number
+    return creature.stepEvery * math.max(scale, 0.25)
+end
+
+return Sfx

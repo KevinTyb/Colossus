@@ -8,6 +8,7 @@
 
 local Lighting = game:GetService("Lighting")
 
+local CollisionGroups = require(script.Parent.Parent.World.CollisionGroups)
 local Greybox = require(script.Parent.Parent.World.Greybox)
 
 local WorldService = {}
@@ -26,6 +27,8 @@ local function setUpLighting()
 end
 
 function WorldService.start()
+    -- Before anything is built: the world and the enemies put parts in these groups.
+    CollisionGroups.setUp()
     if workspace:FindFirstChild(Greybox.FolderName) ~= nil then
         return
     end
