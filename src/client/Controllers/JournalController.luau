@@ -326,6 +326,15 @@ function JournalController.start(remotes: Folder)
     ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.J, Enum.KeyCode.DPadUp)
     ContextActionService:SetTitle(ACTION, "Journal")
     ContextActionService:SetPosition(ACTION, UDim2.new(1, -290, 1, -60))
+    -- Keep the word on one line on small phones: shrink it to fit instead of wrapping.
+    local button = ContextActionService:GetButton(ACTION)
+    local title = if button ~= nil then button:FindFirstChild("ActionTitle") else nil
+    if title ~= nil and title:IsA("TextLabel") then
+        title.TextWrapped = false
+        title.TextScaled = true
+        title.Size = UDim2.fromScale(0.86, 0.5)
+        title.Position = UDim2.fromScale(0.07, 0.25)
+    end
 
     UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
         local gui = panelGui

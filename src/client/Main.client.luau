@@ -28,6 +28,7 @@ local ScannerController = require(Controllers:WaitForChild("ScannerController"))
 local ShaftController = require(Controllers:WaitForChild("ShaftController"))
 local SprintController = require(Controllers:WaitForChild("SprintController"))
 local StateController = require(Controllers:WaitForChild("StateController"))
+local TouchPromptController = require(Controllers:WaitForChild("TouchPromptController"))
 local XpOrbController = require(Controllers:WaitForChild("XpOrbController"))
 
 local remotes = ReplicatedStorage:WaitForChild(Remotes.FolderName) :: Folder
@@ -50,6 +51,7 @@ ShaftController.start()
 GuideController.start()
 SprintController.start()
 JumpController.start()
+TouchPromptController.start()
 
 -- Tell the server we're listening, so it sends our state.
 local clientReady = remotes:WaitForChild(Remotes.ClientReady) :: RemoteEvent
