@@ -23,6 +23,7 @@ local Groundskeeper = require(script.Parent.Groundskeeper)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local Kit = require(script.Parent.Kit)
 local LookoutClimb = require(script.Parent.LookoutClimb)
+local MeadowFinds = require(script.Parent.MeadowFinds)
 local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
@@ -355,7 +356,7 @@ end
     rim, the Ruins' gate, the Archive door, the foot of the observatory climb), with
     signposts at the forks. Each place's own ground is kept out of the path list.
 ]]
-local function buildPaths(world: Instance)
+local function buildPaths(world: Instance): { Trails.Area }
     local paths = Build.folder("Paths", world)
     local basinLanding = BASIN + Vector3.new(0, 0, 124)
     local fork = Vector3.new(185, 0, -50)
@@ -424,8 +425,12 @@ local function buildPaths(world: Instance)
             fadeEnd = true,
         },
     }
+    local corridors: { Trails.Area } = {}
     for i, trail in trails do
         Trails.build(trail, keepOut, 4400 + i, paths)
+        for _, area in Trails.corridor(trail, 12) do
+            table.insert(corridors, area)
+        end
     end
     Trails.landing(basinLanding, -Vector3.zAxis, paths)
     Trails.landing(archiveDoor, (archiveDoor - COMPLEX).Unit, paths)
@@ -442,6 +447,103 @@ local function buildPaths(world: Instance)
     -- A mine gateway where the trail enters the Quarry, so the road clearly arrives.
     local mouth = Vector3.new(QUARRY.X - 104, 0, 214)
     gateway(CFrame.lookAt(mouth, mouth + Vector3.xAxis), "IRONWOOD QUARRY", paths)
+    return corridors
+end
+
+--[[
+    The open meadows between the places: finds from MeadowFinds, small copses, and a few
+    resource nodes beside the finds so a detour pays. `corridors` keep scatter off the trails.
+]]
+local function buildMeadows(world: Instance, corridors: { Trails.Area })
+    local keepOut: { MeadowFinds.Area } = {
+        { centre = CAMP, radius = 88 },
+        { centre = GROVE, radius = 135 },
+        { centre = QUARRY, radius = 178 },
+        { centre = CAVE_MASS, radius = 125 },
+        { centre = BASIN, radius = 126 },
+        { centre = RUINS, radius = 96 },
+        { centre = RUINS + Vector3.new(0, 0, 100), radius = 30 },
+        { centre = COMPLEX, radius = 72 },
+        { centre = LOOKOUT, radius = 62 },
+        { centre = Vector3.new(-110, 0, 70), radius = 36 },
+        { centre = BASIN + Vector3.new(40, 0, 60), radius = 12 },
+    }
+    for z = STREAM_Z0, STREAM_Z1, 16 do
+        table.insert(keepOut, { centre = Vector3.new(STREAM_X, 0, z), radius = 16 })
+    end
+    for _, area in corridors do
+        table.insert(keepOut, area)
+    end
+    for _, find in
+        {
+            Vector3.new(-282, 0, -40),
+            Vector3.new(-300, 0, -185),
+            Vector3.new(-122, 0, -170),
+            Vector3.new(-60, 0, -205),
+            Vector3.new(340, 0, -112),
+            Vector3.new(420, 0, -262),
+            Vector3.new(330, 0, -30),
+            Vector3.new(398, 0, -70),
+            Vector3.new(462, 0, -112),
+            Vector3.new(452, 0, 352),
+            Vector3.new(-125, 0, 372),
+            Vector3.new(250, 0, 385),
+        }
+    do
+        table.insert(keepOut, { centre = find, radius = 20 })
+    end
+    MeadowFinds.build(keepOut, world)
+
+    local meadow = Build.folder("Meadows", world)
+    for _, copse in
+        {
+            Vector3.new(380, 0, 382),
+            Vector3.new(-318, 0, 300),
+            Vector3.new(470, 0, -205),
+            Vector3.new(-318, 0, -255),
+            Vector3.new(-30, 0, -310),
+            Vector3.new(-250, 0, 60),
+        }
+    do
+        for i = 0, 3 do
+            local angle = math.rad(i * 97 + copse.X)
+            local radius = if i == 0 then 0 else 9 + (i % 2) * 5
+            tree(copse + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius), 20 + (i % 3) * 5, meadow)
+        end
+    end
+    local nodes = Build.folder("ResourceNodes", meadow)
+    node(
+        "VV_Prop_ScrapPile_Meadow_1",
+        "ScrapPile",
+        Vector3.new(6, 3, 6),
+        Vector3.new(344, 0, -22),
+        Palette.BrassShadow,
+        nodes
+    )
+    node(
+        "VV_Prop_ScrapPile_Meadow_2",
+        "ScrapPile",
+        Vector3.new(6, 3, 6),
+        Vector3.new(-112, 0, -158),
+        Palette.BrassShadow,
+        nodes
+    )
+    node(
+        "VV_Prop_IronVein_Meadow_1",
+        "IronVein",
+        Vector3.new(6, 4, 5),
+        Vector3.new(432, 0, -250),
+        Palette.IronRust,
+        nodes
+    )
+    node(
+        "VV_Prop_CopperVein_Meadow_1",
+        "CopperVein",
+        Vector3.new(5, 4, 5),
+        Vector3.new(-268, 0, -26),
+        Palette.Copper,
+        nodes
+    )
 end
 
 local function buildGreyboxBench(benchFacing: CFrame, camp: Instance)
@@ -1576,7 +1678,7 @@ end
 function Greybox.build(parent: Instance): Folder
     local world = Build.folder(Greybox.FolderName, parent)
     buildGround(world)
-    buildPaths(world)
+    local corridors = buildPaths(world)
     buildCamp(world)
     buildGrove(world)
     buildQuarryAndCaverns(world)
@@ -1584,6 +1686,7 @@ function Greybox.build(parent: Instance): Folder
     buildRuins(world)
     buildComplex(world)
     buildDiscoveries(world)
+    buildMeadows(world, corridors)
     return world
 end
 

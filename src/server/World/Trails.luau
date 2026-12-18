@@ -157,6 +157,19 @@ function Trails.build(trail: Trail, keepOut: { Area }, seed: number, parent: Ins
     return folder
 end
 
+-- Circles along a trail, for scatter that should stay off it.
+function Trails.corridor(trail: Trail, radius: number): { Area }
+    local points: { TrailPath.Point } = {}
+    for _, point in trail.points do
+        table.insert(points, { x = point.X, z = point.Z })
+    end
+    local areas: { Area } = {}
+    for _, segment in TrailPath.segments(points, radius) do
+        table.insert(areas, { centre = Vector3.new(segment.x, 0, segment.z), radius = radius })
+    end
+    return areas
+end
+
 local function signText(board: BasePart, text: string)
     for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
         local gui = Instance.new("SurfaceGui")
