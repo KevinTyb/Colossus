@@ -8,6 +8,10 @@
     arms, raise both fists over their head to wind up, and slam them down.
     Both flinch when hit, and their core light pulses (and flares in the wind-up).
 
+    Second attacks: a Scavenger crouches low and trembles before its charge, then
+    dashes head down. A Sentinel crouches with its fists raised before its slam, tucks
+    its legs in the leap, and brings both fists down as it lands.
+
     Only the joints' Transform is changed, which never replicates, so the server's
     model stays exactly where the game logic put it.
 ]]
@@ -30,6 +34,10 @@ type Animated = {
     phase: number,
     state: string,
     windupAt: number?,
+    -- The wind-up under way is for the second attack (charge or slam).
+    specialWindup: boolean,
+    -- When the charge or leap started, while it lasts.
+    specialAt: number?,
     lungeAt: number?,
     flinchAt: number?,
 }
@@ -72,6 +80,8 @@ local function setUp(instance: Instance)
         phase = 0,
         state = "Idle",
         windupAt = nil,
+        specialWindup = false,
+        specialAt = nil,
         lungeAt = nil,
         flinchAt = nil,
     }
@@ -79,11 +89,21 @@ local function setUp(instance: Instance)
 
     model:GetAttributeChangedSignal("State"):Connect(function()
         local state = tostring(model:GetAttribute("State"))
-        if state == "Windup" then
-            entry.windupAt = os.clock()
-        elseif entry.state == "Windup" then
+        local now = os.clock()
+        if state == "Windup" or state == "SpecialWindup" then
+            entry.windupAt = now
+            entry.specialWindup = state == "SpecialWindup"
+        elseif state == "Special" then
             entry.windupAt = nil
-            entry.lungeAt = os.clock()
+            entry.specialAt = now
+        elseif entry.state == "Windup" or entry.state == "Special" then
+            -- The blow lands (or the slam hits the ground).
+            entry.windupAt = nil
+            entry.specialAt = nil
+            entry.lungeAt = now
+        else
+            entry.windupAt = nil
+            entry.specialAt = nil
         end
         entry.state = state
     end)
@@ -130,7 +150,12 @@ local function animateScavenger(entry: Animated, now: number, speed: number)
     local s = entry.scale
     local moving = math.clamp(speed / 6, 0, 1)
     local t = now + entry.seed
-    local windup = windupAmount(entry, now)
+    local amount = windupAmount(entry, now)
+    -- A normal wind-up rears up; the charge wind-up crouches low and trembles.
+    local windup = if entry.specialWindup then 0 else amount
+    local crouch = if entry.specialWindup then amount else 0
+    local dashing = if entry.specialAt ~= nil then 1 else 0
+    local tremble = math.sin(t * 45) * 0.06 * crouch
     local lunge = decay(entry.lungeAt, now, 0.3)
     local flinch = decay(entry.flinchAt, now, 0.25)
 
@@ -144,41 +169,50 @@ local function animateScavenger(entry: Animated, now: number, speed: number)
         local lift = math.max(0, math.cos(entry.phase + group)) * 0.35 * moving
         local twitch = math.sin(t * 2.3 + i) * 0.05 * (1 - moving)
         -- Legs splay out as it rears up.
-        setTransform(entry, `Leg{i}`, CFrame.Angles(0, swing + twitch, side * (lift + windup * 0.25)))
+        setTransform(
+            entry,
+            `Leg{i}`,
+            CFrame.Angles(0, swing + twitch + tremble, side * (lift + windup * 0.25 + crouch * 0.35))
+        )
     end
 
     local bob = (math.sin(t * 2.2) * 0.06 * (1 - moving) + math.sin(entry.phase * 2) * 0.1 * moving) * s
     local idle = if entry.state == "Idle" then 1 - moving else 0
     local yaw = math.sin(t * 0.6) * 0.35 * idle
-    local pitch = windup * 0.45 - lunge * 0.35 + flinch * 0.2
-    local roll = math.sin(t * 9) * 0.08 * flinch
-    setTransform(
-        entry,
-        "Shell",
-        CFrame.new(0, bob + windup * 0.3 * s, -lunge * 0.4 * s) * CFrame.Angles(pitch, yaw, roll)
-    )
+    local pitch = windup * 0.45 - crouch * 0.25 - dashing * 0.3 - lunge * 0.35 + flinch * 0.2
+    local roll = math.sin(t * 9) * 0.08 * flinch + tremble
+    local height = bob + windup * 0.3 * s - crouch * 0.35 * s
+    setTransform(entry, "Shell", CFrame.new(0, height, -lunge * 0.4 * s) * CFrame.Angles(pitch, yaw, roll))
 end
 
 local function animateSentinel(entry: Animated, now: number, speed: number)
     local moving = math.clamp(speed / 5, 0, 1)
     local t = now + entry.seed
     local windup = windupAmount(entry, now)
+    -- In the leap the fists stay up and the legs tuck in.
+    local leaping = if entry.specialAt ~= nil then 1 else 0
+    local crouch = if entry.specialWindup then windup else 0
     local slam = decay(entry.lungeAt, now, 0.45)
     local flinch = decay(entry.flinchAt, now, 0.3)
 
-    local stride = math.sin(entry.phase) * 0.5 * moving
-    setTransform(entry, "LegL", CFrame.Angles(stride, 0, 0))
-    setTransform(entry, "LegR", CFrame.Angles(-stride, 0, 0))
+    local stride = math.sin(entry.phase) * 0.5 * moving * (1 - leaping)
+    local tuck = leaping * 0.55 + crouch * 0.25
+    setTransform(entry, "LegL", CFrame.Angles(stride + tuck, 0, 0))
+    setTransform(entry, "LegR", CFrame.Angles(-stride + tuck, 0, 0))
 
     -- Both fists go up over the head in the wind-up, then come down hard.
-    local raise = windup * 2.6 + slam * 0.9
+    local raise = math.max(windup, leaping) * 2.6 + slam * 0.9
     local sway = math.sin(t * 1.4) * 0.05 * (1 - moving)
     setTransform(entry, "ArmL", CFrame.Angles(-stride * 0.8 + raise + sway, 0, 0))
     setTransform(entry, "ArmR", CFrame.Angles(stride * 0.8 + raise - sway, 0, 0))
 
     local idle = if entry.state == "Idle" then 1 - moving else 0
     local look = math.sin(t * 0.5) * 0.5 * idle
-    setTransform(entry, "Head", CFrame.Angles(windup * 0.2 - flinch * 0.25, look, math.sin(t * 8) * 0.1 * flinch))
+    setTransform(
+        entry,
+        "Head",
+        CFrame.Angles(windup * 0.2 + crouch * 0.2 - flinch * 0.25, look, math.sin(t * 8) * 0.1 * flinch)
+    )
 end
 
 local function update(dt: number)

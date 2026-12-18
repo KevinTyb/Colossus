@@ -17,6 +17,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local CollisionGroups = require(script.Parent.CollisionGroups)
 local Palette = require(script.Parent.Palette)
 
 export type Hooks = {
@@ -254,6 +255,27 @@ local function buildShaftTop(quarry: Vector3, parent: Instance)
     end
     for _, piece in pieces do
         CollectionService:AddTag(piece, "ShaftRubble")
+        -- Enemies pass through it (their barrier keeps them out of the hole), and the
+        -- strike's line-of-sight check sees through it.
+        piece.CollisionGroup = CollisionGroups.ShaftRubble
+        piece.CanQuery = false
+    end
+    -- Invisible walls round the opening that only enemies bump into.
+    local barrierHeight = 10
+    for i, wall in
+        {
+            { Vector3.new(HOLE_MIN.X - 1, 0, z0 - 1), Vector3.new(HOLE_MAX.X + 1, barrierHeight, z0) },
+            { Vector3.new(HOLE_MIN.X - 1, 0, z1), Vector3.new(HOLE_MAX.X + 1, barrierHeight, z1 + 1) },
+            { Vector3.new(HOLE_MIN.X - 1, 0, z0), Vector3.new(HOLE_MIN.X, barrierHeight, z1) },
+            { Vector3.new(HOLE_MAX.X, 0, z0), Vector3.new(HOLE_MAX.X + 1, barrierHeight, z1) },
+        }
+    do
+        local barrier = box(`VV_Cave_EnemyBarrier_{i}`, quarry, wall[1], wall[2], Palette.Ink, shaft)
+        barrier.Transparency = 1
+        barrier.CanQuery = false
+        barrier.CanTouch = false
+        barrier.CastShadow = false
+        barrier.CollisionGroup = CollisionGroups.EnemyBarrier
     end
     local slab = pieces[1]
     slab:SetAttribute("ScanTitle", "Collapsed Shaft")
@@ -364,7 +386,8 @@ local function buildDescent(quarry: Vector3, parent: Instance)
             strip.CanQuery = false
         end
     end
-    for x = HOLE_MIN.X + 8, CHAMBER_MIN.X - 4, 16 do
+    -- Lamps on the north wall, starting where they sit well below the Quarry floor.
+    for x = HOLE_MIN.X + 24, CHAMBER_MIN.X - 4, 16 do
         local t = (x - TOP.X) / (BOTTOM.X - TOP.X)
         local y = if x <= MIDDLE.X
             then TOP.Y + (MIDDLE.Y - TOP.Y) * (x - TOP.X) / (MIDDLE.X - TOP.X)
@@ -372,7 +395,7 @@ local function buildDescent(quarry: Vector3, parent: Instance)
         local lamp = Build.part(
             "VV_Cave_Lamp",
             Vector3.new(1, 1, 1),
-            CFrame.new(quarry + Vector3.new(x, y + 7, z0 + 0.6)),
+            CFrame.new(quarry + Vector3.new(x, y + 5, z0 + 0.65)),
             Palette.CoreTeal,
             descent,
             { material = Enum.Material.Neon, canCollide = false, castShadow = false }

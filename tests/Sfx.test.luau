@@ -1,0 +1,71 @@
+--!strict
+
+local Enemies = require("../src/shared/Config/Enemies")
+local Sfx = require("../src/shared/Config/Sfx")
+local TestHelpers = require("./TestHelpers")
+
+local test = TestHelpers.test
+local assertEqual = TestHelpers.assertEqual
+
+local function check(s: Sfx.Sound, where: string)
+    assert(string.match(s.id, "^rbxassetid://%d+$") ~= nil, `{where}: bad id {s.id}`)
+    assert(s.volume > 0 and s.volume <= 2, `{where}: volume`)
+    assert(s.pitch > 0.2 and s.pitch <= 3, `{where}: pitch`)
+    assert(s.pitch - s.pitchJitter > 0.1, `{where}: jitter would go silent`)
+    assert(s.minDistance > 0 and s.minDistance < s.maxDistance, `{where}: distances`)
+    assert(s.cut == nil or s.cut > 0, `{where}: cut`)
+end
+
+test("Every enemy type has sounds, and every sound is valid", function()
+    for key in Enemies.definitions do
+        local id: Enemies.EnemyTypeId = key :: any
+        local creature = Sfx.forCreature(id)
+        assert(creature ~= nil, `{id} has sounds`)
+        check(creature.spot, `{id} spot`)
+        check(creature.attack, `{id} attack`)
+        assert(creature.stepEvery > 0, `{id} step distance`)
+        local step, specialWindup, special = creature.step, creature.specialWindup, creature.special
+        if step ~= nil then
+            check(step, `{id} step`)
+        end
+        if specialWindup ~= nil then
+            check(specialWindup, `{id} special wind-up`)
+        end
+        if special ~= nil then
+            check(special, `{id} special`)
+        end
+        local impact: { Sfx.Sound } = creature.impact or {}
+        for i, s in impact do
+            check(s, `{id} impact {i}`)
+        end
+    end
+    check(Sfx.punch, "punch")
+    check(Sfx.punchHit, "punch hit")
+end)
+
+test("Enemies with a slam have a landing thud", function()
+    for key, definition in Enemies.definitions do
+        local id: Enemies.EnemyTypeId = key :: any
+        local special = definition.special
+        if special ~= nil and special.kind == "Slam" then
+            local impact = Sfx.forCreature(id).impact
+            assert(impact ~= nil and #impact > 0, `{id} slam needs a thud`)
+        end
+    end
+end)
+
+test("Pitch varies within the jitter", function()
+    local s = Sfx.punch
+    assertEqual(Sfx.pitchFor(s, 0.5), s.pitch, "middle roll is the base pitch")
+    assert(math.abs(Sfx.pitchFor(s, 0) - (s.pitch - s.pitchJitter)) < 1e-9, "lowest")
+    assert(math.abs(Sfx.pitchFor(s, 1) - (s.pitch + s.pitchJitter)) < 1e-9, "highest")
+end)
+
+test("Bigger creatures step further apart", function()
+    local creature = Sfx.forCreature("Sentinel")
+    assert(Sfx.stepDistance(creature, 1.4) > Sfx.stepDistance(creature, 1), "large")
+    assert(Sfx.stepDistance(creature, 0.7) < Sfx.stepDistance(creature, 1), "small")
+    assert(Sfx.stepDistance(creature, 0) > 0, "never zero")
+end)
+
+TestHelpers.finish("Sfx")

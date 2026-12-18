@@ -24,10 +24,13 @@ local Drops = require(Shared.Combat.Drops)
 local EnemyBrain = require(Shared.Combat.EnemyBrain)
 local Enemies = require(Shared.Config.Enemies)
 local Inventory = require(Shared.Inventory.Inventory)
+local Remotes = require(Shared.Net.Remotes)
 local Items = require(Shared.Config.Items)
 local Strike = require(Shared.Combat.Strike)
 
+local CollisionGroups = require(script.Parent.Parent.World.CollisionGroups)
 local EnemyModels = require(script.Parent.Parent.World.EnemyModels)
+local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local XpOrbService = require(script.Parent.XpOrbService)
 
@@ -53,6 +56,10 @@ export type Enemy = {
     attackers: { [Player]: boolean },
     -- The player it is chasing this tick.
     target: Player?,
+    -- Players already hit by the charge under way, so a charge hits each of them once.
+    chargeHits: { [Player]: boolean },
+    -- Where a slam will land.
+    slamAt: Vector3?,
 }
 
 local EnemyService = {}
@@ -103,7 +110,7 @@ local function setCore(enemy: Enemy, windup: boolean)
     }):Play()
 end
 
-local function hitPlayer(enemy: Enemy, player: Player)
+local function hitPlayer(enemy: Enemy, player: Player, damage: number?)
     local character = player.Character
     local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
     if character == nil or humanoid == nil or humanoid.Health <= 0 then
@@ -114,7 +121,7 @@ local function hitPlayer(enemy: Enemy, player: Player)
     if type(guard) == "number" and os.clock() < guard then
         return
     end
-    humanoid:TakeDamage(enemy.definition.damage)
+    humanoid:TakeDamage(damage or enemy.definition.damage)
     -- CombatService reads this to hold off health regen while the player is in a fight.
     character:SetAttribute("LastHitAt", os.clock())
 end
@@ -248,6 +255,7 @@ spawnEnemy = function(spawnPoint: BasePart)
     do
         built.humanoid:SetStateEnabled(state, false)
     end
+    CollisionGroups.assign(built.model, CollisionGroups.Enemies)
     CollectionService:AddTag(built.model, ENEMY_TAG)
     built.model.Parent = folder
     built.root:SetNetworkOwner(nil)
@@ -270,7 +278,113 @@ spawnEnemy = function(spawnPoint: BasePart)
         brain = brain,
         attackers = {},
         target = nil,
+        chargeHits = {},
+        slamAt = nil,
     }
+end
+
+-- Sends a one-off effect (sound, telegraph, shockwave) to every client.
+-- `seconds` is how long the move lasts and `radius` how far it reaches, where they apply.
+local function fx(enemy: Enemy, kind: string, position: Vector3?, seconds: number?, radius: number?)
+    Net.event(Remotes.EnemyFx):FireAllClients(enemy.model, kind, position, seconds, radius)
+end
+
+local function faceTowards(enemy: Enemy, point: Vector3)
+    local position = enemy.root.Position
+    local look = Vector3.new(point.X, position.Y, point.Z)
+    if (look - position).Magnitude > 0.1 then
+        enemy.root.CFrame = CFrame.lookAt(position, look)
+    end
+end
+
+local function startSpecial(enemy: Enemy, special: Enemies.Special, target: Player?)
+    local root = if target ~= nil then rootOf(target) else nil
+    local position = enemy.root.Position
+    local aim = if root ~= nil then root.Position else position + enemy.root.CFrame.LookVector * 10
+    local flat = Vector3.new(aim.X - position.X, 0, aim.Z - position.Z)
+    local direction = if flat.Magnitude > 0.1 then flat.Unit else enemy.root.CFrame.LookVector
+    if special.kind == "Charge" then
+        -- A straight dash past where the player stood: sidestep it.
+        table.clear(enemy.chargeHits)
+        faceTowards(enemy, position + direction)
+        enemy.humanoid.WalkSpeed = special.speed
+        enemy.humanoid:MoveTo(position + direction * special.speed * special.activeSeconds)
+        fx(enemy, "Charge", position, special.activeSeconds)
+    else
+        -- A leap to where the player stands, landing at the end of the active time.
+        -- Lands just short of the player rather than on top of them.
+        local short = math.min(flat.Magnitude, 3)
+        local landing = Vector3.new(aim.X, position.Y, aim.Z) - direction * short
+        enemy.slamAt = landing
+        faceTowards(enemy, landing)
+        enemy.root.Anchored = true
+        local half = special.activeSeconds / 2
+        local start = enemy.root.CFrame
+        local peak = start:Lerp(CFrame.new(landing) * start.Rotation, 0.5) + Vector3.new(0, special.height, 0)
+        local up = TweenService:Create(
+            enemy.root,
+            TweenInfo.new(half, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { CFrame = peak }
+        )
+        up.Completed:Connect(function()
+            if enemy.root.Parent ~= nil and enemies[enemy.id] ~= nil then
+                TweenService:Create(
+                    enemy.root,
+                    TweenInfo.new(half, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+                    { CFrame = CFrame.new(landing) * start.Rotation }
+                ):Play()
+            end
+        end)
+        up:Play()
+        fx(
+            enemy,
+            "SlamLeap",
+            Vector3.new(landing.X, landing.Y - enemy.humanoid.HipHeight - enemy.root.Size.Y / 2, landing.Z),
+            special.activeSeconds,
+            special.radius
+        )
+    end
+end
+
+-- During a charge: anyone it runs into is hit, once each.
+local function chargeContact(enemy: Enemy, special: Enemies.Special)
+    local position = enemy.root.Position
+    local reach = special.radius + math.max(enemy.root.Size.X, enemy.root.Size.Z) * 0.5
+    for _, player in Players:GetPlayers() do
+        local root = rootOf(player)
+        if
+            root ~= nil
+            and not enemy.chargeHits[player]
+            and flatDistance(root.Position, position) <= reach
+            and math.abs(root.Position.Y - position.Y) < 8
+        then
+            enemy.chargeHits[player] = true
+            hitPlayer(enemy, player, special.damage)
+        end
+    end
+end
+
+local function endSpecial(enemy: Enemy, special: Enemies.Special)
+    if special.kind == "Charge" then
+        enemy.humanoid.WalkSpeed = enemy.definition.walkSpeed
+        enemy.humanoid:MoveTo(enemy.root.Position)
+        return
+    end
+    -- The slam lands: a shockwave that hurts everyone nearby, most at the centre.
+    local landing = enemy.slamAt or enemy.root.Position
+    enemy.slamAt = nil
+    enemy.root.Anchored = false
+    for _, player in Players:GetPlayers() do
+        local root = rootOf(player)
+        if root ~= nil and math.abs(root.Position.Y - landing.Y) < 10 then
+            local damage = Enemies.slamDamage(special, flatDistance(root.Position, landing))
+            if damage > 0 then
+                hitPlayer(enemy, player, damage)
+            end
+        end
+    end
+    local ground = landing.Y - enemy.humanoid.HipHeight - enemy.root.Size.Y / 2
+    fx(enemy, "Slam", Vector3.new(landing.X, ground, landing.Z), nil, special.radius)
 end
 
 local function update(): boolean
@@ -309,6 +423,24 @@ local function update(): boolean
             enemy.brain.nextWanderAt = now
                 + walk
                 + random:NextNumber(definition.wanderMinPause, definition.wanderMaxPause)
+        end
+
+        local special = enemy.definition.special
+        if out.event == "SpecialWindup" and special ~= nil then
+            setCore(enemy, true)
+            local root = if target ~= nil then rootOf(target) else nil
+            if root ~= nil then
+                faceTowards(enemy, root.Position)
+            end
+            fx(enemy, "SpecialWindup", position, special.windupSeconds)
+        elseif out.event == "SpecialStart" and special ~= nil then
+            startSpecial(enemy, special, target)
+        elseif out.event == "SpecialEnd" and special ~= nil then
+            setCore(enemy, false)
+            endSpecial(enemy, special)
+        end
+        if enemy.brain.mode == "Special" and special ~= nil and special.kind == "Charge" then
+            chargeContact(enemy, special)
         end
 
         if out.event == "Windup" then

@@ -3,7 +3,7 @@
 --[[
     The gauntlet punch, done in code so no animation upload is needed: the right arm
     winds back, snaps forward, holds a moment and recovers, with a twist of the upper
-    body, then a small burst at the fist. Works on R15 and R6 characters.
+    body, then a small burst at the fist and a whoosh. Works on R15 and R6 characters.
 
     The pose is layered on top of the walk and idle animations by adding to each
     joint's Transform after the Animator has written it (in Stepped), so punching
@@ -12,8 +12,13 @@
     Each client plays it for every player it sees.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+
+local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Sfx"))
+
+local SoundPlayer = require(script.Parent.SoundPlayer)
 
 local PunchAnimation = {}
 
@@ -135,6 +140,11 @@ function PunchAnimation.play(character: Model?)
             warn(`[PunchAnimation] No right shoulder joint found on {character.Name}`)
         end
         return
+    end
+    -- The whoosh of the fist going out.
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if root ~= nil and root:IsA("BasePart") then
+        SoundPlayer.play(Sfx.punch, root)
     end
     -- A new punch takes over from one still playing.
     local token = (playing[character] or 0) + 1

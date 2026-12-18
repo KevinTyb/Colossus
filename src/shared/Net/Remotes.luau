@@ -67,6 +67,11 @@ local Remotes = {
     -- Server -> client: the player found a discovery for the first time
     -- (discoveryId: string, xp: number, completed: boolean).
     Discovered = "Discovered",
+    -- Server -> all clients: a one-off enemy effect for sounds and visuals
+    -- (model: Model, kind: string, position: Vector3?, seconds: number?, radius: number?).
+    -- Kinds: "SpecialWindup" (seconds), "Charge" (seconds), "SlamLeap" (landing, seconds,
+    -- radius), "Slam" (ground, radius).
+    EnemyFx = "EnemyFx",
 }
 
 return table.freeze(Remotes)

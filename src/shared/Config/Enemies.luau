@@ -33,6 +33,30 @@ export type Drop = {
     chance: number,
 }
 
+-- A second attack. Scavengers charge: they crouch, then dash in a straight line and
+-- hurt anyone they run into. Sentinels slam: they leap at where the player stands and
+-- land with a shockwave that hurts everyone nearby, most at the centre.
+export type SpecialKind = "Charge" | "Slam"
+
+export type Special = {
+    kind: SpecialKind,
+    -- Used only when the target is between these distances.
+    minRange: number,
+    maxRange: number,
+    -- The telegraph before it goes.
+    windupSeconds: number,
+    -- How long the dash or the leap lasts.
+    activeSeconds: number,
+    cooldownSeconds: number,
+    damage: number,
+    -- Charge: how close counts as running into someone. Slam: the shockwave's reach.
+    radius: number,
+    -- Charge speed in studs a second (0 for a slam).
+    speed: number,
+    -- How high a slam leaps (0 for a charge).
+    height: number,
+}
+
 export type EnemyDefinition = {
     id: EnemyTypeId,
     displayName: string,
@@ -61,9 +85,13 @@ export type EnemyDefinition = {
     scale: number,
     variant: Variant,
     drops: { Drop },
+    special: Special?,
 }
 
 local function define(definition: EnemyDefinition): EnemyDefinition
+    if definition.special ~= nil then
+        table.freeze(definition.special)
+    end
     for _, drop in definition.drops do
         table.freeze(drop)
     end
@@ -95,6 +123,18 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
             { item = "MechanicalScrap", min = 2, max = 4, chance = 1 },
             { item = "Copper", min = 1, max = 2, chance = 0.3 },
         },
+        special = {
+            kind = "Charge",
+            minRange = 9,
+            maxRange = 24,
+            windupSeconds = 0.8,
+            activeSeconds = 0.5,
+            cooldownSeconds = 6,
+            damage = 16,
+            radius = 4,
+            speed = 55,
+            height = 0,
+        },
     }),
     Sentinel = define({
         id = "Sentinel",
@@ -118,6 +158,18 @@ local definitions: { [EnemyTypeId]: EnemyDefinition } = {
         drops = {
             { item = "CircuitFragment", min = 1, max = 2, chance = 1 },
             { item = "MechanicalScrap", min = 2, max = 3, chance = 0.5 },
+        },
+        special = {
+            kind = "Slam",
+            minRange = 0,
+            maxRange = 16,
+            windupSeconds = 0.8,
+            activeSeconds = 0.8,
+            cooldownSeconds = 8,
+            damage = 30,
+            radius = 14,
+            speed = 0,
+            height = 14,
         },
     }),
 }
@@ -187,7 +239,29 @@ function Enemies.resolve(id: EnemyTypeId, variantId: Variant): EnemyDefinition
     resolved.attackRange = base.attackRange * variant.scale
     resolved.scale = variant.scale
     resolved.variant = variantId
+    local special = base.special
+    if special ~= nil then
+        local scaled = table.clone(special)
+        scaled.damage = math.max(1, math.round(special.damage * variant.damage))
+        scaled.radius = special.radius * variant.scale
+        scaled.maxRange = special.maxRange * variant.scale
+        resolved.special = table.freeze(scaled)
+    end
     return table.freeze(resolved)
+end
+
+-- A slam's damage at this distance from where it lands: full near the centre (40% of
+-- the radius), falling to 30% at the edge, nothing beyond.
+function Enemies.slamDamage(special: Special, distance: number): number
+    if distance > special.radius then
+        return 0
+    end
+    local inner = special.radius * 0.4
+    if distance <= inner then
+        return special.damage
+    end
+    local t = (distance - inner) / (special.radius - inner)
+    return math.max(1, math.round(special.damage * (1 - 0.7 * t)))
 end
 
 export type Threat = "Easy" | "Even" | "Hard"
