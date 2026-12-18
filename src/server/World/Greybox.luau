@@ -1596,7 +1596,8 @@ local function buildNursery(keeperFrame: CFrame, grove: Instance)
         local direction = if side == 1 then -1 else 1
         for i = 1, 30 do
             local x = from + direction * step * i
-            local prop = runs[(i + side) % 2 + 1]
+            -- Mostly whole runs, with a broken one every so often.
+            local prop = if (i + side) % 4 == 0 then runs[2] else runs[1]
             -- Every other run a hair forward, so the overlapping ends never share a plane.
             local ground = keeperFrame * CFrame.new(x, 0, 50 + (i % 2) * 0.15)
             if not insideGroveClearing(ground.Position - GROVE, 6) then
