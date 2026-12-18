@@ -1077,6 +1077,8 @@ local function buildCampExtras(camp: Instance)
             Kit.place(CAMP_EXTRAS, "VV_NPC_Tinker", "VV_NPC_Tinker", shopGround * CFrame.new(0, 0, -3.6), nil, camp)
         if keeper ~= nil then
             keeper.CanCollide = false
+            keeper:SetAttribute("DialogueId", "Tinker")
+            CollectionService:AddTag(keeper, "DialogueNpc")
         end
         Build.label("Tinker's Shop", "Opening soon", shopGround.Position + Vector3.new(0, 24, 0), camp, 120)
     end

@@ -16,6 +16,7 @@ local AreaController = require(Controllers:WaitForChild("AreaController"))
 local ColossusController = require(Controllers:WaitForChild("ColossusController"))
 local CombatController = require(Controllers:WaitForChild("CombatController"))
 local CraftingController = require(Controllers:WaitForChild("CraftingController"))
+local DialogueController = require(Controllers:WaitForChild("DialogueController"))
 local EnemyAnimator = require(Controllers:WaitForChild("EnemyAnimator"))
 local EnemyFxController = require(Controllers:WaitForChild("EnemyFxController"))
 local FirstSightController = require(Controllers:WaitForChild("FirstSightController"))
@@ -54,6 +55,7 @@ SprintController.start()
 JumpController.start()
 TouchPromptController.start()
 PlaceLabels.start()
+DialogueController.start()
 
 -- Tell the server we're listening, so it sends our state.
 local clientReady = remotes:WaitForChild(Remotes.ClientReady) :: RemoteEvent

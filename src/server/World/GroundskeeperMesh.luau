@@ -61,6 +61,8 @@ end
 
 -- How far in front of his feet the repair and awaken points stand (past the dais edge).
 local PROMPT_POINT_FRONT = 12
+-- Just above the plinth's sockets (KeeperPlinth), an easy reach.
+local PROMPT_POINT_HEIGHT = 4.4
 
 local function componentModel(parent: Model, componentId: string): Model
     local model = Build.model(componentId, parent)
@@ -206,7 +208,7 @@ function GroundskeeperMesh.build(template: Model, origin: CFrame, parent: Instan
         local point = Build.part(
             "PromptPoint",
             Vector3.new(1, 1, 1),
-            origin * CFrame.new(x, 3, PROMPT_POINT_FRONT),
+            origin * CFrame.new(x, PROMPT_POINT_HEIGHT, PROMPT_POINT_FRONT),
             Palette.Ink,
             owner,
             { canCollide = false }
@@ -229,6 +231,13 @@ function GroundskeeperMesh.build(template: Model, origin: CFrame, parent: Instan
     link.Name = "PromptPoint"
     link.Value = awakenPoint
     link.Parent = eyes
+    -- Once awake, he talks to you from the same spot (DialogueController), looking at his eyes.
+    awakenPoint:SetAttribute("DialogueId", "Groundskeeper")
+    local face = Instance.new("ObjectValue")
+    face.Name = "Face"
+    face.Value = eyes
+    face.Parent = awakenPoint
+    CollectionService:AddTag(awakenPoint, "DialogueNpc")
 
     source:Destroy()
     return root
