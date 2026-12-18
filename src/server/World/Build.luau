@@ -5,7 +5,14 @@
     Every part is anchored. Names follow the art bible: VV_<Family>_<Type>_<Size>_<Variant>.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local SlabCut = require(ReplicatedStorage.Shared.World.SlabCut)
+
 local Build = {}
+
+-- A rectangular gap in a slab, in world X and Z.
+export type Hole = { min: Vector2, max: Vector2 }
 
 export type PartOptions = {
     shape: Enum.PartType?,
@@ -101,10 +108,34 @@ function Build.strip(
     return Build.part(name, Vector3.new(width, thickness or 0.4, length), cframe, color, parent, { castShadow = false })
 end
 
---[[
-    A flat slab from `min` to `max` (X and Z) with its top at `topY`, leaving a
-    rectangular hole from `holeMin` to `holeMax`, built as up to four parts.
-]]
+-- A flat slab from `min` to `max` (world X and Z) with its top at `topY`, leaving the
+-- holes open (the Caverns shaft, the Camp stream). Returns the pieces.
+function Build.slabWithHoles(
+    name: string,
+    min: Vector2,
+    max: Vector2,
+    holes: { Hole },
+    topY: number,
+    thickness: number,
+    color: Color3,
+    parent: Instance,
+    options: PartOptions?
+): { Part }
+    local rects: { SlabCut.Rect } = {}
+    for _, hole in holes do
+        table.insert(rects, { x0 = hole.min.X, z0 = hole.min.Y, x1 = hole.max.X, z1 = hole.max.Y })
+    end
+    local parts: { Part } = {}
+    local y = topY - thickness / 2
+    for i, rect in SlabCut.cut({ x0 = min.X, z0 = min.Y, x1 = max.X, z1 = max.Y }, rects) do
+        local size = Vector3.new(rect.x1 - rect.x0, thickness, rect.z1 - rect.z0)
+        local cframe = CFrame.new((rect.x0 + rect.x1) / 2, y, (rect.z0 + rect.z1) / 2)
+        table.insert(parts, Build.part(`{name}_{i}`, size, cframe, color, parent, options))
+    end
+    return parts
+end
+
+-- The same with a single hole.
 function Build.slabWithHole(
     name: string,
     min: Vector2,
@@ -117,20 +148,17 @@ function Build.slabWithHole(
     parent: Instance,
     options: PartOptions?
 ): { Part }
-    local parts: { Part } = {}
-    local y = topY - thickness / 2
-    local function add(suffix: string, x0: number, z0: number, x1: number, z1: number)
-        if x1 - x0 > 0.01 and z1 - z0 > 0.01 then
-            local size = Vector3.new(x1 - x0, thickness, z1 - z0)
-            local cframe = CFrame.new((x0 + x1) / 2, y, (z0 + z1) / 2)
-            table.insert(parts, Build.part(`{name}_{suffix}`, size, cframe, color, parent, options))
-        end
-    end
-    add("North", min.X, min.Y, max.X, holeMin.Y)
-    add("South", min.X, holeMax.Y, max.X, max.Y)
-    add("West", min.X, holeMin.Y, holeMin.X, holeMax.Y)
-    add("East", holeMax.X, holeMin.Y, max.X, holeMax.Y)
-    return parts
+    return Build.slabWithHoles(
+        name,
+        min,
+        max,
+        { { min = holeMin, max = holeMax } },
+        topY,
+        thickness,
+        color,
+        parent,
+        options
+    )
 end
 
 -- A flat-topped ramp `width` studs wide whose top surface runs from `from` to `to`.

@@ -40,6 +40,19 @@ local BASIN = Vector3.new(0, 0, -20)
 local RUINS = Vector3.new(240, 0, -280)
 local COMPLEX = Vector3.new(-240, 0, -300)
 
+-- The Camp stream: real Terrain water in a channel cut through the ground, from the
+-- north ridge down past the waterwheel. Terrain voxels are 4 studs, so the water runs
+-- on a 4-stud grid: x 84 to 96 (the hole is 2 studs wider each side for grassy banks).
+local STREAM_X = CAMP.X + 90
+local STREAM_Z0 = CAMP.Z - 122
+local STREAM_Z1 = CAMP.Z + 154
+local STREAM_HOLE: Build.Hole = {
+    min = Vector2.new(STREAM_X - 8, STREAM_Z0 - 2),
+    max = Vector2.new(STREAM_X + 8, STREAM_Z1 + 2),
+}
+-- Where the water surface sits, a little below the grass.
+local STREAM_SURFACE_Y = -0.6
+
 -- The playable ground, and the ridges just outside it.
 local GROUND_CENTRE = Vector3.new(80, 0, 10)
 local GROUND_SIZE = Vector2.new(1000, 940)
@@ -179,12 +192,11 @@ local function buildGround(world: Instance)
     local half = GROUND_SIZE / 2
     local centre = Vector2.new(GROUND_CENTRE.X, GROUND_CENTRE.Z)
     local holeMin, holeMax = Caverns.shaftHole(QUARRY)
-    local slabs = Build.slabWithHole(
+    local slabs = Build.slabWithHoles(
         "VV_Ground_Valley",
         centre - half,
         centre + half,
-        holeMin,
-        holeMax,
+        { { min = holeMin, max = holeMax }, STREAM_HOLE },
         0,
         4,
         Palette.LeafMid,
@@ -296,9 +308,9 @@ local function buildCampScatter(camp: Instance)
         local propName = if i == 2 then "VV_Prop_Barrel_A" else "VV_Prop_Crate_A"
         Kit.place(CAMP_KIT, propName, propName, CFrame.new(CAMP + offset) * CFrame.Angles(0, i * 0.6, 0), nil, camp)
     end
-    -- A short fence along the stream bank.
+    -- A short fence along the stream bank by the waterwheel, clear of the Quarry road.
     for i = 0, 3 do
-        local spot = CFrame.new(CAMP + Vector3.new(83, 0, -20 + i * 8)) * CFrame.Angles(0, math.rad(90), 0)
+        local spot = CFrame.new(CAMP + Vector3.new(80, 0, -6 + i * 8)) * CFrame.Angles(0, math.rad(90), 0)
         Kit.place(CAMP_KIT, "VV_Prop_Fence_8", "VV_Prop_Fence_8", spot, nil, camp)
     end
 end
@@ -357,6 +369,50 @@ local function buildCampExtras(camp: Instance)
             keeper.CanCollide = false
         end
         Build.label("Tinker's Shop", "Opening soon", shopGround.Position + Vector3.new(0, 24, 0), camp, 120)
+    end
+end
+
+-- The Camp stream in Terrain: grassy banks, a muddy bed and water a little below the
+-- grass, in the gap the ground slab leaves for it. Its north end runs into the ridge.
+local function buildStream(camp: Instance)
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.Grass, Palette.LeafMid)
+    local length = STREAM_Z1 - STREAM_Z0
+    local middle = (STREAM_Z0 + STREAM_Z1) / 2
+    -- Banks and bed first (water only fills next to solid terrain), then clear the channel.
+    terrain:FillBlock(CFrame.new(STREAM_X, -4, middle), Vector3.new(24, 8, length + 8), Enum.Material.Grass)
+    terrain:FillBlock(CFrame.new(STREAM_X, 0, middle), Vector3.new(12, 8, length), Enum.Material.Air)
+    terrain:FillBlock(CFrame.new(STREAM_X, -6, middle), Vector3.new(12, 4, length), Enum.Material.Mud)
+    local depth = STREAM_SURFACE_Y + 4
+    terrain:FillBlock(CFrame.new(STREAM_X, -4 + depth / 2, middle), Vector3.new(12, depth, length), Enum.Material.Water)
+
+    -- A timber footbridge where the Quarry road crosses.
+    local roadFrom = Vector3.new(CAMP.X, 0, CAMP.Z)
+    local roadTo = Vector3.new(QUARRY.X, 0, QUARRY.Z)
+    local along = (roadTo - roadFrom).Unit
+    local crossing = roadFrom + along * ((STREAM_X - roadFrom.X) / along.X)
+    local deck = CFrame.lookAt(crossing + Vector3.new(0, 0.3, 0), crossing + Vector3.new(0, 0.3, 0) + along)
+    local bridge = Build.model("VV_Restorer_Footbridge", camp)
+    Build.part("Deck", Vector3.new(12, 0.6, 24), deck, Palette.Timber, bridge, { material = Enum.Material.WoodPlanks })
+    for _, side in { -1, 1 } do
+        Build.part(
+            "Curb",
+            Vector3.new(0.6, 0.6, 24),
+            deck * CFrame.new(side * 5.7, 0.6, 0),
+            Palette.Timber,
+            bridge,
+            { material = Enum.Material.Wood }
+        )
+        for _, step in { -1, 0, 1 } do
+            Build.part(
+                "Post",
+                Vector3.new(0.7, 2.4, 0.7),
+                deck * CFrame.new(side * 5.7, 1.5, step * 11),
+                Palette.Timber,
+                bridge,
+                { material = Enum.Material.Wood }
+            )
+        end
     end
 end
 
@@ -426,16 +482,10 @@ local function buildCamp(world: Instance)
             camp
         )
     end
-    Build.strip(
-        "VV_Water_Stream",
-        CAMP + Vector3.new(90, 0.3, -120),
-        CAMP + Vector3.new(90, 0.3, 140),
-        10,
-        Palette.River,
-        camp
-    )
-    -- The waterwheel turns in the stream (axle along X, across the flow).
-    local wheelGround = CFrame.new(CAMP + Vector3.new(90, 0, 20))
+    buildStream(camp)
+    -- The waterwheel turns in the stream (axle along X, across the flow), set low enough
+    -- that its paddles dip into the water.
+    local wheelGround = CFrame.new(STREAM_X, -2.2, CAMP.Z + 20)
     local wheel = Kit.place(CAMP_KIT, "VV_Restorer_Waterwheel_18", "VV_Restorer_Waterwheel_18", wheelGround, nil, camp)
     if wheel ~= nil then
         Kit.place(CAMP_KIT, "VV_Restorer_Waterwheel_Frame", "VV_Restorer_Waterwheel_Frame", wheelGround, nil, camp)
@@ -444,13 +494,34 @@ local function buildCamp(world: Instance)
         wheel = Build.part(
             "VV_Restorer_Waterwheel_18",
             Vector3.new(4, 18, 18),
-            CFrame.new(CAMP + Vector3.new(80, 9, 20)),
+            CFrame.new(STREAM_X, 6.8, CAMP.Z + 20),
             Palette.Timber,
             camp,
             { shape = Enum.PartType.Cylinder, material = Enum.Material.Wood }
         )
     end
     (wheel :: BasePart):SetAttribute("SpinSecondsPerTurn", 8)
+    -- Spray where the paddles meet the water.
+    local splash = Build.part(
+        "VV_Water_WheelSplash",
+        Vector3.new(4, 0.2, 6),
+        CFrame.new(STREAM_X, STREAM_SURFACE_Y, CAMP.Z + 20),
+        Palette.River,
+        camp,
+        { transparency = 1, canCollide = false, castShadow = false }
+    )
+    splash.CanQuery = false
+    local spray = Instance.new("ParticleEmitter")
+    spray.Color = ColorSequence.new(Color3.fromHex("#EAF7FA"))
+    spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.1) })
+    spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+    spray.Lifetime = NumberRange.new(0.4, 0.8)
+    spray.Speed = NumberRange.new(3, 7)
+    spray.SpreadAngle = Vector2.new(35, 35)
+    spray.Acceleration = Vector3.new(0, -25, 0)
+    spray.Rate = 30
+    spray.EmissionDirection = Enum.NormalId.Top
+    spray.Parent = splash
     local boardGround = CFrame.new(CAMP.X + 18, 0, CAMP.Z + 10)
     local board =
         Kit.place(CAMP_KIT, "VV_Restorer_ExpeditionBoard", "VV_Restorer_ExpeditionBoard", boardGround, nil, camp)
@@ -706,6 +777,62 @@ local function buildGrove(world: Instance)
     Build.label("Forgotten Grove", "Level 1 to 2", GROVE + Vector3.new(0, 40, 0), grove)
 end
 
+--[[
+    Grassy Terrain slopes against the outside of the Quarry's terraces, so from the valley
+    the Quarry reads as a pit dug into a low hill instead of a block wall. The top step
+    (24 studs) has its outer faces 158.2 studs from the centre on the north, east and south
+    sides; the east side is hidden in the Caverns rock, so only its ends get a slope.
+    Every slope starts 1 stud inside the terrace and runs 4 studs under the ground.
+]]
+local QUARRY_TOP = 24
+local QUARRY_OUTER = 158.2
+
+local function bank(from: Vector3, to: Vector3, outward: Vector3, depth: number)
+    local length = (to - from).Magnitude
+    local height = QUARRY_TOP + 4
+    local middle = QUARRY + (from + to) / 2 + outward * (depth / 2 - 1)
+    local centre = Vector3.new(middle.X, height / 2 - 4, middle.Z)
+    -- A wedge's slope faces its front (-Z), so point the front outwards: high against the
+    -- terrace, down to the ground at the outer edge.
+    workspace.Terrain:FillWedge(
+        CFrame.lookAt(centre, centre + outward),
+        Vector3.new(length, height, depth),
+        Enum.Material.Grass
+    )
+end
+
+local function buildQuarryBanks()
+    local terrain = workspace.Terrain
+    terrain:SetMaterialColor(Enum.Material.Grass, Palette.LeafMid)
+    local o, top = QUARRY_OUTER, QUARRY_TOP
+    -- The north-east corner between the north and east terraces is open; fill it.
+    terrain:FillBlock(
+        CFrame.new(QUARRY + Vector3.new((110 + o) / 2, (top - 4) / 2, -(110 + o) / 2)),
+        Vector3.new(o - 110, top + 4, o - 110),
+        Enum.Material.Grass
+    )
+    bank(Vector3.new(-110, 0, -o), Vector3.new(o, 0, -o), -Vector3.zAxis, 44)
+    bank(Vector3.new(-60, 0, o), Vector3.new(60, 0, o), Vector3.zAxis, 44)
+    -- The ends of the top steps: north terrace's west end, both ends of the south
+    -- terrace, and the east terrace's south end.
+    bank(Vector3.new(-110, 0, -o), Vector3.new(-110, 0, -110), -Vector3.xAxis, 36)
+    bank(Vector3.new(-60, 0, 110), Vector3.new(-60, 0, o), -Vector3.xAxis, 30)
+    bank(Vector3.new(60, 0, 110), Vector3.new(60, 0, o), Vector3.xAxis, 30)
+    bank(Vector3.new(110, 0, 110), Vector3.new(o, 0, 110), Vector3.zAxis, 30)
+    -- Rounded mounds on the outer corners, so the slopes meet without notches.
+    for _, corner in
+        {
+            Vector3.new(-110, 0, -o),
+            Vector3.new(o, 0, -o),
+            Vector3.new(-60, 0, o),
+            Vector3.new(60, 0, o),
+            Vector3.new(o, 0, 110),
+        }
+    do
+        terrain:FillBall(QUARRY + corner + Vector3.new(0, -4, 0), 26, Enum.Material.Grass)
+    end
+end
+
 local function buildQuarryAndCaverns(world: Instance)
     local quarry = Build.folder("IronwoodQuarry", world)
     -- A square floor, 200 studs across, open over the shaft.
@@ -724,16 +851,19 @@ local function buildQuarryAndCaverns(world: Instance)
         { material = Enum.Material.Sandstone }
     )
     -- Stepped cliffs on three sides; the west side opens to the Camp road.
+    -- Each step is a little shorter along the wall than the one below, so their end faces
+    -- never sit in the same plane (which flickers).
     for _, side in { { 0, -110, 220, 24 }, { 110, 0, 24, 220 }, { 0, 110, 120, 24 } } do
         for step = 0, 2 do
             local height = 8 + step * 8
             local grow = step * 12
+            local trim = step * 0.6
             Build.onGround(
                 "VV_Ancient_Cliff_Terrace",
                 Vector3.new(
-                    side[3] + (if side[3] > side[4] then 0 else grow),
+                    if side[3] > side[4] then side[3] - trim else side[3] + grow,
                     height,
-                    side[4] + (if side[4] > side[3] then 0 else grow)
+                    if side[4] > side[3] then side[4] - trim else side[4] + grow
                 ),
                 QUARRY.X + side[1] * (1 + step * 0.11),
                 0,
@@ -744,6 +874,7 @@ local function buildQuarryAndCaverns(world: Instance)
             )
         end
     end
+    buildQuarryBanks()
     if not QuarryKit.isImported() then
         for i = 1, 4 do
             local angle = math.rad(i * 80)
@@ -835,11 +966,14 @@ local function buildQuarryAndCaverns(world: Instance)
         { material = Enum.Material.Slate }
     )
     shell.Transparency = 0
+    -- Shown only once you're in the Quarry, so it doesn't overlap the Quarry's own label
+    -- when both are seen from the Camp.
     Build.label(
         "Luminous Caverns",
         "Level 3 to 5 · down the shaft",
-        Caverns.shaftEntrance(QUARRY) + Vector3.new(0, 34, 0),
-        caverns
+        Caverns.shaftEntrance(QUARRY) + Vector3.new(0, 20, 0),
+        caverns,
+        130
     )
 end
 
