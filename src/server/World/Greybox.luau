@@ -1340,9 +1340,8 @@ local function insideGroveClearing(offset: Vector3, margin: number): boolean
 end
 
 -- The garden fence runs right across the clearing through the gate, square to the way
--- in from the Camp: TOWARD_CAMP is the way the Groundskeeper faces, FENCE_ALONG the line.
+-- in from the Camp (TOWARD_CAMP, the way the Groundskeeper faces).
 local TOWARD_CAMP = (Vector3.new(CAMP.X, 0, CAMP.Z) - (GROVE + KEEPER_OFFSET)).Unit
-local FENCE_ALONG = Vector3.new(TOWARD_CAMP.Z, 0, -TOWARD_CAMP.X)
 
 -- Whether a spot (offset from the Grove centre) is on the garden fence's line.
 local function onGardenFence(offset: Vector3, margin: number): boolean
