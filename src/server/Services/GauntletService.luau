@@ -11,11 +11,21 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gauntlets = require(ReplicatedStorage.Shared.Config.Gauntlets)
+local Progression = require(ReplicatedStorage.Shared.Progression.Progression)
 
 local GauntletMesh = require(script.Parent.GauntletMesh)
+local SwordMesh = require(script.Parent.SwordMesh)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local GAUNTLET_NAME = "EngineeringGauntlet"
+-- For comparing looks: set the Workspace attribute WeaponStyle to "Sword" (in Studio,
+-- or live while playtesting) and everyone carries the Restorer's Blade (SwordMesh)
+-- instead of the gauntlet, where its art is imported. Anything else means the gauntlet.
+local STYLE_ATTRIBUTE = "WeaponStyle"
+
+local function wantsSword(): boolean
+    return workspace:GetAttribute(STYLE_ATTRIBUTE) == "Sword"
+end
 
 type Look = { body: Color3, trim: Color3, vial: Color3, size: Vector3 }
 
@@ -77,7 +87,7 @@ local function weldedPart(
     return part
 end
 
-local function equip(player: Player, tier: number)
+local function equip(player: Player, tier: number, level: number)
     local character = player.Character
     if character == nil then
         return
@@ -86,16 +96,25 @@ local function equip(player: Player, tier: number)
     if hand == nil then
         return
     end
+    local style = if wantsSword() and SwordMesh.template(tier) ~= nil then "Sword" else "Gauntlet"
     local existing = character:FindFirstChild(GAUNTLET_NAME)
     if existing ~= nil then
-        if existing:GetAttribute("Tier") == tier then
+        if existing:GetAttribute("Tier") == tier and existing:GetAttribute("Style") == style then
+            if style == "Sword" then
+                existing:SetAttribute("AuraLevel", level)
+            end
             return
         end
         existing:Destroy()
     end
 
     -- Art problems must never break equipping: fall back to the placeholder.
-    local ok, built = pcall(GauntletMesh.build, tier, character)
+    local ok, built
+    if style == "Sword" then
+        ok, built = pcall(SwordMesh.build, tier, level, character)
+    else
+        ok, built = pcall(GauntletMesh.build, tier, character)
+    end
     if not ok then
         warn(`[GauntletService] The gauntlet art failed to build, using the placeholder: {built}`)
     end
@@ -105,6 +124,7 @@ local function equip(player: Player, tier: number)
         mesh:SetAttribute("Tier", tier)
         mesh:SetAttribute("DisplayName", Gauntlets.get(tier).displayName)
         mesh:SetAttribute("ArtVersion", "Mesh")
+        mesh:SetAttribute("Style", style)
         mesh.Parent = character
         return
     end
@@ -114,6 +134,7 @@ local function equip(player: Player, tier: number)
     model.Name = GAUNTLET_NAME
     model:SetAttribute("Tier", tier)
     model:SetAttribute("DisplayName", Gauntlets.get(tier).displayName)
+    model:SetAttribute("Style", "Gauntlet")
 
     weldedPart("Body", look.size, look.body, CFrame.new(0, -0.15, 0), hand, model)
     weldedPart("Gauge", Vector3.new(0.5, 0.5, 0.15), look.trim, CFrame.new(0, 0, -look.size.Z / 2 - 0.05), hand, model)
@@ -133,7 +154,7 @@ end
 function GauntletService.refresh(player: Player)
     local data = PlayerDataService.getData(player)
     if data ~= nil then
-        equip(player, data.GauntletTier)
+        equip(player, data.GauntletTier, Progression.levelForXp(data.Xp))
     end
 end
 
@@ -152,6 +173,11 @@ end
 function GauntletService.start()
     PlayerDataService.onLoaded(function(player: Player)
         GauntletService.refresh(player)
+    end)
+    workspace:GetAttributeChangedSignal(STYLE_ATTRIBUTE):Connect(function()
+        for _, player in Players:GetPlayers() do
+            GauntletService.refresh(player)
+        end
     end)
     Players.PlayerAdded:Connect(watch)
     for _, player in Players:GetPlayers() do
