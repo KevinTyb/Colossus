@@ -1791,14 +1791,13 @@ local function buildArchiveV2(c: Vector3, complex: Instance): Vector3?
         scale,
         complex
     )
-    -- Lecterns and fallen tablets on the terrace in front of the hall.
+    -- Lecterns and fallen tablets on the terrace and just inside the door.
     for _, prop in
         {
             { name = "VV_Valley_Archive_Lectern_A", x = -24, z = 19.5, turn = 0 },
             { name = "VV_Valley_Archive_Tablets_A", x = -31, z = 20.5, turn = 25 },
             { name = "VV_Valley_Archive_Lectern_A", x = 18, z = 8, turn = 0 },
             { name = "VV_Valley_Archive_Tablets_A", x = 4, z = 10, turn = -30 },
-        },
         }
     do
         Kit.place(
