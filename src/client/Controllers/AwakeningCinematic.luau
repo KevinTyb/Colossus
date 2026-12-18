@@ -27,7 +27,7 @@ local RISE_STUDS = 4
 local ORBIT_DISTANCE = 44
 local ORBIT_HEIGHT = 15
 local ORBIT_SWEEP = math.rad(50)
-local ORBIT_SECONDS = 9
+local ORBIT_SECONDS = 14
 
 export type Options = {
     -- Called once, when the flowers should spread (also when the player skips).
@@ -178,23 +178,27 @@ function AwakeningCinematic.play(root: Model, options: Options)
     ok = shot:wait(1.2)
     if ok then
         shot:follow(orbit)
-        shot:caption("The core flickers to life...")
-        lightCore(clone)
-        ok = shot:wait(1.6)
+        shot:caption("A thousand years of silence...")
+        ok = shot:wait(2.2)
     end
     if ok then
-        shot:caption("...and the Groundskeeper rises.")
+        shot:caption("...and the core flickers to life.")
+        lightCore(clone)
+        ok = shot:wait(2)
+    end
+    if ok then
+        shot:caption("Roots tear. Old stone remembers how to move.")
         moveVertically(clone, base, RISE_STUDS, 1.6, Enum.EasingStyle.Back)
-        ok = shot:wait(1.9)
+        ok = shot:wait(2.3)
     end
     if ok then
         moveVertically(clone, base, 0, 0.8, Enum.EasingStyle.Bounce)
         ok = shot:wait(0.8)
     end
     if ok then
-        shot:caption("Its garden blooms again.")
+        shot:caption("The Groundskeeper wakes, and his garden wakes with him.")
         bloom()
-        ok = shot:wait(2.2)
+        ok = shot:wait(2.8)
     end
     local awardTier = options.awardTier
     if ok and awardTier ~= nil then

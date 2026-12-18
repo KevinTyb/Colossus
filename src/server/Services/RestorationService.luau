@@ -36,7 +36,25 @@ local setUp: { [Instance]: boolean } = {}
 
 local RestorationService = {}
 
+-- A ground-level stand-in for a prompt that would sit high on a Colossus: a part
+-- named PromptPoint inside a component Model, or an ObjectValue named PromptPoint
+-- under the tagged part.
+local function promptPoint(instance: Instance): BasePart?
+    local child = instance:FindFirstChild("PromptPoint")
+    if child ~= nil and child:IsA("BasePart") then
+        return child
+    end
+    if child ~= nil and child:IsA("ObjectValue") and child.Value ~= nil and child.Value:IsA("BasePart") then
+        return child.Value
+    end
+    return nil
+end
+
 local function promptAnchor(instance: Instance): BasePart?
+    local point = promptPoint(instance)
+    if point ~= nil then
+        return point
+    end
     if instance:IsA("BasePart") then
         return instance
     end
@@ -106,24 +124,37 @@ end
 
 -- The awakening's XP bursts out as orbs on the ground between the player and the
 -- Colossus, in a few clusters, for the player to gather (like a defeated enemy's XP).
-local AWAKENING_ORB_CLUSTERS = 3
+local AWAKENING_ORB_CLUSTERS = 8
+local AWAKENING_RING_RADIUS = 10
 
-local function dropAwakeningXp(player: Player, anchor: BasePart, xp: number)
-    local character = player.Character
-    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
-    local from = if root ~= nil and root:IsA("BasePart") then root.Position else anchor.Position
-    local toward = Vector3.new(anchor.Position.X - from.X, 0, anchor.Position.Z - from.Z)
-    local forward = if toward.Magnitude > 0.1 then toward.Unit else Vector3.zAxis
-    local right = Vector3.new(forward.Z, 0, -forward.X)
+-- The awakening XP bursts out in a ring of orb clusters round the Colossus's feet,
+-- which then drift to the player.
+local function dropAwakeningXp(player: Player, centre: Vector3, xp: number)
     local share = math.floor(xp / AWAKENING_ORB_CLUSTERS)
     for i = 1, AWAKENING_ORB_CLUSTERS do
         local amount = if i == AWAKENING_ORB_CLUSTERS then xp - share * (AWAKENING_ORB_CLUSTERS - 1) else share
-        local spot = from + forward * 7 + right * (i - (AWAKENING_ORB_CLUSTERS + 1) / 2) * 5
-        XpOrbService.drop(player, Vector3.new(spot.X, from.Y, spot.Z), amount)
+        local angle = (i / AWAKENING_ORB_CLUSTERS) * math.pi * 2
+        local spot = centre + Vector3.new(math.sin(angle), 0, math.cos(angle)) * AWAKENING_RING_RADIUS
+        XpOrbService.drop(player, Vector3.new(spot.X, centre.Y + 2, spot.Z), amount)
     end
 end
 
-local function onAwaken(player: Player, anchor: BasePart, colossusId: Colossi.ColossusId)
+-- Where a Colossus stands: the pivot of the Model holding the tagged part.
+local function colossusFeet(instance: Instance): Vector3
+    local node: Instance? = instance
+    while node ~= nil do
+        if node:IsA("Model") and node:GetAttribute("ColossusId") ~= nil and node.Parent ~= nil then
+            local parent = node.Parent
+            if not (parent:IsA("Model") and parent:GetAttribute("ColossusId") ~= nil) then
+                return node:GetPivot().Position
+            end
+        end
+        node = node.Parent
+    end
+    return if instance:IsA("BasePart") then instance.Position else Vector3.zero
+end
+
+local function onAwaken(player: Player, anchor: BasePart, colossusId: Colossi.ColossusId, source: Instance)
     local data = PlayerDataService.getData(player)
     if data == nil or Proximity.distanceTo(player, anchor) > PROMPT_DISTANCE then
         return
@@ -157,7 +188,7 @@ local function onAwaken(player: Player, anchor: BasePart, colossusId: Colossi.Co
                 "Success"
             )
         end
-        dropAwakeningXp(player, anchor, Colossi.get(colossusId).awakeningXp)
+        dropAwakeningXp(player, colossusFeet(source), Colossi.get(colossusId).awakeningXp)
         PlayerDataService.replicate(player)
     elseif reason == "NotAllRestored" then
         local count = Restoration.restoredCount(data.Restoration, colossusId)
@@ -185,6 +216,10 @@ local function setUpComponent(instance: Instance)
     setUp[instance] = true
     local prompt = Proximity.createPrompt(anchor, "Repair", component.displayName, 1, PROMPT_DISTANCE)
     prompt.Name = "RepairPrompt"
+    if promptPoint(instance) ~= nil then
+        -- The points stand side by side: show every repair at once, not only the nearest.
+        prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+    end
     prompt.Triggered:Connect(function(player: Player)
         onRepair(player, anchor, colossusId, componentId)
     end)
@@ -218,13 +253,13 @@ local function setUpAwaken(instance: Instance)
         return
     end
     setUp[instance] = true
-    local prompt =
-        Proximity.createPrompt(instance, "Awaken", Colossi.get(colossusId).displayName, 2, PROMPT_DISTANCE + 4)
+    local anchor = promptPoint(instance) or instance
+    local prompt = Proximity.createPrompt(anchor, "Awaken", Colossi.get(colossusId).displayName, 2, PROMPT_DISTANCE + 4)
     prompt.Name = "AwakenPrompt"
     -- Hidden until this player's client sees every component restored.
     prompt.Enabled = false
     prompt.Triggered:Connect(function(player: Player)
-        onAwaken(player, instance, colossusId)
+        onAwaken(player, anchor, colossusId, instance)
     end)
 end
 

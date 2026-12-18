@@ -59,6 +59,11 @@ local function collectParts(model: Model): { [string]: BasePart }?
     return parts
 end
 
+-- How far in front of his feet the repair and awaken points stand (past the dais edge).
+local PROMPT_POINT_FRONT = 12
+-- Just above the plinth's sockets (KeeperPlinth), an easy reach.
+local PROMPT_POINT_HEIGHT = 4.4
+
 local function componentModel(parent: Model, componentId: string): Model
     local model = Build.model(componentId, parent)
     model:SetAttribute("ColossusId", COLOSSUS_ID)
@@ -195,6 +200,44 @@ function GroundskeeperMesh.build(template: Model, origin: CFrame, parent: Instan
     local feet = bodyPart:GetPivot().Position
     bodyPart.PivotOffset = bodyPart.CFrame:ToObjectSpace(CFrame.new(feet))
     root:PivotTo(origin)
+
+    -- Repair and awaken at his feet: an invisible point in front of him for each
+    -- component (and one for Awaken), so nobody has to climb him or aim at his head.
+    -- RestorationService puts each prompt on its point instead of on the part itself.
+    local function promptPoint(owner: Instance, x: number): BasePart
+        local point = Build.part(
+            "PromptPoint",
+            Vector3.new(1, 1, 1),
+            origin * CFrame.new(x, PROMPT_POINT_HEIGHT, PROMPT_POINT_FRONT),
+            Palette.Ink,
+            owner,
+            { canCollide = false }
+        )
+        point.Transparency = 1
+        point.CanQuery = false
+        point.CanTouch = false
+        point.CastShadow = false
+        return point
+    end
+    for i, componentId in { "Frame", "Actuator", "EnergySystem", "Core" } do
+        local model = root:FindFirstChild(componentId)
+        if model ~= nil then
+            promptPoint(model, (i - 2.5) * 4.5)
+        end
+    end
+    local awakenPoint = promptPoint(root, 0)
+    awakenPoint.Name = "AwakenPoint"
+    local link = Instance.new("ObjectValue")
+    link.Name = "PromptPoint"
+    link.Value = awakenPoint
+    link.Parent = eyes
+    -- Once awake, he talks to you from the same spot (DialogueController), looking at his eyes.
+    awakenPoint:SetAttribute("DialogueId", "Groundskeeper")
+    local face = Instance.new("ObjectValue")
+    face.Name = "Face"
+    face.Value = eyes
+    face.Parent = awakenPoint
+    CollectionService:AddTag(awakenPoint, "DialogueNpc")
 
     source:Destroy()
     return root

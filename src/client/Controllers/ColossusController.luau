@@ -21,6 +21,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 
 local AwakeningCinematic = require(script.Parent.AwakeningCinematic)
+local DialogueController = require(script.Parent.DialogueController)
 local StateController = require(script.Parent.StateController)
 
 type StateSnapshot = Remotes.StateSnapshot
@@ -219,6 +220,10 @@ local function playAwakening(colossusId: string)
             end
             if id == "Groundskeeper" and markSeen ~= nil then
                 markSeen:FireServer("SeenGroundskeeperAwakening")
+            end
+            if id == "Groundskeeper" then
+                -- He wakes confused, and speaks to you (Config/Dialogue).
+                DialogueController.talk("Groundskeeper", true)
             end
         end
     end

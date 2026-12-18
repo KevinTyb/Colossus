@@ -68,6 +68,8 @@ local floor: ValleyFloor.Floor<Enum.Material> =
 local GROVE_KIT = "GroveKit"
 -- The Groundskeeper's garden dais (ServerStorage.Art.KeeperDais), at his feet.
 local KEEPER_DAIS = "KeeperDais"
+-- The repair plinth in front of him (ServerStorage.Art.KeeperPlinth).
+local KEEPER_PLINTH = "KeeperPlinth"
 local CAMP_KIT = "CampKit"
 local CAMP_EXTRAS = "CampExtras"
 -- Tiered rock ledges and outcrops for the slopes (ServerStorage.Art.HillKit).
@@ -1077,6 +1079,8 @@ local function buildCampExtras(camp: Instance)
             Kit.place(CAMP_EXTRAS, "VV_NPC_Tinker", "VV_NPC_Tinker", shopGround * CFrame.new(0, 0, -3.6), nil, camp)
         if keeper ~= nil then
             keeper.CanCollide = false
+            keeper:SetAttribute("DialogueId", "Tinker")
+            CollectionService:AddTag(keeper, "DialogueNpc")
         end
         Build.label("Tinker's Shop", "Opening soon", shopGround.Position + Vector3.new(0, 24, 0), camp, 120)
     end
@@ -1667,6 +1671,23 @@ local function buildGrove(world: Instance)
     local dais = Kit.place(KEEPER_DAIS, "VV_Grove_KeeperDais_A", "VV_Grove_KeeperDais", facing, nil, grove)
     local keeper = Groundskeeper.build(if dais ~= nil then facing + Vector3.new(0, 0.4, 0) else facing, grove)
     buildNursery(facing, grove)
+    -- The repair plinth 12 studs in front of him (where his repair and awaken prompts
+    -- are): each socket lights teal once its part of him is repaired.
+    local plinthAt = facing * CFrame.new(0, 0, 12)
+    if Kit.place(KEEPER_PLINTH, "VV_Grove_KeeperPlinth_A", "VV_Grove_KeeperPlinth", plinthAt, nil, grove) ~= nil then
+        for i, componentId in { "Frame", "Actuator", "EnergySystem", "Core" } do
+            local owner = keeper:FindFirstChild(componentId)
+            local glowName = `VV_Grove_KeeperPlinth_A_Glow_{i}`
+            local socket = Kit.place(KEEPER_PLINTH, glowName, glowName, plinthAt, Vector3.one * 1.01, owner or grove)
+            if socket ~= nil then
+                socket.CanCollide = false
+                socket.CastShadow = false
+                socket.Color = Palette.TealDeep
+                socket.Material = Enum.Material.SmoothPlastic
+                Build.restoredLook(socket, Palette.CoreTeal, Enum.Material.Neon)
+            end
+        end
+    end
     if dais == nil then
         dressGroundskeeperSpot(grove)
     else

@@ -230,3 +230,14 @@ Import `Documents/QuarryKit/QuarryKit.fbx` with the 3D Importer (Scale Unit: Stu
 - [ ] The Ruins trail now leaves the Archive trail at a signpost west of the Basin and runs round behind the Guardian to a fork (Ruins / Lookout); no trail runs into the Quarry's hill any more
 - [ ] The stream is wider with no dirt showing between water and bank, and the waterwheel turns in a deeper pool
 - [ ] A fence runs along the Camp's side of the stream the whole way between Camp and Quarry, with a gap at the bridge
+
+## Twelfth round: phone playtest fixes
+
+Import first: KeeperPlinth (`~/Documents/KeeperPlinth`) into ServerStorage > Art as **KeeperPlinth**.
+
+- [ ] New player: the opening plays for about 45 seconds (valley, Ruins, Guardian, slow pan), place names are hidden while it plays, and only Skip ends it.
+- [ ] Phone: Journal reads on one line; interaction buttons (Mine, Repair, Talk...) sit in a column on the right, not over the object.
+- [ ] Phone: place names are smaller and shrink with distance.
+- [ ] Groundskeeper: all repairs and Awaken happen at the plinth in front of him; each socket lights as its part is repaired; no climbing needed.
+- [ ] Awakening: longer scene, XP orbs ring round him, then he speaks (three questions; asked ones grey; Farewell ends it).
+- [ ] Talk to the Tinker (T on keyboard): camera turns onto him, three questions.
