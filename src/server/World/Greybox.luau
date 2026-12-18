@@ -22,6 +22,7 @@ local DiscoveryProps = require(script.Parent.DiscoveryProps)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local Kit = require(script.Parent.Kit)
+local LookoutClimb = require(script.Parent.LookoutClimb)
 local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
@@ -41,6 +42,8 @@ local CAVE_MASS = QUARRY + Vector3.new(200, 0, 0)
 local BASIN = Vector3.new(0, 0, -20)
 local RUINS = Vector3.new(240, 0, -280)
 local COMPLEX = Vector3.new(-240, 0, -300)
+-- The rock bluff on the northern ridge with the observatory climb (LookoutClimb).
+local LOOKOUT = Vector3.new(80, 0, -360)
 
 -- The Camp stream: real Terrain water in a channel cut through the ground, from the
 -- north ridge down past the waterwheel. Terrain voxels are 4 studs, so the water runs
@@ -412,7 +415,12 @@ local function buildPaths(world: Instance)
         },
         {
             name = "Trail_Lookout",
-            points = { fork, Vector3.new(160, 0, -160), Vector3.new(125, 0, -260), Vector3.new(112, 0, -336) },
+            points = {
+                fork,
+                Vector3.new(160, 0, -160),
+                Vector3.new(128, 0, -262),
+                LOOKOUT + LookoutClimb.FOOT + Vector3.new(4, 0, 9),
+            },
             fadeEnd = true,
         },
     }
@@ -1531,7 +1539,7 @@ end
 --[[
     The hidden discoveries placed in M3, and the set pieces two of them need: a small
     wood on the forest shortcut between the Grove and the Basin around an abandoned
-    camp, and rock steps up to a ledge under the northern ridge for the observatory.
+    camp, and the climb up a rock bluff on the northern ridge to the observatory.
     The Archive and Vault discoveries come in M4 with those rooms.
 ]]
 local function buildDiscoveries(world: Instance)
@@ -1560,8 +1568,8 @@ local function buildDiscoveries(world: Instance)
     end
     DiscoveryProps.place("AbandonedCamp", at(shortcut, 200), folder)
 
-    local ledge = DiscoveryProps.ridgeSteps(Vector3.new(80, 0, -318), folder)
-    DiscoveryProps.place("BrokenObservatory", at(ledge), folder)
+    -- Up a boardwalk, a rope ladder and a rope bridge to the observatory's spire.
+    DiscoveryProps.place("BrokenObservatory", LookoutClimb.build(LOOKOUT, folder), folder)
 end
 
 -- Builds the greybox under `parent` and returns its folder.

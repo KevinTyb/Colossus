@@ -3,7 +3,7 @@
 --[[
     Greybox props for the hidden discoveries, and the two small set pieces they need
     outside the named locations: the abandoned camp on the forest shortcut and the
-    broken observatory on the northern ridge (with the rock steps up to it).
+    broken observatory on the northern ridge (its climb is in LookoutClimb).
 
     Each discovery's main part is tagged "Discovery" with a "DiscoveryId" attribute;
     DiscoveryService gives it an Examine prompt. Props are small and easy to miss on
@@ -356,41 +356,6 @@ function DiscoveryProps.place(id: string, ground: CFrame, parent: Instance): boo
         builder(ground, folder)
     end
     return true
-end
-
---[[
-    Rock steps up to a ledge on the northern ridge, for the observatory. `foot` is the
-    bottom step's centre on the ground; the steps climb north (-Z) 5 studs at a time
-    to a 30-stud ledge. Returns the ledge's top centre.
-]]
-function DiscoveryProps.ridgeSteps(foot: Vector3, parent: Instance): Vector3
-    local folder = Build.folder("RidgeSteps", parent)
-    for i = 0, 4 do
-        local height = 5 * (i + 1)
-        Build.onGround(
-            "VV_Ancient_RidgeStep",
-            Vector3.new(12, height, 8),
-            foot.X + (i % 2) * 3 - 1.5,
-            0,
-            foot.Z - i * 8,
-            Palette.StoneShadow,
-            folder,
-            { material = Enum.Material.Slate }
-        )
-    end
-    -- The ledge starts where the top step ends (4 steps of 8 studs, plus half a step).
-    local ledgeCentre = Vector3.new(foot.X, 0, foot.Z - 4 * 8 - 4 - 13)
-    Build.onGround(
-        "VV_Ancient_RidgeLedge",
-        Vector3.new(40, 30, 26),
-        ledgeCentre.X,
-        0,
-        ledgeCentre.Z,
-        Palette.StoneShadow,
-        folder,
-        { material = Enum.Material.Slate }
-    )
-    return ledgeCentre + Vector3.new(0, 30, 0)
 end
 
 return DiscoveryProps
