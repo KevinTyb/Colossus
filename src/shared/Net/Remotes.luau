@@ -10,6 +10,7 @@
     and that they stand at a workbench.
 ]]
 
+local Dialogue = require("../Config/Dialogue")
 local Inventory = require("../Inventory/Inventory")
 local Journal = require("../Discoveries/Journal")
 local PlayerFlags = require("../Config/PlayerFlags")
@@ -25,6 +26,7 @@ export type StateSnapshot = {
     xp: number,
     flags: PlayerFlags.Flags,
     discoveries: Journal.Found,
+    asked: Dialogue.Asked,
 }
 
 -- One XP orb as the server sends it to its owner's client.
@@ -52,6 +54,9 @@ local Remotes = {
     -- Client -> server: the player has seen a one-time moment (flagId: string).
     -- Only flags in PlayerFlags.isClientSettable are accepted.
     MarkSeen = "MarkSeen",
+    -- Client -> server: the player asked a speaker a question (speakerId: string,
+    -- topicId: string). Saved so a moment's questions lead the list only once.
+    DialogueAsked = "DialogueAsked",
     -- Client -> server: the player struck with their weapon (charged: boolean? or "Dive"
     -- when the awakened blade's dive lands). The
     -- server picks the target from the player's own position and facing, counts the

@@ -11,9 +11,12 @@
        repairs and awakening they already did, so early testers aren't sent back to level 1.
     3. M3: found discoveries (the Journal). Saves from version 2 start with none found;
        the Caverns shaft and visited areas are flags, which version 2 already had.
+    4. Dialogue questions asked (so a speaker's reaction to a moment comes first only
+       once, ever). Older saves start with none asked.
 ]]
 
 local Colossi = require("../Config/Colossi")
+local Dialogue = require("../Config/Dialogue")
 local Gauntlets = require("../Config/Gauntlets")
 local Inventory = require("../Inventory/Inventory")
 local Journal = require("../Discoveries/Journal")
@@ -31,9 +34,10 @@ export type PlayerData = {
     Xp: number,
     Flags: PlayerFlags.Flags,
     Discoveries: Journal.Found,
+    Asked: Dialogue.Asked,
 }
 
-local CURRENT_VERSION = 3
+local CURRENT_VERSION = 4
 
 local PlayerDataSchema = {}
 
@@ -50,6 +54,7 @@ function PlayerDataSchema.template(): PlayerData
         Xp = 0,
         Flags = {},
         Discoveries = Journal.new(),
+        Asked = {},
     }
 end
 
@@ -100,6 +105,7 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.Xp = Progression.sanitizeXp(source.Xp)
     data.Flags = PlayerFlags.sanitize(source.Flags)
     data.Discoveries = Journal.sanitize(source.Discoveries)
+    data.Asked = Dialogue.sanitizeAsked(source.Asked)
 
     -- Version 1 had no XP: credit what the player already restored.
     local version = source.SchemaVersion

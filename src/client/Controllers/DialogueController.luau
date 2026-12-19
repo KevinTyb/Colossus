@@ -4,8 +4,8 @@
     Talking to the valley's people (Config/Dialogue). Anything tagged "DialogueNpc" with
     a DialogueId attribute gets a Talk prompt. Talking turns the camera over your
     shoulder onto them, shows their greeting, and lists the questions you can ask, with
-    Farewell last. Asked questions grey out but can be asked again. Purely on this
-    screen: nothing is sent to the server.
+    Farewell last. Asked questions grey out but can be asked again. Each question asked
+    is saved (Remotes.DialogueAsked), so a moment's reaction leads the list only once.
 
     The speaker's face is the part an ObjectValue child named "Face" points at, else the
     top of the tagged part.
@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Dialogue = require(Shared:WaitForChild("Config"):WaitForChild("Dialogue"))
+local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 
 local Cinematic = require(script.Parent.Cinematic)
@@ -35,9 +36,10 @@ local DialogueController = {}
 
 local speakersById: { [string]: BasePart? } = {}
 local prompts: { [BasePart]: ProximityPrompt? } = {}
--- Questions asked this session, per speaker.
+-- Questions asked, per speaker: the saved ones plus any asked since the last state.
 local asked: { [string]: { [string]: boolean } } = {}
 local talking = false
+local askedRemote: RemoteEvent
 
 local function faceOf(part: BasePart): Vector3
     local face = part:FindFirstChild("Face")
@@ -273,6 +275,11 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
     sayLines(shot, panel, opening)
     local memory = asked[id] or {}
     asked[id] = memory
+    if state ~= nil and state.asked ~= nil then
+        for topicId in Dialogue.askedOf(state.asked, id) do
+            memory[topicId] = true
+        end
+    end
 
     while not shot.skipped do
         -- The questions, asked ones greyed, then Farewell.
@@ -303,7 +310,10 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
         if leaving or topic == nil then
             break
         end
-        memory[topic.id] = true
+        if memory[topic.id] ~= true then
+            memory[topic.id] = true
+            askedRemote:FireServer(id, topic.id)
+        end
         sayLines(shot, panel, topic.answer)
     end
 
@@ -365,7 +375,8 @@ local function setUp(instance: Instance)
     refresh()
 end
 
-function DialogueController.start()
+function DialogueController.start(remotes: Folder)
+    askedRemote = remotes:WaitForChild(Remotes.DialogueAsked) :: RemoteEvent
     for _, instance in CollectionService:GetTagged("DialogueNpc") do
         setUp(instance)
     end

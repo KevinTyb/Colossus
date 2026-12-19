@@ -142,7 +142,7 @@ test("Without an awakening the tier is left as saved", function()
     assertEqual(data.GauntletTier, 1, "still Tier I")
 end)
 
-test("A version 2 save loads into version 3 with nothing discovered", function()
+test("A version 2 save loads into the current version with nothing discovered", function()
     local data = PlayerDataSchema.sanitize({
         SchemaVersion = 2,
         Xp = 420,
@@ -151,7 +151,7 @@ test("A version 2 save loads into version 3 with nothing discovered", function()
         Restoration = { Groundskeeper = { restored = { Frame = true }, awakened = true } },
         GauntletTier = 2,
     })
-    assertEqual(data.SchemaVersion, 3, "now version 3")
+    assertEqual(data.SchemaVersion, PlayerDataSchema.CurrentVersion, "upgraded")
     assertEqual(data.Xp, 420, "XP kept")
     assertEqual(Inventory.get(data.Inventory, "EnergyCrystal"), 3, "inventory kept")
     assertEqual(data.GauntletTier, 2, "tier kept")
@@ -174,6 +174,17 @@ test("A version 3 save keeps its discoveries and the shaft, and drops unknown on
     assertEqual(Journal.count(data.Discoveries), 2, "two real discoveries")
     assert(Journal.has(data.Discoveries, "LuminousHeart"), "Luminous Heart kept")
     assert(not Journal.has(data.Discoveries, "MiningInsignia"), "false entries dropped")
+end)
+
+test("A version 3 save starts with no questions asked; version 4 keeps them", function()
+    local old = PlayerDataSchema.sanitize({ SchemaVersion = 3 })
+    assertEqual(next(old.Asked), nil, "none asked")
+    local saved = PlayerDataSchema.sanitize({
+        SchemaVersion = 4,
+        Asked = { ["Tinker/Relic"] = true, ["Tinker/Fake"] = true },
+    })
+    assertEqual(saved.Asked["Tinker/Relic"], true, "real question kept")
+    assert(saved.Asked["Tinker/Fake"] == nil, "unknown dropped")
 end)
 
 TestHelpers.finish("PlayerDataSchema")
