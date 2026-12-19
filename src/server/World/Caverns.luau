@@ -345,7 +345,7 @@ local function buildShaftTop(quarry: Vector3, parent: Instance)
     slab:SetAttribute("ScanTitle", "Collapsed Shaft")
     slab:SetAttribute(
         "ScanDetail",
-        "Rubble blocks an old shaft. Teal light glows below. A Reinforced Gauntlet strike could break through."
+        "Rubble blocks an old shaft. Teal light glows below. A strike from the Restorer's Blade could break through."
     )
     slab:SetAttribute("ScanHideFlag", "ShaftCleared")
     CollectionService:AddTag(slab, "ScanLandmark")

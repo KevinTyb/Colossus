@@ -12,7 +12,9 @@ test("Every speaker has a name, a greeting and two to four questions", function(
         local speaker = Dialogue.get(id)
         assertEqual(speaker.id, id, "id matches")
         assert(#speaker.name > 0 and #speaker.greeting > 0, `{id} has a name and greeting`)
-        assert(#speaker.topics >= 2 and #speaker.topics <= 4, `{id} has 2-4 questions`)
+        local always = Dialogue.topicsFor(speaker, 1, {})
+        assert(#always >= 2 and #always <= 4, `{id} has 2-4 questions from the start`)
+        assert(#speaker.topics <= 6, `{id} has at most 6 questions in all`)
         local seen: { [string]: boolean } = {}
         for _, topic in speaker.topics do
             assert(not seen[topic.id], `{id}.{topic.id} is unique`)
@@ -29,6 +31,17 @@ test("Speakers that wait for an awakening name a real Colossus", function()
             assert(Colossi.isColossusId(requires), `{id} waits for a known Colossus`)
         end
     end
+end)
+
+test("Later questions and greetings wait for the blade and its awakening", function()
+    local tinker = Dialogue.get("Tinker")
+    local start = #Dialogue.topicsFor(tinker, 1, {})
+    local withBlade = #Dialogue.topicsFor(tinker, 2, {})
+    local awakened = #Dialogue.topicsFor(tinker, 2, { SeenBladeAwakening = true })
+    assertEqual(withBlade, start + 1, "the relic question")
+    assertEqual(awakened, start + 2, "the chosen-one question")
+    assertEqual(Dialogue.greetingFor(tinker, 1, {}), tinker.greeting, "plain greeting")
+    assert(Dialogue.greetingFor(tinker, 2, { SeenBladeAwakening = true }) ~= tinker.greeting, "awakened greeting")
 end)
 
 test("Ids are checked", function()

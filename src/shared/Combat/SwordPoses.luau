@@ -212,6 +212,23 @@ SwordPoses.ChargedRelease = track("ChargedRelease", 0.16, 0.06, 0.34, {
     key(0.75, "Smooth", SwordPoses.Carry),
 })
 
+-- The blade awakening (level-10 cutscene): the sword raised upright before the face,
+-- held while the dark aura fuses in, then lowered. Never trails or "hits".
+local behold = {
+    armYaw = 30,
+    armPitch = 70,
+    elbow = 50,
+    wrist = -30,
+    waistBend = -4,
+    neckBow = -6,
+    lArmOut = 12,
+}
+SwordPoses.Behold = track("Behold", math.huge, -1, -1, {
+    key(0.8, "Smooth", behold),
+    key(15, "Smooth", behold),
+    key(15.8, "Smooth", SwordPoses.Carry),
+})
+
 SwordPoses.Combo = table.freeze({ swipeLeft, swipeRight, overhead }) :: { Track }
 
 local function ease(alpha: number, kind: Ease): number

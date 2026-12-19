@@ -13,6 +13,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Controllers = script.Parent:WaitForChild("Controllers")
 local AmbientController = require(Controllers:WaitForChild("AmbientController"))
 local AreaController = require(Controllers:WaitForChild("AreaController"))
+local BladeAwakening = require(Controllers:WaitForChild("BladeAwakening"))
 local ColossusController = require(Controllers:WaitForChild("ColossusController"))
 local CombatController = require(Controllers:WaitForChild("CombatController"))
 local CraftingController = require(Controllers:WaitForChild("CraftingController"))
@@ -60,6 +61,7 @@ PlaceLabels.start()
 DialogueController.start()
 SwordAnimation.start()
 SwordAuraController.start()
+BladeAwakening.start(remotes)
 
 -- Tell the server we're listening, so it sends our state.
 local clientReady = remotes:WaitForChild(Remotes.ClientReady) :: RemoteEvent

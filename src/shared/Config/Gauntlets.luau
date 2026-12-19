@@ -1,7 +1,8 @@
 --!strict
 
 --[[
-    Engineering Gauntlet tiers (GDD v2, "Engineering Gauntlet").
+    The player's weapon tiers (GDD v2 "Engineering Gauntlet"; since 19 Dec the weapon is
+    the Restorer's Blade, earned from the Groundskeeper, and tier 1 is bare hands).
 
     Mining power multiplies a node's yield, rounded to the nearest whole number
     and never below the base yield. Damage is stored for combat in M3.
@@ -19,9 +20,12 @@ local function define(definition: GauntletDefinition): GauntletDefinition
 end
 
 local tiers: { GauntletDefinition } = {
-    define({ tier = 1, displayName = "Basic Gauntlet", miningPower = 1, damage = 15 }),
-    define({ tier = 2, displayName = "Reinforced Gauntlet", miningPower = 1.5, damage = 25 }),
-    define({ tier = 3, displayName = "Powered Gauntlet", miningPower = 2, damage = 40 }),
+    -- Everyone starts with bare hands: mining works, but a punch barely scratches an enemy.
+    define({ tier = 1, displayName = "Bare hands", miningPower = 1, damage = 3 }),
+    -- The Groundskeeper gives you the Restorer's Blade when he wakes (sword art Sword_T1).
+    define({ tier = 2, displayName = "Restorer's Blade", miningPower = 1.5, damage = 25 }),
+    -- Crafted later (sword art Sword_T2).
+    define({ tier = 3, displayName = "Empowered Blade", miningPower = 2, damage = 40 }),
 }
 table.freeze(tiers)
 

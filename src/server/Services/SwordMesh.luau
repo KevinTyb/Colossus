@@ -22,7 +22,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Levels = require(ReplicatedStorage.Shared.Config.Levels)
 local SwordConfig = require(ReplicatedStorage.Shared.Config.SwordConfig)
 
 local SwordMesh = {}
@@ -33,14 +32,17 @@ local DARK_GEM = Color3.fromHex("#2B3A3E")
 local REQUIRED = { "Blade", "Guard", "Seams", "Gem1", "Gem2", "Gem3" }
 local OPTIONAL = { "Aura", "AuraSpiral" }
 
--- The template for a tier, if its art has been imported into this place.
-function SwordMesh.template(tier: number): Model?
+-- The template for a sword tier, if its art has been imported into this place, and
+-- the tier that art is (a lower tier's art stands in until the higher one is imported).
+function SwordMesh.template(tier: number): (Model?, number)
     local art = ServerStorage:FindFirstChild("Art")
-    local template = if art ~= nil then art:FindFirstChild(`Sword_T{tier}`) else nil
-    if template ~= nil and template:IsA("Model") then
-        return template
+    for candidate = tier, 1, -1 do
+        local template = if art ~= nil then art:FindFirstChild(`Sword_T{candidate}`) else nil
+        if template ~= nil and template:IsA("Model") then
+            return template, candidate
+        end
     end
-    return nil
+    return nil, tier
 end
 
 local function findPart(template: Model, name: string): BasePart?
@@ -56,8 +58,8 @@ end
     aura starts (clients keep it up to date for their own player). Returns the Model
     (not yet parented) or nil.
 ]]
-function SwordMesh.build(tier: number, level: number, character: Model): Model?
-    local template = SwordMesh.template(tier)
+function SwordMesh.build(swordTier: number, level: number, character: Model): Model?
+    local template, tier = SwordMesh.template(swordTier)
     if template == nil then
         return nil
     end
@@ -76,7 +78,7 @@ function SwordMesh.build(tier: number, level: number, character: Model): Model?
     local templateGrip = CFrame.new(grip) * SwordMesh.alignment(toward)
     local model = Instance.new("Model")
     model:SetAttribute("AuraLevel", level)
-    model:SetAttribute("AuraColor", SwordConfig.AuraColor)
+    model:SetAttribute("AuraColor", Color3.fromHex(SwordConfig.AuraColorHex))
 
     local placed: { [string]: BasePart } = {}
     local function place(suffix: string, required: boolean): BasePart?
@@ -134,25 +136,25 @@ function SwordMesh.build(tier: number, level: number, character: Model): Model?
     seams.CastShadow = false
     for i = 1, 3 do
         local gem = placed[`Gem{i}`]
-        local lit = i <= tier
+        local lit = i <= swordTier
         gem.Material = if lit then Enum.Material.Neon else Enum.Material.Glass
         gem.Color = if lit then TEAL else DARK_GEM
         gem.CastShadow = false
     end
-    local strength = SwordConfig.strength(level, Levels.MaxLevel)
+    local stage = SwordConfig.stage(level)
     local aura: BasePart? = placed.Aura
     if aura ~= nil then
         aura.Material = Enum.Material.Neon
-        aura.Color = SwordConfig.AuraColor
+        aura.Color = Color3.fromHex(SwordConfig.AuraColorHex)
         aura.CastShadow = false
-        aura.Transparency = SwordConfig.shellTransparency(strength)
+        aura.Transparency = stage.shell
     end
     local spiral: BasePart? = placed.AuraSpiral
     if spiral ~= nil then
         spiral.Material = Enum.Material.Neon
-        spiral.Color = SwordConfig.AuraColor
+        spiral.Color = Color3.fromHex(SwordConfig.AuraColorHex)
         spiral.CastShadow = false
-        spiral.Transparency = SwordConfig.spiralTransparency(strength)
+        spiral.Transparency = stage.spiral
         -- Spun round the grip's Z axis (the blade's axis) by each client.
         local motor = Instance.new("Motor6D")
         motor.Name = "AuraSpin"

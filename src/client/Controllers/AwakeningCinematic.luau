@@ -2,7 +2,7 @@
 
 --[[
     Moment 2, the first awakening: a short personal cinematic (GDD v2 quality bar).
-    The core lights, the body rises, flowers spread, and the new gauntlet is awarded on screen.
+    The core lights, the body rises, flowers spread, and the Restorer's Blade is awarded on screen.
 
     It plays on a non-collidable clone that only this player sees, while the real
     Colossus is hidden for them (Technical rules: "awakening cinematics"). Shared
@@ -133,9 +133,9 @@ local function showAward(gui: ScreenGui, tier: number)
         label.Text = text
         label.Parent = card
     end
-    line("New gauntlet", 0.08, 0.18, Enum.Font.GothamBold, BRASS)
+    line("Relic granted", 0.08, 0.18, Enum.Font.GothamBold, BRASS)
     line(gauntlet.displayName, 0.3, 0.32, Enum.Font.FredokaOne, INK)
-    line(`Tier {tier}  ·  Mining power {gauntlet.miningPower}x`, 0.68, 0.2, Enum.Font.GothamMedium, INK)
+    line(`Hits {gauntlet.damage}  ·  Mining power {gauntlet.miningPower}x`, 0.68, 0.2, Enum.Font.GothamMedium, INK)
 
     TweenService:Create(card, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
         Size = UDim2.fromOffset(380, 150),

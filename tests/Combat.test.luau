@@ -31,7 +31,7 @@ end)
 -- Strike
 
 test("Strike damage comes from the gauntlet tier", function()
-    assertEqual(Strike.damageFor(1), 15, "Tier I")
+    assertEqual(Strike.damageFor(1), 3, "bare hands")
     assertEqual(Strike.damageFor(2), 25, "Tier II")
     assertEqual(Strike.damageFor(3), 40, "Tier III")
     assertError(function()

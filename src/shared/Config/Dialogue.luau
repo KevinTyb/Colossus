@@ -8,22 +8,34 @@
     `firstGreeting` replaces the greeting the first time you ever talk to them (the
     Groundskeeper's waking words). `requiresAwakened` hides the Talk prompt until that
     Colossus is awake for you.
+
+    A topic with `requires` only shows once the player meets it: a weapon tier
+    (`minTier`, 2 = they carry the Restorer's Blade) and/or a flag (`flag`). A speaker's
+    `laterGreetings` replace the greeting once their `requires` is met (the last met wins).
 ]]
 
+local PlayerFlags = require("./PlayerFlags")
+
 export type DialogueId = "Tinker" | "Groundskeeper"
+
+export type Requirement = { minTier: number?, flag: PlayerFlags.FlagId? }
 
 export type Topic = {
     id: string,
     question: string,
     -- Shown one after another; tap to go on.
     answer: { string },
+    requires: Requirement?,
 }
+
+export type LaterGreeting = { requires: Requirement, text: string }
 
 export type Speaker = {
     id: DialogueId,
     name: string,
     greeting: string,
     firstGreeting: { string }?,
+    laterGreetings: { LaterGreeting }?,
     topics: { Topic },
     requiresAwakened: string?,
 }
@@ -35,6 +47,16 @@ local speakers: { [DialogueId]: Speaker } = {
         id = "Tinker",
         name = "The Tinker",
         greeting = "Ah. A traveller who isn't a Scavenger. Rare, these days.",
+        laterGreetings = {
+            {
+                requires = { minTier = 2 } :: Requirement,
+                text = "Back again, and still carrying that blade. I can't stop looking at it.",
+            },
+            {
+                requires = { flag = "SeenBladeAwakening" } :: Requirement,
+                text = "...Stand there a moment. Let me look at you. No. Let me look at it.",
+            },
+        },
         topics = {
             {
                 id = "Place",
@@ -60,16 +82,44 @@ local speakers: { [DialogueId]: Speaker } = {
                     "Come back when the valley's breathing again. I'll have wares worth your ore.",
                 },
             },
+            {
+                id = "Relic",
+                question = "The Groundskeeper gave me this blade.",
+                requires = { minTier = 2 } :: Requirement,
+                answer = {
+                    "Gave it to you? Put it in your hand, of his own will? Let me see. Gently, now.",
+                    "That's a Restorer's Blade. A real one. I've only ever seen them drawn in the margins of their notes.",
+                    "They say the Restorers made the blades from the giants' own light. Mind where you point it, friend.",
+                },
+            },
+            {
+                id = "Chosen",
+                question = "Why are you staring at me?",
+                requires = { flag = "SeenBladeAwakening" } :: Requirement,
+                answer = {
+                    "Because the old songs had a verse nobody liked to sing. About the dark that closed the hand.",
+                    '"And the dark shall go into the blade, and the blade shall not break, and the one who holds it shall mend what was stilled."',
+                    "I always took it for a drinking song. Your blade is black at the heart now, and it hasn't broken.",
+                    "I don't know what you are. But I'd stand a little straighter, if I were you.",
+                },
+            },
         },
     },
     Groundskeeper = {
         id = "Groundskeeper",
         name = "The Groundskeeper",
         greeting = "The garden remembers you, small mender.",
+        laterGreetings = {
+            {
+                requires = { flag = "SeenBladeAwakening" } :: Requirement,
+                text = "...So. It chose you. I felt it in the roots, the moment it happened.",
+            },
+        },
         firstGreeting = {
             "...The lantern. Someone has lit the lantern.",
             "How long was I gone? The roots have grown over my feet. The seedlings I planted are old trees.",
             "And you... you are no Restorer. Where are the others?",
+            "No matter. Your hands woke me, and they should not be empty. Take this. It was left in my keeping.",
         },
         requiresAwakened = "Groundskeeper",
         topics = {
@@ -97,6 +147,26 @@ local speakers: { [DialogueId]: Speaker } = {
                     "If anything in this valley remembers what happened, it is him. Wake him, if you can.",
                 },
             },
+            {
+                id = "Blade",
+                question = "Why give me this blade?",
+                requires = { minTier = 2 } :: Requirement,
+                answer = {
+                    "It was the last Restorer's. She left it at my feet the night before she went, and told me to keep it for whoever came.",
+                    "It drinks the old light. The more you mend, the more it remembers how to shine.",
+                },
+            },
+            {
+                id = "Darkness",
+                question = "My blade has turned dark.",
+                requires = { flag = "SeenBladeAwakening" } :: Requirement,
+                answer = {
+                    "Not turned. Filled. That darkness is what closed the hand round our hearts. A sliver of it, at least.",
+                    "Every blade before yours broke when the dark touched it. Yours drank it in, and still burns.",
+                    "The Restorers waited a hundred years for one who could carry both. They stopped waiting too soon.",
+                    "Go to the Guardian, chosen one. He will know you now.",
+                },
+            },
         },
     },
 }
@@ -107,6 +177,43 @@ Dialogue.order = order
 
 function Dialogue.isDialogueId(value: unknown): boolean
     return type(value) == "string" and speakers[value :: DialogueId] ~= nil
+end
+
+-- True if a player with this weapon tier and these flags meets `requirement`.
+function Dialogue.meets(requirement: Requirement?, tier: number, flags: PlayerFlags.Flags): boolean
+    if requirement == nil then
+        return true
+    end
+    if requirement.minTier ~= nil and tier < requirement.minTier then
+        return false
+    end
+    if requirement.flag ~= nil and flags[requirement.flag] ~= true then
+        return false
+    end
+    return true
+end
+
+-- The questions this player can ask the speaker, in order.
+function Dialogue.topicsFor(speaker: Speaker, tier: number, flags: PlayerFlags.Flags): { Topic }
+    local shown = {}
+    for _, topic in speaker.topics do
+        if Dialogue.meets(topic.requires, tier, flags) then
+            table.insert(shown, topic)
+        end
+    end
+    return shown
+end
+
+-- What the speaker says first, for this player.
+function Dialogue.greetingFor(speaker: Speaker, tier: number, flags: PlayerFlags.Flags): string
+    local text = speaker.greeting
+    local later: { LaterGreeting } = speaker.laterGreetings or {}
+    for _, entry in later do
+        if Dialogue.meets(entry.requires, tier, flags) then
+            text = entry.text
+        end
+    end
+    return text
 end
 
 function Dialogue.get(id: DialogueId): Speaker

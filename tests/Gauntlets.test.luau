@@ -12,7 +12,7 @@ local assertError = TestHelpers.assertError
 
 test("Tiers match the GDD", function()
     assertEqual(Gauntlets.MaxTier, 3, "three tiers")
-    local expected = { { 1, 15 }, { 1.5, 25 }, { 2, 40 } }
+    local expected = { { 1, 3 }, { 1.5, 25 }, { 2, 40 } }
     for tier, values in expected do
         local gauntlet = Gauntlets.get(tier)
         assertEqual(gauntlet.tier, tier, "tier number")

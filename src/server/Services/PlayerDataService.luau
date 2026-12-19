@@ -21,8 +21,10 @@ local Shared = ReplicatedStorage.Shared
 local Inventory = require(Shared.Inventory.Inventory)
 local InventoryConfig = require(Shared.Config.InventoryConfig)
 local Journal = require(Shared.Discoveries.Journal)
+local Levels = require(Shared.Config.Levels)
 local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
+local Progression = require(Shared.Progression.Progression)
 local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
 local Remotes = require(Shared.Net.Remotes)
 local Restoration = require(Shared.Restoration.Restoration)
@@ -115,6 +117,10 @@ function PlayerDataService.start()
     Net.event(Remotes.MarkSeen).OnServerEvent:Connect(function(player: Player, flagId: unknown)
         local data = PlayerDataService.getData(player)
         if data == nil or not PlayerFlags.isClientSettable(flagId) then
+            return
+        end
+        -- The blade only awakens at the top level.
+        if flagId == "SeenBladeAwakening" and Progression.levelForXp(data.Xp) < Levels.MaxLevel then
             return
         end
         if data.Flags[flagId :: PlayerFlags.FlagId] ~= true then
