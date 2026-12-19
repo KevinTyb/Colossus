@@ -31,9 +31,10 @@ local CombatConfig = {
     ComboDamage = { 1, 1, 1.4 },
     -- The overhead slash takes a little longer to recover from before the next swing.
     ComboFinisherRecoverySeconds = 0.5,
-    -- The charged attack: hold the strike button. Charging starts after HoldSeconds, a
-    -- release counts once it has charged for MinSeconds, and it is full at FullSeconds.
-    ChargeHoldSeconds = 0.35,
+    -- The charged attack: hold the strike button. With the sword a press only swings
+    -- once it is let go before HoldSeconds; held longer, it charges instead (no swing).
+    -- A release counts once it has charged for MinSeconds, and it is full at FullSeconds.
+    ChargeHoldSeconds = 0.25,
     ChargeMinSeconds = 0.4,
     ChargeFullSeconds = 1.3,
     -- A full charge hits this hard (times the weapon's damage), and partial charges
@@ -43,6 +44,16 @@ local CombatConfig = {
     ChargeRangeBonus = 4,
     -- Walking speed while charging, as a share of normal.
     ChargeWalkScale = 0.35,
+    -- The awakened blade (level 10, after the blade awakening): a charged release leaps
+    -- up and plunges down at an angle like a spear, landing up to DiveReachMax ahead
+    -- (nearer for a short charge, or on the enemy in front). Everything within
+    -- DiveRadius of the landing takes DiveMinDamage to DiveFullDamage times the weapon's damage.
+    DiveReachMin = 10,
+    DiveReachMax = 24,
+    DiveHeight = 13,
+    DiveRadius = 12,
+    DiveMinDamage = 2,
+    DiveFullDamage = 4,
     -- Seconds before a defeated player respawns at the Camp. Nothing is lost.
     RespawnSeconds = 3,
 }

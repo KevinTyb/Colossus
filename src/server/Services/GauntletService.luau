@@ -110,10 +110,12 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
         else "Gauntlet"
     local existing = character:FindFirstChild(GAUNTLET_NAME)
     if existing ~= nil then
-        if existing:GetAttribute("Tier") == tier and existing:GetAttribute("WantedStyle") == style then
+        local sameLook = existing:GetAttribute("Tier") == tier
+            and existing:GetAttribute("WantedStyle") == style
+            and (style ~= "Sword" or existing:GetAttribute("AuraFused") == fused)
+        if sameLook then
             if style == "Sword" then
                 existing:SetAttribute("AuraLevel", level)
-                existing:SetAttribute("AuraFused", fused)
             end
             return
         end
@@ -127,7 +129,7 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
     -- Art problems must never break equipping: fall back to the placeholder.
     local ok, built
     if style == "Sword" then
-        ok, built = pcall(SwordMesh.build, swordTier(tier), level, character)
+        ok, built = pcall(SwordMesh.build, swordTier(tier), level, character, fused)
     else
         ok, built = pcall(GauntletMesh.build, tier, character)
     end
@@ -157,6 +159,7 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
     model:SetAttribute("Style", "Gauntlet")
     -- What was asked for, so a sword whose art failed isn't rebuilt every refresh.
     model:SetAttribute("WantedStyle", style)
+    model:SetAttribute("AuraFused", fused)
 
     weldedPart("Body", look.size, look.body, CFrame.new(0, -0.15, 0), hand, model)
     weldedPart("Gauge", Vector3.new(0.5, 0.5, 0.15), look.trim, CFrame.new(0, 0, -look.size.Z / 2 - 0.05), hand, model)

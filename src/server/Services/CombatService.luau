@@ -78,6 +78,11 @@ local function toOthers(player: Player, remote: string, ...: any)
 end
 
 local function onCharge(player: Player, charging: unknown)
+    if charging == "Leap" then
+        -- The awakened blade's dive: the charge keeps counting until it lands.
+        toOthers(player, Remotes.PlayerCharging, "Leap")
+        return
+    end
     if charging == true then
         chargeStart[player] = os.clock()
     else
@@ -99,7 +104,9 @@ local function onStrike(player: Player, charged: unknown)
     -- The combo and the charge belong to the sword; the gauntlet punches as before.
     local weapon = character:FindFirstChild("EngineeringGauntlet")
     local sword = weapon ~= nil and weapon:GetAttribute("Style") == "Sword"
-    local charge = if sword and charged == true then Strike.chargeFraction(chargeStart[player], now) else 0
+    local fused = sword and weapon ~= nil and weapon:GetAttribute("AuraFused") == true
+    local isDive = fused and charged == "Dive"
+    local charge = if sword and (charged == true or isDive) then Strike.chargeFraction(chargeStart[player], now) else 0
     chargeStart[player] = nil
     local step = if charge > 0
         then 0
@@ -108,9 +115,14 @@ local function onStrike(player: Player, charged: unknown)
     comboStep[player] = step
     lastStrike[player] = now
     -- Everyone else sees this player's swing too.
-    toOthers(player, Remotes.PlayerStruck, step, charge)
+    toOthers(player, Remotes.PlayerStruck, step, charge, if isDive and charge > 0 then "Dive" else nil)
     local damage = Strike.damageFor(data.GauntletTier)
-        * (if charge > 0 then Strike.chargedMultiplier(charge) else Strike.comboMultiplier(step))
+        * (
+            if isDive and charge > 0
+                then Strike.diveMultiplier(charge)
+                elseif charge > 0 then Strike.chargedMultiplier(charge)
+                else Strike.comboMultiplier(step)
+        )
     damage = math.floor(damage + 0.5)
 
     local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
@@ -130,7 +142,10 @@ local function onStrike(player: Player, charged: unknown)
     end
     if charge > 0 then
         local hitAny = false
-        for _, id in Strike.pickCleaveTargets(candidates) do
+        local targets: { string } = if isDive
+            then Strike.pickDiveTargets(candidates)
+            else Strike.pickCleaveTargets(candidates)
+        for _, id in targets do
             local enemy = EnemyService.get(id)
             if enemy ~= nil and clearLine(character, root.Position, enemy) then
                 hitAny = true

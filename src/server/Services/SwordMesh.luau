@@ -58,7 +58,7 @@ end
     aura starts (clients keep it up to date for their own player). Returns the Model
     (not yet parented) or nil.
 ]]
-function SwordMesh.build(swordTier: number, level: number, character: Model): Model?
+function SwordMesh.build(swordTier: number, level: number, character: Model, fused: boolean?): Model?
     local template, tier = SwordMesh.template(swordTier)
     if template == nil then
         return nil
@@ -130,16 +130,22 @@ function SwordMesh.build(swordTier: number, level: number, character: Model): Mo
         end
     end
 
+    -- The awakened blade turns menacing: its seams and gems burn ember red, a red glow
+    -- hugs the blade, it lights its surroundings and sheds dark embers.
+    local glow = if fused then Color3.fromHex(SwordConfig.AuraColorHex) else TEAL
     local seams = placed.Seams
     seams.Material = Enum.Material.Neon
-    seams.Color = TEAL
+    seams.Color = glow
     seams.CastShadow = false
     for i = 1, 3 do
         local gem = placed[`Gem{i}`]
-        local lit = i <= swordTier
+        local lit = fused or i <= swordTier
         gem.Material = if lit then Enum.Material.Neon else Enum.Material.Glass
-        gem.Color = if lit then TEAL else DARK_GEM
+        gem.Color = if lit then glow else DARK_GEM
         gem.CastShadow = false
+    end
+    if fused then
+        SwordMesh.dressAwakened(placed.Blade, hand, model)
     end
     local stage = SwordConfig.stage(level)
     local aura: BasePart? = placed.Aura
@@ -165,6 +171,53 @@ function SwordMesh.build(swordTier: number, level: number, character: Model): Mo
         motor.Parent = spiral
     end
     return model
+end
+
+-- The awakened blade's extras: a red glow shell just round the blade, a light, and
+-- dark embers drifting off it.
+function SwordMesh.dressAwakened(blade: BasePart, hand: BasePart, model: Model)
+    local red = Color3.fromHex(SwordConfig.AuraColorHex)
+    local edge = blade:Clone()
+    for _, child in edge:GetChildren() do
+        child:Destroy()
+    end
+    edge.Name = "AwakenedEdge"
+    edge.Size = blade.Size * 1.05
+    edge.CFrame = blade.CFrame
+    edge.Material = Enum.Material.Neon
+    edge.Color = red
+    edge.Transparency = 0.8
+    edge.CastShadow = false
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = hand
+    weld.Part1 = edge
+    weld.Parent = edge
+    edge.Parent = model
+
+    local light = Instance.new("PointLight")
+    light.Name = "AwakenedGlow"
+    light.Color = red
+    light.Range = 9
+    light.Brightness = 1.3
+    light.Shadows = false
+    light.Parent = blade
+
+    local embers = Instance.new("ParticleEmitter")
+    embers.Name = "AwakenedEmbers"
+    embers.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, red),
+        ColorSequenceKeypoint.new(1, Color3.fromHex(SwordConfig.DarkColorHex)),
+    })
+    embers.LightEmission = 0.6
+    embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(1, 0) })
+    embers.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+    embers.Lifetime = NumberRange.new(0.8, 1.4)
+    embers.Rate = 7
+    embers.Speed = NumberRange.new(0.5, 1.5)
+    embers.SpreadAngle = Vector2.new(180, 180)
+    embers.Acceleration = Vector3.new(0, 2.5, 0)
+    embers.LockedToPart = false
+    embers.Parent = edge
 end
 
 --[[

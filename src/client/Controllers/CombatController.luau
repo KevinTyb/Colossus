@@ -10,7 +10,10 @@
     With the sword, quick strikes chain into a combo (left swipe, right swipe, overhead
     slash, then round again; a pause starts it over), and a strike pressed during the
     swing is kept and swings as soon as it can. Holding the strike button sinks into
-    the charging stance; letting go releases a charged sweep (SwordAnimation).
+    the charging stance (with no swing first); letting go releases a charged sweep
+    (SwordAnimation). Once the blade has awakened (its AuraFused attribute), the release
+    is a leap and an angled plunging dive instead, flown here on the client (the
+    character's movement is the client's) and judged by the server where it lands.
 
     Every enemy gets a small health bar that shows once it's hurt, a white flash when
     hit, and a floating damage number, all read from the model's attributes.
@@ -20,6 +23,7 @@ local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -31,6 +35,7 @@ local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Pro
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local Strike = require(Shared:WaitForChild("Combat"):WaitForChild("Strike"))
+local SwordPoses = require(Shared:WaitForChild("Combat"):WaitForChild("SwordPoses"))
 
 local Cinematic = require(script.Parent.Cinematic)
 local PunchAnimation = require(script.Parent.PunchAnimation)
@@ -161,7 +166,113 @@ strike = function()
     PunchAnimation.play(character)
 end
 
--- Stops charging: with `release`, the charged sweep goes if it charged long enough.
+local function awakened(character: Model): boolean
+    local sword = character:FindFirstChild("EngineeringGauntlet")
+    return sword ~= nil and sword:GetAttribute("AuraFused") == true
+end
+
+local diving = false
+
+-- Where the dive lands: on the enemy in front within reach, else straight ahead, on
+-- the ground (or short of a wall).
+local function diveTarget(character: Model, root: BasePart, look: Vector3, charge: number): Vector3
+    local reach = CombatConfig.DiveReachMin + (CombatConfig.DiveReachMax - CombatConfig.DiveReachMin) * charge
+    local target = root.Position + look * reach
+    local bestDistance = math.huge
+    for _, model in CollectionService:GetTagged("Enemy") do
+        if model:IsA("Model") and model:GetAttribute("State") ~= "Defeated" then
+            local enemyRoot = model.PrimaryPart
+            if enemyRoot ~= nil then
+                local offset = enemyRoot.Position - root.Position
+                local flat = Vector3.new(offset.X, 0, offset.Z)
+                local distance = flat.Magnitude
+                if
+                    distance > 1
+                    and distance <= CombatConfig.DiveReachMax + 4
+                    and flat.Unit:Dot(look) > 0.5
+                    and distance < bestDistance
+                then
+                    bestDistance = distance
+                    target = root.Position + flat.Unit * math.max(distance - 3, 2)
+                end
+            end
+        end
+    end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { character }
+    -- Short of any wall on the way.
+    local flatTo = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
+    local wall = workspace:Raycast(root.Position + Vector3.new(0, 1, 0), flatTo, params)
+    if wall ~= nil then
+        target = wall.Position - flatTo.Unit * 2.5
+    end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local stand = (if humanoid ~= nil then humanoid.HipHeight else 2) + root.Size.Y / 2
+    local ground =
+        workspace:Raycast(Vector3.new(target.X, root.Position.Y + 30, target.Z), Vector3.new(0, -90, 0), params)
+    local y = if ground ~= nil then ground.Position.Y else root.Position.Y - stand
+    return Vector3.new(target.X, y + stand, target.Z)
+end
+
+-- Flies the character up and down along the dive, then tells the server it landed.
+local function dive(character: Model, charge: number)
+    local root = character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if root == nil or not root:IsA("BasePart") or humanoid == nil then
+        return
+    end
+    faceNearestEnemy(character)
+    local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+    look = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
+    local start = root.Position
+    local landing = diveTarget(character, root, look, charge)
+    local apex = start:Lerp(landing, 0.3)
+        + Vector3.new(0, CombatConfig.DiveHeight * (0.7 + 0.3 * charge) + math.max(landing.Y - start.Y, 0), 0)
+    local rise, fall = SwordPoses.LeapSeconds, SwordPoses.DiveSeconds
+    diving = true
+    humanoid.PlatformStand = true
+    if chargeRemote ~= nil then
+        chargeRemote:FireServer("Leap")
+    end
+    SwordAnimation.dive(character, charge)
+    local began = os.clock()
+    local connection: RBXScriptConnection
+    connection = RunService.RenderStepped:Connect(function()
+        local t = os.clock() - began
+        local position: Vector3
+        local finished = false
+        if t < rise then
+            local u = t / rise
+            local flat = start:Lerp(apex, u)
+            -- Up fast, slowing at the top.
+            local height = start.Y + (apex.Y - start.Y) * (1 - (1 - u) * (1 - u))
+            position = Vector3.new(flat.X, height, flat.Z)
+        else
+            local u = math.clamp((t - rise) / fall, 0, 1)
+            -- Down at an angle, faster and faster, like a thrown spear.
+            position = apex:Lerp(landing, u * u)
+            finished = u >= 1
+        end
+        if character.Parent == nil or humanoid.Health <= 0 then
+            finished = true
+        end
+        root.CFrame = CFrame.lookAt(position, position + look)
+        root.AssemblyLinearVelocity = Vector3.zero
+        if finished then
+            connection:Disconnect()
+            humanoid.PlatformStand = false
+            humanoid:ChangeState(Enum.HumanoidStateType.Landed)
+            diving = false
+            local remote = strikeRemote
+            if remote ~= nil and humanoid.Health > 0 then
+                remote:FireServer("Dive")
+            end
+        end
+    end)
+end
+
+-- Stops charging: with `release`, the charged attack goes if it charged long enough.
 local function endCharge(release: boolean)
     if not charging then
         return
@@ -172,6 +283,13 @@ local function endCharge(release: boolean)
     local now = os.clock()
     local charge = if release then Strike.chargeFraction(chargeStartedAt, now) else 0
     if charge > 0 and character ~= nil and strikeRemote ~= nil and not Cinematic.isPlaying() then
+        comboStep = 0
+        lastStrike = now
+        nextSwingAt = now + SwordPoses.LeapSeconds + SwordPoses.DiveSeconds + 0.5
+        if awakened(character) then
+            dive(character, charge)
+            return
+        end
         faceNearestEnemy(character)
         strikeRemote:FireServer(true)
         SwordAnimation.release(character, charge)
@@ -211,23 +329,39 @@ local function beginCharge()
     end)
 end
 
+-- A sword press waiting to see whether it's a click (swing on release) or a hold (charge).
+local pendingPress = false
+
 local function press()
+    if diving then
+        return
+    end
     held = true
     pressCount += 1
     local thisPress = pressCount
-    strike()
     local character = aliveCharacter()
-    if character ~= nil and SwordAnimation.holdsSword(character) then
-        task.delay(CombatConfig.ChargeHoldSeconds, function()
-            if held and pressCount == thisPress then
-                beginCharge()
-            end
-        end)
+    if character == nil or not SwordAnimation.holdsSword(character) then
+        -- Bare hands and the gauntlet punch straight away.
+        strike()
+        return
     end
+    pendingPress = true
+    task.delay(CombatConfig.ChargeHoldSeconds, function()
+        if held and pressCount == thisPress and pendingPress then
+            pendingPress = false
+            beginCharge()
+        end
+    end)
 end
 
 local function letGo()
     held = false
+    if pendingPress then
+        -- A click: one swing of the combo.
+        pendingPress = false
+        strike()
+        return
+    end
     endCharge(true)
 end
 
@@ -396,8 +530,12 @@ function CombatController.start(remotes: Folder)
 
     -- Other players' punches, swings and charges play here too.
     local struck = remotes:WaitForChild(Remotes.PlayerStruck) :: RemoteEvent
-    struck.OnClientEvent:Connect(function(player: any, step: any, charge: any)
+    struck.OnClientEvent:Connect(function(player: any, step: any, charge: any, kind: any)
         if typeof(player) ~= "Instance" or not player:IsA("Player") or player == Players.LocalPlayer then
+            return
+        end
+        -- A dive's landing: its animation started with the leap.
+        if kind == "Dive" then
             return
         end
         local character = player.Character
@@ -416,7 +554,9 @@ function CombatController.start(remotes: Folder)
         if typeof(player) ~= "Instance" or not player:IsA("Player") or player == Players.LocalPlayer then
             return
         end
-        if isCharging == true then
+        if isCharging == "Leap" then
+            SwordAnimation.dive(player.Character, 1)
+        elseif isCharging == true then
             SwordAnimation.beginCharge(player.Character)
         else
             SwordAnimation.cancelCharge(player.Character)

@@ -52,16 +52,19 @@ local Remotes = {
     -- Client -> server: the player has seen a one-time moment (flagId: string).
     -- Only flags in PlayerFlags.isClientSettable are accepted.
     MarkSeen = "MarkSeen",
-    -- Client -> server: the player struck with their weapon (charged: boolean?). The
+    -- Client -> server: the player struck with their weapon (charged: boolean? or "Dive"
+    -- when the awakened blade's dive lands). The
     -- server picks the target from the player's own position and facing, counts the
     -- combo itself, and times a charged strike from the player's Charge start.
     Strike = "Strike",
     -- Server -> other clients: a player struck, so their arm can swing on every screen
-    -- (player: Player, comboStep: number, charge: number; charge is 0 for a plain swing).
+    -- (player: Player, comboStep: number, charge: number, kind: "Dive"?; charge is 0 for a plain swing).
     PlayerStruck = "PlayerStruck",
-    -- Client -> server: the player began (true) or stopped (false) charging a strike.
+    -- Client -> server: the player began (true) or stopped (false) charging a strike, or
+    -- leapt into the awakened blade's dive ("Leap"; the charge keeps counting to the landing).
     Charge = "Charge",
-    -- Server -> other clients: a player began or stopped charging (player: Player, charging: boolean).
+    -- Server -> other clients: a player began or stopped charging, or leapt
+    -- (player: Player, charging: boolean | "Leap").
     PlayerCharging = "PlayerCharging",
     -- Server -> client: XP orbs dropped for this player ({ XpOrbPayload }).
     XpOrbsDropped = "XpOrbsDropped",
