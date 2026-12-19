@@ -8,6 +8,7 @@ local test = TestHelpers.test
 test("Effect textures are empty or proper asset ids", function()
     assert(EffectsArt.isValidTexture(EffectsArt.SlamCrackTexture), "slam crack")
     assert(EffectsArt.isValidTexture(EffectsArt.DustPuffTexture), "dust puff")
+    assert(EffectsArt.isValidTexture(EffectsArt.RainStreakTexture), "rain streak")
     assert(EffectsArt.isValidTexture(""), "empty is allowed")
     assert(EffectsArt.isValidTexture("rbxassetid://9118617344"), "an asset id")
     assert(not EffectsArt.isValidTexture("9118617344"), "a bare number is not")

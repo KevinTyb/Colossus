@@ -9,7 +9,6 @@
     All of this is local to this player's screen.
 ]]
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -19,31 +18,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Areas = require(Shared:WaitForChild("World"):WaitForChild("Areas"))
 
 local UiScale = require(script.Parent.UiScale)
+local WeatherController = require(script.Parent.WeatherController)
 
 local CHECK_SECONDS = 0.4
 local BANNER_SECONDS = 3.5
 -- An area's banner doesn't repeat this soon, so walking along an edge doesn't flash it.
 local BANNER_REPEAT_SECONDS = 30
 local FADE = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local CAVE_FADE = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local WHITE = Color3.fromHex("#F4EBD8")
 local TEAL = Color3.fromHex("#3EF2D0")
 local INK = Color3.fromHex("#2B2A33")
-
--- The cave's light: dim, cool ambient and a thick teal haze.
-local CAVE_LIGHTING = {
-    Ambient = Color3.fromHex("#14303A"),
-    OutdoorAmbient = Color3.fromHex("#1B3B44"),
-    Brightness = 0.3,
-    EnvironmentDiffuseScale = 0.15,
-    EnvironmentSpecularScale = 0.3,
-}
-local CAVE_ATMOSPHERE = {
-    Density = 0.5,
-    Haze = 2.2,
-    Color = Color3.fromHex("#1D5A57"),
-    Decay = Color3.fromHex("#0A1C22"),
-}
 
 local AreaController = {}
 
@@ -53,8 +37,6 @@ local title: TextLabel? = nil
 local subtitle: TextLabel? = nil
 local bannerGeneration = 0
 local underground = false
-local valleyLighting: { [string]: any }? = nil
-local valleyAtmosphere: { [string]: any }? = nil
 local valleyReverb = Enum.ReverbType.NoReverb
 
 local function buildBanner()
@@ -120,37 +102,17 @@ local function showBanner(area: Areas.AreaDefinition)
     end)
 end
 
-local function capture(instance: Instance, properties: { [string]: any }): { [string]: any }
-    local saved: { [string]: any } = {}
-    for key in properties do
-        saved[key] = (instance :: any)[key]
-    end
-    return saved
-end
-
 local function setUnderground(below: boolean)
     if below == underground then
         return
     end
     underground = below
-    local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+    -- The light and haze blend to the cave's (WeatherController); the echo changes here.
+    WeatherController.setUnderground(below)
     if below then
-        -- Remember the valley's light each time, in case it changed (a later day cycle).
-        valleyLighting = capture(Lighting, CAVE_LIGHTING)
-        valleyAtmosphere = if atmosphere ~= nil then capture(atmosphere, CAVE_ATMOSPHERE) else nil
         valleyReverb = SoundService.AmbientReverb
-        TweenService:Create(Lighting, CAVE_FADE, CAVE_LIGHTING):Play()
-        if atmosphere ~= nil then
-            TweenService:Create(atmosphere, CAVE_FADE, CAVE_ATMOSPHERE):Play()
-        end
         SoundService.AmbientReverb = Enum.ReverbType.Cave
     else
-        if valleyLighting ~= nil then
-            TweenService:Create(Lighting, CAVE_FADE, valleyLighting):Play()
-        end
-        if atmosphere ~= nil and valleyAtmosphere ~= nil then
-            TweenService:Create(atmosphere, CAVE_FADE, valleyAtmosphere):Play()
-        end
         SoundService.AmbientReverb = valleyReverb
     end
 end

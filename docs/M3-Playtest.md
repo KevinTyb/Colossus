@@ -256,3 +256,18 @@ Set the Workspace attribute `WeaponStyle` = `Sword` first.
 - [ ] A second player sees your swings, stance and sweep.
 - [ ] The gauntlet (WeaponStyle not Sword) still punches as before.
 - [ ] Talking to the Groundskeeper: the camera sits lower and his face is above the panel, with less sky.
+
+## Fourteenth round: the blade's journey, day and night
+
+- [ ] A new player (or a fresh save) starts with bare hands: mining works as before, punches barely hurt enemies.
+- [ ] Waking the Groundskeeper grants the Restorer's Blade ("Relic granted" card); his waking words end with him handing it over.
+- [ ] Aura: at level 1 a faint spiral round the bottom of the blade only; every two levels it gets brighter and climbs further up; the haze shows only from level 6; the sword's design always shows through.
+- [ ] At level 10, away from enemies: a cutscene, the blade raised, the camera closing in, the red aura surging, then a dark spiral fusing in, a flash, "The Restorer's Blade has awakened". Afterwards a dark spiral turns through the red one for good (also for other players).
+- [ ] Tinker: new question about the blade once you carry it; after the awakening a new greeting and the chosen-one question. Groundskeeper: "Why give me this blade?" and, after the awakening, "My blade has turned dark."
+- [ ] WeaponStyle = Gauntlet on Workspace brings back the old gauntlet for comparison.
+- [ ] Day and night: a full day takes 24 minutes (about 17 of day, 7 of night), with a warm dusk and dawn. Everyone in the server sees the same time.
+- [ ] Wind moves the grass and clouds; trees near you sway gently (more in the rain).
+- [ ] Now and then (about one slot in five, 6 minutes each) rain builds up, the sky greys, and it clears again.
+- [ ] Night: stars, an aurora shimmering teal to violet over the valley, and lanterns and lights on the ground much brighter.
+- [ ] The Caverns still go dim and teal underground, with no rain or aurora, and the valley light comes back on the way out.
+- [ ] Optional: upload `RainStreak.png` and put its id in `Config/EffectsArt.RainStreakTexture` for nicer rain streaks.

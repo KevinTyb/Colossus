@@ -24,6 +24,10 @@ EffectsArt.SlamCrackTexture = "rbxassetid://71983950470142"
 -- DustPuff.png: a soft dust cloud, white so the code can tint it.
 EffectsArt.DustPuffTexture = "rbxassetid://140529567584023"
 
+-- RainStreak.png: one thin falling raindrop streak, white so the code can tint it.
+-- Empty until uploaded: rain then uses Roblox's default particle, squashed thin.
+EffectsArt.RainStreakTexture = ""
+
 -- True for an empty id (not uploaded yet) or a proper asset id.
 function EffectsArt.isValidTexture(id: string): boolean
     return id == "" or string.match(id, "^rbxassetid://%d+$") ~= nil
