@@ -60,6 +60,12 @@ end
 ]]
 function SwordMesh.build(swordTier: number, level: number, character: Model, fused: boolean?): Model?
     local template, tier = SwordMesh.template(swordTier)
+    -- The awakened blade (level 10, after the blade awakening) has its own art, when
+    -- imported: Sword_T3, with parts named SW3_*.
+    local awakenedArt = if fused then SwordMesh.awakenedTemplate() else nil
+    if awakenedArt ~= nil then
+        template, tier = awakenedArt, 3
+    end
     if template == nil then
         return nil
     end
@@ -171,6 +177,13 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
         motor.Parent = spiral
     end
     return model
+end
+
+-- The awakened blade's own art (ServerStorage.Art.Sword_T3), if imported.
+function SwordMesh.awakenedTemplate(): Model?
+    local art = ServerStorage:FindFirstChild("Art")
+    local template = if art ~= nil then art:FindFirstChild("Sword_T3") else nil
+    return if template ~= nil and template:IsA("Model") then template else nil
 end
 
 -- The awakened blade's extras: a red glow shell just round the blade, a light, and

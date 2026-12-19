@@ -217,7 +217,8 @@ function GauntletService.start()
     -- players who see it; a sword only changes shape when its tier does.
     task.spawn(function()
         while true do
-            task.wait(2)
+            -- Often, so the blade awakening swaps the sword during its flash.
+            task.wait(0.5)
             for _, player in Players:GetPlayers() do
                 GauntletService.refresh(player)
             end

@@ -262,6 +262,12 @@ local function stateFor(character: Model?): State?
     }
     if existing ~= nil then
         clearCharge(existing)
+        -- A sword swapped mid-move (the blade awakening) carries on with that move.
+        state.move = existing.move
+        state.moveStart = existing.moveStart
+        state.moveFrom = existing.moveFrom
+        state.moveCharge = existing.moveCharge
+        state.hitDone = existing.hitDone
     end
     state.trail = makeTrail(sword, auraColor(state))
     local blade = swordPart(sword, "Blade")
