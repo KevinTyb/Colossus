@@ -58,7 +58,8 @@ local Remotes = {
     -- topicId: string). Saved so a moment's questions lead the list only once.
     DialogueAsked = "DialogueAsked",
     -- Client -> server: the player struck with their weapon (charged: boolean? or "Dive"
-    -- when the awakened blade's dive lands). The
+    -- when the awakened blade's dive lands; then aim: the id of the enemy the
+    -- client's lock-on aimed at, or for "Dive" the Vector3 it landed on). The
     -- server picks the target from the player's own position and facing, counts the
     -- combo itself, and times a charged strike from the player's Charge start.
     Strike = "Strike",

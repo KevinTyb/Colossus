@@ -38,6 +38,7 @@ local Strike = require(Shared:WaitForChild("Combat"):WaitForChild("Strike"))
 local SwordPoses = require(Shared:WaitForChild("Combat"):WaitForChild("SwordPoses"))
 
 local Cinematic = require(script.Parent.Cinematic)
+local LockOnController = require(script.Parent.LockOnController)
 local PunchAnimation = require(script.Parent.PunchAnimation)
 local SprintController = require(script.Parent.SprintController)
 local StateController = require(script.Parent.StateController)
@@ -64,38 +65,22 @@ local pressCount = 0
 local charging = false
 local chargeStartedAt = 0
 
--- Soft lock-on: turn the character to the closest enemy in reach before punching, so a
--- punch thrown while running past or standing side-on still lands. Movement is the
--- client's, so this turn reaches the server before the strike does.
-local function faceNearestEnemy(character: Model)
-    local root = character:FindFirstChild("HumanoidRootPart")
-    if root == nil or not root:IsA("BasePart") then
-        return
+-- Aims a strike (LockOnController): turns the character to the locked enemy, else the
+-- best one within `reach`, and returns its id for the server. Movement is the client's,
+-- and the turn may reach the server after the strike, so the id goes with it.
+local function aimAt(character: Model, reach: number): string?
+    local target = LockOnController.target(reach)
+    if target == nil or target.Parent == nil then
+        return nil
     end
-    local best: Vector3? = nil
-    local bestDistance = math.huge
-    for _, model in CollectionService:GetTagged("Enemy") do
-        if model:IsA("Model") and model:GetAttribute("State") ~= "Defeated" then
-            local enemyRoot = model.PrimaryPart
-            if enemyRoot ~= nil then
-                local offset = enemyRoot.Position - root.Position
-                local flat = Vector3.new(offset.X, 0, offset.Z)
-                local reach = math.max(enemyRoot.Size.X, enemyRoot.Size.Z) * 0.8
-                local distance = flat.Magnitude - reach
-                if distance <= CombatConfig.StrikeRange and math.abs(offset.Y) < 12 and distance < bestDistance then
-                    best = enemyRoot.Position
-                    bestDistance = distance
-                end
-            end
-        end
-    end
-    if best ~= nil then
-        local look = Vector3.new(best.X, root.Position.Y, best.Z)
-        if (look - root.Position).Magnitude > 0.1 then
-            root.CFrame = CFrame.lookAt(root.Position, look)
-        end
-    end
+    LockOnController.face(target)
+    local id = target:GetAttribute("EnemyId")
+    return if type(id) == "string" and character.Parent ~= nil then id else nil
 end
+
+-- A little past the strike's reach, for an enemy that steps in as the swing lands.
+local SWING_AIM = CombatConfig.StrikeRange + 2
+local CHARGE_AIM = CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus + 2
 
 local function aliveCharacter(): Model?
     local character = Players.LocalPlayer.Character
@@ -136,8 +121,7 @@ local function swordSwing(character: Model)
                 then CombatConfig.ComboFinisherRecoverySeconds
                 else CombatConfig.StrikeCooldownSeconds
         )
-    faceNearestEnemy(character)
-    remote:FireServer(false)
+    remote:FireServer(false, aimAt(character, SWING_AIM))
     SwordAnimation.swing(character, step)
 end
 
@@ -160,8 +144,7 @@ strike = function()
         return
     end
     lastStrike = now
-    faceNearestEnemy(character)
-    strikeRemote:FireServer()
+    strikeRemote:FireServer(nil, aimAt(character, SWING_AIM))
 
     PunchAnimation.play(character)
 end
@@ -222,7 +205,7 @@ local function dive(character: Model, charge: number)
     if root == nil or not root:IsA("BasePart") or humanoid == nil then
         return
     end
-    faceNearestEnemy(character)
+    aimAt(character, CombatConfig.DiveReachMax + 4)
     local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
     look = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
     local start = root.Position
@@ -266,7 +249,7 @@ local function dive(character: Model, charge: number)
             diving = false
             local remote = strikeRemote
             if remote ~= nil and humanoid.Health > 0 then
-                remote:FireServer("Dive")
+                remote:FireServer("Dive", root.Position)
             end
         end
     end)
@@ -290,8 +273,7 @@ local function endCharge(release: boolean)
             dive(character, charge)
             return
         end
-        faceNearestEnemy(character)
-        strikeRemote:FireServer(true)
+        strikeRemote:FireServer(true, aimAt(character, CHARGE_AIM))
         SwordAnimation.release(character, charge)
         comboStep = 0
         lastStrike = now
@@ -317,6 +299,19 @@ local function beginCharge()
     end
     SwordAnimation.beginCharge(character)
     SprintController.setSpeedScale(CombatConfig.ChargeWalkScale)
+    -- While charging, the character keeps turning to what it will hit.
+    local turning = RunService.RenderStepped:Connect(function(dt: number)
+        if not charging then
+            return
+        end
+        LockOnController.face(LockOnController.target(CHARGE_AIM + 4), dt)
+    end)
+    task.spawn(function()
+        while charging do
+            task.wait(0.1)
+        end
+        turning:Disconnect()
+    end)
     -- A cutscene, a conversation or falling cancels the charge.
     task.spawn(function()
         while charging do
