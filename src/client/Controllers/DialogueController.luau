@@ -47,16 +47,18 @@ local function faceOf(part: BasePart): Vector3
     return part.Position + Vector3.new(0, part.Size.Y * 0.3, 0)
 end
 
--- Over the player's right shoulder, looking at the speaker's face; further back and
--- higher for a giant, so its face is in view without craning up.
+-- Over the player's right shoulder, looking at the speaker; further back for a giant.
+-- For a giant the camera stays low and aims below the face (at the chest), so the face
+-- sits in the top of the frame above the panel instead of the shot tilting up at the sky.
 local function framing(root: BasePart, face: Vector3): CFrame
     local flat = Vector3.new(face.X - root.Position.X, 0, face.Z - root.Position.Z)
     local toward = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
     local right = Vector3.new(-toward.Z, 0, toward.X)
     local rise = math.max(0, face.Y - root.Position.Y)
     local back = 7 + rise * 0.45
-    local eye = root.Position + Vector3.new(0, 3 + rise * 0.35, 0) - toward * back + right * 3
-    return CFrame.lookAt(eye, face)
+    local eye = root.Position + Vector3.new(0, 3 + rise * 0.18, 0) - toward * back + right * 3
+    local aim = face - Vector3.new(0, rise * 0.3, 0)
+    return CFrame.lookAt(eye, aim)
 end
 
 local function setControlsEnabled(enabled: boolean)

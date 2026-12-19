@@ -22,6 +22,27 @@ local CombatConfig = {
     -- The server accepts strikes this much sooner than the cooldown, because network
     -- jitter can bunch up two strikes the client sent exactly one cooldown apart.
     StrikeServerSlack = 0.1,
+    -- The Restorer's Blade combo: keep clicking for left swipe, right swipe, overhead
+    -- slash, and round again. A click more than this long after the last strike starts
+    -- over at the first swing.
+    ComboLength = 3,
+    ComboWindowSeconds = 0.9,
+    -- Damage for each swing of the combo, times the weapon's damage.
+    ComboDamage = { 1, 1, 1.4 },
+    -- The overhead slash takes a little longer to recover from before the next swing.
+    ComboFinisherRecoverySeconds = 0.5,
+    -- The charged attack: hold the strike button. Charging starts after HoldSeconds, a
+    -- release counts once it has charged for MinSeconds, and it is full at FullSeconds.
+    ChargeHoldSeconds = 0.35,
+    ChargeMinSeconds = 0.4,
+    ChargeFullSeconds = 1.3,
+    -- A full charge hits this hard (times the weapon's damage), and partial charges
+    -- scale down to 1.5 times. It hits every enemy in front within reach.
+    ChargeFullDamage = 3,
+    ChargeMinDamage = 1.5,
+    ChargeRangeBonus = 4,
+    -- Walking speed while charging, as a share of normal.
+    ChargeWalkScale = 0.35,
     -- Seconds before a defeated player respawns at the Camp. Nothing is lost.
     RespawnSeconds = 3,
 }

@@ -31,6 +31,8 @@ local ACTION = "Sprint"
 local SprintController = {}
 
 local sprinting = false
+-- Slows walking and sprinting, e.g. while charging a sword strike (1 = normal speed).
+local speedScale = 1
 local doubleTap = Dash.newDoubleTap()
 local lastDash: number? = nil
 local dashRemote: RemoteEvent? = nil
@@ -121,7 +123,7 @@ local function apply()
     local character = Players.LocalPlayer.Character
     local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
     if humanoid ~= nil then
-        humanoid.WalkSpeed = if sprinting then MovementConfig.SprintSpeed else MovementConfig.WalkSpeed
+        humanoid.WalkSpeed = (if sprinting then MovementConfig.SprintSpeed else MovementConfig.WalkSpeed) * speedScale
     end
     local camera = workspace.CurrentCamera
     if camera ~= nil then
@@ -157,6 +159,14 @@ local function onAction(_name: string, state: Enum.UserInputState, input: InputO
         setSprinting(false)
     end
     return Enum.ContextActionResult.Pass
+end
+
+-- Scales the player's speed (1 = normal), until set back to 1.
+function SprintController.setSpeedScale(scale: number)
+    if speedScale ~= scale then
+        speedScale = scale
+        apply()
+    end
 end
 
 function SprintController.start()

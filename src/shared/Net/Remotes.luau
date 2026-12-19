@@ -52,11 +52,17 @@ local Remotes = {
     -- Client -> server: the player has seen a one-time moment (flagId: string).
     -- Only flags in PlayerFlags.isClientSettable are accepted.
     MarkSeen = "MarkSeen",
-    -- Client -> server: the player struck with the gauntlet. No arguments; the server
-    -- picks the target from the player's own position and facing.
+    -- Client -> server: the player struck with their weapon (charged: boolean?). The
+    -- server picks the target from the player's own position and facing, counts the
+    -- combo itself, and times a charged strike from the player's Charge start.
     Strike = "Strike",
-    -- Server -> other clients: a player struck, so their arm can punch on every screen (player: Player).
+    -- Server -> other clients: a player struck, so their arm can swing on every screen
+    -- (player: Player, comboStep: number, charge: number; charge is 0 for a plain swing).
     PlayerStruck = "PlayerStruck",
+    -- Client -> server: the player began (true) or stopped (false) charging a strike.
+    Charge = "Charge",
+    -- Server -> other clients: a player began or stopped charging (player: Player, charging: boolean).
+    PlayerCharging = "PlayerCharging",
     -- Server -> client: XP orbs dropped for this player ({ XpOrbPayload }).
     XpOrbsDropped = "XpOrbsDropped",
     -- Client -> server: collect one of this player's orbs (orbId: number).

@@ -6,17 +6,24 @@
     SWn_Seams, SWn_Gem1..3, SWn_Aura, SWn_AuraSpiral and the markers SWn_AuraBase and
     SWn_AuraTip.
 
-    The art's origin is the grip centre, which is the R15 RightHand's centre, in the
-    hand's own axes, with the blade pointing forward from the fist (-Z). So every piece
-    is placed relative to the hand and welded to it.
+    The art's origin is the grip centre, which goes on the R15 RightHand's centre. The
+    blade must point forward from the fist (the hand's -Z), whichever way the art was
+    exported: the direction from the grip to the tip (SWn_AuraTip, or the blade's middle)
+    is measured and the whole sword turned to match. Every piece is placed relative to
+    the hand and welded to it.
 
     The gems show the tier: the first `tier` gems glow teal, the rest stay dark. The
-    aura shell and the spiral glow brighter with the player's level; the spiral is
+    aura (AuraColor attribute, ember red to start; SwordConfig) is a faint shell and a
+    spiral that glow brighter with the player's level; the spiral is
     joined with a Motor6D named "AuraSpin" so each client can spin it round the blade
     (SwordAuraController). Returns nil if the tier has no art or the character no hand.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+
+local Levels = require(ReplicatedStorage.Shared.Config.Levels)
+local SwordConfig = require(ReplicatedStorage.Shared.Config.SwordConfig)
 
 local SwordMesh = {}
 
@@ -63,9 +70,13 @@ function SwordMesh.build(tier: number, level: number, character: Model): Model?
         warn(`[SwordMesh] Sword_T{tier} is missing SW{tier}_Blade`)
         return nil
     end
-    local templateGrip = CFrame.new(blade:GetPivot().Position)
+    local grip = blade:GetPivot().Position
+    local tipMarker = findPart(template, `SW{tier}_AuraTip`)
+    local toward = (if tipMarker ~= nil then tipMarker.Position else blade.Position) - grip
+    local templateGrip = CFrame.new(grip) * SwordMesh.alignment(toward)
     local model = Instance.new("Model")
     model:SetAttribute("AuraLevel", level)
+    model:SetAttribute("AuraColor", SwordConfig.AuraColor)
 
     local placed: { [string]: BasePart } = {}
     local function place(suffix: string, required: boolean): BasePart?
@@ -128,19 +139,20 @@ function SwordMesh.build(tier: number, level: number, character: Model): Model?
         gem.Color = if lit then TEAL else DARK_GEM
         gem.CastShadow = false
     end
+    local strength = SwordConfig.strength(level, Levels.MaxLevel)
     local aura: BasePart? = placed.Aura
     if aura ~= nil then
         aura.Material = Enum.Material.Neon
-        aura.Color = TEAL
+        aura.Color = SwordConfig.AuraColor
         aura.CastShadow = false
-        aura.Transparency = SwordMesh.auraTransparency(level, false)
+        aura.Transparency = SwordConfig.shellTransparency(strength)
     end
     local spiral: BasePart? = placed.AuraSpiral
     if spiral ~= nil then
         spiral.Material = Enum.Material.Neon
-        spiral.Color = TEAL
+        spiral.Color = SwordConfig.AuraColor
         spiral.CastShadow = false
-        spiral.Transparency = SwordMesh.auraTransparency(level, true)
+        spiral.Transparency = SwordConfig.spiralTransparency(strength)
         -- Spun round the grip's Z axis (the blade's axis) by each client.
         local motor = Instance.new("Motor6D")
         motor.Name = "AuraSpin"
@@ -153,13 +165,18 @@ function SwordMesh.build(tier: number, level: number, character: Model): Model?
     return model
 end
 
--- How see-through the aura is at a level: faint at level 1, strong by level 10.
-function SwordMesh.auraTransparency(level: number, spiral: boolean): number
-    local strength = math.clamp((level - 1) / 9, 0, 1)
-    if spiral then
-        return 0.75 - strength * 0.55
+--[[
+    The turn that makes art whose blade runs along `toward` (from the grip to the tip)
+    point down -Z instead, keeping the art's up as up. Exports with the front on +Z
+    otherwise come out pointing backwards.
+]]
+function SwordMesh.alignment(toward: Vector3): CFrame
+    if toward.Magnitude < 1e-3 then
+        return CFrame.identity
     end
-    return 0.92 - strength * 0.4
+    local direction = toward.Unit
+    local up = if math.abs(direction.Y) > 0.95 then Vector3.zAxis else Vector3.yAxis
+    return CFrame.lookAt(Vector3.zero, direction, up).Rotation
 end
 
 return SwordMesh

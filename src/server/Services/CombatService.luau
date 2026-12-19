@@ -9,7 +9,10 @@
 
     Strike: the client only says "I struck". The server picks the closest enemy in
     range and in front of the character, checks the cooldown and that nothing solid
-    is in the way, and deals the gauntlet tier's damage.
+    is in the way, and deals the weapon tier's damage. With the sword the server counts
+    the combo itself (the overhead finisher hits harder), and times a charged strike
+    from when the player said they began charging: a charged strike hits every enemy
+    in front within a longer reach.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -35,6 +38,10 @@ local REGEN_TICK = 0.25
 local CombatService = {}
 
 local lastStrike: { [Player]: number } = {}
+local comboStep: { [Player]: number } = {}
+local chargeStart: { [Player]: number } = {}
+-- The combo window, stretched for network jitter.
+local COMBO_SLACK = 0.15
 local lastDash: { [Player]: number } = {}
 -- Client and server clocks drift a little; accept a dash this much early.
 local DASH_SLACK = 0.25
@@ -62,7 +69,24 @@ local function clearLine(character: Model, from: Vector3, enemy: EnemyService.En
     return result == nil
 end
 
-local function onStrike(player: Player)
+local function toOthers(player: Player, remote: string, ...: any)
+    for _, other in Players:GetPlayers() do
+        if other ~= player then
+            Net.event(remote):FireClient(other, player, ...)
+        end
+    end
+end
+
+local function onCharge(player: Player, charging: unknown)
+    if charging == true then
+        chargeStart[player] = os.clock()
+    else
+        chargeStart[player] = nil
+    end
+    toOthers(player, Remotes.PlayerCharging, charging == true)
+end
+
+local function onStrike(player: Player, charged: unknown)
     local now = os.clock()
     if not Strike.isReady(lastStrike[player], now, CombatConfig.StrikeServerSlack) then
         return
@@ -72,13 +96,22 @@ local function onStrike(player: Player)
     if data == nil or character == nil or root == nil then
         return
     end
+    -- The combo and the charge belong to the sword; the gauntlet punches as before.
+    local weapon = character:FindFirstChild("EngineeringGauntlet")
+    local sword = weapon ~= nil and weapon:GetAttribute("Style") == "Sword"
+    local charge = if sword and charged == true then Strike.chargeFraction(chargeStart[player], now) else 0
+    chargeStart[player] = nil
+    local step = if charge > 0
+        then 0
+        elseif sword then Strike.nextComboStep(comboStep[player], lastStrike[player], now, COMBO_SLACK)
+        else 1
+    comboStep[player] = step
     lastStrike[player] = now
-    -- Everyone else sees this player's punch too.
-    for _, other in Players:GetPlayers() do
-        if other ~= player then
-            Net.event(Remotes.PlayerStruck):FireClient(other, player)
-        end
-    end
+    -- Everyone else sees this player's swing too.
+    toOthers(player, Remotes.PlayerStruck, step, charge)
+    local damage = Strike.damageFor(data.GauntletTier)
+        * (if charge > 0 then Strike.chargedMultiplier(charge) else Strike.comboMultiplier(step))
+    damage = math.floor(damage + 0.5)
 
     local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
     look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis
@@ -95,6 +128,20 @@ local function onStrike(player: Player)
             table.insert(candidates, { id = enemy.id, distance = distance, facing = facing })
         end
     end
+    if charge > 0 then
+        local hitAny = false
+        for _, id in Strike.pickCleaveTargets(candidates) do
+            local enemy = EnemyService.get(id)
+            if enemy ~= nil and clearLine(character, root.Position, enemy) then
+                hitAny = true
+                EnemyService.damage(enemy, player, damage)
+            end
+        end
+        if not hitAny then
+            ShaftService.onStrike(player, data)
+        end
+        return
+    end
     local targetId = Strike.pickTarget(candidates)
     local enemy = if targetId ~= nil then EnemyService.get(targetId) else nil
     if enemy == nil or not clearLine(character, root.Position, enemy) then
@@ -102,7 +149,7 @@ local function onStrike(player: Player)
         ShaftService.onStrike(player, data)
         return
     end
-    EnemyService.damage(enemy, player, Strike.damageFor(data.GauntletTier))
+    EnemyService.damage(enemy, player, damage)
 end
 
 -- Movement is the client's; the server only checks the dash is allowed and gives the
@@ -187,6 +234,7 @@ end
 function CombatService.start()
     Players.RespawnTime = CombatConfig.RespawnSeconds
     Net.event(Remotes.Strike).OnServerEvent:Connect(onStrike)
+    Net.event(Remotes.Charge).OnServerEvent:Connect(onCharge)
     Net.event(Remotes.Dash).OnServerEvent:Connect(onDash)
 
     local function watch(player: Player)
@@ -204,6 +252,8 @@ function CombatService.start()
     Players.PlayerRemoving:Connect(function(player: Player)
         lastStrike[player] = nil
         lastDash[player] = nil
+        comboStep[player] = nil
+        chargeStart[player] = nil
     end)
 
     task.spawn(regenLoop)

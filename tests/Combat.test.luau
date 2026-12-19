@@ -48,6 +48,53 @@ test("Strike has a cooldown", function()
     assertEqual(Strike.isReady(0, early, CombatConfig.StrikeServerSlack), true, "the server allows for jitter")
 end)
 
+test("The sword combo runs left, right, overhead, then starts again", function()
+    assertEqual(Strike.nextComboStep(nil, nil, 0), 1, "first click")
+    assertEqual(Strike.nextComboStep(1, 10, 10.4), 2, "second click soon after")
+    assertEqual(Strike.nextComboStep(2, 10, 10.4), 3, "third click")
+    assertEqual(Strike.nextComboStep(3, 10, 10.4), 1, "round again after the overhead")
+end)
+
+test("The combo resets when the next click comes too late", function()
+    local late = 10 + CombatConfig.ComboWindowSeconds + 0.05
+    assertEqual(Strike.nextComboStep(1, 10, late), 1, "too late")
+    assertEqual(Strike.nextComboStep(1, 10, late, 0.1), 2, "the server's slack still counts it")
+end)
+
+test("The overhead finisher hits hardest", function()
+    assertEqual(Strike.comboMultiplier(1), 1, "first swing")
+    assertEqual(Strike.comboMultiplier(3) > Strike.comboMultiplier(2), true, "finisher")
+    assertEqual(Strike.comboMultiplier(9), 1, "unknown step")
+end)
+
+test("A charge only counts once held long enough, and caps when full", function()
+    assertEqual(Strike.chargeFraction(nil, 5), 0, "never started")
+    assertEqual(Strike.chargeFraction(5, 5 + CombatConfig.ChargeMinSeconds - 0.05), 0, "too short")
+    assertEqual(Strike.chargeFraction(5, 5 + CombatConfig.ChargeFullSeconds * 3), 1, "capped")
+    local half = Strike.chargeFraction(5, 5 + CombatConfig.ChargeFullSeconds / 2)
+    assertEqual(half > 0 and half < 1, true, "partly charged")
+end)
+
+test("Charged damage climbs from the minimum to the full multiplier", function()
+    assertEqual(Strike.chargedMultiplier(0), 1, "no charge")
+    local low = CombatConfig.ChargeMinSeconds / CombatConfig.ChargeFullSeconds
+    assertEqual(Strike.chargedMultiplier(low), CombatConfig.ChargeMinDamage, "shortest charge")
+    assertEqual(Strike.chargedMultiplier(1), CombatConfig.ChargeFullDamage, "full charge")
+end)
+
+test("A charged strike hits every enemy in front within the longer reach", function()
+    local reach = CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus
+    local hit = Strike.pickCleaveTargets({
+        { id = "near", distance = 2, facing = 1 },
+        { id = "edge", distance = reach - 0.5, facing = 0.5 },
+        { id = "far", distance = reach + 1, facing = 1 },
+        { id = "behind", distance = 2, facing = -0.9 },
+    })
+    assertEqual(#hit, 2, "two in reach and in front")
+    assertEqual(hit[1], "near", "near one")
+    assertEqual(hit[2], "edge", "edge one")
+end)
+
 test("Strike picks the closest enemy in range and in front", function()
     local target = Strike.pickTarget({
         { id = "far", distance = CombatConfig.StrikeRange + 1, facing = 1 },

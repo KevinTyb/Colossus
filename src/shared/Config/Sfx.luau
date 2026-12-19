@@ -114,6 +114,11 @@ Sfx.creatures = creatures
 -- The player's own punch: a whoosh as the fist goes out, and a clang when it connects.
 Sfx.punch = sound(WHOOSH, 0.45, 1.6, { pitchJitter = 0.1, maxDistance = 60, cut = 0.35 })
 Sfx.punchHit = sound(ROCK_IMPACT, 0.5, 1.3, { pitchJitter = 0.1, maxDistance = 80 })
+-- The Restorer's Blade: a quick whoosh per swing, a deep heavy one for the charged
+-- sweep, and a low bell when a charge is full.
+Sfx.swordSwing = sound(WHOOSH, 0.5, 1.3, { pitchJitter = 0.12, maxDistance = 60, cut = 0.4 })
+Sfx.swordCharged = sound(WHOOSH, 0.9, 0.75, { pitchJitter = 0.05, maxDistance = 90, cut = 0.8 })
+Sfx.swordChargeReady = sound(XP_BELL, 0.35, 0.7, { pitchJitter = 0.02, maxDistance = 60, cut = 0.8 })
 
 --[[
     Experience: a chime for each XP orb you pick up (climbing in pitch through a quick run
