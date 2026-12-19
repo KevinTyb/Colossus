@@ -58,8 +58,11 @@ end
     aura starts (clients keep it up to date for their own player). Returns the Model
     (not yet parented) or nil.
 ]]
+local AWAKENED_LENGTH = 1.12
+
 function SwordMesh.build(swordTier: number, level: number, character: Model, fused: boolean?): Model?
     local template, tier = SwordMesh.template(swordTier)
+    local referenceLength = if template ~= nil then SwordMesh.lengthOf(template, tier) else nil
     -- The awakened blade (level 10, after the blade awakening) has its own art, when
     -- imported: Sword_T3, with parts named SW3_*.
     local awakenedArt = if fused then SwordMesh.awakenedTemplate() else nil
@@ -82,6 +85,13 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
     local tipMarker = findPart(template, `SW{tier}_AuraTip`)
     local toward = (if tipMarker ~= nil then tipMarker.Position else blade.Position) - grip
     local templateGrip = CFrame.new(grip) * SwordMesh.alignment(toward)
+    -- Art can come in at any import scale, so a replacement blade is sized to the
+    -- regular sword's length (times AWAKENED_LENGTH, a touch longer and more menacing).
+    local scale = 1
+    local ownLength = if awakenedArt ~= nil then SwordMesh.lengthOf(template, tier) else nil
+    if referenceLength ~= nil and ownLength ~= nil and ownLength > 0.01 then
+        scale = referenceLength * AWAKENED_LENGTH / ownLength
+    end
     local model = Instance.new("Model")
     model:SetAttribute("AuraLevel", level)
     model:SetAttribute("AuraColor", Color3.fromHex(SwordConfig.AuraColorHex))
@@ -102,7 +112,12 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
         part.CanQuery = false
         part.CanTouch = false
         part.Massless = true
-        part.CFrame = hand.CFrame * templateGrip:ToObjectSpace(source.CFrame)
+        local relative = templateGrip:ToObjectSpace(source.CFrame)
+        if scale ~= 1 then
+            part.Size = part.Size * scale
+            relative = relative.Rotation + relative.Position * scale
+        end
+        part.CFrame = hand.CFrame * relative
         part.Parent = model
         placed[suffix] = part
         return part
@@ -177,6 +192,20 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
         motor.Parent = spiral
     end
     return model
+end
+
+-- Grip-to-tip length of a sword template (AuraTip marker, else the blade's middle x2).
+function SwordMesh.lengthOf(template: Model, tier: number): number?
+    local blade = findPart(template, `SW{tier}_Blade`)
+    if blade == nil then
+        return nil
+    end
+    local grip = blade:GetPivot().Position
+    local tip = findPart(template, `SW{tier}_AuraTip`)
+    if tip ~= nil then
+        return (tip.Position - grip).Magnitude
+    end
+    return (blade.Position - grip).Magnitude * 2
 end
 
 -- The awakened blade's own art (ServerStorage.Art.Sword_T3), if imported.
