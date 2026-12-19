@@ -7,6 +7,11 @@
     button on touch screens. The client only says "I struck"; the server picks the
     target and deals the damage.
 
+    With the sword, quick strikes chain into a combo (left swipe, right swipe, overhead
+    slash, then round again; a pause starts it over), and a strike pressed during the
+    swing is kept and swings as soon as it can. Holding the strike button sinks into
+    the charging stance; letting go releases a charged sweep (SwordAnimation).
+
     Every enemy gets a small health bar that shows once it's hurt, a white flash when
     hit, and a floating damage number, all read from the model's attributes.
 ]]
@@ -25,9 +30,13 @@ local Enemies = require(Shared:WaitForChild("Config"):WaitForChild("Enemies"))
 local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
+local Strike = require(Shared:WaitForChild("Combat"):WaitForChild("Strike"))
+
 local Cinematic = require(script.Parent.Cinematic)
 local PunchAnimation = require(script.Parent.PunchAnimation)
+local SprintController = require(script.Parent.SprintController)
 local StateController = require(script.Parent.StateController)
+local SwordAnimation = require(script.Parent.SwordAnimation)
 
 local ACTION = "Strike"
 local PARCHMENT = Color3.fromHex("#F4EBD8")
@@ -37,7 +46,18 @@ local HURT = Color3.fromHex("#C9553F")
 local CombatController = {}
 
 local strikeRemote: RemoteEvent? = nil
+local chargeRemote: RemoteEvent? = nil
 local lastStrike = -math.huge
+-- The sword combo: the step of the last swing, when the next may start, and a press
+-- kept from during the swing.
+local comboStep = 0
+local nextSwingAt = 0
+local buffered = false
+-- The strike button is down (for charging), and which press it is.
+local held = false
+local pressCount = 0
+local charging = false
+local chargeStartedAt = 0
 
 -- Soft lock-on: turn the character to the closest enemy in reach before punching, so a
 -- punch thrown while running past or standing side-on still lands. Movement is the
@@ -72,31 +92,150 @@ local function faceNearestEnemy(character: Model)
     end
 end
 
-local function strike()
-    -- No punching while a cutscene or a conversation has the camera.
-    if Cinematic.isPlaying() then
+local function aliveCharacter(): Model?
+    local character = Players.LocalPlayer.Character
+    local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+    if humanoid == nil or humanoid.Health <= 0 then
+        return nil
+    end
+    return character
+end
+
+local strike: () -> ()
+
+-- One swing of the sword combo, or keeps the press for when the swing ends.
+local function swordSwing(character: Model)
+    local now = os.clock()
+    if now < nextSwingAt then
+        if not buffered then
+            buffered = true
+            task.delay(nextSwingAt - now, function()
+                if buffered and not charging then
+                    buffered = false
+                    strike()
+                end
+            end)
+        end
+        return
+    end
+    local remote = strikeRemote
+    if remote == nil then
+        return
+    end
+    local step = Strike.nextComboStep(comboStep, lastStrike, now)
+    comboStep = step
+    lastStrike = now
+    nextSwingAt = now
+        + (
+            if step >= CombatConfig.ComboLength
+                then CombatConfig.ComboFinisherRecoverySeconds
+                else CombatConfig.StrikeCooldownSeconds
+        )
+    faceNearestEnemy(character)
+    remote:FireServer(false)
+    SwordAnimation.swing(character, step)
+end
+
+strike = function()
+    -- No striking while a cutscene or a conversation has the camera.
+    if Cinematic.isPlaying() or charging then
+        return
+    end
+    local character = aliveCharacter()
+    if character == nil or strikeRemote == nil then
+        return
+    end
+    if SwordAnimation.holdsSword(character) then
+        swordSwing(character)
         return
     end
     local now = os.clock()
     -- Matches the server's cooldown, so spamming the button sends nothing extra.
-    if now - lastStrike < CombatConfig.StrikeCooldownSeconds or strikeRemote == nil then
-        return
-    end
-    local character = Players.LocalPlayer.Character
-    local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
-    if humanoid == nil or humanoid.Health <= 0 then
+    if now - lastStrike < CombatConfig.StrikeCooldownSeconds then
         return
     end
     lastStrike = now
-    faceNearestEnemy(character :: Model)
+    faceNearestEnemy(character)
     strikeRemote:FireServer()
 
     PunchAnimation.play(character)
 end
 
+-- Stops charging: with `release`, the charged sweep goes if it charged long enough.
+local function endCharge(release: boolean)
+    if not charging then
+        return
+    end
+    charging = false
+    SprintController.setSpeedScale(1)
+    local character = aliveCharacter()
+    local now = os.clock()
+    local charge = if release then Strike.chargeFraction(chargeStartedAt, now) else 0
+    if charge > 0 and character ~= nil and strikeRemote ~= nil and not Cinematic.isPlaying() then
+        faceNearestEnemy(character)
+        strikeRemote:FireServer(true)
+        SwordAnimation.release(character, charge)
+        comboStep = 0
+        lastStrike = now
+        nextSwingAt = now + CombatConfig.ComboFinisherRecoverySeconds
+        return
+    end
+    if chargeRemote ~= nil then
+        chargeRemote:FireServer(false)
+    end
+    SwordAnimation.cancelCharge(character)
+end
+
+local function beginCharge()
+    local character = aliveCharacter()
+    if charging or character == nil or Cinematic.isPlaying() or not SwordAnimation.holdsSword(character) then
+        return
+    end
+    charging = true
+    buffered = false
+    chargeStartedAt = os.clock()
+    if chargeRemote ~= nil then
+        chargeRemote:FireServer(true)
+    end
+    SwordAnimation.beginCharge(character)
+    SprintController.setSpeedScale(CombatConfig.ChargeWalkScale)
+    -- A cutscene, a conversation or falling cancels the charge.
+    task.spawn(function()
+        while charging do
+            if Cinematic.isPlaying() or aliveCharacter() ~= character then
+                endCharge(false)
+                return
+            end
+            task.wait(0.1)
+        end
+    end)
+end
+
+local function press()
+    held = true
+    pressCount += 1
+    local thisPress = pressCount
+    strike()
+    local character = aliveCharacter()
+    if character ~= nil and SwordAnimation.holdsSword(character) then
+        task.delay(CombatConfig.ChargeHoldSeconds, function()
+            if held and pressCount == thisPress then
+                beginCharge()
+            end
+        end)
+    end
+end
+
+local function letGo()
+    held = false
+    endCharge(true)
+end
+
 local function onAction(_name: string, state: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
     if state == Enum.UserInputState.Begin then
-        strike()
+        press()
+    elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+        letGo()
     end
     return Enum.ContextActionResult.Pass
 end
@@ -249,16 +388,38 @@ end
 
 function CombatController.start(remotes: Folder)
     strikeRemote = remotes:WaitForChild(Remotes.Strike) :: RemoteEvent
+    chargeRemote = remotes:WaitForChild(Remotes.Charge) :: RemoteEvent
     -- The HUD draws its own health bar.
     pcall(function()
         StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
     end)
 
-    -- Other players' punches play here too.
+    -- Other players' punches, swings and charges play here too.
     local struck = remotes:WaitForChild(Remotes.PlayerStruck) :: RemoteEvent
-    struck.OnClientEvent:Connect(function(player: any)
-        if typeof(player) == "Instance" and player:IsA("Player") and player ~= Players.LocalPlayer then
-            PunchAnimation.play(player.Character)
+    struck.OnClientEvent:Connect(function(player: any, step: any, charge: any)
+        if typeof(player) ~= "Instance" or not player:IsA("Player") or player == Players.LocalPlayer then
+            return
+        end
+        local character = player.Character
+        if SwordAnimation.holdsSword(character) then
+            if type(charge) == "number" and charge > 0 then
+                SwordAnimation.release(character, charge)
+            else
+                SwordAnimation.swing(character, if type(step) == "number" then step else 1)
+            end
+        else
+            PunchAnimation.play(character)
+        end
+    end)
+    local chargingRemote = remotes:WaitForChild(Remotes.PlayerCharging) :: RemoteEvent
+    chargingRemote.OnClientEvent:Connect(function(player: any, isCharging: any)
+        if typeof(player) ~= "Instance" or not player:IsA("Player") or player == Players.LocalPlayer then
+            return
+        end
+        if isCharging == true then
+            SwordAnimation.beginCharge(player.Character)
+        else
+            SwordAnimation.cancelCharge(player.Character)
         end
     end)
 
@@ -269,7 +430,12 @@ function CombatController.start(remotes: Folder)
     -- Mouse clicks strike too, unless the click was on a button or other UI.
     UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
         if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
-            strike()
+            press()
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input: InputObject)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            letGo()
         end
     end)
 

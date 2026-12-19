@@ -241,3 +241,18 @@ Import first: KeeperPlinth (`~/Documents/KeeperPlinth`) into ServerStorage > Art
 - [ ] Groundskeeper: all repairs and Awaken happen at the plinth in front of him; each socket lights as its part is repaired; no climbing needed.
 - [ ] Awakening: longer scene, XP orbs ring round him, then he speaks (three questions; asked ones grey; Farewell ends it).
 - [ ] Talk to the Tinker (T on keyboard): camera turns onto him, three questions.
+
+## Thirteenth round: sword feel
+
+Set the Workspace attribute `WeaponStyle` = `Sword` first.
+
+- [ ] The sword points forward from the fist and is carried low, tip toward the ground ahead.
+- [ ] The aura is ember red, a faint haze plus a spiral that always turns round the blade (a bit faster and brighter at higher levels). Gems stay teal.
+- [ ] One click: left swipe, then back to rest. Two quick clicks: left, right, rest. Keep clicking: left, right, overhead slash, and round again. A red trail follows the blade.
+- [ ] Clicking during a swing still gets the next swing (it waits for the swing to finish).
+- [ ] Hold the strike button: after the first swing you sink into the stance (head bowed, right foot back, low, blade trailing behind), walk slowly, a red ring grows under your feet, the spiral spins up, and a flash and low chime say it's full (about 1.3 s).
+- [ ] Let go: a wide lunging sweep with a red shockwave that hits every enemy in front (up to 3x damage at full charge). Letting go too early just stands you back up.
+- [ ] A cutscene, a conversation or getting knocked out cancels the charge.
+- [ ] A second player sees your swings, stance and sweep.
+- [ ] The gauntlet (WeaponStyle not Sword) still punches as before.
+- [ ] Talking to the Groundskeeper: the camera sits lower and his face is above the panel, with less sky.

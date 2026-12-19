@@ -1,0 +1,271 @@
+--!strict
+
+--[[
+    The Restorer's Blade moves, as poses keyed in time. Played in code on the R15 joints
+    (client SwordAnimation), so no animation uploads are needed. Pure data and maths,
+    so it is tested in Lune.
+
+    A pose is a set of channels in degrees (studs for rootDrop). A missing channel is 0,
+    which is the character's own walk or idle animation untouched.
+
+      armPitch   right arm raised forward (90 = level, 180 = straight up, < 0 = back)
+      armYaw     right arm swung across the body (+ = to the left, - = out to the right)
+      armOut     right arm lifted out to the side
+      armRoll    right arm twisted along itself
+      elbow      right forearm bent up
+      wrist      right hand bent (- = blade tips down toward the arm's line)
+      waistYaw   upper body turned (+ = to the left)
+      waistBend  upper body bent forward
+      rootLean   whole body leaned forward from the hips
+      rootDrop   whole body lowered, on top of what the bent legs need
+      neckBow    head bowed
+      lHip/rHip  leg swung forward (- = back)
+      lKnee/rKnee  knee bent
+      lArmPitch  left arm raised forward
+      lArmOut    left arm lifted out to the side
+
+    The blade points straight out of the fist, so with the arm hanging and the wrist
+    bent down a little it is carried forward and low.
+]]
+
+export type Pose = { [string]: number }
+export type Ease = "Smooth" | "Snap"
+export type Key = { t: number, pose: Pose, ease: Ease }
+export type Track = {
+    name: string,
+    keys: { Key },
+    duration: number,
+    -- When the blade passes through the target: the sound, the burst and the hit.
+    hitAt: number,
+    -- When the blade's trail shows.
+    trailFrom: number,
+    trailTo: number,
+}
+
+local SwordPoses = {}
+
+-- Holding the sword at rest: forearm up a little, the tip forward and low.
+SwordPoses.Carry = table.freeze({ elbow = 35, wrist = -50, armOut = 6 }) :: Pose
+
+-- The charging stance: head bowed, right foot back, low, blade trailing behind.
+SwordPoses.ChargeStance = table.freeze({
+    armPitch = -18,
+    armOut = 22,
+    armYaw = -15,
+    armRoll = -90,
+    elbow = 5,
+    wrist = -60,
+    waistYaw = -25,
+    waistBend = 18,
+    rootLean = 8,
+    neckBow = 32,
+    lHip = 40,
+    lKnee = 60,
+    rHip = -30,
+    rKnee = 12,
+    lArmPitch = 35,
+    lArmOut = 12,
+}) :: Pose
+
+local function key(t: number, ease: Ease, pose: Pose): Key
+    return table.freeze({ t = t, pose = if table.isfrozen(pose) then pose else table.freeze(pose), ease = ease })
+end
+
+local function track(name: string, hitAt: number, trailFrom: number, trailTo: number, keys: { Key }): Track
+    return table.freeze({
+        name = name,
+        keys = table.freeze(keys),
+        duration = keys[#keys].t,
+        hitAt = hitAt,
+        trailFrom = trailFrom,
+        trailTo = trailTo,
+    })
+end
+
+-- 1: swipe to the left (forehand, right to left across the front).
+local swipeLeftHit = {
+    armPitch = 80,
+    armYaw = 40,
+    elbow = 5,
+    wrist = -85,
+    waistYaw = 28,
+    waistBend = 10,
+    lArmPitch = 10,
+    lArmOut = 30,
+    lHip = 14,
+    rHip = -10,
+}
+local swipeLeft = track("SwipeLeft", 0.15, 0.08, 0.3, {
+    key(0.09, "Smooth", {
+        armPitch = 85,
+        armYaw = -45,
+        elbow = 25,
+        wrist = -75,
+        waistYaw = -25,
+        waistBend = 6,
+        lArmPitch = 25,
+        lArmOut = 15,
+        lHip = 10,
+        rHip = -8,
+    }),
+    key(0.21, "Snap", swipeLeftHit),
+    key(0.28, "Smooth", swipeLeftHit),
+    key(0.5, "Smooth", SwordPoses.Carry),
+})
+
+-- 2: swipe back to the right (backhand, rising a little).
+local swipeRightHit = {
+    armPitch = 100,
+    armYaw = -40,
+    elbow = 5,
+    wrist = -80,
+    waistYaw = -28,
+    waistBend = 4,
+    lArmPitch = 20,
+    lArmOut = 10,
+    lHip = 10,
+    rHip = -12,
+}
+local swipeRight = track("SwipeRight", 0.14, 0.07, 0.29, {
+    key(0.08, "Smooth", {
+        armPitch = 80,
+        armYaw = 45,
+        elbow = 55,
+        wrist = -60,
+        waistYaw = 25,
+        waistBend = 8,
+        lArmOut = 25,
+        lHip = 12,
+        rHip = -10,
+    }),
+    key(0.2, "Snap", swipeRightHit),
+    key(0.27, "Smooth", swipeRightHit),
+    key(0.5, "Smooth", SwordPoses.Carry),
+})
+
+-- 3: up over the head and down in one heavy slash.
+local overheadHit = {
+    armPitch = 45,
+    elbow = 0,
+    wrist = -60,
+    waistBend = 26,
+    rootLean = 6,
+    neckBow = 12,
+    lHip = 35,
+    lKnee = 45,
+    rHip = -25,
+    rKnee = 12,
+    lArmPitch = -10,
+    lArmOut = 25,
+}
+local overhead = track("Overhead", 0.25, 0.16, 0.38, {
+    key(0.15, "Smooth", {
+        armPitch = 170,
+        armYaw = 12,
+        elbow = 35,
+        wrist = -25,
+        waistBend = -10,
+        neckBow = -12,
+        lArmPitch = 60,
+        lArmOut = 20,
+        lHip = 8,
+    }),
+    key(0.29, "Snap", overheadHit),
+    key(0.4, "Smooth", overheadHit),
+    key(0.66, "Smooth", SwordPoses.Carry),
+})
+
+-- The charged release: a wide sweep from far right to far left, lunging forward.
+local releaseHit = {
+    armPitch = 85,
+    armYaw = 55,
+    elbow = 0,
+    wrist = -85,
+    waistYaw = 40,
+    waistBend = 14,
+    rootLean = 12,
+    neckBow = 5,
+    lHip = 50,
+    lKnee = 45,
+    rHip = -40,
+    rKnee = 5,
+    lArmOut = 45,
+}
+SwordPoses.ChargedRelease = track("ChargedRelease", 0.16, 0.06, 0.34, {
+    key(0.08, "Smooth", {
+        armPitch = 88,
+        armYaw = -70,
+        elbow = 15,
+        wrist = -80,
+        waistYaw = -40,
+        waistBend = 12,
+        neckBow = 10,
+        lHip = 40,
+        lKnee = 60,
+        rHip = -30,
+        rKnee = 12,
+        lArmPitch = 20,
+        lArmOut = 30,
+    }),
+    key(0.22, "Snap", releaseHit),
+    key(0.4, "Smooth", releaseHit),
+    key(0.75, "Smooth", SwordPoses.Carry),
+})
+
+SwordPoses.Combo = table.freeze({ swipeLeft, swipeRight, overhead }) :: { Track }
+
+local function ease(alpha: number, kind: Ease): number
+    if kind == "Snap" then
+        return 1 - (1 - alpha) * (1 - alpha)
+    end
+    return 0.5 - math.cos(alpha * math.pi) * 0.5
+end
+
+-- `a` blended toward `b`: 0 gives `a`, 1 gives `b`. Channels missing on one side are 0.
+function SwordPoses.blend(a: Pose, b: Pose, alpha: number): Pose
+    local out: Pose = {}
+    for name, value in a do
+        out[name] = value + ((b[name] or 0) - value) * alpha
+    end
+    for name, value in b do
+        if a[name] == nil then
+            out[name] = value * alpha
+        end
+    end
+    return out
+end
+
+-- The pose `t` seconds into `move`, starting from the pose the character was in.
+function SwordPoses.sample(move: Track, t: number, from: Pose): Pose
+    local previousT = 0
+    local previous = from
+    for _, k in move.keys do
+        if t <= k.t then
+            local span = k.t - previousT
+            local alpha = if span > 0 then math.clamp((t - previousT) / span, 0, 1) else 1
+            return SwordPoses.blend(previous, k.pose, ease(alpha, k.ease))
+        end
+        previousT = k.t
+        previous = k.pose
+    end
+    return SwordPoses.blend(previous, previous, 1)
+end
+
+--[[
+    How far the hips must drop so both feet stay near the ground with the legs bent as
+    the pose says, plus the pose's own rootDrop. `upper` and `lower` are the leg's two
+    lengths in studs (thigh, and shin with foot).
+]]
+function SwordPoses.legDrop(pose: Pose, upper: number, lower: number): number
+    local function height(hip: number, knee: number): number
+        local thigh = math.rad(hip)
+        local shin = math.rad(hip - knee)
+        return upper * math.cos(thigh) + lower * math.cos(shin)
+    end
+    local left = height(pose.lHip or 0, pose.lKnee or 0)
+    local right = height(pose.rHip or 0, pose.rKnee or 0)
+    local drop = upper + lower - (left + right) / 2
+    return math.max(drop, 0) + (pose.rootDrop or 0)
+end
+
+return table.freeze(SwordPoses)

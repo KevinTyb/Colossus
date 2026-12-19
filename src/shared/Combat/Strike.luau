@@ -42,6 +42,65 @@ function Strike.pickTarget(candidates: { Candidate }): string?
     return if best ~= nil then best.id else nil
 end
 
+--[[
+    The combo step of a strike made at `now`, after a strike of step `previousStep` at
+    `lastStrikeAt`: the next swing if it came soon enough, else the first swing again.
+    `slack` stretches the window (the server allows for network jitter).
+]]
+function Strike.nextComboStep(previousStep: number?, lastStrikeAt: number?, now: number, slack: number?): number
+    if previousStep == nil or lastStrikeAt == nil or previousStep < 1 or previousStep >= CombatConfig.ComboLength then
+        return 1
+    end
+    if now - lastStrikeAt > CombatConfig.ComboWindowSeconds + (slack or 0) then
+        return 1
+    end
+    return previousStep + 1
+end
+
+-- Damage scale of a combo step (the overhead finisher hits harder).
+function Strike.comboMultiplier(step: number): number
+    return CombatConfig.ComboDamage[step] or 1
+end
+
+-- How charged a hold is, 0 to 1, from when charging began: 0 if it was too short to count.
+function Strike.chargeFraction(startedAt: number?, now: number): number
+    if startedAt == nil then
+        return 0
+    end
+    local held = now - startedAt
+    if held ~= held or held < CombatConfig.ChargeMinSeconds then
+        return 0
+    end
+    return math.clamp(held / CombatConfig.ChargeFullSeconds, 0, 1)
+end
+
+-- Damage scale of a charged strike: from ChargeMinDamage at the shortest charge that
+-- counts, up to ChargeFullDamage when full.
+function Strike.chargedMultiplier(fraction: number): number
+    if fraction <= 0 then
+        return 1
+    end
+    local low = CombatConfig.ChargeMinSeconds / CombatConfig.ChargeFullSeconds
+    local alpha = math.clamp((fraction - low) / (1 - low), 0, 1)
+    return CombatConfig.ChargeMinDamage + (CombatConfig.ChargeFullDamage - CombatConfig.ChargeMinDamage) * alpha
+end
+
+-- Every candidate a charged strike hits: all in front within the longer reach.
+function Strike.pickCleaveTargets(candidates: { Candidate }): { string }
+    local hit = {}
+    local reach = CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus
+    for _, candidate in candidates do
+        if
+            candidate.distance == candidate.distance
+            and candidate.distance <= reach
+            and candidate.facing >= CombatConfig.StrikeMinFacing
+        then
+            table.insert(hit, candidate.id)
+        end
+    end
+    return hit
+end
+
 -- Health after a hit, never below zero. Returns the new health and whether it was the final blow.
 function Strike.applyDamage(health: number, damage: number): (number, boolean)
     if health <= 0 then

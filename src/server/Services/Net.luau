@@ -24,6 +24,8 @@ local EVENT_NAMES = {
     Remotes.MarkSeen,
     Remotes.Strike,
     Remotes.PlayerStruck,
+    Remotes.Charge,
+    Remotes.PlayerCharging,
     Remotes.XpOrbsDropped,
     Remotes.CollectXpOrb,
     Remotes.Dash,
