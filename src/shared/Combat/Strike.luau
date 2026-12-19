@@ -101,6 +101,23 @@ function Strike.pickCleaveTargets(candidates: { Candidate }): { string }
     return hit
 end
 
+-- Damage scale of the awakened blade's plunging dive at a charge (0 to 1).
+function Strike.diveMultiplier(fraction: number): number
+    local alpha = math.clamp(fraction, 0, 1)
+    return CombatConfig.DiveMinDamage + (CombatConfig.DiveFullDamage - CombatConfig.DiveMinDamage) * alpha
+end
+
+-- Every candidate within the dive's landing circle, whichever way they are from it.
+function Strike.pickDiveTargets(candidates: { Candidate }): { string }
+    local hit = {}
+    for _, candidate in candidates do
+        if candidate.distance == candidate.distance and candidate.distance <= CombatConfig.DiveRadius then
+            table.insert(hit, candidate.id)
+        end
+    end
+    return hit
+end
+
 -- Health after a hit, never below zero. Returns the new health and whether it was the final blow.
 function Strike.applyDamage(health: number, damage: number): (number, boolean)
     if health <= 0 then

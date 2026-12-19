@@ -271,3 +271,15 @@ Set the Workspace attribute `WeaponStyle` = `Sword` first.
 - [ ] Night: stars, an aurora shimmering teal to violet over the valley, and lanterns and lights on the ground much brighter.
 - [ ] The Caverns still go dim and teal underground, with no rain or aurora, and the valley light comes back on the way out.
 - [ ] Optional: upload `RainStreak.png` and put its id in `Config/EffectsArt.RainStreakTexture` for nicer rain streaks.
+
+## Fifteenth round: sunsets, northern lights, the awakened blade
+
+- [ ] From about 16:00 game time the light slowly fades; around 18:30 the sky glows orange, then pink and violet just after sunset, then night. Sunrise does the same in reverse. In rain, dusk and dawn turn a cold blue instead.
+- [ ] Night: northern lights in three ribbons, drifting between green and blue, with waves of brightness flowing along them.
+- [ ] Rain falls as upright streaks.
+- [ ] Lantern posts along the trails, dark by day, lighting up through dusk.
+- [ ] In the open valley at night the music changes to calmer night tracks (areas keep their own).
+- [ ] Sword click: one swing on release. Hold: straight into the charging stance with no swing first.
+- [ ] Awakened blade (after the level-10 cutscene): seams and gems burn red, a red glow hugs the blade, it lights the ground and sheds dark embers; the swing trail burns red into black.
+- [ ] Awakened blade, hold and release: a leap up with the blade swung back, then an angled spear-like plunge onto the enemy ahead (or up to 24 studs forward), a ring and a heavy thud on landing, hitting everything round it (2x to 4x damage).
+- [ ] After the awakening, the Tinker and the Groundskeeper first offer only their new question; once asked, their usual questions come back.

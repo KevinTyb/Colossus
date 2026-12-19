@@ -44,6 +44,17 @@ test("Later questions and greetings wait for the blade and its awakening", funct
     assert(Dialogue.greetingFor(tinker, 2, { SeenBladeAwakening = true }) ~= tinker.greeting, "awakened greeting")
 end)
 
+test("After the awakening only the new questions show until they're asked", function()
+    local keeper = Dialogue.get("Groundskeeper")
+    local flags = { SeenBladeAwakening = true }
+    local first = Dialogue.offered(keeper, 2, flags, {})
+    assertEqual(#first, 1, "only the new question")
+    assertEqual(first[1].id, "Darkness", "the dark blade")
+    local after = Dialogue.offered(keeper, 2, flags, { Darkness = true })
+    assertEqual(#after, #Dialogue.topicsFor(keeper, 2, flags), "everything once asked")
+    assertEqual(#Dialogue.offered(keeper, 2, {}, {}), #Dialogue.topicsFor(keeper, 2, {}), "no moment, the full list")
+end)
+
 test("Ids are checked", function()
     assertEqual(Dialogue.isDialogueId("Tinker"), true, "Tinker")
     assertEqual(Dialogue.isDialogueId("Nobody"), false, "unknown")

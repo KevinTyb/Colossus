@@ -2,7 +2,8 @@
 
 --[[
     The valley's sky, on each screen: the day and night cycle, wind, swaying trees,
-    passing rain, and at night stars and an aurora, with the lights on the ground
+    passing rain, a coloured sunset and sunrise (a blue hour in the rain), and at night
+    stars and northern lights, with the lights on the ground
     brighter. All of it follows the server's clock (Shared/World/DayCycle), so every
     player sees the same sky, and nothing is sent over the network.
 
@@ -38,11 +39,23 @@ local NIGHT = {
     decay = hex("#0C1226"),
     density = 0.3,
 }
--- Dusk and dawn: a warm low sun.
+-- Sunset and sunrise on a clear day: the light warms to orange as the sun drops, and the
+-- afterglow (just after sunset, just before sunrise) runs to pink and violet.
 local GOLDEN = {
-    shift = hex("#FF9E5E"),
-    atmosphereColor = hex("#F0A880"),
-    decay = hex("#B0606E"),
+    shift = hex("#FF8A3D"),
+    atmosphereColor = hex("#FF9A5A"),
+    decay = hex("#C8603E"),
+}
+local AFTERGLOW = {
+    shift = hex("#FF6FA0"),
+    atmosphereColor = hex("#E77FA8"),
+    decay = hex("#8E4C8E"),
+}
+-- Dusk and dawn in the rain: the cold "blue hour" instead of a coloured sky.
+local BLUE_HOUR = {
+    shift = hex("#7FA0FF"),
+    atmosphereColor = hex("#5A78B8"),
+    decay = hex("#2A3A6A"),
 }
 -- Rain: grey and close.
 local RAIN = {
@@ -65,18 +78,20 @@ local CAVE = {
 }
 local CAVE_FADE_SECONDS = 1.5
 
--- The aurora: columns of light along a wavy arc high over the valley, kept round the
--- camera like the sky, shimmering from teal-green at the foot to violet at the top.
-local AURORA_COLUMNS = 44
-local AURORA_DISTANCE = 650
-local AURORA_ARC = math.rad(150)
-local AURORA_BOTTOM = 330
-local AURORA_TOP = 640
-local AURORA_COLORS = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, hex("#3EF2A8")),
-    ColorSequenceKeypoint.new(0.45, hex("#3EF2D0")),
-    ColorSequenceKeypoint.new(1, hex("#8A5CFF")),
-})
+-- The northern lights: ribbons of light columns along wavy arcs high over the valley,
+-- kept round the camera like the sky. Each column's colour drifts between green and
+-- blue, and waves of brightness flow along each ribbon, so the curtains seem to move.
+type Ribbon = { heading: number, arc: number, distance: number, bottom: number, top: number, columns: number }
+local RIBBONS: { Ribbon } = {
+    { heading = 0, arc = math.rad(130), distance = 620, bottom = 320, top = 640, columns = 40 },
+    { heading = math.rad(55), arc = math.rad(90), distance = 820, bottom = 420, top = 760, columns = 30 },
+    { heading = math.rad(-60), arc = math.rad(100), distance = 740, bottom = 380, top = 700, columns = 32 },
+}
+local AURORA_GREEN = hex("#46F59A")
+local AURORA_BLUE = hex("#3FA8FF")
+local AURORA_TOP_TINT = hex("#7A6CFF")
+-- The aurora redraws this often (seconds); it moves slowly, so this is plenty.
+local AURORA_STEP = 1 / 20
 
 -- Trees sway within this distance of the camera, the nearest ones first.
 local SWAY_DISTANCE = 220
@@ -96,7 +111,7 @@ type Day = {
 }
 
 type Tree = { part: BasePart, origin: CFrame, base: Vector3, phase: number, speed: number }
-type GroundLight = { light: Light, brightness: number }
+type GroundLight = { light: Light, brightness: number, lamp: BasePart? }
 
 local day: Day? = nil
 local underground = false
@@ -105,9 +120,10 @@ local atmosphere: Atmosphere? = nil
 local clouds: Clouds? = nil
 local rainPart: BasePart? = nil
 local rainEmitter: ParticleEmitter? = nil
-local aurora: { Beam } = {}
-local auroraBottoms: { Attachment } = {}
-local auroraTops: { Attachment } = {}
+type Column = { beam: Beam, bottom: Attachment, top: Attachment, ribbon: number, along: number }
+local columns: { Column } = {}
+local auroraOn = false
+local auroraClock = 0
 local trees: { [BasePart]: Tree } = {}
 local swaying: { Tree } = {}
 local groundLights: { [Light]: GroundLight } = {}
@@ -178,8 +194,8 @@ local function setUpRain()
     emitter.Name = "Rain"
     if EffectsArt.RainStreakTexture ~= "" then
         emitter.Texture = EffectsArt.RainStreakTexture
-        emitter.Size = NumberSequence.new(0.5)
-        emitter.Squash = NumberSequence.new(1.5)
+        emitter.Size = NumberSequence.new(0.45)
+        emitter.Squash = NumberSequence.new(2)
     else
         emitter.Size = NumberSequence.new(0.14)
         emitter.Squash = NumberSequence.new(3)
@@ -187,7 +203,8 @@ local function setUpRain()
     emitter.Color = ColorSequence.new(hex("#C8D4DE"))
     emitter.Transparency = NumberSequence.new(0.35)
     emitter.LightEmission = 0.1
-    emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
+    -- Upright on screen: the streak texture is drawn top to bottom.
+    emitter.Orientation = Enum.ParticleOrientation.FacingCamera
     emitter.EmissionDirection = Enum.NormalId.Bottom
     emitter.Speed = NumberRange.new(95, 115)
     emitter.Lifetime = NumberRange.new(0.8, 1)
@@ -201,63 +218,83 @@ local function setUpAurora()
     local folder = Instance.new("Folder")
     folder.Name = "Aurora"
     folder.Parent = workspace.CurrentCamera
-    for i = 1, AURORA_COLUMNS do
-        local bottom = Instance.new("Attachment")
-        bottom.Parent = workspace.Terrain
-        local top = Instance.new("Attachment")
-        top.Parent = workspace.Terrain
-        local beam = Instance.new("Beam")
-        beam.Attachment0 = bottom
-        beam.Attachment1 = top
-        beam.Color = AURORA_COLORS
-        beam.LightEmission = 1
-        beam.LightInfluence = 0
-        beam.FaceCamera = true
-        beam.Segments = 8
-        beam.Width0 = 46
-        beam.Width1 = 70
-        beam.Transparency = NumberSequence.new(1)
-        beam.Enabled = false
-        beam.Name = `Column{i}`
-        beam.Parent = folder
-        table.insert(aurora, beam)
-        table.insert(auroraBottoms, bottom)
-        table.insert(auroraTops, top)
+    for r, ribbon in RIBBONS do
+        for i = 1, ribbon.columns do
+            local bottom = Instance.new("Attachment")
+            bottom.Parent = workspace.Terrain
+            local top = Instance.new("Attachment")
+            top.Parent = workspace.Terrain
+            local beam = Instance.new("Beam")
+            beam.Name = `Ribbon{r}_{i}`
+            beam.Attachment0 = bottom
+            beam.Attachment1 = top
+            beam.LightEmission = 1
+            beam.LightInfluence = 0
+            beam.FaceCamera = true
+            beam.Segments = 6
+            beam.Width0 = ribbon.distance * 0.075
+            beam.Width1 = ribbon.distance * 0.11
+            beam.Transparency = NumberSequence.new(1)
+            beam.Enabled = false
+            beam.Parent = folder
+            table.insert(columns, {
+                beam = beam,
+                bottom = bottom,
+                top = top,
+                ribbon = r,
+                along = (i - 1) / math.max(ribbon.columns - 1, 1),
+            })
+        end
     end
 end
 
-local function updateAurora(visible: number, t: number)
+local function updateAurora(visible: number, t: number, dt: number)
     local camera = workspace.CurrentCamera
     local on = visible > 0.01 and camera ~= nil
-    for _, beam in aurora do
-        if beam.Enabled ~= on then
-            beam.Enabled = on
+    if on ~= auroraOn then
+        auroraOn = on
+        for _, column in columns do
+            column.beam.Enabled = on
         end
     end
-    if not on or camera == nil then
+    auroraClock += dt
+    if not on or camera == nil or auroraClock < AURORA_STEP then
         return
     end
-    -- The arc faces north (-Z), round the camera; it ripples slowly.
+    auroraClock = 0
     local centre = camera.CFrame.Position
-    for i, beam in aurora do
-        local along = (i - 1) / (AURORA_COLUMNS - 1)
-        local angle = -AURORA_ARC / 2 + along * AURORA_ARC
-        local wave = math.sin(along * 7 + t * 0.05) * 70 + math.sin(along * 17 - t * 0.08) * 25
-        local distance = AURORA_DISTANCE + wave
+    for _, column in columns do
+        local ribbon = RIBBONS[column.ribbon]
+        local r, along = column.ribbon, column.along
+        -- The ribbon's path: an arc round the camera that ripples and drifts.
+        local angle = ribbon.heading - ribbon.arc / 2 + along * ribbon.arc
+        local wave = math.sin(along * 6 + t * 0.045 + r) * ribbon.distance * 0.1
+            + math.sin(along * 15 - t * 0.07 + r * 2) * ribbon.distance * 0.035
+        local distance = ribbon.distance + wave
         local x = centre.X + math.sin(angle) * distance
         local z = centre.Z - math.cos(angle) * distance
-        local lift = math.sin(along * 5 + t * 0.03) * 40
-        auroraBottoms[i].WorldPosition = Vector3.new(x, AURORA_BOTTOM + lift, z)
-        auroraTops[i].WorldPosition = Vector3.new(x + wave * 0.15, AURORA_TOP + lift * 1.6, z)
-        -- Each column brightens and fades on its own slow beat, so the curtain shimmers.
-        local shimmer = (0.55 + 0.45 * math.sin(t * 0.4 + i * 0.35)) * (0.65 + 0.35 * math.sin(t * 0.13 + i * 0.11))
-        local strength = math.clamp(visible * shimmer, 0, 1)
-        local edge = 1 - strength * 0.25
-        local core = 1 - strength * 0.75
-        beam.Transparency = NumberSequence.new({
+        local lift = math.sin(along * 4 + t * 0.03 + r) * 45
+        local sway = math.sin(along * 3 - t * 0.05 + r) * ribbon.distance * 0.06
+        column.bottom.WorldPosition = Vector3.new(x, ribbon.bottom + lift, z)
+        column.top.WorldPosition =
+            Vector3.new(x + math.cos(angle) * sway, ribbon.top + lift * 1.5, z + math.sin(angle) * sway)
+        -- Colour drifts green to blue along the ribbon and over time.
+        local hue = 0.5 + 0.5 * math.sin(along * 4.5 - t * 0.12 + r * 1.7)
+        local foot = AURORA_GREEN:Lerp(AURORA_BLUE, hue)
+        column.beam.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, foot),
+            ColorSequenceKeypoint.new(0.55, foot:Lerp(AURORA_BLUE, 0.5)),
+            ColorSequenceKeypoint.new(1, AURORA_TOP_TINT),
+        })
+        -- Waves of brightness flowing along the ribbon, over a slower swell.
+        local flow = 0.5 + 0.5 * math.sin(along * 10 - t * 0.55 + r * 2.3)
+        local swell = 0.6 + 0.4 * math.sin(t * 0.09 + r * 1.3 + along * 2)
+        local strength = math.clamp(visible * (0.25 + 0.75 * flow) * swell, 0, 1)
+        local core = 1 - strength * 0.8
+        column.beam.Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.12, core),
-            NumberSequenceKeypoint.new(0.45, lerp(core, edge, 0.4)),
+            NumberSequenceKeypoint.new(0.1, core),
+            NumberSequenceKeypoint.new(0.4, lerp(core, 1, 0.35)),
             NumberSequenceKeypoint.new(1, 1),
         })
     end
@@ -286,8 +323,13 @@ local function trackLight(instance: Instance)
             return
         end
     end
-    groundLights[instance] = { light = instance, brightness = instance.Brightness }
+    -- Wayside lanterns (tag NightLamp on the glass) are out by day and lit at night.
+    local lamp = if CollectionService:HasTag(holder, "NightLamp") then holder else nil
+    groundLights[instance] = { light = instance, brightness = instance.Brightness, lamp = lamp }
 end
+
+local LAMP_UNLIT = hex("#5A4A36")
+local LAMP_LIT = hex("#FFC46B")
 
 local function updateLights(night: number)
     -- A little softer in daylight, much stronger at night.
@@ -296,7 +338,17 @@ local function updateLights(night: number)
         if light.Parent == nil then
             groundLights[light] = nil
         else
-            light.Brightness = entry.brightness * scale
+            local lamp = entry.lamp
+            if lamp ~= nil then
+                -- Lanterns light up through dusk.
+                local lit = math.clamp((night - 0.15) / 0.5, 0, 1)
+                light.Brightness = entry.brightness * lit * 1.6
+                light.Enabled = lit > 0.01
+                lamp.Material = if lit > 0.3 then Enum.Material.Neon else Enum.Material.Glass
+                lamp.Color = LAMP_UNLIT:Lerp(LAMP_LIT, lit)
+            else
+                light.Brightness = entry.brightness * scale
+            end
         end
     end
 end
@@ -397,31 +449,50 @@ local function apply(dt: number)
     local t = now()
     local clock = DayCycle.clockAt(t)
     local night = DayCycle.nightAt(clock)
-    local golden = math.max(bump(clock, 18.8, 1.6), bump(clock, 6.2, 1.4))
+    -- Sunset (around 18:30) and sunrise (around 06:30) glow orange; the afterglow just
+    -- after sunset and just before sunrise runs pink. In rain both turn to the blue hour.
     local rain = DayCycle.rainAt(t)
+    local clear = 1 - rain
+    local sunGlow = math.max(bump(clock, 18.4, 1.7), bump(clock, 6.5, 1.5))
+    local afterglow = math.max(bump(clock, 19.4, 1.2), bump(clock, 5.6, 1.1))
+    local golden = sunGlow * clear
+    local pink = afterglow * clear
+    local blue = math.max(sunGlow, afterglow) * rain
+    -- The afternoon light fades slowly from 16:00, long before night.
+    local evening = if clock >= 12 then math.clamp((clock - 16) / 3, 0, 1) else 0
     local target = if underground then 1 else 0
     caveBlend = caveBlend + math.clamp(target - caveBlend, -dt / CAVE_FADE_SECONDS, dt / CAVE_FADE_SECONDS)
     local above = 1 - caveBlend
 
     Lighting.ClockTime = clock
-    local brightness = lerp(base.brightness, NIGHT.brightness, night) * (1 - 0.35 * rain)
+    local brightness = lerp(base.brightness * (1 - 0.25 * evening), NIGHT.brightness, night) * (1 - 0.35 * rain)
     local outdoor = base.outdoor:Lerp(NIGHT.outdoor, night):Lerp(RAIN.outdoor, rain * 0.5 * (1 - night))
     Lighting.Brightness = lerp(brightness, CAVE.brightness, caveBlend)
     Lighting.Ambient = base.ambient:Lerp(NIGHT.ambient, night):Lerp(CAVE.ambient, caveBlend)
     Lighting.OutdoorAmbient = outdoor:Lerp(CAVE.outdoor, caveBlend)
-    Lighting.ColorShift_Top = base.shift:Lerp(GOLDEN.shift, golden * 0.7 * (1 - rain))
+    Lighting.ColorShift_Top =
+        base.shift:Lerp(GOLDEN.shift, golden * 0.75):Lerp(AFTERGLOW.shift, pink * 0.6):Lerp(BLUE_HOUR.shift, blue * 0.5)
     Lighting.EnvironmentDiffuseScale = lerp(base.diffuse, CAVE.diffuse, caveBlend)
     Lighting.EnvironmentSpecularScale = lerp(base.specular, CAVE.specular, caveBlend)
 
     local air = atmosphere
     if air ~= nil and air.Parent ~= nil then
+        -- The sky colours come through the atmosphere: orange, then pink, then night.
         local color = base.atmosphereColor
-            :Lerp(GOLDEN.atmosphereColor, golden * 0.6)
-            :Lerp(NIGHT.atmosphereColor, night)
             :Lerp(RAIN.atmosphereColor, rain * 0.6 * (1 - night))
-        local decay = base.decay:Lerp(GOLDEN.decay, golden * 0.6):Lerp(NIGHT.decay, night):Lerp(RAIN.decay, rain * 0.5)
+            :Lerp(GOLDEN.atmosphereColor, golden * 0.7)
+            :Lerp(AFTERGLOW.atmosphereColor, pink * 0.65)
+            :Lerp(BLUE_HOUR.atmosphereColor, blue * 0.6)
+            :Lerp(NIGHT.atmosphereColor, night * (1 - pink * 0.4))
+        local decay = base.decay
+            :Lerp(RAIN.decay, rain * 0.5)
+            :Lerp(GOLDEN.decay, golden * 0.7)
+            :Lerp(AFTERGLOW.decay, pink * 0.7)
+            :Lerp(BLUE_HOUR.decay, blue * 0.6)
+            :Lerp(NIGHT.decay, night * (1 - pink * 0.4))
         local density = lerp(base.density, NIGHT.density, night) + rain * 0.12
-        local haze = math.max(base.haze - night * 0.5 + rain * 1.0, 0)
+        -- More haze in the low sun makes the whole sky glow.
+        local haze = math.max(base.haze - night * 0.5 + rain * 1.0 + (golden + pink) * 0.9, 0)
         air.Color = color:Lerp(CAVE.atmosphereColor, caveBlend)
         air.Decay = decay:Lerp(CAVE.decay, caveBlend)
         air.Density = lerp(density, CAVE.density, caveBlend)
@@ -432,7 +503,11 @@ local function apply(dt: number)
     if sky ~= nil then
         sky.Cover = 0.45 + rain * 0.4
         sky.Density = 0.3 + rain * 0.45
-        sky.Color = Color3.new(1, 1, 1):Lerp(RAIN.clouds, rain):Lerp(hex("#2A3248"), night * 0.8)
+        sky.Color = Color3.new(1, 1, 1)
+            :Lerp(RAIN.clouds, rain)
+            :Lerp(hex("#FFB27A"), golden * 0.7)
+            :Lerp(hex("#F59AC0"), pink * 0.7)
+            :Lerp(hex("#2A3248"), night * 0.8)
     end
 
     -- Wind from the west, wandering a little; it moves the grass and the clouds.
@@ -453,7 +528,7 @@ local function apply(dt: number)
         end
     end
 
-    updateAurora(night * (1 - rain) * above, t)
+    updateAurora(night * (1 - rain) * above, t, dt)
 end
 
 -- Underground: blend to the cave's light (and back) over a moment.

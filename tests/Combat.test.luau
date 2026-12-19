@@ -82,6 +82,17 @@ test("Charged damage climbs from the minimum to the full multiplier", function()
     assertEqual(Strike.chargedMultiplier(1), CombatConfig.ChargeFullDamage, "full charge")
 end)
 
+test("The dive hits all round its landing, harder with more charge", function()
+    local hit = Strike.pickDiveTargets({
+        { id = "behind", distance = 3, facing = -1 },
+        { id = "edge", distance = CombatConfig.DiveRadius - 0.1, facing = 0 },
+        { id = "far", distance = CombatConfig.DiveRadius + 1, facing = 1 },
+    })
+    assertEqual(#hit, 2, "in the circle, any side")
+    assertEqual(Strike.diveMultiplier(0), CombatConfig.DiveMinDamage, "short charge")
+    assertEqual(Strike.diveMultiplier(1), CombatConfig.DiveFullDamage, "full charge")
+end)
+
 test("A charged strike hits every enemy in front within the longer reach", function()
     local reach = CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus
     local hit = Strike.pickCleaveTargets({

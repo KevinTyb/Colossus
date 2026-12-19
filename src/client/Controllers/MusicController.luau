@@ -12,6 +12,8 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Areas = require(Shared:WaitForChild("World"):WaitForChild("Areas"))
+local DayCycle = require(Shared:WaitForChild("World"):WaitForChild("DayCycle"))
 local Music = require(Shared:WaitForChild("Config"):WaitForChild("Music"))
 
 local AreaController = require(script.Parent.AreaController)
@@ -124,8 +126,24 @@ function MusicController.start()
     soundGroup.Volume = 1
     soundGroup.Parent = SoundService
     group = soundGroup
+    local area: Areas.AreaId? = nil
+    local night = false
+    local function refresh()
+        local depth = DayCycle.nightAt(DayCycle.clockAt(workspace:GetServerTimeNow()))
+        local playlistId: Music.PlaylistId, isNight: boolean = Music.choose(area, depth, night)
+        night = isNight
+        switchTo(playlistId)
+    end
     AreaController.onChanged(function(areaId)
-        switchTo(Music.forArea(areaId))
+        area = areaId
+        refresh()
+    end)
+    -- Night falls (or the sun comes up) while you stand in the open valley.
+    task.spawn(function()
+        while true do
+            task.wait(10)
+            refresh()
+        end
     end)
 end
 

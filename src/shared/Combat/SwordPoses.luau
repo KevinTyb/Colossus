@@ -229,6 +229,65 @@ SwordPoses.Behold = track("Behold", math.huge, -1, -1, {
     key(15.8, "Smooth", SwordPoses.Carry),
 })
 
+-- The awakened blade's dive: spring up with the blade swung back over the head, knees
+-- tucked; at the top, plunge at an angle with the blade thrust ahead like a spear and
+-- the body stretched behind it; land crouched with the blade driven into the ground.
+-- LeapSeconds and DiveSeconds are also how long the character flies up and down.
+SwordPoses.LeapSeconds = 0.38
+SwordPoses.DiveSeconds = 0.24
+local LEAP, DIVE = SwordPoses.LeapSeconds, SwordPoses.LeapSeconds + SwordPoses.DiveSeconds
+local tuck = {
+    armPitch = 170,
+    elbow = 40,
+    wrist = -20,
+    waistBend = 8,
+    rootLean = 15,
+    neckBow = -8,
+    lHip = 65,
+    lKnee = 95,
+    rHip = 45,
+    rKnee = 95,
+    lArmPitch = 40,
+    lArmOut = 30,
+}
+local spear = {
+    armPitch = 70,
+    elbow = 0,
+    wrist = -70,
+    waistBend = 12,
+    rootLean = 30,
+    neckBow = 12,
+    lHip = -20,
+    lKnee = 30,
+    rHip = -40,
+    rKnee = 25,
+    lArmPitch = -30,
+    lArmOut = 35,
+}
+local landed = {
+    armPitch = 40,
+    elbow = 0,
+    wrist = -70,
+    waistBend = 30,
+    rootLean = 10,
+    neckBow = 15,
+    lHip = 50,
+    lKnee = 80,
+    rHip = -35,
+    rKnee = 40,
+    lArmPitch = 10,
+    lArmOut = 40,
+}
+SwordPoses.Dive = track("Dive", DIVE, LEAP * 0.7, DIVE + 0.05, {
+    key(0.12, "Smooth", tuck),
+    key(LEAP, "Smooth", tuck),
+    key(LEAP + 0.08, "Snap", spear),
+    key(DIVE, "Smooth", spear),
+    key(DIVE + 0.1, "Snap", landed),
+    key(DIVE + 0.55, "Smooth", landed),
+    key(DIVE + 1, "Smooth", SwordPoses.Carry),
+})
+
 SwordPoses.Combo = table.freeze({ swipeLeft, swipeRight, overhead }) :: { Track }
 
 local function ease(alpha: number, kind: Ease): number

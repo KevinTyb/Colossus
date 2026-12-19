@@ -279,14 +279,16 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
         local chosen: Dialogue.Topic? = nil
         local leaving = false
         local buttons: { TextButton } = {}
-        for i, topic in topics do
+        -- A new moment's questions come first, on their own (Dialogue.offered).
+        local offered = Dialogue.offered(speaker, tier, flags, memory)
+        for i, topic in offered do
             local button = optionButton(panel.options, topic.question, i, memory[topic.id] == true)
             button.Activated:Connect(function()
                 chosen = topic
             end)
             table.insert(buttons, button)
         end
-        local farewell = optionButton(panel.options, "Farewell.", #topics + 1, false)
+        local farewell = optionButton(panel.options, "Farewell.", #offered + 1, false)
         farewell.Activated:Connect(function()
             leaving = true
         end)

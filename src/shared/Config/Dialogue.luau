@@ -204,6 +204,33 @@ function Dialogue.topicsFor(speaker: Speaker, tier: number, flags: PlayerFlags.F
     return shown
 end
 
+--[[
+    The questions to offer now. While any question unlocked by a flag (a moment such as
+    the blade awakening) hasn't been asked yet, only those are offered, so the speaker
+    reacts to it first; once all are asked, the full list comes back. `asked` holds the
+    ids already asked.
+]]
+function Dialogue.offered(
+    speaker: Speaker,
+    tier: number,
+    flags: PlayerFlags.Flags,
+    asked: { [string]: boolean }
+): { Topic }
+    local all = Dialogue.topicsFor(speaker, tier, flags)
+    local fresh = {}
+    local waiting = false
+    for _, topic in all do
+        local requires = topic.requires
+        if requires ~= nil and requires.flag ~= nil then
+            table.insert(fresh, topic)
+            if asked[topic.id] ~= true then
+                waiting = true
+            end
+        end
+    end
+    return if waiting then fresh else all
+end
+
 -- What the speaker says first, for this player.
 function Dialogue.greetingFor(speaker: Speaker, tier: number, flags: PlayerFlags.Flags): string
     local text = speaker.greeting

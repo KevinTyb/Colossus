@@ -164,7 +164,10 @@ local function makeTrail(sword: Instance, color: Color3): Trail?
     local trail = Instance.new("Trail")
     trail.Attachment0 = a0
     trail.Attachment1 = a1
-    trail.Color = ColorSequence.new(color)
+    -- The awakened blade leaves a trail that burns from red into darkness.
+    trail.Color = if sword:GetAttribute("AuraFused") == true
+        then ColorSequence.new(color, Color3.fromHex(SwordConfig.DarkColorHex))
+        else ColorSequence.new(color)
     trail.LightEmission = 0.8
     trail.Lifetime = 0.16
     trail.MinLength = 0.05
@@ -301,18 +304,17 @@ local function applyPose(state: State, pose: SwordPoses.Pose)
     add(j.root, CFrame.new(0, -drop, 0) * CFrame.Angles(-g("rootLean"), 0, 0))
 end
 
-local function shockwave(state: State)
+local function shockwave(state: State, ahead: number, reach: number)
     local root = rootOf(state.character)
     if root == nil then
         return
     end
     local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
     look = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
-    local centre = feet(state.character, root) + look * 3
+    local centre = feet(state.character, root) + look * ahead
     local wave = flatDisc("SwordShockwave", auraColor(state), 3, 0.2)
     wave.CFrame = CFrame.new(centre) * LYING
     wave.Parent = workspace
-    local reach = (CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus) * 2
     TweenService:Create(wave, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
         Size = Vector3.new(0.12, reach, reach),
         Transparency = 1,
@@ -327,9 +329,14 @@ local function onHit(state: State)
     if root == nil then
         return
     end
-    if state.moveCharge > 0 then
+    if state.move == SwordPoses.Dive then
+        -- The plunge lands: a ring all round, a heavy thud and the deep whoosh.
         SoundPlayer.play(Sfx.swordCharged, root)
-        shockwave(state)
+        SoundPlayer.play(Sfx.swordDiveImpact, root)
+        shockwave(state, 1, CombatConfig.DiveRadius * 2)
+    elseif state.moveCharge > 0 then
+        SoundPlayer.play(Sfx.swordCharged, root)
+        shockwave(state, 3, (CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus) * 2)
     else
         SoundPlayer.play(Sfx.swordSwing, root)
     end
@@ -515,6 +522,20 @@ function SwordAnimation.stop(character: Model?)
     if state ~= nil then
         state.move = nil
     end
+end
+
+-- The awakened blade's leap and plunging dive (the character's flight is CombatController's).
+function SwordAnimation.dive(character: Model?, charge: number)
+    local state = stateFor(character)
+    if state == nil then
+        return
+    end
+    clearCharge(state)
+    state.move = SwordPoses.Dive
+    state.moveStart = os.clock()
+    state.moveFrom = state.current
+    state.moveCharge = math.max(charge, 0.01)
+    state.hitDone = false
 end
 
 -- How full this character's charge is (0 when not charging), for the aura.

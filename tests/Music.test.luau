@@ -12,6 +12,10 @@ test("Every area has a playlist, and the open valley has its own", function()
         assert(Music.playlists[playlistId] ~= nil, `{id} has music`)
     end
     assertEqual(Music.forArea(nil), "Valley", "between areas")
+    assertEqual((Music.choose(nil, 1, false)), "ValleyNight", "the open valley at night")
+    assertEqual((Music.choose("Camp", 1, false)), "Camp", "areas keep their own music at night")
+    assertEqual((Music.choose(nil, 0.5, true)), "ValleyNight", "stays on through the edge of dusk")
+    assertEqual((Music.choose(nil, 0.5, false)), "Valley", "not on yet at the edge of dusk")
     assertEqual(Music.forArea("Caverns"), "Caverns", "the Caverns have their own")
 end)
 
