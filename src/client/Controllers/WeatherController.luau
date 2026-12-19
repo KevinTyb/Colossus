@@ -373,7 +373,7 @@ local function chooseSwaying()
 end
 
 local function updateTrees(t: number, wind: number, direction: Vector3)
-    local axis = Vector3.yAxis:Cross(direction)
+    local axis = Vector3.new(0, 1, 0):Cross(direction)
     if axis.Magnitude < 0.01 then
         axis = Vector3.xAxis
     else
