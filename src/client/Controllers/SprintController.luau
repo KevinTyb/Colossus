@@ -23,6 +23,7 @@ local MovementConfig = require(Shared:WaitForChild("Config"):WaitForChild("Movem
 local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
+local Cinematic = require(script.Parent.Cinematic)
 local StateController = require(script.Parent.StateController)
 
 local ACTION = "Sprint"
@@ -57,6 +58,9 @@ local function dustPuff(position: Vector3)
 end
 
 local function dash()
+    if Cinematic.isPlaying() then
+        return
+    end
     local state = StateController.get()
     local level = if state ~= nil then Progression.levelForXp(state.xp) else 1
     local now = os.clock()

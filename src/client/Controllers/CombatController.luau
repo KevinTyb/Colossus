@@ -25,6 +25,7 @@ local Enemies = require(Shared:WaitForChild("Config"):WaitForChild("Enemies"))
 local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
+local Cinematic = require(script.Parent.Cinematic)
 local PunchAnimation = require(script.Parent.PunchAnimation)
 local StateController = require(script.Parent.StateController)
 
@@ -72,6 +73,10 @@ local function faceNearestEnemy(character: Model)
 end
 
 local function strike()
+    -- No punching while a cutscene or a conversation has the camera.
+    if Cinematic.isPlaying() then
+        return
+    end
     local now = os.clock()
     -- Matches the server's cooldown, so spamming the button sends nothing extra.
     if now - lastStrike < CombatConfig.StrikeCooldownSeconds or strikeRemote == nil then

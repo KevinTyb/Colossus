@@ -107,6 +107,17 @@ function Cinematic.begin(skipOnAnyInput: boolean?): Shot?
     local previousType = camera.CameraType
     camera.CameraType = Enum.CameraType.Scriptable
 
+    -- The player stays put while it plays: their character is held in place on this
+    -- screen (they own its physics, so it simply stops), and let go at the end.
+    local heldCharacter = Players.LocalPlayer.Character
+    local heldRoot = if heldCharacter ~= nil then heldCharacter:FindFirstChild("HumanoidRootPart") else nil
+    local wasAnchored = false
+    if heldRoot ~= nil and heldRoot:IsA("BasePart") then
+        wasAnchored = heldRoot.Anchored
+        heldRoot.AssemblyLinearVelocity = Vector3.zero
+        heldRoot.Anchored = true
+    end
+
     local connections: { RBXScriptConnection } = {}
     local current: Tween? = nil
     local follower: RBXScriptConnection? = nil
@@ -209,6 +220,9 @@ function Cinematic.begin(skipOnAnyInput: boolean?): Shot?
         local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
         if humanoid ~= nil then
             camera.CameraSubject = humanoid
+        end
+        if heldRoot ~= nil and heldRoot:IsA("BasePart") and heldRoot.Parent ~= nil then
+            heldRoot.Anchored = wasAnchored
         end
         gui:Destroy()
         PlaceLabels.setHidden(false)
