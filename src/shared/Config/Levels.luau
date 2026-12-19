@@ -14,13 +14,13 @@
 ]]
 
 local XpToReach: { number } = {
-    0, -- 1: Basic Gauntlet
+    0, -- 1: bare hands
     40, -- 2
     150, -- 3: conductive wiring and energy conduit recipes
     350, -- 4: advanced veins appear in the Quarry
     700, -- 5: Ancient Alloy crafting, Dash
     1100, -- 6
-    1900, -- 7: Powered Gauntlet recipe
+    1900, -- 7: Empowered Blade recipe
     2600, -- 8
     3400, -- 9
     4300, -- 10: Master Restorer

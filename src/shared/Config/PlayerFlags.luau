@@ -19,6 +19,8 @@ export type FlagId =
     | "VisitedRuins"
     -- The rubble in the Quarry shaft, cleared with a Tier II strike.
     | "ShaftCleared"
+    -- The level-10 cutscene where the dark aura fuses into the Restorer's Blade.
+    | "SeenBladeAwakening"
 
 export type Flags = { [FlagId]: boolean }
 
@@ -30,6 +32,7 @@ local ids: { FlagId } = {
     "VisitedCaverns",
     "VisitedRuins",
     "ShaftCleared",
+    "SeenBladeAwakening",
 }
 table.freeze(ids)
 
@@ -43,6 +46,8 @@ table.freeze(known)
 local clientSettable: { [string]: boolean } = {
     SeenFirstSight = true,
     SeenGroundskeeperAwakening = true,
+    -- The server also checks the player is at the top level (PlayerDataService).
+    SeenBladeAwakening = true,
 }
 table.freeze(clientSettable)
 

@@ -124,7 +124,7 @@ end
 
 local function auraColor(state: State): Color3
     local color = state.sword:GetAttribute("AuraColor")
-    return if typeof(color) == "Color3" then color else SwordConfig.AuraColor
+    return if typeof(color) == "Color3" then color else Color3.fromHex(SwordConfig.AuraColorHex)
 end
 
 local function swordPart(sword: Instance, name: string): BasePart?
@@ -493,6 +493,28 @@ function SwordAnimation.release(character: Model?, charge: number)
     state.moveFrom = state.current
     state.moveCharge = math.max(charge, 0.01)
     state.hitDone = false
+end
+
+-- Plays a held pose, such as the blade awakening (SwordPoses.Behold).
+function SwordAnimation.perform(character: Model?, move: SwordPoses.Track)
+    local state = stateFor(character)
+    if state == nil then
+        return
+    end
+    clearCharge(state)
+    state.move = move
+    state.moveStart = os.clock()
+    state.moveFrom = state.current
+    state.moveCharge = 0
+    state.hitDone = false
+end
+
+-- Lowers the sword early (the cutscene was skipped).
+function SwordAnimation.stop(character: Model?)
+    local state = stateFor(character)
+    if state ~= nil then
+        state.move = nil
+    end
 end
 
 -- How full this character's charge is (0 when not charging), for the aura.

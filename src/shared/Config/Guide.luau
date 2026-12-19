@@ -47,7 +47,7 @@ Guide.Sections = table.freeze({
     table.freeze({
         title = "How restoring works",
         lines = table.freeze({
-            "Mine iron, copper and scrap with your gauntlet. Scan to find hidden energy crystals.",
+            "Mine iron, copper and scrap by hand. Scan to find hidden energy crystals.",
             "Craft parts at the workbench in the Camp.",
             "Repair each part of a sleeping Colossus, then awaken it.",
             "Follow the objective in the top-right corner if you're unsure what's next.",
@@ -57,7 +57,7 @@ Guide.Sections = table.freeze({
         title = "Exploring",
         lines = table.freeze({
             "Every area has a level range. Its name shows when you enter it.",
-            "Some ways are blocked until your gauntlet is strong enough. Try striking what's in the way.",
+            "Some ways are blocked until you carry a strong enough blade. Try striking what's in the way.",
             "Ten hidden discoveries are scattered around the valley. The scanner marks them in gold.",
             "Examine a discovery to add it to your Journal. Find them all for a title.",
             "The glowing pools in the Caverns heal you quickly, even mid-fight.",

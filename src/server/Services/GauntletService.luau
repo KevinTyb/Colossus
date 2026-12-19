@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gauntlets = require(ReplicatedStorage.Shared.Config.Gauntlets)
+local PlayerFlags = require(ReplicatedStorage.Shared.Config.PlayerFlags)
 local Progression = require(ReplicatedStorage.Shared.Progression.Progression)
 
 local GauntletMesh = require(script.Parent.GauntletMesh)
@@ -18,13 +19,19 @@ local SwordMesh = require(script.Parent.SwordMesh)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local GAUNTLET_NAME = "EngineeringGauntlet"
--- For comparing looks: set the Workspace attribute WeaponStyle to "Sword" (in Studio,
--- or live while playtesting) and everyone carries the Restorer's Blade (SwordMesh)
--- instead of the gauntlet, where its art is imported. Anything else means the gauntlet.
+-- The weapon is the Restorer's Blade (SwordMesh): tier 1 is bare hands, and the
+-- Groundskeeper's tier 2 is the first sword (Sword_T1). To compare with the old look,
+-- set the Workspace attribute WeaponStyle to "Gauntlet" (in Studio, or live while
+-- playtesting) and everyone wears the gauntlet again.
 local STYLE_ATTRIBUTE = "WeaponStyle"
 
 local function wantsSword(): boolean
-    return workspace:GetAttribute(STYLE_ATTRIBUTE) == "Sword"
+    return workspace:GetAttribute(STYLE_ATTRIBUTE) ~= "Gauntlet"
+end
+
+-- The sword art tier for a weapon tier (tier 2 carries the first sword).
+local function swordTier(tier: number): number
+    return tier - 1
 end
 
 type Look = { body: Color3, trim: Color3, vial: Color3, size: Vector3 }
@@ -87,7 +94,7 @@ local function weldedPart(
     return part
 end
 
-local function equip(player: Player, tier: number, level: number)
+local function equip(player: Player, tier: number, level: number, fused: boolean)
     local character = player.Character
     if character == nil then
         return
@@ -96,22 +103,31 @@ local function equip(player: Player, tier: number, level: number)
     if hand == nil then
         return
     end
-    local style = if wantsSword() and SwordMesh.template(tier) ~= nil then "Sword" else "Gauntlet"
+    local style = if not wantsSword()
+        then "Gauntlet"
+        elseif tier <= 1 then "Fists"
+        elseif SwordMesh.template(swordTier(tier)) ~= nil then "Sword"
+        else "Gauntlet"
     local existing = character:FindFirstChild(GAUNTLET_NAME)
     if existing ~= nil then
-        if existing:GetAttribute("Tier") == tier and existing:GetAttribute("Style") == style then
+        if existing:GetAttribute("Tier") == tier and existing:GetAttribute("WantedStyle") == style then
             if style == "Sword" then
                 existing:SetAttribute("AuraLevel", level)
+                existing:SetAttribute("AuraFused", fused)
             end
             return
         end
         existing:Destroy()
     end
+    -- Bare hands: nothing to wear.
+    if style == "Fists" then
+        return
+    end
 
     -- Art problems must never break equipping: fall back to the placeholder.
     local ok, built
     if style == "Sword" then
-        ok, built = pcall(SwordMesh.build, tier, level, character)
+        ok, built = pcall(SwordMesh.build, swordTier(tier), level, character)
     else
         ok, built = pcall(GauntletMesh.build, tier, character)
     end
@@ -125,6 +141,10 @@ local function equip(player: Player, tier: number, level: number)
         mesh:SetAttribute("DisplayName", Gauntlets.get(tier).displayName)
         mesh:SetAttribute("ArtVersion", "Mesh")
         mesh:SetAttribute("Style", style)
+        mesh:SetAttribute("WantedStyle", style)
+        if style == "Sword" then
+            mesh:SetAttribute("AuraFused", fused)
+        end
         mesh.Parent = character
         return
     end
@@ -135,6 +155,8 @@ local function equip(player: Player, tier: number, level: number)
     model:SetAttribute("Tier", tier)
     model:SetAttribute("DisplayName", Gauntlets.get(tier).displayName)
     model:SetAttribute("Style", "Gauntlet")
+    -- What was asked for, so a sword whose art failed isn't rebuilt every refresh.
+    model:SetAttribute("WantedStyle", style)
 
     weldedPart("Body", look.size, look.body, CFrame.new(0, -0.15, 0), hand, model)
     weldedPart("Gauge", Vector3.new(0.5, 0.5, 0.15), look.trim, CFrame.new(0, 0, -look.size.Z / 2 - 0.05), hand, model)
@@ -154,7 +176,12 @@ end
 function GauntletService.refresh(player: Player)
     local data = PlayerDataService.getData(player)
     if data ~= nil then
-        equip(player, data.GauntletTier, Progression.levelForXp(data.Xp))
+        equip(
+            player,
+            data.GauntletTier,
+            Progression.levelForXp(data.Xp),
+            data.Flags["SeenBladeAwakening" :: PlayerFlags.FlagId] == true
+        )
     end
 end
 
@@ -183,6 +210,16 @@ function GauntletService.start()
     for _, player in Players:GetPlayers() do
         watch(player)
     end
+    -- Keeps every sword's aura level (and the level-10 fusion) up to date for the other
+    -- players who see it; a sword only changes shape when its tier does.
+    task.spawn(function()
+        while true do
+            task.wait(2)
+            for _, player in Players:GetPlayers() do
+                GauntletService.refresh(player)
+            end
+        end
+    end)
 end
 
 return GauntletService

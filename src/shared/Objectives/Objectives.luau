@@ -155,7 +155,7 @@ local function afterAwakening(state: ObjectiveState): Objective
         return {
             id = "ClearShaft",
             title = "Find the way into the Caverns",
-            detail = "A collapsed shaft in the Quarry floor glows teal. Strike the rubble with your Reinforced Gauntlet.",
+            detail = "A collapsed shaft in the Quarry floor glows teal. Strike the rubble with the Restorer's Blade.",
         }
     end
     if not hasFlag(state, "VisitedCaverns") then

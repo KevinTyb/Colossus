@@ -108,7 +108,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         requiredTier = 2,
         xp = 5,
         revealLevel = 4,
-        scanInfo = "A thick seam of iron, too hard for a Basic Gauntlet.",
+        scanInfo = "A thick seam of iron, too hard for bare hands.",
     }),
     RichCopperVein = define({
         id = "RichCopperVein",
@@ -121,7 +121,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         requiredTier = 2,
         xp = 5,
         revealLevel = 4,
-        scanInfo = "Bright green copper in hard rock. Needs a Reinforced Gauntlet.",
+        scanInfo = "Bright green copper in hard rock. Needs the Restorer's Blade.",
     }),
     -- Luminous Caverns: the main source of energy crystals after the Grove.
     CrystalDeposit = define({
@@ -148,7 +148,7 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         requiredTier = 2,
         xp = 8,
         revealLevel = 4,
-        scanInfo = "A deep, bright seam of crystal. Only a Reinforced Gauntlet can break it out.",
+        scanInfo = "A deep, bright seam of crystal. Only the Restorer's Blade can break it out.",
     }),
     -- Sentinel Ruins: broken machines to strip for circuit fragments.
     RuinSalvage = define({

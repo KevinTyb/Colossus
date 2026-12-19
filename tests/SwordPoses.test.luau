@@ -50,3 +50,5 @@ test("Standing straight needs no drop; the stance crouches", function()
     local drop = SwordPoses.legDrop(SwordPoses.ChargeStance, 1.2, 1.3)
     assertEqual(drop > 0.2 and drop < 1, true, `stance drop {drop}`)
 end)
+
+TestHelpers.finish("SwordPoses")

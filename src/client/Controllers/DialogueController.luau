@@ -85,12 +85,15 @@ type Panel = {
     hint: TextLabel,
 }
 
-local function buildPanel(parent: ScreenGui, speakerName: string): Panel
+local function buildPanel(parent: ScreenGui, speakerName: string, optionCount: number): Panel
+    -- Tall enough for every question plus Farewell.
+    local optionsHeight = math.max(124, (optionCount + 1) * 31)
+    local height = 118 + optionsHeight + 8
     local frame = Instance.new("Frame")
     frame.Name = "Dialogue"
     frame.AnchorPoint = Vector2.new(0.5, 1)
     frame.Position = UDim2.new(0.5, 0, 0.89, -8)
-    frame.Size = UDim2.fromOffset(640, 250)
+    frame.Size = UDim2.fromOffset(640, height)
     frame.BackgroundColor3 = INK
     frame.BackgroundTransparency = 0.12
     frame.Parent = parent
@@ -102,7 +105,7 @@ local function buildPanel(parent: ScreenGui, speakerName: string): Panel
     stroke.Thickness = 1.5
     stroke.Parent = frame
     local size = Instance.new("UISizeConstraint")
-    size.MaxSize = Vector2.new(640, 250)
+    size.MaxSize = Vector2.new(640, height)
     size.Parent = frame
 
     local name = Instance.new("TextLabel")
@@ -149,7 +152,7 @@ local function buildPanel(parent: ScreenGui, speakerName: string): Panel
     options.Name = "Options"
     options.BackgroundTransparency = 1
     options.Position = UDim2.fromOffset(20, 118)
-    options.Size = UDim2.new(1, -40, 0, 124)
+    options.Size = UDim2.new(1, -40, 0, optionsHeight)
     options.Parent = frame
     local layout = Instance.new("UIListLayout")
     layout.Padding = UDim.new(0, 5)
@@ -255,12 +258,18 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
     screen.DisplayOrder = 21
     screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
     UiScale.attach(screen)
-    local panel = buildPanel(screen, speaker.name)
+    local state = StateController.get()
+    local tier = if state ~= nil then state.gauntletTier else 1
+    local flags = if state ~= nil then state.flags else {}
+    local topics = Dialogue.topicsFor(speaker, tier, flags)
+    local panel = buildPanel(screen, speaker.name, #topics)
 
     shot:tween(framing(root, faceOf(part)), 0.9)
     shot:wait(0.5)
 
-    local opening = if waking and speaker.firstGreeting ~= nil then speaker.firstGreeting else { speaker.greeting }
+    local opening = if waking and speaker.firstGreeting ~= nil
+        then speaker.firstGreeting
+        else { Dialogue.greetingFor(speaker, tier, flags) }
     sayLines(shot, panel, opening)
     local memory = asked[id] or {}
     asked[id] = memory
@@ -270,14 +279,14 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
         local chosen: Dialogue.Topic? = nil
         local leaving = false
         local buttons: { TextButton } = {}
-        for i, topic in speaker.topics do
+        for i, topic in topics do
             local button = optionButton(panel.options, topic.question, i, memory[topic.id] == true)
             button.Activated:Connect(function()
                 chosen = topic
             end)
             table.insert(buttons, button)
         end
-        local farewell = optionButton(panel.options, "Farewell.", #speaker.topics + 1, false)
+        local farewell = optionButton(panel.options, "Farewell.", #topics + 1, false)
         farewell.Activated:Connect(function()
             leaving = true
         end)

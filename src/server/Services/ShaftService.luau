@@ -51,7 +51,7 @@ function ShaftService.onStrike(player: Player, data: PlayerDataSchema.PlayerData
             lastWarning[player] = now
             PlayerDataService.notify(
                 player,
-                "The rubble barely shifts. It needs the Reinforced Gauntlet (awaken the Groundskeeper).",
+                "The rubble barely shifts. It needs the Restorer's Blade (awaken the Groundskeeper).",
                 "Warning"
             )
         end
