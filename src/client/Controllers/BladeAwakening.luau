@@ -73,6 +73,27 @@ local function flash(gui: ScreenGui)
     TweenService:Create(frame, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
 end
 
+local function fadeIn(sword: Instance)
+    local parts: { BasePart } = {}
+    for _, descendant in sword:GetDescendants() do
+        if descendant:IsA("BasePart") then
+            descendant.LocalTransparencyModifier = 1
+            table.insert(parts, descendant)
+        end
+    end
+    local started = os.clock()
+    local connection: RBXScriptConnection
+    connection = RunService.RenderStepped:Connect(function()
+        local alpha = math.clamp((os.clock() - started) / 1.1, 0, 1)
+        for _, part in parts do
+            part.LocalTransparencyModifier = 1 - alpha
+        end
+        if alpha >= 1 then
+            connection:Disconnect()
+        end
+    end)
+end
+
 -- Eases a value from `from` to `to` over `seconds`, calling `set` each frame.
 local function ramp(seconds: number, from: number, to: number, set: (number) -> ())
     local started = os.clock()
@@ -92,6 +113,24 @@ local function play(character: Model, root: BasePart)
         return
     end
     playing = true
+    local saved = false
+    local function save()
+        if saved then
+            return
+        end
+        saved = true
+        done = true
+        local remote = markSeen
+        if remote ~= nil then
+            remote:FireServer(FLAG)
+        end
+    end
+    -- The awakened sword arrives from the server: fade it in rather than pop.
+    local swapWatch = character.ChildAdded:Connect(function(child: Instance)
+        if child.Name == "EngineeringGauntlet" then
+            task.defer(fadeIn, child)
+        end
+    end)
     SwordAnimation.perform(character, SwordPoses.Behold)
     SwordAuraController.setFuse(0)
 
@@ -123,6 +162,8 @@ local function play(character: Model, root: BasePart)
         shot:caption("The blade does not break. It drinks the darkness in.")
         flash(shot.gui)
         SoundPlayer.play(Sfx.levelUp, root, 1, 0.75)
+        -- Saved now, so the server swaps in the awakened sword under the flash; it fades in.
+        save()
     end
     if shot:wait(3.5) then
         ramp(1.5, 1, 0, SwordAuraController.setSurge)
@@ -131,11 +172,8 @@ local function play(character: Model, root: BasePart)
     shot:wait(3)
 
     -- Seen, even if skipped: saved, and the aura stays fused.
-    done = true
-    local remote = markSeen
-    if remote ~= nil then
-        remote:FireServer(FLAG)
-    end
+    save()
+    swapWatch:Disconnect()
     SwordAuraController.setSurge(0)
     SwordAuraController.setFuse(1)
     SwordAnimation.stop(character)
@@ -149,14 +187,16 @@ local function play(character: Model, root: BasePart)
 end
 
 local function check()
-    if done or playing or Cinematic.isPlaying() then
+    -- For testing: set the Workspace attribute ReplayBladeAwakening (true) to see it again.
+    local replay = workspace:GetAttribute("ReplayBladeAwakening") == true
+    if (done and not replay) or playing or Cinematic.isPlaying() then
         return
     end
     local state = StateController.get()
     if state == nil then
         return
     end
-    if state.flags["SeenBladeAwakening" :: PlayerFlags.FlagId] == true then
+    if state.flags["SeenBladeAwakening" :: PlayerFlags.FlagId] == true and not replay then
         done = true
         return
     end
@@ -177,6 +217,9 @@ local function check()
     then
         return
     end
+    if replay then
+        workspace:SetAttribute("ReplayBladeAwakening", false)
+    end
     task.spawn(play, character, root)
 end
 
@@ -184,7 +227,7 @@ function BladeAwakening.start(remotes: Folder)
     markSeen = remotes:WaitForChild(Remotes.MarkSeen) :: RemoteEvent
     -- Checked now and then, so it waits for a quiet moment (no fight, no other cutscene).
     task.spawn(function()
-        while not done do
+        while true do
             task.wait(2)
             check()
         end
