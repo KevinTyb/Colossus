@@ -44,6 +44,10 @@ local PIECE_LENGTH = 10
 local KIT_WIDTH = 12
 local FALLBACK_WIDTH = 10
 local EDGE_SPACING = 9
+-- A lantern post every so often along each trail, on alternate sides: dim by day,
+-- lit at night (the client's WeatherController reads the NightLamp tag).
+local LAMP_SPACING = 58
+local LAMP_GLOW = Color3.fromHex("#FFC46B")
 
 local function inside(areas: { Area }, position: Vector3, margin: number): boolean
     for _, area in areas do
@@ -108,6 +112,8 @@ function Trails.build(trail: Trail, keepOut: { Area }, seed: number, parent: Ins
     local pieces = pathPieces()
     local endPiece = Kit.first(Trails.KitName, "VV_Valley_Path_End")
     local sinceStone = 0
+    local sinceLamp = LAMP_SPACING * 0.5
+    local lampSide = if seed % 2 == 0 then 1 else -1
     for i, segment in segments do
         local middle = Vector3.new(segment.x, 0, segment.z)
         local direction = Vector3.new(segment.dx, 0, segment.dz)
@@ -147,6 +153,15 @@ function Trails.build(trail: Trail, keepOut: { Area }, seed: number, parent: Ins
                 piece.Locked = true
             end
         end
+        -- A lantern post now and then, clear of the areas and the trail's own stones.
+        sinceLamp += segment.length
+        if sinceLamp >= LAMP_SPACING and not inside(keepOut, middle, 14) then
+            sinceLamp = 0
+            local right = Vector3.new(direction.Z, 0, -direction.X)
+            local base = middle + right * lampSide * (KIT_WIDTH / 2 + 2.5)
+            Trails.lampPost(base, -right * lampSide, folder)
+            lampSide = -lampSide
+        end
         -- Edge stones on either side now and then, with gaps.
         sinceStone += segment.length
         if not inside(keepOut, middle, 6) and sinceStone >= EDGE_SPACING then
@@ -161,6 +176,43 @@ function Trails.build(trail: Trail, keepOut: { Area }, seed: number, parent: Ins
         end
     end
     return folder
+end
+
+-- A wayside lantern: a timber post with an arm and a hanging lantern, facing the path.
+function Trails.lampPost(base: Vector3, towardPath: Vector3, parent: Instance): Model
+    local model = Instance.new("Model")
+    model.Name = "VV_Valley_LampPost"
+    local facing = CFrame.lookAt(base, base + towardPath)
+    Build.part("Post", Vector3.new(0.7, 9, 0.7), facing * CFrame.new(0, 4.5, 0), Palette.Timber, model, {
+        material = Enum.Material.Wood,
+    })
+    Build.part("Arm", Vector3.new(0.45, 0.45, 2.6), facing * CFrame.new(0, 8.6, -1.1), Palette.Timber, model, {
+        material = Enum.Material.Wood,
+        canCollide = false,
+    })
+    Build.part("Cap", Vector3.new(1.2, 0.35, 1.2), facing * CFrame.new(0, 8.1, -2.1), Palette.BrassShadow, model, {
+        material = Enum.Material.Metal,
+        canCollide = false,
+    })
+    local glass =
+        Build.part("Glass", Vector3.new(0.85, 1.1, 0.85), facing * CFrame.new(0, 7.35, -2.1), LAMP_GLOW, model, {
+            material = Enum.Material.Neon,
+            canCollide = false,
+            castShadow = false,
+        })
+    Build.part("Base", Vector3.new(1.2, 0.35, 1.2), facing * CFrame.new(0, 6.65, -2.1), Palette.BrassShadow, model, {
+        material = Enum.Material.Metal,
+        canCollide = false,
+    })
+    local light = Instance.new("PointLight")
+    light.Color = LAMP_GLOW
+    light.Range = 26
+    light.Brightness = 1.4
+    light.Shadows = false
+    light.Parent = glass
+    CollectionService:AddTag(glass, "NightLamp")
+    model.Parent = parent
+    return model
 end
 
 -- Circles along a trail, for scatter that should stay off it.

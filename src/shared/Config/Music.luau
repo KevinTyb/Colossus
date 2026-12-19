@@ -16,7 +16,7 @@
 
 local Areas = require("../World/Areas")
 
-export type PlaylistId = "Valley" | "Camp" | "Grove" | "Quarry" | "Caverns" | "Basin" | "Ruins"
+export type PlaylistId = "Valley" | "ValleyNight" | "Camp" | "Grove" | "Quarry" | "Caverns" | "Basin" | "Ruins"
 
 export type Track = { id: string, name: string }
 
@@ -39,6 +39,13 @@ local playlists: { [PlaylistId]: Playlist } = {
         { id = "rbxassetid://9042589078", name = "Summer Dawn (Minimal Mix)" },
         { id = "rbxassetid://1842309499", name = "Eventide" },
         { id = "rbxassetid://9039607276", name = "A Break in the Clouds" },
+    }),
+    -- Open valley at night: slow, hushed, starlit (reuses the calmest picks; swap freely).
+    ValleyNight = playlist(0.3, {
+        { id = "rbxassetid://1842309499", name = "Eventide" },
+        { id = "rbxassetid://1842361805", name = "Twilight Blue" },
+        { id = "rbxassetid://1842288846", name = "At Peace" },
+        { id = "rbxassetid://9043585156", name = "Fragility (a)" },
     }),
     -- Restorer's Camp: warm and safe.
     Camp = playlist(0.35, {
@@ -109,6 +116,23 @@ function Music.forArea(areaId: Areas.AreaId?): PlaylistId
         return "Valley"
     end
     return byArea[areaId] or "Valley"
+end
+
+-- The open valley's music switches to its night playlist once night is this deep
+-- (DayCycle.nightAt), and back once it falls below NightOffAt, so dusk doesn't flicker it.
+Music.NightOnAt = 0.6
+Music.NightOffAt = 0.35
+
+-- The playlist to play: the area's, with the valley's night music after dark. `wasNight`
+-- is whether the night music was already on.
+function Music.choose(areaId: Areas.AreaId?, night: number, wasNight: boolean): (PlaylistId, boolean)
+    local isNight = if wasNight then night > Music.NightOffAt else night >= Music.NightOnAt
+    local playlistId: PlaylistId = Music.forArea(areaId)
+    if playlistId == "Valley" and isNight then
+        local nightMusic: PlaylistId = "ValleyNight"
+        return nightMusic, isNight
+    end
+    return playlistId, isNight
 end
 
 -- The next track's index (1..count) from a roll in [0, 1), never repeating `last` when there's a choice.
