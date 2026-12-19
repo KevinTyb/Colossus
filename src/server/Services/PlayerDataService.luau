@@ -18,6 +18,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 
 local Shared = ReplicatedStorage.Shared
+local Dialogue = require(Shared.Config.Dialogue)
 local Inventory = require(Shared.Inventory.Inventory)
 local InventoryConfig = require(Shared.Config.InventoryConfig)
 local Journal = require(Shared.Discoveries.Journal)
@@ -129,6 +130,15 @@ function PlayerDataService.start()
         end
     end)
 
+    -- Asked questions grant nothing; they only order the dialogue list.
+    Net.event(Remotes.DialogueAsked).OnServerEvent:Connect(function(player: Player, id: unknown, topicId: unknown)
+        local data = PlayerDataService.getData(player)
+        if data == nil or not Dialogue.hasTopic(id, topicId) then
+            return
+        end
+        data.Asked[Dialogue.askedKey(id :: Dialogue.DialogueId, topicId :: string)] = true
+    end)
+
     Players.PlayerAdded:Connect(onPlayerAdded)
     Players.PlayerRemoving:Connect(onPlayerRemoving)
     for _, player in Players:GetPlayers() do
@@ -169,6 +179,7 @@ function PlayerDataService.replicate(player: Player)
         xp = data.Xp,
         flags = table.clone(data.Flags),
         discoveries = Journal.snapshot(data.Discoveries),
+        asked = table.clone(data.Asked),
     }
     Net.event(Remotes.StateChanged):FireClient(player, snapshot)
 end

@@ -243,6 +243,54 @@ function Dialogue.greetingFor(speaker: Speaker, tier: number, flags: PlayerFlags
     return text
 end
 
+-- Saved questions asked: keys "<speaker>/<topic id>", e.g. "Tinker/Relic".
+export type Asked = { [string]: boolean }
+
+function Dialogue.askedKey(id: DialogueId, topicId: string): string
+    return `{id}/{topicId}`
+end
+
+-- True if `topicId` is one of the speaker's questions.
+function Dialogue.hasTopic(id: unknown, topicId: unknown): boolean
+    if not Dialogue.isDialogueId(id) or type(topicId) ~= "string" then
+        return false
+    end
+    for _, topic in speakers[id :: DialogueId].topics do
+        if topic.id == topicId then
+            return true
+        end
+    end
+    return false
+end
+
+-- A clean copy of saved asked questions: only real speaker/topic keys survive.
+function Dialogue.sanitizeAsked(raw: unknown): Asked
+    local clean: Asked = {}
+    if type(raw) ~= "table" then
+        return clean
+    end
+    for key, value in raw :: { [any]: any } do
+        if value == true and type(key) == "string" then
+            local id, topicId = string.match(key, "^([^/]+)/(.+)$")
+            if Dialogue.hasTopic(id, topicId) then
+                clean[key] = true
+            end
+        end
+    end
+    return clean
+end
+
+-- The topic ids asked of one speaker, from the saved set.
+function Dialogue.askedOf(asked: Asked, id: DialogueId): { [string]: boolean }
+    local memory: { [string]: boolean } = {}
+    for _, topic in speakers[id].topics do
+        if asked[Dialogue.askedKey(id, topic.id)] == true then
+            memory[topic.id] = true
+        end
+    end
+    return memory
+end
+
 function Dialogue.get(id: DialogueId): Speaker
     local speaker = speakers[id]
     assert(speaker ~= nil, `Unknown dialogue id: {id}`)

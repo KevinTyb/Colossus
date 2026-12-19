@@ -22,6 +22,9 @@ local CombatConfig = {
     -- The server accepts strikes this much sooner than the cooldown, because network
     -- jitter can bunch up two strikes the client sent exactly one cooldown apart.
     StrikeServerSlack = 0.1,
+    -- The enemy the client aimed at (its lock-on) counts as straight ahead, and as this
+    -- much closer, because it may have stepped on while the strike was on its way.
+    AimedReachSlack = 2,
     -- The Restorer's Blade combo: keep clicking for left swipe, right swipe, overhead
     -- slash, and round again. A click more than this long after the last strike starts
     -- over at the first swing.

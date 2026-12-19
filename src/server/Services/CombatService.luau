@@ -40,6 +40,8 @@ local CombatService = {}
 local lastStrike: { [Player]: number } = {}
 local comboStep: { [Player]: number } = {}
 local chargeStart: { [Player]: number } = {}
+-- Where each player's awakened-blade dive set off from.
+local leapFrom: { [Player]: Vector3 } = {}
 -- The combo window, stretched for network jitter.
 local COMBO_SLACK = 0.15
 local lastDash: { [Player]: number } = {}
@@ -79,6 +81,10 @@ end
 
 local function onCharge(player: Player, charging: unknown)
     if charging == "Leap" then
+        local _, _, root = characterParts(player)
+        if root ~= nil then
+            leapFrom[player] = root.Position
+        end
         -- The awakened blade's dive: the charge keeps counting until it lands.
         toOthers(player, Remotes.PlayerCharging, "Leap")
         return
@@ -91,7 +97,7 @@ local function onCharge(player: Player, charging: unknown)
     toOthers(player, Remotes.PlayerCharging, charging == true)
 end
 
-local function onStrike(player: Player, charged: unknown)
+local function onStrike(player: Player, charged: unknown, aim: unknown)
     local now = os.clock()
     if not Strike.isReady(lastStrike[player], now, CombatConfig.StrikeServerSlack) then
         return
@@ -125,17 +131,44 @@ local function onStrike(player: Player, charged: unknown)
         )
     damage = math.floor(damage + 0.5)
 
+    -- The dive lands where the client flew the character, which the server may not
+    -- have seen yet: accept that point if it's within a dive of the take-off and no
+    -- wall stands between them.
+    local origin = root.Position
+    local from: Vector3? = leapFrom[player]
+    leapFrom[player] = nil
+    if isDive and typeof(aim) == "Vector3" and from then
+        local landing = aim :: Vector3
+        local flat = Vector3.new(landing.X - from.X, 0, landing.Z - from.Z)
+        if flat.Magnitude <= CombatConfig.DiveReachMax + 6 and math.abs(landing.Y - from.Y) <= 30 then
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = { character }
+            params.RespectCanCollide = true
+            local lift = Vector3.new(0, 1.5, 0)
+            if workspace:Raycast(from + lift, landing - from, params) == nil then
+                origin = landing
+            end
+        end
+    end
+    local aimedId = if type(aim) == "string" then aim else nil
+
     local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
     look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis
     local candidates: { Strike.Candidate } = {}
     for _, enemy in EnemyService.list() do
-        local offset = enemy.root.Position - root.Position
+        local offset = enemy.root.Position - origin
         local flat = Vector3.new(offset.X, 0, offset.Z)
         -- Measured to the enemy's edge (legs and shell reach past the root), so big
         -- enemies can be hit from their side.
         local reach = math.max(enemy.root.Size.X, enemy.root.Size.Z) * 0.8
         local distance = math.max(0, flat.Magnitude - reach)
         local facing = if flat.Magnitude > 0.01 then look:Dot(flat.Unit) else 1
+        -- The client's lock-on aimed here: trust the aim, still check the reach.
+        if aimedId == enemy.id then
+            facing = 1
+            distance = math.max(0, distance - CombatConfig.AimedReachSlack)
+        end
         if math.abs(offset.Y) < 12 then
             table.insert(candidates, { id = enemy.id, distance = distance, facing = facing })
         end
@@ -147,7 +180,7 @@ local function onStrike(player: Player, charged: unknown)
             else Strike.pickCleaveTargets(candidates)
         for _, id in targets do
             local enemy = EnemyService.get(id)
-            if enemy ~= nil and clearLine(character, root.Position, enemy) then
+            if enemy ~= nil and clearLine(character, origin, enemy) then
                 hitAny = true
                 EnemyService.damage(enemy, player, damage)
             end
@@ -269,6 +302,7 @@ function CombatService.start()
         lastDash[player] = nil
         comboStep[player] = nil
         chargeStart[player] = nil
+        leapFrom[player] = nil
     end)
 
     task.spawn(regenLoop)

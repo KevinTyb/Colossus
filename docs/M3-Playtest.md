@@ -283,3 +283,11 @@ Set the Workspace attribute `WeaponStyle` = `Sword` first.
 - [ ] Awakened blade (after the level-10 cutscene): seams and gems burn red, a red glow hugs the blade, it lights the ground and sheds dark embers; the swing trail burns red into black.
 - [ ] Awakened blade, hold and release: a leap up with the blade swung back, then an angled spear-like plunge onto the enemy ahead (or up to 24 studs forward), a ring and a heavy thud on landing, hitting everything round it (2x to 4x damage).
 - [ ] After the awakening, the Tinker and the Groundskeeper first offer only their new question; once asked, their usual questions come back.
+
+## Sixteenth round: lock-on and saved dialogue
+
+- [ ] Middle click, Z, R3 or the Lock button locks onto the enemy nearest the middle of the view: a red diamond marks it, the camera and character turn to it. Press again to let go.
+- [ ] Defeating the locked enemy jumps the lock to another one close by, or lets go.
+- [ ] While charging, the character keeps turning to the enemy, and the charged slash lands.
+- [ ] The awakened dive hits enemies where you land (not where the server last saw you).
+- [ ] Ask the Keeper's and Tinker's awakening questions, rejoin (with API access on): their full lists show straight away.

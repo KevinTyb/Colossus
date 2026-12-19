@@ -61,4 +61,26 @@ test("Ids are checked", function()
     assertEqual(Dialogue.isDialogueId(7), false, "not a string")
 end)
 
+test("Asked questions are saved per speaker and cleaned on load", function()
+    local key = Dialogue.askedKey("Groundskeeper", "Darkness")
+    assertEqual(key, "Groundskeeper/Darkness", "key")
+    local raw: { [any]: any } = {
+        [key] = true,
+        ["Tinker/Nope"] = true,
+        ["Nobody/Darkness"] = true,
+        ["Tinker/Relic"] = false,
+        [5] = true,
+    }
+    local clean = Dialogue.sanitizeAsked(raw)
+    assertEqual(clean[key], true, "real question kept")
+    local count = 0
+    for _ in clean do
+        count += 1
+    end
+    assertEqual(count, 1, "junk dropped")
+    assertEqual(Dialogue.askedOf(clean, "Groundskeeper").Darkness, true, "keeper memory")
+    assertEqual(next(Dialogue.askedOf(clean, "Tinker")), nil, "tinker memory empty")
+    assertEqual(next(Dialogue.sanitizeAsked("bad")), nil, "non-table")
+end)
+
 TestHelpers.finish("Dialogue")
