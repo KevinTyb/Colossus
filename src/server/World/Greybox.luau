@@ -73,6 +73,8 @@ local KEEPER_PLINTH = "KeeperPlinth"
 local CAMP_KIT = "CampKit"
 -- The Restorer's Forge-Bench (M4), replacing the Camp kit's workbench when imported.
 local FORGE_KIT = "ForgeKit"
+-- The Camp's well, kitchen garden and market stalls (M4), with block stand-ins until imported.
+local COMMONS_KIT = "CommonsKit"
 local CAMP_EXTRAS = "CampExtras"
 -- Tiered rock ledges and outcrops for the slopes (ServerStorage.Art.HillKit).
 local HILL_KIT = "HillKit"
@@ -1147,8 +1149,22 @@ local function buildCampCommons(camp: Instance)
     local stone = { material = Enum.Material.Slate }
     local wood = { material = Enum.Material.WoodPlanks }
 
+    -- The Commons kit's art when imported (front on -Z, towards the square), else blocks.
+    local wellAt, gardenAt = spot(230, 56), spot(310, 54)
+    local stallsAt = {
+        { at = spot(150, 56), prop = "VV_Camp_Stall_A" },
+        { at = spot(30, 56), prop = "VV_Camp_Stall_B" },
+    }
+    if Kit.place(COMMONS_KIT, "VV_Camp_Well_A", "VV_Camp_Well_A", wellAt, nil, camp) ~= nil then
+        Kit.place(COMMONS_KIT, "VV_Camp_Garden_A", "VV_Camp_Garden_A", gardenAt, nil, camp)
+        for _, stall in stallsAt do
+            Kit.place(COMMONS_KIT, stall.prop, stall.prop, stall.at, nil, camp)
+        end
+        return
+    end
+
     -- The well: a squared stone curb, two posts, a little roof and a bucket.
-    local well = spot(230, 56)
+    local well = wellAt
     for _, side in { { 0, -2.6, 6, 0.9 }, { 0, 2.6, 6, 0.9 }, { -2.6, 0, 0.9, 4.3 }, { 2.6, 0, 0.9, 4.3 } } do
         Build.part(
             "VV_Camp_Well_Curb",
@@ -1190,7 +1206,7 @@ local function buildCampCommons(camp: Instance)
     )
 
     -- The kitchen garden: raised timber beds of greens and flowers.
-    local garden = spot(310, 54)
+    local garden = gardenAt
     for row = -1, 1 do
         local bed = garden * CFrame.new(row * 4.2, 0, 0)
         Build.part(
@@ -1219,8 +1235,8 @@ local function buildCampCommons(camp: Instance)
     end
 
     -- Two market stalls: a counter, four posts and a striped awning.
-    for _, angle in { 150, 30 } do
-        local stall = spot(angle, 56)
+    for _, entry in stallsAt do
+        local stall = entry.at
         Build.part(
             "VV_Camp_Stall_Counter",
             Vector3.new(7, 3, 2.4),
