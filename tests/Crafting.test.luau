@@ -103,6 +103,20 @@ test("Ancient Alloy and Advanced Circuits unlock at levels 5 and 6", function()
     assertEqual(Recipes.get("EmpoweredBlade").unlockLevel, 7, "blade")
 end)
 
+test("Every recipe sits on one workbench tab", function()
+    local seen: { [string]: number } = {}
+    for _, tab in Recipes.tabs do
+        for _, recipe in Recipes.onTab(tab.id) do
+            seen[recipe.id] = (seen[recipe.id] or 0) + 1
+        end
+    end
+    for id in Recipes.definitions do
+        assertEqual(seen[id], 1, `{id} on exactly one tab`)
+    end
+    assertEqual(Recipes.tabOf(Recipes.get("AncientAlloy")), "Materials", "alloy with the materials")
+    assertEqual(Recipes.tabOf(Recipes.get("EmpoweredBlade")), "Forge", "the blade at the forge")
+end)
+
 test("unlockedAt lists the recipes for a level", function()
     assertEqual(table.concat(Recipes.unlockedAt(3), ", "), "Conductive Wiring, Energy Conduit", "level 3")
     assertEqual(#Recipes.unlockedAt(4), 0, "nothing new at 4 in M2")

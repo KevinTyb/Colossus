@@ -85,6 +85,101 @@ local function costText(recipe: Recipes.RecipeDefinition, inventory: { [Items.It
     return table.concat(parts, "  ·  ")
 end
 
+local currentTab: Recipes.RecipeTab = "Parts"
+local tabButtons: { [string]: TextButton? } = {}
+
+local function canCraftNow(recipe: Recipes.RecipeDefinition, state: Remotes.StateSnapshot, level: number): boolean
+    local ok = Crafting.canCraft(state.inventory, level, recipe.id, state.capacity, state.gauntletTier)
+    return ok
+end
+
+-- One recipe: its name, what it needs and a note on the left, the button on the right.
+local function recipeRow(recipe: Recipes.RecipeDefinition, index: number, state: Remotes.StateSnapshot, level: number)
+    local container = list :: Frame
+    local unlocked = level >= recipe.unlockLevel
+    local canCraft, why = Crafting.canCraft(state.inventory, level, recipe.id, state.capacity, state.gauntletTier)
+    local owned = why == "AlreadyOwned"
+    local output: Items.ItemId? = recipe.output
+    local have = if output ~= nil then state.inventory[output] or 0 else 0
+
+    local row = Instance.new("Frame")
+    row.Name = recipe.id
+    row.LayoutOrder = index
+    row.Size = UDim2.new(1, -8, 0, 0)
+    row.AutomaticSize = Enum.AutomaticSize.Y
+    row.BackgroundColor3 = Color3.new(1, 1, 1)
+    row.BackgroundTransparency = if unlocked then 0.55 else 0.8
+    corner(row, 8)
+
+    local text = Instance.new("Frame")
+    text.Name = "Text"
+    text.BackgroundTransparency = 1
+    text.Position = UDim2.fromOffset(10, 0)
+    text.Size = UDim2.new(1, -120, 0, 0)
+    text.AutomaticSize = Enum.AutomaticSize.Y
+    text.Parent = row
+    local padding = Instance.new("UIPadding")
+    padding.PaddingTop = UDim.new(0, 8)
+    padding.PaddingBottom = UDim.new(0, 8)
+    padding.Parent = text
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 2)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = text
+
+    local title = label(text, recipe.displayName, 18, true, if unlocked then INK else MUTED)
+    title.LayoutOrder = 1
+    if have > 0 then
+        title.Text ..= `  <font size="14" color="#8A8377">(have {have})</font>`
+    end
+    local cost = label(text, costText(recipe, state.inventory), 14, false, if unlocked then INK else MUTED)
+    cost.LayoutOrder = 2
+    if recipe.note ~= nil then
+        local note = label(text, recipe.note, 13, false, MUTED)
+        note.LayoutOrder = 3
+    end
+
+    local button = Instance.new("TextButton")
+    button.Name = "Craft"
+    button.AnchorPoint = Vector2.new(1, 0.5)
+    button.Position = UDim2.new(1, -10, 0.5, 0)
+    button.Size = UDim2.fromOffset(92, 36)
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 15
+    button.AutoButtonColor = canCraft
+    corner(button, 8)
+    if owned then
+        button.Text = "Owned"
+        button.BackgroundColor3 = PARCHMENT
+        button.TextColor3 = MUTED
+    elseif not unlocked then
+        -- Visible from the start, so players know what's coming, but locked.
+        button.Text = `Level {recipe.unlockLevel}`
+        button.BackgroundColor3 = MUTED
+        button.TextColor3 = PARCHMENT
+    elseif canCraft then
+        button.Text = if recipe.weaponTier ~= nil then "Reforge" else "Craft"
+        button.BackgroundColor3 = TEAL
+        button.TextColor3 = PARCHMENT
+    else
+        button.Text = if recipe.weaponTier ~= nil then "Reforge" else "Craft"
+        button.BackgroundColor3 = PARCHMENT
+        button.TextColor3 = MUTED
+    end
+    button.Activated:Connect(function()
+        local now = os.clock()
+        if now - lastClick < CLICK_COOLDOWN or craftRequest == nil then
+            return
+        end
+        lastClick = now
+        -- Ask even when the panel thinks it won't work: the server's notice explains why.
+        craftRequest:FireServer(recipe.id)
+    end)
+    button.Parent = row
+    row.Parent = container
+    return button, canCraft
+end
+
 local function render(state: Remotes.StateSnapshot)
     local container = list
     if container == nil then
@@ -97,91 +192,43 @@ local function render(state: Remotes.StateSnapshot)
     end
 
     local level = Progression.levelForXp(state.xp)
-    local firstButton: TextButton? = nil
-    for index, recipeId: Recipes.RecipeId in Recipes.order do
-        local recipe = Recipes.get(recipeId)
-        local unlocked = level >= recipe.unlockLevel
-        local canCraft, why = Crafting.canCraft(state.inventory, level, recipe.id, state.capacity, state.gauntletTier)
-        local owned = false
-        local output: Items.ItemId? = recipe.output
-        local have = if output ~= nil then state.inventory[output] or 0 else 0
-
-        local row = Instance.new("Frame")
-        row.Name = recipe.id
-        row.LayoutOrder = index
-        row.Size = UDim2.fromScale(1, 0)
-        row.AutomaticSize = Enum.AutomaticSize.Y
-        row.BackgroundColor3 = Color3.new(1, 1, 1)
-        row.BackgroundTransparency = if unlocked then 0.55 else 0.8
-        corner(row, 8)
-        local padding = Instance.new("UIPadding")
-        padding.PaddingTop = UDim.new(0, 8)
-        padding.PaddingBottom = UDim.new(0, 8)
-        padding.PaddingLeft = UDim.new(0, 10)
-        padding.PaddingRight = UDim.new(0, 104)
-        padding.Parent = row
-        local layout = Instance.new("UIListLayout")
-        layout.Padding = UDim.new(0, 2)
-        layout.SortOrder = Enum.SortOrder.LayoutOrder
-        layout.Parent = row
-
-        owned = why == "AlreadyOwned"
-        local title = label(row, recipe.displayName, 18, true, if unlocked then INK else MUTED)
-        title.LayoutOrder = 1
-        if have > 0 then
-            title.Text ..= `  <font size="14" color="#8A8377">(have {have})</font>`
-        end
-        if recipe.note ~= nil then
-            local note = label(row, recipe.note, 13, false, MUTED)
-            note.LayoutOrder = 3
-        end
-        local cost = label(row, costText(recipe, state.inventory), 14, false, if unlocked then INK else MUTED)
-        cost.LayoutOrder = 2
-
-        local button = Instance.new("TextButton")
-        button.Name = "Craft"
-        button.AnchorPoint = Vector2.new(1, 0.5)
-        button.Position = UDim2.new(1, 94, 0.5, 0)
-        button.Size = UDim2.fromOffset(86, 36)
-        button.Font = Enum.Font.GothamBold
-        button.TextSize = 16
-        button.AutoButtonColor = canCraft
-        corner(button, 8)
-        if owned then
-            button.Text = "Owned"
-            button.BackgroundColor3 = PARCHMENT
-            button.TextColor3 = MUTED
-        elseif not unlocked then
-            button.Text = `Level {recipe.unlockLevel}`
-            button.BackgroundColor3 = MUTED
-            button.TextColor3 = PARCHMENT
-        elseif canCraft then
-            button.Text = "Craft"
-            button.BackgroundColor3 = TEAL
-            button.TextColor3 = PARCHMENT
-        else
-            button.Text = "Craft"
-            button.BackgroundColor3 = PARCHMENT
-            button.TextColor3 = MUTED
-        end
-        button.Activated:Connect(function()
-            local now = os.clock()
-            if now - lastClick < CLICK_COOLDOWN or craftRequest == nil then
-                return
+    -- Tabs: the open one highlighted, and a dot on any tab with something to craft now.
+    for _, tab in Recipes.tabs do
+        local button = tabButtons[tab.id]
+        if button ~= nil then
+            local ready = false
+            for _, recipe in Recipes.onTab(tab.id) do
+                ready = ready or canCraftNow(recipe, state, level)
             end
-            lastClick = now
-            -- Ask even when the panel thinks it won't work: the server's notice explains why.
-            craftRequest:FireServer(recipe.id)
-        end)
-        button.Parent = row
+            local open = tab.id == currentTab
+            button.Text = tab.title .. (if ready then "  •" else "")
+            button.BackgroundColor3 = if open then BRASS else PARCHMENT
+            button.TextColor3 = if open then PARCHMENT else INK
+        end
+    end
+
+    local firstButton: TextButton? = nil
+    for index, recipe in Recipes.onTab(currentTab) do
+        local button, canCraft = recipeRow(recipe, index, state, level)
         if firstButton == nil and canCraft then
             firstButton = button
         end
-        row.Parent = container
     end
 
     if gui ~= nil and gui.Enabled and UserInputService.GamepadEnabled and GuiService.SelectedObject == nil then
         GuiService.SelectedObject = firstButton
+    end
+end
+
+local function showTab(tab: Recipes.RecipeTab)
+    currentTab = tab
+    local state = StateController.get()
+    if state ~= nil then
+        render(state)
+    end
+    local container = list
+    if container ~= nil and container.Parent ~= nil and container.Parent:IsA("ScrollingFrame") then
+        container.Parent.CanvasPosition = Vector2.zero
     end
 end
 
@@ -218,8 +265,7 @@ local function build(playerGui: Instance)
     panel.Name = "Panel"
     panel.AnchorPoint = Vector2.new(0.5, 0.5)
     panel.Position = UDim2.fromScale(0.5, 0.5)
-    panel.Size = UDim2.fromOffset(440, 0)
-    panel.AutomaticSize = Enum.AutomaticSize.Y
+    panel.Size = UDim2.fromOffset(480, 470)
     panel.BackgroundColor3 = PARCHMENT
     panel.Parent = screen
     corner(panel, 12)
@@ -227,23 +273,16 @@ local function build(playerGui: Instance)
     stroke.Color = BRASS
     stroke.Thickness = 3
     stroke.Parent = panel
-    local sizeLimit = Instance.new("UISizeConstraint")
-    sizeLimit.MaxSize = Vector2.new(440, 520)
-    sizeLimit.Parent = panel
     local padding = Instance.new("UIPadding")
     for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
         (padding :: any)[side] = UDim.new(0, 14)
     end
     padding.Parent = panel
-    local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 8)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Parent = panel
 
     local title = label(panel, "Workbench", 24, true, INK)
-    title.LayoutOrder = 0
+    title.Position = UDim2.fromOffset(0, 0)
     local hint = label(panel, "Turn raw materials into parts for repairs.", 14, false, MUTED)
-    hint.LayoutOrder = 1
+    hint.Position = UDim2.fromOffset(0, 32)
 
     local closeButton = Instance.new("TextButton")
     closeButton.Name = "Close"
@@ -256,17 +295,65 @@ local function build(playerGui: Instance)
     closeButton.TextSize = 18
     closeButton.Text = "X"
     corner(closeButton, 8)
-    -- Inside the title, so the list layout leaves it in the top-right corner.
-    closeButton.Parent = title
+    closeButton.Parent = panel
     closeButton.Activated:Connect(close)
+
+    -- The tabs.
+    local tabBar = Instance.new("Frame")
+    tabBar.Name = "Tabs"
+    tabBar.BackgroundTransparency = 1
+    tabBar.Position = UDim2.fromOffset(0, 58)
+    tabBar.Size = UDim2.new(1, 0, 0, 34)
+    tabBar.Parent = panel
+    local tabLayout = Instance.new("UIListLayout")
+    tabLayout.FillDirection = Enum.FillDirection.Horizontal
+    tabLayout.Padding = UDim.new(0, 6)
+    tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    tabLayout.Parent = tabBar
+    local tabCount = #Recipes.tabs
+    for i, tab in Recipes.tabs do
+        local button = Instance.new("TextButton")
+        button.Name = tab.id
+        button.LayoutOrder = i
+        button.Size = UDim2.new(1 / tabCount, -6 * (tabCount - 1) / tabCount, 1, 0)
+        button.Font = Enum.Font.GothamBold
+        button.TextSize = 15
+        button.Text = tab.title
+        button.BackgroundColor3 = PARCHMENT
+        button.TextColor3 = INK
+        corner(button, 8)
+        local edge = Instance.new("UIStroke")
+        edge.Color = BRASS
+        edge.Thickness = 1.5
+        edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        edge.Parent = button
+        button.Parent = tabBar
+        button.Activated:Connect(function()
+            showTab(tab.id)
+        end)
+        tabButtons[tab.id] = button
+    end
+
+    -- The recipes, scrolling when a tab has more than fit.
+    local scroll = Instance.new("ScrollingFrame")
+    scroll.Name = "Scroll"
+    scroll.BackgroundTransparency = 1
+    scroll.BorderSizePixel = 0
+    scroll.Position = UDim2.fromOffset(0, 102)
+    scroll.Size = UDim2.new(1, 0, 1, -102)
+    scroll.CanvasSize = UDim2.new()
+    scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+    scroll.ScrollBarThickness = 6
+    scroll.ScrollBarImageColor3 = BRASS
+    scroll.Parent = panel
 
     local rows = Instance.new("Frame")
     rows.Name = "Recipes"
-    rows.LayoutOrder = 2
     rows.BackgroundTransparency = 1
     rows.Size = UDim2.fromScale(1, 0)
     rows.AutomaticSize = Enum.AutomaticSize.Y
-    rows.Parent = panel
+    rows.Parent = scroll
     local rowLayout = Instance.new("UIListLayout")
     rowLayout.Padding = UDim.new(0, 6)
     rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
