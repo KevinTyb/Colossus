@@ -68,13 +68,39 @@ test("Every recipe can be crafted from exactly its cost", function()
     for _, id: Recipes.RecipeId in Recipes.order do
         local recipe = Recipes.get(id)
         local items: Inventory.Items = table.clone(recipe.cost) :: Inventory.Items
-        local ok, reason = Crafting.craft(items, recipe.unlockLevel, id, CAPACITY)
+        local tier = if recipe.weaponTier ~= nil then recipe.weaponTier - 1 else 1
+        local ok, reason = Crafting.craft(items, recipe.unlockLevel, id, CAPACITY, tier)
         assert(ok, `{id} failed: {reason}`)
-        assertEqual(Inventory.get(items, recipe.output), recipe.outputAmount, `{id} output`)
+        local output: Items.ItemId? = recipe.output
+        if output ~= nil then
+            assertEqual(Inventory.get(items, output), recipe.outputAmount, `{id} output`)
+        end
         for itemId: Items.ItemId in recipe.cost do
             assertEqual(Inventory.get(items, itemId), 0, `{id} used all {itemId}`)
         end
     end
+end)
+
+test("The Empowered Blade reforges the Restorer's Blade once", function()
+    local function stock(): Inventory.Items
+        return { AncientAlloy = 4, AdvancedCircuit = 2, Copper = 20 }
+    end
+    local _, bare = Crafting.canCraft(stock(), 7, "EmpoweredBlade", CAPACITY, 1)
+    assertEqual(bare, "NeedsWeapon", "bare hands can't be reforged")
+    local _, owned = Crafting.canCraft(stock(), 7, "EmpoweredBlade", CAPACITY, 3)
+    assertEqual(owned, "AlreadyOwned", "only once")
+    local _, early = Crafting.canCraft(stock(), 6, "EmpoweredBlade", CAPACITY, 2)
+    assertEqual(early, "LevelTooLow", "level 7")
+    local items = stock()
+    assert(Crafting.craft(items, 7, "EmpoweredBlade", CAPACITY, 2), "the blade can be reforged")
+    assertEqual(Inventory.get(items, "AncientAlloy"), 0, "alloy spent")
+    assertEqual(Inventory.get(items, "Copper"), 0, "copper spent")
+end)
+
+test("Ancient Alloy and Advanced Circuits unlock at levels 5 and 6", function()
+    assertEqual(Recipes.get("AncientAlloy").unlockLevel, 5, "alloy")
+    assertEqual(Recipes.get("AdvancedCircuit").unlockLevel, 6, "circuit")
+    assertEqual(Recipes.get("EmpoweredBlade").unlockLevel, 7, "blade")
 end)
 
 test("unlockedAt lists the recipes for a level", function()

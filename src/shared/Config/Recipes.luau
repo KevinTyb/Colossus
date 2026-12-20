@@ -3,21 +3,35 @@
 --[[
     Crafting recipes (GDD v2, "Crafting recipes", provisional numbers).
 
-    M2 has the recipes for levels 1 to 3. Ancient Alloy, the advanced circuit and the
-    Powered Gauntlet are added in M4, when their inputs exist in the world.
+    M2 has the recipes for levels 1 to 3. M4 adds Ancient Alloy (level 5), the Advanced
+    Circuit (level 6) and the Empowered Blade (level 7), which makes no item: it reforges
+    the Restorer's Blade to weapon tier 3 (`weaponTier`).
     Crafting happens at a workbench (a part tagged "Workbench") and is checked on the server.
 ]]
 
 local Items = require("./Items")
 
-export type RecipeId = "ReinforcedFrame" | "MechanicalActuator" | "ConductiveWiring" | "EnergyConduit"
+export type RecipeId =
+    "ReinforcedFrame"
+    | "MechanicalActuator"
+    | "ConductiveWiring"
+    | "EnergyConduit"
+    | "AncientAlloy"
+    | "AdvancedCircuit"
+    | "EmpoweredBlade"
 
 export type RecipeDefinition = {
     id: RecipeId,
     displayName: string,
     cost: { [Items.ItemId]: number },
-    output: Items.ItemId,
+    -- The item made, or nil for a weapon upgrade.
+    output: Items.ItemId?,
     outputAmount: number,
+    -- A weapon upgrade: crafting it raises the player's weapon tier to this. Needs the
+    -- tier just below it, and can only be made once.
+    weaponTier: number?,
+    -- One line under the name in the workbench panel.
+    note: string?,
     unlockLevel: number,
     xp: number,
 }
@@ -64,11 +78,50 @@ local definitions: { [RecipeId]: RecipeDefinition } = {
         unlockLevel = 3,
         xp = 14,
     }),
+    AncientAlloy = define({
+        id = "AncientAlloy",
+        displayName = "Ancient Alloy",
+        cost = { Iron = 10, MechanicalScrap = 5, EnergyCrystal = 2 },
+        output = "AncientAlloy",
+        outputAmount = 1,
+        unlockLevel = 5,
+        xp = 18,
+        note = "The Restorers' metal, for the Guardian's limbs.",
+    }),
+    AdvancedCircuit = define({
+        id = "AdvancedCircuit",
+        displayName = "Advanced Circuit",
+        cost = { CircuitFragment = 3, Copper = 5 },
+        output = "AdvancedCircuit",
+        outputAmount = 1,
+        unlockLevel = 6,
+        xp = 20,
+        note = "Rebuilt from Sentinel circuits, for the Guardian's eyes.",
+    }),
+    EmpoweredBlade = define({
+        id = "EmpoweredBlade",
+        displayName = "Empowered Blade",
+        cost = { AncientAlloy = 4, AdvancedCircuit = 2, Copper = 20 },
+        output = nil,
+        outputAmount = 1,
+        weaponTier = 3,
+        unlockLevel = 7,
+        xp = 60,
+        note = "Reforge the Restorer's Blade: more damage, faster mining, and it breaks the Vault seal.",
+    }),
 }
 table.freeze(definitions)
 
 -- Display order in the crafting panel: by unlock level, then as listed here.
-local order: { RecipeId } = { "ReinforcedFrame", "MechanicalActuator", "ConductiveWiring", "EnergyConduit" }
+local order: { RecipeId } = {
+    "ReinforcedFrame",
+    "MechanicalActuator",
+    "ConductiveWiring",
+    "EnergyConduit",
+    "AncientAlloy",
+    "AdvancedCircuit",
+    "EmpoweredBlade",
+}
 table.freeze(order)
 
 local Recipes = {}

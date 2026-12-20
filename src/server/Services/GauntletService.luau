@@ -33,9 +33,10 @@ local PICK_NAME = "RestorersPick"
     sword with its hilt over the right shoulder and the blade down across the back, the
     pick the other way with its head over the left shoulder.
 ]]
-local function holsterAt(position: Vector3, direction: Vector3): CFrame
-    -- The grip's -Z runs along the blade or handle; its +Y faces away from the back.
-    return CFrame.lookAt(position, position + direction.Unit, Vector3.new(0, 0, 1))
+local function holsterAt(position: Vector3, direction: Vector3, up: Vector3?): CFrame
+    -- The grip's -Z runs along the blade or handle; its +Y (the sword's edge, the pick's
+    -- spike) faces `up`, away from the back unless given.
+    return CFrame.lookAt(position, position + direction.Unit, up or Vector3.new(0, 0, 1))
 end
 local SWORD_HOLSTER: SwordMesh.Holster = {
     part = "UpperTorso",
@@ -43,7 +44,9 @@ local SWORD_HOLSTER: SwordMesh.Holster = {
 }
 local PICK_HOLSTER: SwordMesh.Holster = {
     part = "UpperTorso",
-    offset = holsterAt(Vector3.new(0.55, -1.3, 0.95), Vector3.new(-0.32, 1, 0)),
+    -- The head lies flat against the back over the left shoulder blade, its spike
+    -- pointing out past the left shoulder (not out from the back, nor at the head).
+    offset = holsterAt(Vector3.new(0.45, -1.5, 0.85), Vector3.new(-0.5, 1, 0), Vector3.new(-1, 0, 0)),
 }
 
 local function heldOf(character: Model): ToolConfig.HeldTool

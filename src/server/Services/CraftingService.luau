@@ -15,11 +15,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Crafting = require(Shared.Crafting.Crafting)
+local Gauntlets = require(Shared.Config.Gauntlets)
 local Items = require(Shared.Config.Items)
 local Progression = require(Shared.Progression.Progression)
 local Recipes = require(Shared.Config.Recipes)
 local Remotes = require(Shared.Net.Remotes)
 
+local GauntletService = require(script.Parent.GauntletService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
@@ -63,18 +65,31 @@ local function onCraftRequest(player: Player, recipeId: unknown)
     local level = Progression.levelForXp(data.Xp)
     local capacity = PlayerDataService.getCapacity(player)
 
-    local ok, reason = Crafting.craft(data.Inventory, level, recipe.id, capacity)
-    if ok then
-        local output = Items.get(recipe.output).displayName
-        PlayerDataService.notify(player, `Crafted {recipe.outputAmount} {output}`, "Success")
+    local ok, reason = Crafting.craft(data.Inventory, level, recipe.id, capacity, data.GauntletTier)
+    local output: Items.ItemId? = recipe.output
+    if ok and recipe.weaponTier ~= nil then
+        -- A reforged weapon: the new tier, in the hand at once.
+        data.GauntletTier = math.max(data.GauntletTier, recipe.weaponTier)
+        GauntletService.hold(player, "Weapon")
+        GauntletService.refresh(player)
+        local name = Gauntlets.get(data.GauntletTier).displayName
+        PlayerDataService.notify(player, `Your blade is reforged: the {name}!`, "Success")
+        ProgressionService.award(player, data, recipe.xp)
+        PlayerDataService.replicate(player)
+    elseif ok and output ~= nil then
+        PlayerDataService.notify(player, `Crafted {recipe.outputAmount} {Items.get(output).displayName}`, "Success")
         ProgressionService.award(player, data, recipe.xp)
         PlayerDataService.replicate(player)
     elseif reason == "LevelTooLow" then
         PlayerDataService.notify(player, `{recipe.displayName} unlocks at level {recipe.unlockLevel}`, "Warning")
     elseif reason == "NotEnough" then
         PlayerDataService.notify(player, `Needs {Recipes.describeCost(recipe)}`, "Warning")
-    elseif reason == "Full" then
-        PlayerDataService.notify(player, `Your {Items.get(recipe.output).displayName} storage is full`, "Warning")
+    elseif reason == "Full" and output ~= nil then
+        PlayerDataService.notify(player, `Your {Items.get(output).displayName} storage is full`, "Warning")
+    elseif reason == "AlreadyOwned" then
+        PlayerDataService.notify(player, `You already carry the {recipe.displayName}`, "Info")
+    elseif reason == "NeedsWeapon" then
+        PlayerDataService.notify(player, "Reforging needs the Restorer's Blade first", "Warning")
     end
 end
 

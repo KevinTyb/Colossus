@@ -7,6 +7,10 @@
     body leaning into each blow (ToolConfig.Swing). Each blow strikes sparks and rock
     chips off the node with a clink. Runs for every player this client sees.
 
+    Swapping between the weapon and the pick plays a short reach behind the back: over
+    the right shoulder for the sword's hilt, down to the right hip for the pick's
+    handle (ToolConfig.Reach).
+
     Like the punch and the sword, the pose adds to each joint's Transform after the
     Animator has written it (Stepped), so it layers over walking and idling.
 ]]
@@ -41,6 +45,9 @@ type Swinger = {
 }
 
 local swingers: { [Model]: Swinger } = {}
+-- Characters reaching for a tool: when it started and where to.
+local reaches: { [Model]: { started: number, toShoulder: boolean } } = {}
+local lastHeld: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
 local applied: { [Joint]: { set: CFrame, extra: CFrame } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function findJoint(character: Model, name: string): Joint?
@@ -70,11 +77,20 @@ local function add(joint: Joint?, extra: CFrame)
     applied[joint] = { set = set, extra = extra }
 end
 
-local function pose(swinger: Swinger, arm: number, elbow: number, lean: number)
-    local w = swinger.weight
-    add(swinger.shoulder, CFrame.Angles(math.rad(arm * w), 0, 0))
-    add(swinger.elbow, CFrame.Angles(math.rad(elbow * w), 0, 0))
-    add(swinger.waist, CFrame.Angles(math.rad(-lean * w), 0, 0))
+type Joints = { shoulder: Joint?, elbow: Joint?, waist: Joint? }
+
+local function pose(joints: Joints, arm: number, out: number, elbow: number, lean: number)
+    add(joints.shoulder, CFrame.Angles(0, 0, math.rad(out)) * CFrame.Angles(math.rad(arm), 0, 0))
+    add(joints.elbow, CFrame.Angles(math.rad(elbow), 0, 0))
+    add(joints.waist, CFrame.Angles(math.rad(-lean), 0, 0))
+end
+
+local function jointsOf(character: Model): Joints
+    return {
+        shoulder = findJoint(character, "RightShoulder"),
+        elbow = findJoint(character, "RightElbow"),
+        waist = findJoint(character, "Waist"),
+    }
 end
 
 local function pickInHand(character: Model): boolean
@@ -143,13 +159,27 @@ local function step(dt: number)
     local now = os.clock()
     for _, player in Players:GetPlayers() do
         local character = player.Character
-        if character ~= nil and swingers[character] == nil then
+        if character == nil then
+            continue
+        end
+        -- A swap (the HeldTool attribute changed): reach behind the back for it.
+        local held = ToolConfig.held(character:GetAttribute(ToolConfig.Attribute))
+        local before = lastHeld[character]
+        lastHeld[character] = held
+        if before ~= nil and before ~= held then
+            -- The sword's hilt is over the right shoulder; the pick's handle at the right hip.
+            local sword = character:FindFirstChild("EngineeringGauntlet")
+            local hasSword = sword ~= nil and sword:GetAttribute("Style") == "Sword"
+            reaches[character] = { started = now, toShoulder = held == "Weapon" and hasSword }
+        end
+        if swingers[character] == nil then
             local at = character:GetAttribute(ToolConfig.MiningAttribute)
             if typeof(at) == "Vector3" and pickInHand(character) then
+                local joints = jointsOf(character)
                 swingers[character] = {
-                    shoulder = findJoint(character, "RightShoulder"),
-                    elbow = findJoint(character, "RightElbow"),
-                    waist = findJoint(character, "Waist"),
+                    shoulder = joints.shoulder,
+                    elbow = joints.elbow,
+                    waist = joints.waist,
                     started = now,
                     lastSwing = -1,
                     weight = 0,
@@ -157,25 +187,59 @@ local function step(dt: number)
             end
         end
     end
+
     local length = ToolConfig.swingSeconds()
+    local posed: { [Model]: boolean } = {}
     for character, swinger in swingers do
         local at = character:GetAttribute(ToolConfig.MiningAttribute)
         local active = character.Parent ~= nil and typeof(at) == "Vector3" and pickInHand(character)
         swinger.weight = math.clamp(swinger.weight + (if active then dt else -dt) * 6, 0, 1)
         if not active and swinger.weight <= 0 then
-            pose(swinger, 0, 0, 0)
             swingers[character] = nil
+            if reaches[character] == nil then
+                pose(swinger, 0, 0, 0, 0)
+            end
             continue
         end
         local elapsed = now - swinger.started
         local swing = math.floor(elapsed / length)
         local t = elapsed - swing * length
         local arm, elbow, lean = ToolConfig.sampleSwing(t)
-        pose(swinger, arm, elbow, lean)
+        local w = swinger.weight
+        arm, elbow, lean = arm * w, elbow * w, lean * w
+        local out = 0
+        -- A reach under way takes over the arm for its moment.
+        local reach = reaches[character]
+        if reach ~= nil then
+            local rArm, rOut, rElbow, weight = ToolConfig.sampleReach(now - reach.started, reach.toShoulder)
+            arm += (rArm - arm) * weight
+            out = rOut * weight
+            elbow += (rElbow - elbow) * weight
+        end
+        pose(swinger, arm, out, elbow, lean)
+        posed[character] = true
         if active and swing > swinger.lastSwing and t >= ToolConfig.SwingImpactAt then
             swinger.lastSwing = swing
             impact(character, at :: Vector3)
         end
+    end
+    for character, reach in reaches do
+        local t = now - reach.started
+        local finished = t >= ToolConfig.reachSeconds() or character.Parent == nil
+        if posed[character] then
+            if finished then
+                reaches[character] = nil
+            end
+            continue
+        end
+        local joints = jointsOf(character)
+        if finished then
+            reaches[character] = nil
+            pose(joints, 0, 0, 0, 0)
+            continue
+        end
+        local arm, out, elbow, weight = ToolConfig.sampleReach(t, reach.toShoulder)
+        pose(joints, arm * weight, out * weight, elbow * weight, 0)
     end
 end
 

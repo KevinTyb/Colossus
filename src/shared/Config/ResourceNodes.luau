@@ -20,6 +20,7 @@ export type NodeTypeId =
     | "RuinSalvage"
     | "CrystalDeposit"
     | "RichCrystalDeposit"
+    | "AncientAlloyDeposit"
 
 export type NodeTypeDefinition = {
     id: NodeTypeId,
@@ -163,6 +164,21 @@ local definitions: { [NodeTypeId]: NodeTypeDefinition } = {
         xp = 6,
         revealLevel = 1,
         scanInfo = "A fallen Sentinel. Its circuits can still be salvaged.",
+    }),
+    -- M4: three small hidden seams of the Restorers' metal, a shortcut to crafting it.
+    -- Each is hidden until the player's scanner finds it (RevealFlag), and slow to refill.
+    AncientAlloyDeposit = define({
+        id = "AncientAlloyDeposit",
+        displayName = "Ancient Alloy Seam",
+        item = "AncientAlloy",
+        yield = 1,
+        cooldownSeconds = 90,
+        holdSeconds = 1.6,
+        maxDistance = 14,
+        requiredTier = 2,
+        xp = 15,
+        revealLevel = 5,
+        scanInfo = "Dark Restorer metal, still edged with light. Worth a long walk.",
     }),
 }
 table.freeze(definitions)
