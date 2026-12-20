@@ -101,7 +101,10 @@ local function render(state: Remotes.StateSnapshot)
     for index, recipeId: Recipes.RecipeId in Recipes.order do
         local recipe = Recipes.get(recipeId)
         local unlocked = level >= recipe.unlockLevel
-        local canCraft = Crafting.canCraft(state.inventory, level, recipe.id, state.capacity)
+        local canCraft, why = Crafting.canCraft(state.inventory, level, recipe.id, state.capacity, state.gauntletTier)
+        local owned = false
+        local output: Items.ItemId? = recipe.output
+        local have = if output ~= nil then state.inventory[output] or 0 else 0
 
         local row = Instance.new("Frame")
         row.Name = recipe.id
@@ -122,11 +125,15 @@ local function render(state: Remotes.StateSnapshot)
         layout.SortOrder = Enum.SortOrder.LayoutOrder
         layout.Parent = row
 
-        local owned = state.inventory[recipe.output] or 0
+        owned = why == "AlreadyOwned"
         local title = label(row, recipe.displayName, 18, true, if unlocked then INK else MUTED)
         title.LayoutOrder = 1
-        if owned > 0 then
-            title.Text ..= `  <font size="14" color="#8A8377">(have {owned})</font>`
+        if have > 0 then
+            title.Text ..= `  <font size="14" color="#8A8377">(have {have})</font>`
+        end
+        if recipe.note ~= nil then
+            local note = label(row, recipe.note, 13, false, MUTED)
+            note.LayoutOrder = 3
         end
         local cost = label(row, costText(recipe, state.inventory), 14, false, if unlocked then INK else MUTED)
         cost.LayoutOrder = 2
@@ -140,7 +147,11 @@ local function render(state: Remotes.StateSnapshot)
         button.TextSize = 16
         button.AutoButtonColor = canCraft
         corner(button, 8)
-        if not unlocked then
+        if owned then
+            button.Text = "Owned"
+            button.BackgroundColor3 = PARCHMENT
+            button.TextColor3 = MUTED
+        elseif not unlocked then
             button.Text = `Level {recipe.unlockLevel}`
             button.BackgroundColor3 = MUTED
             button.TextColor3 = PARCHMENT

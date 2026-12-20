@@ -128,7 +128,7 @@ local function towardsComponent(component: Colossi.ComponentDefinition, state: O
     -- A crafted part is the next step before any raw resources it lacks.
     for _, itemId: Items.ItemId in short do
         if Items.get(itemId).category == "Component" and Recipes.isRecipeId(itemId) then
-            return towardsCraft(Recipes.get(itemId :: Recipes.RecipeId), state)
+            return towardsCraft(Recipes.get((itemId :: string) :: Recipes.RecipeId), state)
         end
     end
     return gather(component.cost, state.inventory, `the {component.displayName}`)

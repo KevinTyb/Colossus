@@ -2636,6 +2636,44 @@ local function buildComplex(world: Instance)
 end
 
 --[[
+    The three hidden Ancient Alloy seams (M4): in the Caverns' hidden chamber, at the
+    foot of the observatory bluff on the northern ridge, and among the Restorers'
+    abandoned scaffold behind the Guardian. Each stays hidden from a player until their
+    scanner finds it.
+]]
+local function buildAlloySeams(world: Instance)
+    local folder = Build.folder("AlloySeams", world)
+    local seams = {
+        { flag = "FoundAlloyCaverns", at = Caverns.hiddenChamberCentre(QUARRY) + Vector3.new(8, -2, 2) },
+        { flag = "FoundAlloyRidge", at = LOOKOUT + LookoutClimb.FOOT + Vector3.new(-14, 0, 6) },
+        { flag = "FoundAlloyScaffold", at = BASIN + Vector3.new(58, 0, -125) },
+    }
+    for i, seam in seams do
+        local part = node(
+            `AlloySeam{i}`,
+            "AncientAlloyDeposit",
+            Vector3.new(3, 2, 3),
+            seam.at,
+            Color3.fromHex("#3A3F48"),
+            folder
+        )
+        part:SetAttribute("RevealFlag", seam.flag)
+        if part:GetAttribute("NodeArt") == nil then
+            part.Material = Enum.Material.Basalt
+            -- A thin teal seam of light across the dark metal.
+            Build.part(
+                `AlloySeam{i}_Glow`,
+                Vector3.new(part.Size.X * 0.9, 0.18, 0.25),
+                part.CFrame * CFrame.new(0, part.Size.Y * 0.1, -part.Size.Z / 2 - 0.05),
+                Palette.CoreTeal,
+                part,
+                { material = Enum.Material.Neon }
+            )
+        end
+    end
+end
+
+--[[
     The hidden discoveries placed in M3, and the set pieces two of them need: a small
     wood beside the Archive trail (west of it) around an abandoned camp, and the climb up
     a rock bluff on the northern ridge to the observatory.
@@ -2693,6 +2731,7 @@ function Greybox.build(parent: Instance): Folder
     buildRuins(world)
     buildComplex(world)
     buildDiscoveries(world)
+    buildAlloySeams(world)
     buildMeadows(world, corridors)
     return world
 end

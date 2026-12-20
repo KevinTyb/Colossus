@@ -141,8 +141,16 @@ end)
 test("Every recipe is valid", function()
     for key, recipe in Recipes.definitions do
         assertEqual(recipe.id, key, `Recipe stored under {key}`)
-        assert(Items.isItemId(recipe.output), `{key} makes an unknown item`)
-        assertEqual(Items.get(recipe.output).category, "Component" :: Items.Category, `{key} output category`)
+        local output: Items.ItemId? = recipe.output
+        if recipe.weaponTier ~= nil then
+            assertEqual(output, nil, `{key} upgrades the weapon and makes no item`)
+            assert(recipe.weaponTier >= 2, `{key} upgrades to a real tier`)
+        else
+            assert(output ~= nil and Items.isItemId(output), `{key} makes an unknown item`)
+            -- Parts, and Ancient Alloy, the one resource that is also crafted.
+            local category = Items.get(output :: Items.ItemId).category
+            assert(category == "Component" or output == "AncientAlloy", `{key} output category`)
+        end
         assert(isPositiveWhole(recipe.outputAmount), `{key} has a bad output amount`)
         assert(recipe.unlockLevel >= 1 and recipe.unlockLevel <= Levels.MaxLevel, `{key} has a bad level`)
         assert(isPositiveWhole(recipe.xp), `{key} has bad XP`)
@@ -185,7 +193,7 @@ test("The first awakening reaches level 3 and its recipes", function()
     local need: { [string]: number } = {}
     local function addCost(cost: { [Items.ItemId]: number })
         for itemId: Items.ItemId, amount in cost do
-            local recipe = Recipes.definitions[itemId :: Recipes.RecipeId]
+            local recipe = Recipes.definitions[(itemId :: string) :: Recipes.RecipeId]
             if recipe ~= nil and Items.get(itemId).category == "Component" then
                 for _ = 1, amount do
                     addCost(recipe.cost)
@@ -201,7 +209,7 @@ test("The first awakening reaches level 3 and its recipes", function()
         addCost(component.cost)
         xp += component.xp
         for itemId, amount in component.cost do
-            local recipe = Recipes.definitions[itemId :: Recipes.RecipeId]
+            local recipe = Recipes.definitions[(itemId :: string) :: Recipes.RecipeId]
             if recipe ~= nil then
                 xp += recipe.xp * amount
             end

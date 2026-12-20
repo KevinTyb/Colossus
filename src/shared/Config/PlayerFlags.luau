@@ -21,6 +21,10 @@ export type FlagId =
     | "ShaftCleared"
     -- The level-10 cutscene where the dark aura fuses into the Restorer's Blade.
     | "SeenBladeAwakening"
+    -- The three hidden Ancient Alloy seams, each found with the scanner (M4).
+    | "FoundAlloyCaverns"
+    | "FoundAlloyRidge"
+    | "FoundAlloyScaffold"
 
 export type Flags = { [FlagId]: boolean }
 
@@ -33,6 +37,9 @@ local ids: { FlagId } = {
     "VisitedRuins",
     "ShaftCleared",
     "SeenBladeAwakening",
+    "FoundAlloyCaverns",
+    "FoundAlloyRidge",
+    "FoundAlloyScaffold",
 }
 table.freeze(ids)
 
