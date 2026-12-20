@@ -16,6 +16,7 @@ local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local Objectives = require(Shared:WaitForChild("Objectives"):WaitForChild("Objectives"))
 local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItems"))
+local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
 local PanelPeek = require(Shared:WaitForChild("Ui"):WaitForChild("PanelPeek"))
@@ -159,7 +160,17 @@ local function renderObjective(frame: Frame, state: Remotes.StateSnapshot, folde
     if folded then
         return
     end
+    -- The Groundskeeper's checklist first; once he's awake, the Guardian's (from the Ruins on).
     local colossusId: Colossi.ColossusId = "Groundskeeper"
+    local keeper = state.restoration[colossusId]
+    local guardianId: Colossi.ColossusId = "Guardian"
+    local ruins: PlayerFlags.FlagId = "VisitedRuins"
+    local showGuardian = keeper ~= nil
+        and keeper.awakened
+        and (state.flags[ruins] == true or state.restoration[guardianId] ~= nil)
+    if showGuardian then
+        colossusId = guardianId
+    end
     local colossus = Colossi.get(colossusId)
     local progress = state.restoration[colossusId]
 
@@ -187,7 +198,7 @@ local function renderObjective(frame: Frame, state: Remotes.StateSnapshot, folde
                 if amount ~= nil then
                     local have = math.min(state.inventory[itemId] or 0, amount)
                     local where = if have < amount and Items.get(itemId).category == "Component"
-                        then " (craft at the Camp workbench)"
+                        then " (craft at the Forge)"
                         else ""
                     table.insert(needs, `{Items.get(itemId).displayName} {have}/{amount}{where}`)
                 end

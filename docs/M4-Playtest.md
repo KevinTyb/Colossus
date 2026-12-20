@@ -24,4 +24,18 @@ Checklists for each M4 step. Tick them in Studio; note anything that feels off.
 - [ ] Ancient Alloy Seams recharge in 20 s, and any deposit with a recharge of 3 s or more shows "Recharging Ns" on its prompt after you mine it.
 - [ ] Trail lanterns light as the sun goes down at the end of the sunset (about 18:30 game time) and go out after sunrise.
 - [ ] The Forge faces the square (re-import the turned ForgeKit.fbx).
-- [ ] The Camp has three named houses (Expedition Hall, Storehouse, Restorer's Lodge, with labels); where the other four stood there is a well, a kitchen garden and two market stalls.
+- [ ] The Camp has three named houses (Expedition Hall, Storehouse, Restorer's Lodge, with labels); where the other four stood the square is open.
+
+## Step 3: the Guardian's seven systems
+
+Quick setup in Studio: give yourself materials with the command bar, or set the Guardian's systems in your saved data to test the late ones.
+
+- [ ] A timber walkway runs from the trail's end at the Basin's south rim, over the water, to a deck in front of the Guardian's feet, with a side deck by each hand. You can walk all of it without swimming.
+- [ ] Seven repair posts stand on it: Structural Frame and Leg Actuators by his feet, Optical System and Control System at the front corners, Central Power Core in the middle, Arm Assemblies and Energy Conduits on the side decks. Only the nearest post shows its prompt.
+- [ ] Each part of his body has its own moss and hanging vines (pelvis and back, legs, arms and shoulders, face, chest, neck, core). Check none floats in the air or hides inside him.
+- [ ] Repairing a system peels away only that system's moss for you, shows brass mends where it was, and lights its post teal. A second player still sees the moss.
+- [ ] Optical System: his eyes turn a dim teal. Energy Conduits: the conduits turn dim teal. (The full glow waits for the awakening.)
+- [ ] Costs: Frame 40 Iron + 20 Scrap; Leg Actuators 6 Alloy + 20 Iron; Arm Assemblies 4 Alloy + 20 Copper; Optical System 2 Advanced Circuits; Energy Conduits 3 Energy Conduits; Control System the Control Blueprint; Central Power Core the Guardian Core.
+- [ ] The first six repair in any order. The core says it goes in last until the other six are done.
+- [ ] The Control Blueprint (Archive) and Guardian Core (Warden) can't be found yet; they come in steps 4 and 5.
+- [ ] Once the Groundskeeper is awake and you've reached the Ruins, the objective panel lists the Guardian's seven systems with what each still needs, and the next-step line points to a repair you can make now, or to what to craft, gather or level up for.

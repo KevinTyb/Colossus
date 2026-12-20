@@ -36,6 +36,7 @@ export type RestoreFailReason =
     | "NotEnough"
     | "MissingQuestItem"
     | "AlreadyAwakened"
+    | "OthersFirst"
 
 export type AwakenFailReason = "AlreadyAwakened" | "NotAllRestored"
 
@@ -107,6 +108,12 @@ function Restoration.canRestore(
     end
     if Restoration.isRestored(state, colossusId, component.id) then
         return false, "AlreadyRestored"
+    end
+    if
+        component.last == true
+        and Restoration.restoredCount(state, colossusId) < #Colossi.get(colossusId).components - 1
+    then
+        return false, "OthersFirst"
     end
     local questItem: QuestItems.QuestItemId? = component.questItem
     if questItem ~= nil and not QuestItemSet.has(questItems, questItem) then

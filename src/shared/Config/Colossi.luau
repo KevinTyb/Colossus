@@ -7,14 +7,24 @@
     a resource cost, a quest item, or both. When every component is restored the
     Colossus can be awakened, which grants its rewards.
 
-    Numbers are provisional (GDD v2). The Guardian is added in M4.
+    Numbers are provisional (GDD v2). The Guardian (M4) has seven systems: the first
+    six repair in any order, and its central power core goes in last (`last`).
 ]]
 
 local Items = require("./Items")
 local QuestItems = require("./QuestItems")
 
-export type ColossusId = "Groundskeeper"
-export type ComponentId = "Frame" | "Actuator" | "EnergySystem" | "Core"
+export type ColossusId = "Groundskeeper" | "Guardian"
+export type ComponentId =
+    "Frame"
+    | "Actuator"
+    | "EnergySystem"
+    | "Core"
+    | "LegActuators"
+    | "ArmAssemblies"
+    | "OpticalSystem"
+    | "EnergyConduits"
+    | "ControlSystem"
 
 export type ComponentDefinition = {
     id: ComponentId,
@@ -23,6 +33,8 @@ export type ComponentDefinition = {
     questItem: QuestItems.QuestItemId?,
     -- XP for repairing it.
     xp: number,
+    -- Only repairable once every other component of its Colossus is restored.
+    last: boolean?,
 }
 
 export type ColossusDefinition = {
@@ -73,6 +85,59 @@ table.freeze(groundskeeperComponents)
 local groundskeeperReward: { [Items.ItemId]: number } = { Iron = 10, Copper = 10, MechanicalScrap = 10 }
 table.freeze(groundskeeperReward)
 
+-- The Guardian's seven systems (M4 brief). Costs are provisional until the playtest.
+local guardianComponents: { ComponentDefinition } = {
+    defineComponent({
+        id = "Frame",
+        displayName = "Structural Frame",
+        cost = { Iron = 40, MechanicalScrap = 20 },
+        xp = 60,
+    }),
+    defineComponent({
+        id = "LegActuators",
+        displayName = "Leg Actuators",
+        cost = { AncientAlloy = 6, Iron = 20 },
+        xp = 70,
+    }),
+    defineComponent({
+        id = "ArmAssemblies",
+        displayName = "Arm Assemblies",
+        cost = { AncientAlloy = 4, Copper = 20 },
+        xp = 70,
+    }),
+    defineComponent({
+        id = "OpticalSystem",
+        displayName = "Optical System",
+        cost = { AdvancedCircuit = 2 },
+        xp = 70,
+    }),
+    defineComponent({
+        id = "EnergyConduits",
+        displayName = "Energy Conduits",
+        cost = { EnergyConduit = 3 },
+        xp = 70,
+    }),
+    defineComponent({
+        id = "ControlSystem",
+        displayName = "Control System",
+        cost = {},
+        questItem = "ControlBlueprint",
+        xp = 80,
+    }),
+    defineComponent({
+        id = "Core",
+        displayName = "Central Power Core",
+        cost = {},
+        questItem = "GuardianCore",
+        xp = 100,
+        last = true,
+    }),
+}
+table.freeze(guardianComponents)
+
+local guardianReward: { [Items.ItemId]: number } = { AncientAlloy = 5, AdvancedCircuit = 2, Iron = 30, Copper = 30 }
+table.freeze(guardianReward)
+
 local definitions: { [ColossusId]: ColossusDefinition } = {
     Groundskeeper = table.freeze({
         id = "Groundskeeper" :: ColossusId,
@@ -81,6 +146,13 @@ local definitions: { [ColossusId]: ColossusDefinition } = {
         awakeningReward = groundskeeperReward,
         awakeningXp = 50,
         awakeningGauntletTier = 2,
+    }),
+    Guardian = table.freeze({
+        id = "Guardian" :: ColossusId,
+        displayName = "The Guardian",
+        components = guardianComponents,
+        awakeningReward = guardianReward,
+        awakeningXp = 300,
     }),
 }
 table.freeze(definitions)

@@ -22,6 +22,7 @@ local Caverns = require(script.Parent.Caverns)
 local DiscoveryProps = require(script.Parent.DiscoveryProps)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local GuardianMesh = require(script.Parent.GuardianMesh)
+local GuardianRepairs = require(script.Parent.GuardianRepairs)
 local Kit = require(script.Parent.Kit)
 local LookoutClimb = require(script.Parent.LookoutClimb)
 local MeadowFinds = require(script.Parent.MeadowFinds)
@@ -2245,6 +2246,7 @@ local function buildBasin(world: Instance)
     if template ~= nil then
         local ok, built = pcall(GuardianMesh.build, template, CFrame.new(BASIN), guardian)
         if ok and built then
+            GuardianRepairs.build(guardian, CFrame.new(BASIN), basin)
             Build.label(
                 "Guardian's Basin",
                 "Level 1 to 10 · the Guardian sleeps",
@@ -2300,6 +2302,7 @@ local function buildBasin(world: Instance)
         guardian,
         { material = Enum.Material.Glass, transparency = 0.3, canCollide = false }
     )
+    GuardianRepairs.build(guardian, CFrame.new(BASIN), basin)
     Build.label("Guardian's Basin", "Level 1 to 10 · the Guardian sleeps", BASIN + Vector3.new(0, 125, 0), basin, 450)
 end
 
