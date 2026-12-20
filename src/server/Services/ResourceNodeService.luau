@@ -19,15 +19,19 @@ local Gathering = require(Shared.Gathering.Gathering)
 local Items = require(Shared.Config.Items)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Progression = require(Shared.Progression.Progression)
+local Remotes = require(Shared.Net.Remotes)
 local ResourceNodes = require(Shared.Config.ResourceNodes)
 local ToolConfig = require(Shared.Config.ToolConfig)
 
 local GauntletService = require(script.Parent.GauntletService)
+local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local Proximity = require(script.Parent.Proximity)
 
 local TAG = "ResourceNode"
+-- Recharges at least this long are counted down on the player's Mine prompt.
+local SHOWN_COOLDOWN = 3
 
 local ResourceNodeService = {}
 
@@ -69,6 +73,10 @@ local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNod
         PlayerDataService.notify(player, `+{added} {name}`, "Success")
         ProgressionService.award(player, data, nodeType.xp)
         PlayerDataService.replicate(player)
+        -- Long recharges are shown on the player's prompt, so they know when to come back.
+        if nodeType.cooldownSeconds >= SHOWN_COOLDOWN then
+            Net.event(Remotes.NodeCooldown):FireClient(player, node, nodeType.cooldownSeconds)
+        end
     elseif reason == "Full" then
         local name = Items.get(nodeType.item).displayName
         PlayerDataService.notify(player, `Your {name} storage is full ({capacity})`, "Warning")

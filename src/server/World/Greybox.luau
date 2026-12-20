@@ -1129,6 +1129,138 @@ local function paintCampGround()
     end
 end
 
+-- The Camp's three houses and their jobs (angles round the square, 0 = south).
+local CAMP_HOUSES = {
+    { angle = 190, name = "Expedition Hall", subtitle = "Expeditions open soon" },
+    { angle = 270, name = "Storehouse", subtitle = "Your stores, and room for more" },
+    { angle = 350, name = "Restorer's Lodge", subtitle = "Rest, and remember" },
+}
+
+-- Where the other houses stood: a well, a kitchen garden and two market stalls, so the
+-- Camp still feels lived in.
+local function buildCampCommons(camp: Instance)
+    local function spot(angleDegrees: number, radius: number): CFrame
+        local radians = math.rad(angleDegrees)
+        local at = Vector3.new(CAMP.X + math.sin(radians) * radius, 0, CAMP.Z + math.cos(radians) * radius)
+        return CFrame.lookAt(at, Vector3.new(CAMP.X, 0, CAMP.Z))
+    end
+    local stone = { material = Enum.Material.Slate }
+    local wood = { material = Enum.Material.WoodPlanks }
+
+    -- The well: a squared stone curb, two posts, a little roof and a bucket.
+    local well = spot(230, 56)
+    for _, side in { { 0, -2.6, 6, 0.9 }, { 0, 2.6, 6, 0.9 }, { -2.6, 0, 0.9, 4.3 }, { 2.6, 0, 0.9, 4.3 } } do
+        Build.part(
+            "VV_Camp_Well_Curb",
+            Vector3.new(side[3], 2.6, side[4]),
+            well * CFrame.new(side[1], 1.3, side[2]),
+            Palette.StoneMid,
+            camp,
+            stone
+        )
+    end
+    Build.part("VV_Camp_Well_Water", Vector3.new(4.3, 0.4, 4.3), well * CFrame.new(0, 0.9, 0), Palette.River, camp)
+    for _, x in { -2.6, 2.6 } do
+        Build.part(
+            "VV_Camp_Well_Post",
+            Vector3.new(0.6, 6, 0.6),
+            well * CFrame.new(x, 4.3, 0),
+            Palette.Timber,
+            camp,
+            wood
+        )
+    end
+    Build.part("VV_Camp_Well_Beam", Vector3.new(6, 0.5, 0.5), well * CFrame.new(0, 6.6, 0), Palette.Timber, camp, wood)
+    for _, side in { -1, 1 } do
+        Build.part(
+            "VV_Camp_Well_Roof",
+            Vector3.new(7, 0.35, 2.6),
+            well * CFrame.new(0, 7.6, side * 1.05) * CFrame.Angles(math.rad(side * 35), 0, 0),
+            Palette.RoofRed,
+            camp,
+            wood
+        )
+    end
+    Build.part(
+        "VV_Camp_Well_Bucket",
+        Vector3.new(0.9, 0.9, 0.9),
+        well * CFrame.new(0.8, 4.6, 0),
+        Palette.BrassShadow,
+        camp
+    )
+
+    -- The kitchen garden: raised timber beds of greens and flowers.
+    local garden = spot(310, 54)
+    for row = -1, 1 do
+        local bed = garden * CFrame.new(row * 4.2, 0, 0)
+        Build.part(
+            "VV_Camp_Garden_Bed",
+            Vector3.new(3.2, 1, 8),
+            bed * CFrame.new(0, 0.5, 0),
+            Palette.Timber,
+            camp,
+            wood
+        )
+        Build.part("VV_Camp_Garden_Soil", Vector3.new(2.8, 0.2, 7.6), bed * CFrame.new(0, 1.05, 0), Palette.Soil, camp)
+        for k = -1, 1 do
+            local colour = if (row + k) % 3 == 0
+                then Palette.FlowerYellow
+                elseif k == 0 then Palette.LeafBright
+                else Palette.LeafMid
+            Build.part(
+                "VV_Camp_Garden_Plant",
+                Vector3.new(1.6, 1.2, 1.6),
+                bed * CFrame.new(0, 1.7, k * 2.4) * CFrame.Angles(0, math.rad(20 * k + row * 15), 0),
+                colour,
+                camp,
+                { material = Enum.Material.Grass }
+            )
+        end
+    end
+
+    -- Two market stalls: a counter, four posts and a striped awning.
+    for _, angle in { 150, 30 } do
+        local stall = spot(angle, 56)
+        Build.part(
+            "VV_Camp_Stall_Counter",
+            Vector3.new(7, 3, 2.4),
+            stall * CFrame.new(0, 1.5, 0),
+            Palette.Timber,
+            camp,
+            wood
+        )
+        for _, corner in { { -3.3, -1.1 }, { 3.3, -1.1 }, { -3.3, 1.6 }, { 3.3, 1.6 } } do
+            Build.part(
+                "VV_Camp_Stall_Post",
+                Vector3.new(0.4, 6.5, 0.4),
+                stall * CFrame.new(corner[1], 3.25, corner[2]),
+                Palette.Timber,
+                camp,
+                wood
+            )
+        end
+        for stripe = 0, 4 do
+            Build.part(
+                "VV_Camp_Stall_Awning",
+                Vector3.new(1.5, 0.25, 3.6),
+                stall * CFrame.new(-3 + stripe * 1.5, 6.6, 0.2) * CFrame.Angles(math.rad(-12), 0, 0),
+                if stripe % 2 == 0 then Palette.LeafDeep else Palette.Plaster,
+                camp,
+                wood
+            )
+        end
+        for k = -1, 1 do
+            Build.part(
+                "VV_Camp_Stall_Goods",
+                Vector3.new(1.3, 1, 1.2),
+                stall * CFrame.new(k * 2.2, 3.5, 0),
+                if k == 0 then Palette.Copper elseif k < 0 then Palette.FlowerPink else Palette.QuarryDust,
+                camp
+            )
+        end
+    end
+end
+
 local function buildCamp(world: Instance)
     local camp = Build.folder("RestorersCamp", world)
 
@@ -1149,8 +1281,10 @@ local function buildCamp(world: Instance)
         spawn.CanCollide = false
     end
 
-    -- Houses around the square, leaving the north side open for the view of the Guardian.
-    for i, angle in { 150, 190, 230, 270, 310, 350, 30 } do
+    -- Three houses round the square, each with a job (the north side stays open for the
+    -- view of the Guardian); the spaces between hold a well, a garden and market stalls.
+    for i, house in CAMP_HOUSES do
+        local angle = house.angle
         local radians = math.rad(angle)
         local x = CAMP.X + math.sin(radians) * 62
         local z = CAMP.Z + math.cos(radians) * 62
@@ -1159,6 +1293,7 @@ local function buildCamp(world: Instance)
         local variant = ({ "A", "B", "C" })[i % 3 + 1]
         local houseName = `VV_Restorer_House_16_{variant}`
         -- Kit houses include their roof and have the door on +Z, facing the square.
+        Build.label(house.name, house.subtitle, Vector3.new(x, height + 8, z), camp, 110)
         if Kit.place(CAMP_KIT, houseName, houseName, facing * TURN_ROUND, nil, camp) ~= nil then
             continue
         end
@@ -1177,6 +1312,8 @@ local function buildCamp(world: Instance)
             camp
         )
     end
+
+    buildCampCommons(camp)
 
     -- Workshop and a waterwheel on a small stream.
     local workshopSpot = Vector3.new(CAMP.X - 30, 0, CAMP.Z + 70)

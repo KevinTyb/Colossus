@@ -45,6 +45,15 @@ function DayCycle.nightAt(clock: number): number
     return 1 - smooth(5, 7, clock)
 end
 
+-- How lit the wayside lanterns are at a clock time (0 to 1): they come on as the sun
+-- goes down at the end of the sunset, well before full night, and go out after sunrise.
+function DayCycle.lampsAt(clock: number): number
+    if clock >= 12 then
+        return smooth(18.1, 18.7, clock)
+    end
+    return 1 - smooth(5.9, 6.5, clock)
+end
+
 -- A steady pseudo-random number from 0 to 1 for a whole number (the weather slot).
 function DayCycle.roll(slot: number): number
     local x = math.sin(slot * 12.9898 + 78.233) * 43758.5453

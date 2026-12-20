@@ -57,4 +57,12 @@ test("Wind is a breeze that picks up in the rain", function()
     end
 end)
 
+test("Lanterns light at the end of the sunset and go out after sunrise", function()
+    assertEqual(DayCycle.lampsAt(14), 0, "off in the afternoon")
+    assert(DayCycle.lampsAt(18.7) > 0.99, "on as the sun goes down")
+    assert(DayCycle.lampsAt(18.7) > DayCycle.nightAt(18.7), "before full night")
+    assertEqual(DayCycle.lampsAt(0), 1, "on at midnight")
+    assertEqual(DayCycle.lampsAt(8), 0, "off in the morning")
+end)
+
 TestHelpers.finish("DayCycle")
