@@ -21,6 +21,7 @@ local Build = require(script.Parent.Build)
 local Caverns = require(script.Parent.Caverns)
 local DiscoveryProps = require(script.Parent.DiscoveryProps)
 local Groundskeeper = require(script.Parent.Groundskeeper)
+local ArchiveInterior = require(script.Parent.ArchiveInterior)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local GuardianRepairs = require(script.Parent.GuardianRepairs)
 local Kit = require(script.Parent.Kit)
@@ -2617,6 +2618,8 @@ local function buildArchiveV2(c: Vector3, complex: Instance): Vector3?
             complex
         )
     end
+    -- Inside: the power nodes, the inner study, and the stair down to the Vault (M4).
+    ArchiveInterior.build(origin, complex)
     return at(-27.5, 3.8, 2).Position
 end
 
@@ -2681,7 +2684,7 @@ local function buildComplex(world: Instance)
         buildArchiveGreybox(c, complex)
     end
     local vault = vaultSpot :: Vector3
-    Build.label("Sealed Archive", "Level 6 to 8 · sealed", c + Vector3.new(0, 44, 0), complex)
+    Build.label("Sealed Archive", "Level 6 to 8", c + Vector3.new(0, 44, 0), complex)
     -- Only shown close up, so from the road it never overlaps the Archive's own label.
     Build.label("Warden's Vault", "Level 8 to 10 · below the Archive", vault + Vector3.new(0, 12, 0), complex, 110)
 end

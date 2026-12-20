@@ -93,8 +93,9 @@ local byArea: { [Areas.AreaId]: PlaylistId } = {
     Caverns = "Caverns",
     Basin = "Basin",
     Ruins = "Ruins",
-    -- The sealed Archive shares the open valley's music until it opens in M4.
     Complex = "Valley",
+    -- The stair down to the Vault: the Caverns' dark music for now.
+    Vault = "Caverns",
 }
 table.freeze(byArea)
 

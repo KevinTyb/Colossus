@@ -31,6 +31,12 @@ test("Anywhere underground is the Caverns", function()
     assertEqual(idAt(220, 0, 195), "Quarry", "the Quarry floor above")
 end)
 
+test("Under the Archive's west edge is the Vault, not the Caverns", function()
+    assertEqual(idAt(-322, -20, -226), "Vault", "the landing")
+    assertEqual(idAt(-322, 0, -226), nil, "the valley above it")
+    assertEqual(idAt(400, -30, 195), "Caverns", "the Caverns are still the Caverns")
+end)
+
 test("Visit flags are real flags", function()
     local withFlags = 0
     for _, id in { "Camp", "Grove", "Quarry", "Caverns", "Basin", "Ruins", "Complex" } do
@@ -41,7 +47,7 @@ test("Visit flags are real flags", function()
             assert(not PlayerFlags.isClientSettable(area.visitFlag), `{id}'s flag must be server-only`)
         end
     end
-    assertEqual(withFlags, 3, "Quarry, Caverns and Ruins")
+    assertEqual(withFlags, 4, "Quarry, Caverns, Ruins and the Archive")
 end)
 
 test("Surface areas don't overlap", function()
