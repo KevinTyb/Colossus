@@ -20,7 +20,9 @@ local Items = require(Shared.Config.Items)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Progression = require(Shared.Progression.Progression)
 local ResourceNodes = require(Shared.Config.ResourceNodes)
+local ToolConfig = require(Shared.Config.ToolConfig)
 
+local GauntletService = require(script.Parent.GauntletService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local Proximity = require(script.Parent.Proximity)
@@ -90,7 +92,23 @@ local function setUpNode(instance: Instance)
 
     local prompt =
         Proximity.createPrompt(instance, "Mine", nodeType.displayName, nodeType.holdSeconds, nodeType.maxDistance)
+    -- Holding Mine takes the pick out and swings it at the node on every screen
+    -- (MiningAt on the character; the clients animate it).
+    prompt.PromptButtonHoldBegan:Connect(function(player: Player)
+        GauntletService.hold(player, "Pick")
+        local character = player.Character
+        if character ~= nil then
+            character:SetAttribute(ToolConfig.MiningAttribute, instance.Position)
+        end
+    end)
+    prompt.PromptButtonHoldEnded:Connect(function(player: Player)
+        local character = player.Character
+        if character ~= nil then
+            character:SetAttribute(ToolConfig.MiningAttribute, nil)
+        end
+    end)
     prompt.Triggered:Connect(function(player: Player)
+        GauntletService.hold(player, "Pick")
         onTriggered(player, instance, nodeType)
     end)
 end

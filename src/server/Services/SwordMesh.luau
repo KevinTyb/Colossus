@@ -60,7 +60,7 @@ end
 ]]
 local AWAKENED_LENGTH = 1.12
 
-function SwordMesh.build(swordTier: number, level: number, character: Model, fused: boolean?): Model?
+function SwordMesh.build(swordTier: number, level: number, character: Model, fused: boolean?, holster: Holster?): Model?
     local template, tier = SwordMesh.template(swordTier)
     local referenceLength = if template ~= nil then SwordMesh.lengthOf(template, tier) else nil
     -- The awakened blade (level 10, after the blade awakening) has its own art, when
@@ -72,10 +72,11 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
     if template == nil then
         return nil
     end
-    local hand = character:FindFirstChild("RightHand")
-    if hand == nil or not hand:IsA("BasePart") then
+    local gripHolder = SwordMesh.gripFor(character, holster)
+    if gripHolder == nil then
         return nil
     end
+    local hand: BasePart = gripHolder
     local blade = findPart(template, `SW{tier}_Blade`)
     if blade == nil then
         warn(`[SwordMesh] Sword_T{tier} is missing SW{tier}_Blade`)
@@ -93,6 +94,8 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
         scale = referenceLength * AWAKENED_LENGTH / ownLength
     end
     local model = Instance.new("Model")
+    hand.Parent = model
+    model:SetAttribute("Holstered", holster ~= nil)
     model:SetAttribute("AuraLevel", level)
     model:SetAttribute("AuraColor", Color3.fromHex(SwordConfig.AuraColorHex))
 
@@ -192,6 +195,40 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
         motor.Parent = spiral
     end
     return model
+end
+
+--[[
+    Where a weapon sits when it isn't in use: a part of the body and an offset from it,
+    in that part's space. The weapon's grip goes there instead of in the right hand.
+]]
+export type Holster = { part: string, offset: CFrame }
+
+--[[
+    An invisible "Grip" part at the weapon's grip, welded to the right hand or to its
+    holster on the body. Every piece welds to it, so the weapon moves as one wherever it
+    hangs. nil if the character lacks the body part.
+]]
+function SwordMesh.gripFor(character: Model, holster: Holster?): BasePart?
+    local mountName = if holster ~= nil then holster.part else "RightHand"
+    local mount = character:FindFirstChild(mountName)
+    if mount == nil or not mount:IsA("BasePart") then
+        return nil
+    end
+    local grip = Instance.new("Part")
+    grip.Name = "Grip"
+    grip.Size = Vector3.one * 0.2
+    grip.Transparency = 1
+    grip.CanCollide = false
+    grip.CanQuery = false
+    grip.CanTouch = false
+    grip.Massless = true
+    grip.CastShadow = false
+    grip.CFrame = mount.CFrame * (if holster ~= nil then holster.offset else CFrame.identity)
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = mount
+    weld.Part1 = grip
+    weld.Parent = grip
+    return grip
 end
 
 -- Grip-to-tip length of a sword template (AuraTip marker, else the blade's middle x2).

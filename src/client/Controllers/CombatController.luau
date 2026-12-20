@@ -42,6 +42,7 @@ local LockOnController = require(script.Parent.LockOnController)
 local PunchAnimation = require(script.Parent.PunchAnimation)
 local SprintController = require(script.Parent.SprintController)
 local StateController = require(script.Parent.StateController)
+local ToolController = require(script.Parent.ToolController)
 local SwordAnimation = require(script.Parent.SwordAnimation)
 
 local ACTION = "Strike"
@@ -327,8 +328,28 @@ end
 -- A sword press waiting to see whether it's a click (swing on release) or a hold (charge).
 local pendingPress = false
 
-local function press()
+local press: () -> ()
+
+-- With the pick out, a strike draws the weapon first, then goes ahead: a swing if the
+-- button was already let go, else the press carries on (and may become a charge).
+local function drawThenPress()
+    held = true
+    task.spawn(function()
+        ToolController.drawWeapon()
+        if held then
+            press()
+        else
+            strike()
+        end
+    end)
+end
+
+press = function()
     if diving then
+        return
+    end
+    if ToolController.held() == "Pick" then
+        drawThenPress()
         return
     end
     held = true

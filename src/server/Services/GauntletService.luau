@@ -5,6 +5,9 @@
     their tier. Everyone sees it, because a player's gauntlet tier is public.
     Tiers with final art (ServerStorage.Art.Gauntlet_Tn) use GauntletMesh; the rest,
     and non-R15 characters, keep the placeholder.
+
+    Every player also carries the Restorer's Pick (PickMesh) for mining. Whichever of
+    the sword and the pick isn't in the hand hangs on the back (ToolConfig, HeldTool).
 ]]
 
 local Players = game:GetService("Players")
@@ -13,12 +16,39 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Gauntlets = require(ReplicatedStorage.Shared.Config.Gauntlets)
 local PlayerFlags = require(ReplicatedStorage.Shared.Config.PlayerFlags)
 local Progression = require(ReplicatedStorage.Shared.Progression.Progression)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 
 local GauntletMesh = require(script.Parent.GauntletMesh)
+local Net = require(script.Parent.Net)
+local PickMesh = require(script.Parent.PickMesh)
 local SwordMesh = require(script.Parent.SwordMesh)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local GAUNTLET_NAME = "EngineeringGauntlet"
+local PICK_NAME = "RestorersPick"
+
+--[[
+    Where the tool not in use hangs, in the UpperTorso's space (its back is +Z): the
+    sword with its hilt over the right shoulder and the blade down across the back, the
+    pick the other way with its head over the left shoulder.
+]]
+local function holsterAt(position: Vector3, direction: Vector3): CFrame
+    -- The grip's -Z runs along the blade or handle; its +Y faces away from the back.
+    return CFrame.lookAt(position, position + direction.Unit, Vector3.new(0, 0, 1))
+end
+local SWORD_HOLSTER: SwordMesh.Holster = {
+    part = "UpperTorso",
+    offset = holsterAt(Vector3.new(0.6, 0.8, 0.72), Vector3.new(-0.45, -1, 0)),
+}
+local PICK_HOLSTER: SwordMesh.Holster = {
+    part = "UpperTorso",
+    offset = holsterAt(Vector3.new(0.55, -1.3, 0.95), Vector3.new(-0.32, 1, 0)),
+}
+
+local function heldOf(character: Model): ToolConfig.HeldTool
+    return ToolConfig.held(character:GetAttribute(ToolConfig.Attribute))
+end
 -- The weapon is the Restorer's Blade (SwordMesh): tier 1 is bare hands, and the
 -- Groundskeeper's tier 2 is the first sword (Sword_T1). To compare with the old look,
 -- set the Workspace attribute WeaponStyle to "Gauntlet" (in Studio, or live while
@@ -108,10 +138,13 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
         elseif tier <= 1 then "Fists"
         elseif SwordMesh.template(swordTier(tier)) ~= nil then "Sword"
         else "Gauntlet"
+    -- The sword goes on the back while the pick is out (the gauntlet is worn, so stays).
+    local holstered = style == "Sword" and heldOf(character) == "Pick"
     local existing = character:FindFirstChild(GAUNTLET_NAME)
     if existing ~= nil then
         local sameLook = existing:GetAttribute("Tier") == tier
             and existing:GetAttribute("WantedStyle") == style
+            and (style ~= "Sword" or existing:GetAttribute("Holstered") == holstered)
             and (style ~= "Sword" or existing:GetAttribute("AuraFused") == fused)
         if sameLook then
             if style == "Sword" then
@@ -129,7 +162,8 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
     -- Art problems must never break equipping: fall back to the placeholder.
     local ok, built
     if style == "Sword" then
-        ok, built = pcall(SwordMesh.build, swordTier(tier), level, character, fused)
+        ok, built =
+            pcall(SwordMesh.build, swordTier(tier), level, character, fused, if holstered then SWORD_HOLSTER else nil)
     else
         ok, built = pcall(GauntletMesh.build, tier, character)
     end
@@ -160,6 +194,7 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
     -- What was asked for, so a sword whose art failed isn't rebuilt every refresh.
     model:SetAttribute("WantedStyle", style)
     model:SetAttribute("AuraFused", fused)
+    model:SetAttribute("Holstered", holstered)
 
     weldedPart("Body", look.size, look.body, CFrame.new(0, -0.15, 0), hand, model)
     weldedPart("Gauge", Vector3.new(0.5, 0.5, 0.15), look.trim, CFrame.new(0, 0, -look.size.Z / 2 - 0.05), hand, model)
@@ -175,10 +210,35 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
     model.Parent = character
 end
 
+-- The pick, in the hand while mining, else on the back.
+local function equipPick(character: Model)
+    local holstered = heldOf(character) ~= "Pick"
+    local existing = character:FindFirstChild(PICK_NAME)
+    if existing ~= nil then
+        if existing:GetAttribute("Holstered") == holstered then
+            return
+        end
+        existing:Destroy()
+    end
+    local ok, built = pcall(PickMesh.build, character, if holstered then PICK_HOLSTER else nil)
+    if not ok then
+        warn(`[GauntletService] The pick failed to build: {built}`)
+        return
+    end
+    if built ~= nil then
+        built.Name = PICK_NAME
+        built.Parent = character
+    end
+end
+
 -- Re-equips the player's current tier. Call after their tier changes.
 function GauntletService.refresh(player: Player)
     local data = PlayerDataService.getData(player)
     if data ~= nil then
+        local character = player.Character
+        if character ~= nil then
+            equipPick(character)
+        end
         equip(
             player,
             data.GauntletTier,
@@ -186,6 +246,19 @@ function GauntletService.refresh(player: Player)
             data.Flags["SeenBladeAwakening" :: PlayerFlags.FlagId] == true
         )
     end
+end
+
+--[[
+    Puts `tool` in the player's hand and the other on their back. Mining takes the pick
+    out and striking draws the weapon by themselves; the SwapTool remote does it on request.
+]]
+function GauntletService.hold(player: Player, tool: ToolConfig.HeldTool)
+    local character = player.Character
+    if character == nil or heldOf(character) == tool then
+        return
+    end
+    character:SetAttribute(ToolConfig.Attribute, tool)
+    GauntletService.refresh(player)
 end
 
 local function watch(player: Player)
@@ -201,6 +274,11 @@ local function watch(player: Player)
 end
 
 function GauntletService.start()
+    Net.event(Remotes.SwapTool).OnServerEvent:Connect(function(player: Player, tool: unknown)
+        if ToolConfig.isHeldTool(tool) then
+            GauntletService.hold(player, tool :: ToolConfig.HeldTool)
+        end
+    end)
     PlayerDataService.onLoaded(function(player: Player)
         GauntletService.refresh(player)
     end)

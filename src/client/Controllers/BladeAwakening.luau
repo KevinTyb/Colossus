@@ -30,6 +30,7 @@ local SoundPlayer = require(script.Parent.SoundPlayer)
 local StateController = require(script.Parent.StateController)
 local SwordAnimation = require(script.Parent.SwordAnimation)
 local SwordAuraController = require(script.Parent.SwordAuraController)
+local ToolController = require(script.Parent.ToolController)
 
 local FLAG = "SeenBladeAwakening"
 -- No enemy may be closer than this when it starts, so nothing hits you while it plays.
@@ -108,6 +109,8 @@ local function ramp(seconds: number, from: number, to: number, set: (number) -> 
 end
 
 local function play(character: Model, root: BasePart)
+    -- The blade has to be in the hand, not on the back.
+    ToolController.drawWeapon()
     local shot = Cinematic.begin()
     if shot == nil then
         return
