@@ -1390,11 +1390,11 @@ local function buildCamp(world: Instance)
     local benchSpot = CAMP + Vector3.new(-22, 0, 22)
     local benchFacing = CFrame.lookAt(benchSpot, Vector3.new(CAMP.X, 0, CAMP.Z + 30))
     -- The Restorer's Forge-Bench (ForgeKit) when imported, else the Camp kit's bench.
-    local bench =
-        Kit.place(FORGE_KIT, "VV_Restorer_Forge_Main", "VV_Restorer_Forge", benchFacing * TURN_ROUND, nil, camp)
+    -- The ForgeKit export faces -Z (turned to face the square), so no half turn here.
+    local bench = Kit.place(FORGE_KIT, "VV_Restorer_Forge_Main", "VV_Restorer_Forge", benchFacing, nil, camp)
     if bench ~= nil then
         for _, piece in { "VV_Restorer_Forge_Glow", "VV_Restorer_Forge_Lamp" } do
-            local glow = Kit.place(FORGE_KIT, piece, piece, benchFacing * TURN_ROUND, nil, bench)
+            local glow = Kit.place(FORGE_KIT, piece, piece, benchFacing, nil, bench)
             if glow ~= nil and glow:IsA("BasePart") then
                 glow.Material = Enum.Material.Neon
                 glow.CanCollide = false
