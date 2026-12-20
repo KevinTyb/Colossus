@@ -21,6 +21,8 @@ local BRASS = Color3.fromHex("#C8963E")
 local DARK_BRASS = Color3.fromHex("#8C6A3A")
 local WOOD = Color3.fromHex("#6B4A2B")
 local TEAL = Color3.fromHex("#3EF2D0")
+-- Grip to the middle of the head, in studs (the art is 3.47 studs long in all).
+local HEAD_DISTANCE = 2.85
 
 local function welded(part: BasePart, grip: BasePart, relative: CFrame, model: Model)
     part.Anchored = false
@@ -93,17 +95,23 @@ local function fromArt(template: Model, grip: BasePart, model: Model): boolean
         return false
     end
     local origin = handle:GetPivot().Position
-    local templateGrip = CFrame.new(origin) * SwordMesh.alignment(head.Position - origin)
+    local toward = head.Position - origin
+    local templateGrip = CFrame.new(origin) * SwordMesh.alignment(toward)
+    -- The importer can bring art in at any scale (centimetres as studs, say), so the pick
+    -- is sized so its head sits HEAD_DISTANCE from the grip, like the placeholder's.
+    local scale = if toward.Magnitude > 0.01 then HEAD_DISTANCE / toward.Magnitude else 1
     for _, source in template:GetDescendants() do
         if source:IsA("BasePart") then
             local part = source:Clone()
+            part.Size = part.Size * scale
             part.Name = string.gsub(source.Name, "^MP_", "")
             if part.Name == "Vial" then
                 part.Material = Enum.Material.Neon
                 part.Color = TEAL
                 part.CastShadow = false
             end
-            welded(part, grip, templateGrip:ToObjectSpace(source.CFrame), model)
+            local relative = templateGrip:ToObjectSpace(source.CFrame)
+            welded(part, grip, relative.Rotation + relative.Position * scale, model)
         end
     end
     return true
