@@ -71,6 +71,8 @@ local KEEPER_DAIS = "KeeperDais"
 -- The repair plinth in front of him (ServerStorage.Art.KeeperPlinth).
 local KEEPER_PLINTH = "KeeperPlinth"
 local CAMP_KIT = "CampKit"
+-- The Restorer's Forge-Bench (M4), replacing the Camp kit's workbench when imported.
+local FORGE_KIT = "ForgeKit"
 local CAMP_EXTRAS = "CampExtras"
 -- Tiered rock ledges and outcrops for the slopes (ServerStorage.Art.HillKit).
 local HILL_KIT = "HillKit"
@@ -1250,14 +1252,49 @@ local function buildCamp(world: Instance)
     -- The crafting workbench, a few steps left of the spawn so new players pass it.
     local benchSpot = CAMP + Vector3.new(-22, 0, 22)
     local benchFacing = CFrame.lookAt(benchSpot, Vector3.new(CAMP.X, 0, CAMP.Z + 30))
+    -- The Restorer's Forge-Bench (ForgeKit) when imported, else the Camp kit's bench.
     local bench =
-        Kit.place(CAMP_KIT, "VV_Restorer_Workbench", "VV_Restorer_Workbench", benchFacing * TURN_ROUND, nil, camp)
+        Kit.place(FORGE_KIT, "VV_Restorer_Forge_Main", "VV_Restorer_Forge", benchFacing * TURN_ROUND, nil, camp)
+    if bench ~= nil then
+        for _, piece in { "VV_Restorer_Forge_Glow", "VV_Restorer_Forge_Lamp" } do
+            local glow = Kit.place(FORGE_KIT, piece, piece, benchFacing * TURN_ROUND, nil, bench)
+            if glow ~= nil and glow:IsA("BasePart") then
+                glow.Material = Enum.Material.Neon
+                glow.CanCollide = false
+                glow.CastShadow = false
+                if piece == "VV_Restorer_Forge_Glow" then
+                    glow.Color = Palette.CoreTeal
+                    local light = Instance.new("PointLight")
+                    light.Color = Palette.CoreTeal
+                    light.Range = 14
+                    light.Brightness = 1.6
+                    light.Parent = glow
+                else
+                    local light = Instance.new("PointLight")
+                    light.Color = Color3.fromHex("#FFC877")
+                    light.Range = 16
+                    light.Brightness = 1.2
+                    light.Parent = glow
+                end
+            end
+        end
+    else
+        bench =
+            Kit.place(CAMP_KIT, "VV_Restorer_Workbench", "VV_Restorer_Workbench", benchFacing * TURN_ROUND, nil, camp)
+    end
     if bench ~= nil then
         CollectionService:AddTag(bench, "Workbench")
     else
         buildGreyboxBench(benchFacing, camp)
     end
-    Build.label("Workbench", "Craft parts here", benchSpot + Vector3.new(0, 9, 0), camp, 90)
+    local forge = bench ~= nil and bench.Name == "VV_Restorer_Forge"
+    Build.label(
+        if forge then "Restorer's Forge" else "Workbench",
+        "Craft parts here",
+        benchSpot + Vector3.new(0, if forge then 14 else 9, 0),
+        camp,
+        90
+    )
 
     buildCampScatter(camp)
     buildCampExtras(camp)
