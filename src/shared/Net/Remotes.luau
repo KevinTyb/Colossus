@@ -57,6 +57,8 @@ local Remotes = {
     -- Client -> server: the player asked a speaker a question (speakerId: string,
     -- topicId: string). Saved so a moment's questions lead the list only once.
     DialogueAsked = "DialogueAsked",
+    -- Client -> server: put this tool in the hand ("Weapon" or "Pick"; ToolConfig).
+    SwapTool = "SwapTool",
     -- Client -> server: the player struck with their weapon (charged: boolean? or "Dive"
     -- when the awakened blade's dive lands; then aim: the id of the enemy the
     -- client's lock-on aimed at, or for "Dive" the Vector3 it landed on). The

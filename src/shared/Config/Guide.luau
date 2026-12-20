@@ -39,6 +39,7 @@ Guide.Controls = table.freeze({
     table.freeze({ action = "Use / mine / pick up", keyboard = "E", gamepad = "X", touch = "Tap the prompt" }),
     table.freeze({ action = "Scan", keyboard = "Q", gamepad = "Y", touch = "Scan button" }),
     table.freeze({ action = "Strike", keyboard = "Click or F", gamepad = "R2", touch = "Strike button" }),
+    table.freeze({ action = "Weapon / pick", keyboard = "1 / 2", gamepad = "D-pad right", touch = "Swap button" }),
     table.freeze({ action = "Lock on", keyboard = "Middle click or Z", gamepad = "R3", touch = "Lock button" }),
     table.freeze({ action = "Journal", keyboard = "J", gamepad = "D-pad up", touch = "Journal button" }),
     table.freeze({ action = "Close a panel", keyboard = "Esc", gamepad = "B", touch = "X button" }),

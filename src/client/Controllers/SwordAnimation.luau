@@ -230,7 +230,8 @@ local function stateFor(character: Model?): State?
         return nil
     end
     local sword = character:FindFirstChild(SWORD_NAME)
-    if sword == nil or sword:GetAttribute("Style") ~= "Sword" then
+    -- A sword on the back (the pick is out) isn't held.
+    if sword == nil or sword:GetAttribute("Style") ~= "Sword" or sword:GetAttribute("Holstered") == true then
         return nil
     end
     local existing = states[character]

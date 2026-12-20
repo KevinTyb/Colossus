@@ -118,6 +118,8 @@ Sfx.punchHit = sound(ROCK_IMPACT, 0.5, 1.3, { pitchJitter = 0.1, maxDistance = 8
 -- sweep, and a low bell when a charge is full.
 Sfx.swordSwing = sound(WHOOSH, 0.5, 1.3, { pitchJitter = 0.12, maxDistance = 60, cut = 0.4 })
 Sfx.swordCharged = sound(WHOOSH, 0.9, 0.75, { pitchJitter = 0.05, maxDistance = 90, cut = 0.8 })
+-- The pick striking rock while mining.
+Sfx.pickHit = sound(ROCK_IMPACT, 0.45, 1.45, { pitchJitter = 0.12, maxDistance = 70, cut = 0.5 })
 Sfx.swordDiveImpact = sound(ROCK_IMPACT, 0.9, 0.75, { pitchJitter = 0.05, minDistance = 16, maxDistance = 140 })
 Sfx.swordChargeReady = sound(XP_BELL, 0.35, 0.7, { pitchJitter = 0.02, maxDistance = 60, cut = 0.8 })
 

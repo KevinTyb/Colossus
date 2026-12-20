@@ -29,6 +29,7 @@ local Remotes = require(Shared.Net.Remotes)
 local Strike = require(Shared.Combat.Strike)
 
 local EnemyService = require(script.Parent.EnemyService)
+local GauntletService = require(script.Parent.GauntletService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ShaftService = require(script.Parent.ShaftService)
@@ -107,6 +108,8 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
     if data == nil or character == nil or root == nil then
         return
     end
+    -- Striking always draws the weapon (the pick goes on the back).
+    GauntletService.hold(player, "Weapon")
     -- The combo and the charge belong to the sword; the gauntlet punches as before.
     local weapon = character:FindFirstChild("EngineeringGauntlet")
     local sword = weapon ~= nil and weapon:GetAttribute("Style") == "Sword"
