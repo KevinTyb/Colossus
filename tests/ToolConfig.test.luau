@@ -31,4 +31,16 @@ test("The mining swing winds up overhead, strikes down and returns to rest", fun
     assert(ToolConfig.SwingImpactAt > 0 and ToolConfig.SwingImpactAt < ToolConfig.swingSeconds(), "impact inside")
 end)
 
+test("A reach goes out to the tool, holds, and comes back to rest", function()
+    local _, _, _, atStart = ToolConfig.sampleReach(0, true)
+    local arm, _, _, atTool = ToolConfig.sampleReach(ToolConfig.ReachOutSeconds + 0.01, true)
+    local _, _, _, atEnd = ToolConfig.sampleReach(ToolConfig.reachSeconds(), true)
+    assertEqual(atStart, 0, "starts at rest")
+    assertEqual(atTool, 1, "at the tool")
+    assertEqual(atEnd, 0, "back at rest")
+    assert(arm > 150, "the sword's hilt is over the shoulder")
+    local hipArm = ToolConfig.sampleReach(0.1, false)
+    assert(hipArm < 0, "the pick's handle is behind, at the hip")
+end)
+
 TestHelpers.finish("ToolConfig")

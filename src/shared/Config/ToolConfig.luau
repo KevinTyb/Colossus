@@ -30,7 +30,42 @@ local ToolConfig = {
     }),
     -- When in the swing the pick strikes the rock (sparks, chips, sound).
     SwingImpactAt = 0.38,
+    -- Reaching behind the back on a swap: up and over the right shoulder for the sword's
+    -- hilt, or back and down to the right hip for the pick's handle. Degrees for the
+    -- right shoulder (forward/up, then out to the side) and the elbow.
+    ReachShoulder = table.freeze({ arm = 168, out = 18, elbow = 115 }),
+    ReachHip = table.freeze({ arm = -50, out = 14, elbow = 45 }),
+    -- Out to the tool, a moment's grip, then back.
+    ReachOutSeconds = 0.15,
+    ReachHoldSeconds = 0.08,
+    ReachBackSeconds = 0.2,
 }
+
+-- The reach's length.
+function ToolConfig.reachSeconds(): number
+    return ToolConfig.ReachOutSeconds + ToolConfig.ReachHoldSeconds + ToolConfig.ReachBackSeconds
+end
+
+--[[
+    The reach at `t` seconds: the shoulder (arm, out) and elbow angles of the full reach,
+    and how far into it the arm is (0 at rest to 1 at the tool), eased.
+]]
+function ToolConfig.sampleReach(t: number, toShoulder: boolean): (number, number, number, number)
+    local target = if toShoulder then ToolConfig.ReachShoulder else ToolConfig.ReachHip
+    local weight
+    if t <= 0 then
+        weight = 0
+    elseif t < ToolConfig.ReachOutSeconds then
+        weight = t / ToolConfig.ReachOutSeconds
+    elseif t < ToolConfig.ReachOutSeconds + ToolConfig.ReachHoldSeconds then
+        weight = 1
+    else
+        local back = (t - ToolConfig.ReachOutSeconds - ToolConfig.ReachHoldSeconds) / ToolConfig.ReachBackSeconds
+        weight = 1 - math.min(back, 1)
+    end
+    weight = weight * weight * (3 - 2 * weight)
+    return target.arm, target.out, target.elbow, weight
+end
 
 function ToolConfig.isHeldTool(value: unknown): boolean
     return value == "Weapon" or value == "Pick"
