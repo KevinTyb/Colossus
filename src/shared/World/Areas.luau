@@ -12,7 +12,7 @@
 
 local PlayerFlags = require("../Config/PlayerFlags")
 
-export type AreaId = "Camp" | "Grove" | "Quarry" | "Caverns" | "Basin" | "Ruins" | "Complex"
+export type AreaId = "Camp" | "Grove" | "Quarry" | "Caverns" | "Basin" | "Ruins" | "Complex" | "Vault"
 
 export type AreaDefinition = {
     id: AreaId,
@@ -77,10 +77,11 @@ local surface: { AreaDefinition } = {
     define({
         id = "Complex",
         displayName = "Sealed Archive",
-        subtitle = "Level 6 to 8 · sealed",
+        subtitle = "Level 6 to 8",
         x = -240,
         z = -300,
         radius = 100,
+        visitFlag = "VisitedArchive",
     }),
 }
 table.freeze(surface)
@@ -95,7 +96,18 @@ local caverns = define({
     visitFlag = "VisitedCaverns",
 })
 
-local byId: { [AreaId]: AreaDefinition } = { Caverns = caverns }
+-- The stair down from the Archive's terrace and the landing before the Vault's gate
+-- (World/ArchiveInterior): underground, but not the Caverns.
+local vault = define({
+    id = "Vault",
+    displayName = "The Warden's Vault",
+    subtitle = "Level 8 to 10",
+    x = -322,
+    z = -226,
+    radius = 55,
+})
+
+local byId: { [AreaId]: AreaDefinition } = { Caverns = caverns, Vault = vault }
 for _, area in surface do
     byId[area.id] = area
 end
@@ -103,7 +115,7 @@ table.freeze(byId)
 
 local Areas = {}
 
--- Below this height a player is underground, in the Caverns.
+-- Below this height a player is underground: in the Vault's descent, else the Caverns.
 Areas.UndergroundY = -8
 
 Areas.surface = surface
@@ -119,6 +131,10 @@ end
 -- The area at a position, or nil on the open valley between areas.
 function Areas.at(x: number, y: number, z: number): AreaDefinition?
     if y < Areas.UndergroundY then
+        local dx, dz = x - vault.x, z - vault.z
+        if dx * dx + dz * dz <= vault.radius * vault.radius then
+            return vault
+        end
         return caverns
     end
     for _, area in surface do

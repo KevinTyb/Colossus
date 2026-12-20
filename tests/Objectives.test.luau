@@ -216,6 +216,11 @@ test("The last Guardian steps need the blueprint, then the core", function()
     }
     state.restoration[GUARDIAN] = progress
     local objective = Objectives.next(state)
+    assert(string.find(objective.title, "Archive") ~= nil, `Title: {objective.title}`)
+    setFlag(state, "ArchiveNodeWest")
+    setFlag(state, "ArchiveNodeEast")
+    setFlag(state, "ArchiveNodeNorth")
+    objective = Objectives.next(state)
     assertEqual(objective.id, "FindQuestItem" :: Objectives.ObjectiveId, "blueprint")
     assert(string.find(objective.title, "Blueprint") ~= nil, `Title: {objective.title}`)
     local control: Colossi.ComponentId = "ControlSystem"

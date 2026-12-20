@@ -193,6 +193,37 @@ function Restoration.awaken(
     return true, nil, granted
 end
 
+-- True if any component of any Colossus takes this quest item.
+function Restoration.usesQuestItem(questItemId: QuestItems.QuestItemId): boolean
+    for _, colossus in Colossi.definitions do
+        for _, component in colossus.components do
+            if component.questItem == questItemId then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+--[[
+    Whether a pickup of this quest item should be offered: a part's item while some
+    component still needs it, or a keepsake no repair uses (the Ancient Access Key,
+    kept for Echo) while the player doesn't hold it.
+]]
+function Restoration.offersQuestItem(
+    state: RestorationState,
+    held: QuestItemSet.QuestItemSet,
+    questItemId: QuestItems.QuestItemId
+): boolean
+    if QuestItemSet.has(held, questItemId) then
+        return false
+    end
+    if Restoration.usesQuestItem(questItemId) then
+        return Restoration.needsQuestItem(state, questItemId)
+    end
+    return true
+end
+
 -- True if some component that is not yet restored still needs this quest item.
 -- Used so a pickup can't hand out a core that has already been installed.
 function Restoration.needsQuestItem(state: RestorationState, questItemId: QuestItems.QuestItemId): boolean

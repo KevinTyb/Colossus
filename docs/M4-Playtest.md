@@ -40,3 +40,17 @@ Quick setup in Studio: give yourself materials with the command bar, or set the 
 - [ ] The Control Blueprint (Archive) and Guardian Core (Warden) can't be found yet; they come in steps 4 and 5.
 - [ ] Once the Groundskeeper is awake and you've reached the Ruins, the objective panel lists the Guardian's seven systems with what each still needs, and the next-step line points to a repair you can make now, or to what to craft, gather or level up for.
 - [ ] Each Guardian repair plays a short scene (about 5 s): the camera turns to that part of him, the moss and vines tear off and tumble into the Basin in a shower of leaves, the brass mends shine through and the post lights teal, with "<system> repaired (n/7)". Skip ends it at once. Rejoining doesn't replay it.
+
+## Step 4: the Sealed Archive and the Vault seal
+
+Needs the ArchiveKit in ServerStorage.Art (the interior is built inside it).
+
+- [ ] The Archive's great door stands open and you can walk into the hall. Inside: tall bookshelves on both side walls, two teal consoles, three warm hanging lamps, and three dead power nodes (dark glass sockets on stone plinths): one by each side wall and one in the middle.
+- [ ] Nothing sits inside a wall or floats: shelves against the side walls, the stone partition across the back meets both walls. Tell me if any of it is off and by roughly how much.
+- [ ] Each node's prompt "Place Energy Conduit" takes one Energy Conduit and lights it teal ("The power node hums awake (n/3)"). With none it says to craft one at the Forge.
+- [ ] With all three lit, the inner study's door (dark stone with teal script) sinks into the floor for you only. Another player still sees it shut and can't walk through.
+- [ ] In the study: the Control Blueprint glowing on a lectern, the Ancient Access Key on a brass pedestal (both "Recover"), and the Archive Memory Crystal discovery on its cradle. The blueprint then repairs the Guardian's Control System.
+- [ ] West of the hall on the terrace, the Vault hatch and a magenta barrier over a stair at the terrace's edge. Striking it without the Empowered Blade throws the blow back with a notice; with it (tier 3) the hatch and barrier vanish for you and the stair is open.
+- [ ] The stair runs down under the valley floor (teal lamps turning magenta) to a landing: the Civilisation Mural discovery on the side wall, and the Vault's sealed gate ahead (the Warden comes in step 5). The banner says "The Warden's Vault" and the light dims like the Caverns.
+- [ ] Objectives: once the Guardian's first systems are done, the Control System step reads "Wake the Sealed Archive" (nodes n/3 and how many conduits you carry), then "Take the Control Blueprint".
+- [ ] The Journal now counts all ten discoveries as placed.

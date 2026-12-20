@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 
 local Services = script.Parent.Services
+local ArchiveService = require(Services.ArchiveService)
 local AreaService = require(Services.AreaService)
 local CombatService = require(Services.CombatService)
 local CraftingService = require(Services.CraftingService)
@@ -33,6 +34,7 @@ DiscoveryService.start()
 XpOrbService.start()
 EnemyService.start()
 ShaftService.start()
+ArchiveService.start()
 CombatService.start()
 AreaService.start()
 

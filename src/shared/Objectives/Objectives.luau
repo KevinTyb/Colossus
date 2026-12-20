@@ -10,6 +10,7 @@
     Caverns and the Ruins.
 ]]
 
+local Archive = require("../World/Archive")
 local Colossi = require("../Config/Colossi")
 local Inventory = require("../Inventory/Inventory")
 local Items = require("../Config/Items")
@@ -175,6 +176,24 @@ local function towardsGuardian(state: ObjectiveState): Objective
     for _, componentId: Colossi.ComponentId in GUARDIAN_ORDER do
         if not Restoration.isRestored(state.restoration, GUARDIAN, componentId) then
             local component = Colossi.findComponent(GUARDIAN, componentId) :: Colossi.ComponentDefinition
+            local blueprint: QuestItems.QuestItemId = "ControlBlueprint"
+            if component.questItem == blueprint and not QuestItemSet.has(state.questItems, blueprint) then
+                if not Archive.isStudyOpen(state.flags) then
+                    local have = Inventory.get(state.inventory, "EnergyConduit")
+                    return {
+                        id = "Explore",
+                        title = "Wake the Sealed Archive",
+                        detail = `Place an Energy Conduit in each of its three dead power nodes ({Archive.poweredCount(
+                            state.flags
+                        )}/3). You carry {have}.`,
+                    }
+                end
+                return {
+                    id = "FindQuestItem",
+                    title = "Take the Control Blueprint",
+                    detail = "It lies on the lectern in the Archive's inner study.",
+                }
+            end
             local objective = towardsComponent(component, state, where)
             if Restoration.restoredCount(state.restoration, GUARDIAN) == 0 and objective.id == "Gather" then
                 return {

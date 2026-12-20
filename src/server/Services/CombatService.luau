@@ -32,6 +32,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local GauntletService = require(script.Parent.GauntletService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ArchiveService = require(script.Parent.ArchiveService)
 local ShaftService = require(script.Parent.ShaftService)
 
 local REGEN_TICK = 0.25
@@ -188,16 +189,18 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
                 EnemyService.damage(enemy, player, damage)
             end
         end
-        if not hitAny then
-            ShaftService.onStrike(player, data)
+        if not hitAny and not ShaftService.onStrike(player, data) then
+            ArchiveService.onStrike(player, data)
         end
         return
     end
     local targetId = Strike.pickTarget(candidates)
     local enemy = if targetId ~= nil then EnemyService.get(targetId) else nil
     if enemy == nil or not clearLine(character, root.Position, enemy) then
-        -- No enemy to hit: the strike may land on the rubble in the Caverns shaft.
-        ShaftService.onStrike(player, data)
+        -- No enemy to hit: the strike may land on the shaft rubble or the Vault seal.
+        if not ShaftService.onStrike(player, data) then
+            ArchiveService.onStrike(player, data)
+        end
         return
     end
     EnemyService.damage(enemy, player, damage)

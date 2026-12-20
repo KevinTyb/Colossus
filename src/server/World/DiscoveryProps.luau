@@ -289,6 +289,64 @@ end
 -- Places discovery `id` on `ground`. Returns false if there is no prop for it.
 local DISCOVERY_KIT = "DiscoveryKit"
 
+-- A memory crystal on a brass cradle in the Archive's inner study (M4).
+builders.ArchiveMemoryCrystal = function(ground, parent)
+    Build.part(
+        "VV_Discovery_Memory_Cradle",
+        Vector3.new(2.4, 2.6, 2.4),
+        ground * CFrame.new(0, 1.3, 0),
+        Palette.BrassShadow,
+        parent,
+        {
+            material = Enum.Material.Metal,
+        }
+    )
+    local crystal = Build.part(
+        "VV_Discovery_ArchiveMemoryCrystal",
+        Vector3.new(1.4, 3, 1.4),
+        ground * CFrame.new(0, 4.1, 0) * CFrame.Angles(0, math.rad(45), math.rad(6)),
+        Palette.TealPale,
+        parent,
+        { material = Enum.Material.Neon, castShadow = false }
+    )
+    glow(crystal, Palette.CoreTeal, 10, 1)
+    CollectionService:AddTag(crystal, "HeartPulse")
+    tag(crystal, "ArchiveMemoryCrystal")
+end
+
+-- A mural on the descent to the Vault: a city of giants, all awake (M4).
+builders.CivilisationMural = function(ground, parent)
+    local slab = Build.part(
+        "VV_Discovery_CivilisationMural",
+        Vector3.new(12, 7, 0.8),
+        ground * CFrame.new(0, 4.5, 0),
+        Palette.StoneLight,
+        parent,
+        { material = Enum.Material.Slate }
+    )
+    -- Giants in relief, each with a lit core.
+    for i, height in { 4.6, 5.6, 3.4, 5, 4 } do
+        local x = -5 + (i - 1) * 2.5
+        local figure = Build.part(
+            "VV_Discovery_Mural_Giant",
+            Vector3.new(1.4, height, 0.3),
+            slab.CFrame * CFrame.new(x, -3.3 + height / 2 + 0.2, 0.5),
+            Palette.StoneShadow,
+            parent,
+            { material = Enum.Material.Slate, canCollide = false }
+        )
+        Build.part(
+            "VV_Discovery_Mural_Core",
+            Vector3.new(0.5, 0.5, 0.1),
+            figure.CFrame * CFrame.new(0, height * 0.15, 0.2),
+            Palette.CoreTeal,
+            parent,
+            { material = Enum.Material.Neon, canCollide = false, castShadow = false }
+        )
+    end
+    tag(slab, "CivilisationMural")
+end
+
 -- The kit pieces for each discovery: which suffixes to place (after VV_Discovery_<id>),
 -- which one gets the Examine prompt, and which one glows.
 -- `nudge` moves the glow piece that far out in front of the face it sits on, so the two

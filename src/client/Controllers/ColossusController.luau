@@ -19,6 +19,7 @@ local Colossi = require(Shared:WaitForChild("Config"):WaitForChild("Colossi"))
 local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItems"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
+local Archive = require(Shared:WaitForChild("World"):WaitForChild("Archive"))
 
 local AwakeningCinematic = require(script.Parent.AwakeningCinematic)
 local DialogueController = require(script.Parent.DialogueController)
@@ -160,8 +161,8 @@ local function applyPickup(part: Instance, state: StateSnapshot)
         return
     end
     local questItemId: QuestItems.QuestItemId = value :: QuestItems.QuestItemId
-    local available = state.questItems[questItemId] ~= true
-        and Restoration.needsQuestItem(state.restoration, questItemId)
+    local available = Restoration.offersQuestItem(state.restoration, state.questItems, questItemId)
+        and (part:GetAttribute("NeedsArchiveStudy") ~= true or Archive.isStudyOpen(state.flags))
     part.Transparency = if available then rememberOriginal(part).transparency else 1
     part.CanCollide = available
     setPromptsEnabled(part, "PickupPrompt", available)

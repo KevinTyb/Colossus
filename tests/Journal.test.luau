@@ -7,7 +7,7 @@ local TestHelpers = require("./TestHelpers")
 local test = TestHelpers.test
 local assertEqual = TestHelpers.assertEqual
 
-test("There are ten discoveries, eight placed in M3", function()
+test("There are ten discoveries, all placed", function()
     assertEqual(#Discoveries.order, 10, "ten in the Journal")
     local placed = 0
     local seen: { [string]: boolean } = {}
@@ -26,7 +26,7 @@ test("There are ten discoveries, eight placed in M3", function()
     for id in Discoveries.definitions do
         assert(seen[id], `{id} is missing from the Journal order`)
     end
-    assertEqual(placed, 8, "eight placed now, the Archive and Vault in M4")
+    assertEqual(placed, 10, "all ten placed (the Archive and Vault ones in M4)")
 end)
 
 test("The first find gives its XP, a repeat gives nothing", function()
