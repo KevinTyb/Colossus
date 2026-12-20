@@ -6,7 +6,7 @@
     and they do not count against storage capacity.
 ]]
 
-export type QuestItemId = "GroundskeeperCore" | "ControlBlueprint" | "GuardianCore"
+export type QuestItemId = "GroundskeeperCore" | "ControlBlueprint" | "GuardianCore" | "AncientAccessKey"
 
 export type QuestItemDefinition = {
     id: QuestItemId,
@@ -37,6 +37,13 @@ local definitions: { [QuestItemId]: QuestItemDefinition } = {
         displayName = "Guardian Core",
         description = "The Guardian's heart. It holds a sliver of the light that was taken.",
         hint = "The Corrupted Warden holds it, deep in the Vault below the Archive.",
+    }),
+    -- Kept for Echo's secret quest (M6): nothing in M4 uses it up.
+    AncientAccessKey = define({
+        id = "AncientAccessKey",
+        displayName = "Ancient Access Key",
+        description = "A brass key shaped like a feather, cold to the touch. Some door, somewhere, still waits for it.",
+        hint = "It lies in the Archive's inner study, beside the Control Blueprint.",
     }),
 }
 

@@ -25,6 +25,13 @@ export type FlagId =
     | "FoundAlloyCaverns"
     | "FoundAlloyRidge"
     | "FoundAlloyScaffold"
+    -- The Sealed Archive (M4): its three power nodes, each fed an Energy Conduit,
+    -- which open the inner study; and the Vault seal, broken by an Empowered Blade.
+    | "ArchiveNodeWest"
+    | "ArchiveNodeEast"
+    | "ArchiveNodeNorth"
+    | "VaultSealBroken"
+    | "VisitedArchive"
 
 export type Flags = { [FlagId]: boolean }
 
@@ -40,6 +47,11 @@ local ids: { FlagId } = {
     "FoundAlloyCaverns",
     "FoundAlloyRidge",
     "FoundAlloyScaffold",
+    "ArchiveNodeWest",
+    "ArchiveNodeEast",
+    "ArchiveNodeNorth",
+    "VaultSealBroken",
+    "VisitedArchive",
 }
 table.freeze(ids)
 

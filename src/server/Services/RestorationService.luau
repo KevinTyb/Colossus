@@ -23,6 +23,7 @@ local Recipes = require(Shared.Config.Recipes)
 local QuestItems = require(Shared.Config.QuestItems)
 local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
 local Remotes = require(Shared.Net.Remotes)
+local Archive = require(Shared.World.Archive)
 local Restoration = require(Shared.Restoration.Restoration)
 
 local GauntletService = require(script.Parent.GauntletService)
@@ -122,7 +123,11 @@ local function onPickup(player: Player, anchor: BasePart, questItemId: QuestItem
     if data == nil or Proximity.distanceTo(player, anchor) > PROMPT_DISTANCE then
         return
     end
-    if not Restoration.needsQuestItem(data.Restoration, questItemId) then
+    if not Restoration.offersQuestItem(data.Restoration, data.QuestItems, questItemId) then
+        return
+    end
+    -- Items in the Archive's inner study wait until its three nodes are powered.
+    if anchor:GetAttribute("NeedsArchiveStudy") == true and not Archive.isStudyOpen(data.Flags) then
         return
     end
     if QuestItemSet.grant(data.QuestItems, questItemId) then
