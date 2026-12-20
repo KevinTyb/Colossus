@@ -74,7 +74,6 @@ local CAMP_KIT = "CampKit"
 -- The Restorer's Forge-Bench (M4), replacing the Camp kit's workbench when imported.
 local FORGE_KIT = "ForgeKit"
 -- The Camp's well, kitchen garden and market stalls (M4), with block stand-ins until imported.
-local COMMONS_KIT = "CommonsKit"
 local CAMP_EXTRAS = "CampExtras"
 -- Tiered rock ledges and outcrops for the slopes (ServerStorage.Art.HillKit).
 local HILL_KIT = "HillKit"
@@ -1149,19 +1148,11 @@ local function buildCampCommons(camp: Instance)
     local stone = { material = Enum.Material.Slate }
     local wood = { material = Enum.Material.WoodPlanks }
 
-    -- The Commons kit's art when imported (front on -Z, towards the square), else blocks.
     local wellAt, gardenAt = spot(230, 56), spot(310, 54)
     local stallsAt = {
         { at = spot(150, 56), prop = "VV_Camp_Stall_A" },
         { at = spot(30, 56), prop = "VV_Camp_Stall_B" },
     }
-    if Kit.place(COMMONS_KIT, "VV_Camp_Well_A", "VV_Camp_Well_A", wellAt, nil, camp) ~= nil then
-        Kit.place(COMMONS_KIT, "VV_Camp_Garden_A", "VV_Camp_Garden_A", gardenAt, nil, camp)
-        for _, stall in stallsAt do
-            Kit.place(COMMONS_KIT, stall.prop, stall.prop, stall.at, nil, camp)
-        end
-        return
-    end
 
     -- The well: a squared stone curb, two posts, a little roof and a bucket.
     local well = wellAt
