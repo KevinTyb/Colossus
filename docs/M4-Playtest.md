@@ -24,3 +24,4 @@ Checklists for each M4 step. Tick them in Studio; note anything that feels off.
 - [ ] Ancient Alloy Seams recharge in 20 s, and any deposit with a recharge of 3 s or more shows "Recharging Ns" on its prompt after you mine it.
 - [ ] Trail lanterns light as the sun goes down at the end of the sunset (about 18:30 game time) and go out after sunrise.
 - [ ] The Forge faces the square (re-import the turned ForgeKit.fbx).
+- [ ] The Camp has three named houses (Expedition Hall, Storehouse, Restorer's Lodge, with labels); where the other four stood there is a well, a kitchen garden and two market stalls.
