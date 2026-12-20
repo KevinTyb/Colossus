@@ -20,3 +20,4 @@ Checklists for each M4 step. Tick them in Studio; note anything that feels off.
 - [ ] Crafting the Empowered Blade reforges your sword at once (Sword_T2 look, 40 damage, 2x mining); the row then says Owned.
 - [ ] Bare hands can't reforge (the bench says you need the Restorer's Blade first).
 - [ ] Three hidden Ancient Alloy Seams (level 5+, the blade to mine): in the Caverns' hidden chamber beside the Luminous Heart, at the foot of the observatory bluff, and among the scaffold behind the Guardian. Each only appears after your scanner finds it, gives 1 alloy and refills after 90 s.
+- [ ] The workbench has three tabs: Parts, Materials (Ancient Alloy, Advanced Circuit) and Forge (Empowered Blade). Locked recipes still show, greyed with their level. A dot on a tab means something there can be crafted now. Long lists scroll.

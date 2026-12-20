@@ -20,6 +20,9 @@ export type RecipeId =
     | "AdvancedCircuit"
     | "EmpoweredBlade"
 
+-- The workbench's tabs: everyday repair parts, rare materials, and the forge.
+export type RecipeTab = "Parts" | "Materials" | "Forge"
+
 export type RecipeDefinition = {
     id: RecipeId,
     displayName: string,
@@ -32,6 +35,8 @@ export type RecipeDefinition = {
     weaponTier: number?,
     -- One line under the name in the workbench panel.
     note: string?,
+    -- Which workbench tab lists it ("Parts" if left out).
+    tab: RecipeTab?,
     unlockLevel: number,
     xp: number,
 }
@@ -87,6 +92,7 @@ local definitions: { [RecipeId]: RecipeDefinition } = {
         unlockLevel = 5,
         xp = 18,
         note = "The Restorers' metal, for the Guardian's limbs.",
+        tab = "Materials",
     }),
     AdvancedCircuit = define({
         id = "AdvancedCircuit",
@@ -97,6 +103,7 @@ local definitions: { [RecipeId]: RecipeDefinition } = {
         unlockLevel = 6,
         xp = 20,
         note = "Rebuilt from Sentinel circuits, for the Guardian's eyes.",
+        tab = "Materials",
     }),
     EmpoweredBlade = define({
         id = "EmpoweredBlade",
@@ -108,6 +115,7 @@ local definitions: { [RecipeId]: RecipeDefinition } = {
         unlockLevel = 7,
         xp = 60,
         note = "Reforge the Restorer's Blade: more damage, faster mining, and it breaks the Vault seal.",
+        tab = "Forge",
     }),
 }
 table.freeze(definitions)
@@ -125,6 +133,29 @@ local order: { RecipeId } = {
 table.freeze(order)
 
 local Recipes = {}
+
+-- The workbench's tabs in order, with their titles.
+Recipes.tabs = table.freeze({
+    table.freeze({ id = "Parts" :: RecipeTab, title = "Parts" }),
+    table.freeze({ id = "Materials" :: RecipeTab, title = "Materials" }),
+    table.freeze({ id = "Forge" :: RecipeTab, title = "Forge" }),
+})
+
+function Recipes.tabOf(recipe: RecipeDefinition): RecipeTab
+    return recipe.tab or "Parts"
+end
+
+-- The recipes on one tab, in panel order.
+function Recipes.onTab(tab: RecipeTab): { RecipeDefinition }
+    local shown = {}
+    for _, id: RecipeId in order do
+        local recipe = definitions[id]
+        if Recipes.tabOf(recipe) == tab then
+            table.insert(shown, recipe)
+        end
+    end
+    return shown
+end
 
 Recipes.definitions = definitions
 Recipes.order = order
