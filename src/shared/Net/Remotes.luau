@@ -59,6 +59,9 @@ local Remotes = {
     DialogueAsked = "DialogueAsked",
     -- Client -> server: put this tool in the hand ("Weapon" or "Pick"; ToolConfig).
     SwapTool = "SwapTool",
+    -- Server -> client: a node this player just mined is recharging for them
+    -- (node: BasePart, seconds: number); the client counts it down on the prompt.
+    NodeCooldown = "NodeCooldown",
     -- Client -> server: the player struck with their weapon (charged: boolean? or "Dive"
     -- when the awakened blade's dive lands; then aim: the id of the enemy the
     -- client's lock-on aimed at, or for "Dive" the Vector3 it landed on). The

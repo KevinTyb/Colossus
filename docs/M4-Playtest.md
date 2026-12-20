@@ -21,3 +21,6 @@ Checklists for each M4 step. Tick them in Studio; note anything that feels off.
 - [ ] Bare hands can't reforge (the bench says you need the Restorer's Blade first).
 - [ ] Three hidden Ancient Alloy Seams (level 5+, the blade to mine): in the Caverns' hidden chamber beside the Luminous Heart, at the foot of the observatory bluff, and among the scaffold behind the Guardian. Each only appears after your scanner finds it, gives 1 alloy and refills after 90 s.
 - [ ] The workbench has three tabs: Parts, Materials (Ancient Alloy, Advanced Circuit) and Forge (Empowered Blade). Locked recipes still show, greyed with their level. A dot on a tab means something there can be crafted now. Long lists scroll.
+- [ ] Ancient Alloy Seams recharge in 20 s, and any deposit with a recharge of 3 s or more shows "Recharging Ns" on its prompt after you mine it.
+- [ ] Trail lanterns light as the sun goes down at the end of the sunset (about 18:30 game time) and go out after sunrise.
+- [ ] The Forge faces the square (re-import the turned ForgeKit.fbx).

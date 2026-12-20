@@ -331,7 +331,7 @@ end
 local LAMP_UNLIT = hex("#5A4A36")
 local LAMP_LIT = hex("#FFC46B")
 
-local function updateLights(night: number)
+local function updateLights(night: number, lamps: number)
     -- A little softer in daylight, much stronger at night.
     local scale = lerp(0.75, 2.2, night)
     for light, entry in groundLights do
@@ -340,8 +340,8 @@ local function updateLights(night: number)
         else
             local lamp = entry.lamp
             if lamp ~= nil then
-                -- Lanterns light up through dusk.
-                local lit = math.clamp((night - 0.15) / 0.5, 0, 1)
+                -- Lanterns light up as the sun goes down (DayCycle.lampsAt).
+                local lit = lamps
                 light.Brightness = entry.brightness * lit * 1.6
                 light.Enabled = lit > 0.01
                 lamp.Material = if lit > 0.3 then Enum.Material.Neon else Enum.Material.Glass
@@ -556,7 +556,8 @@ function WeatherController.start()
     task.spawn(function()
         while true do
             chooseSwaying()
-            updateLights(DayCycle.nightAt(DayCycle.clockAt(now())))
+            local clock = DayCycle.clockAt(now())
+            updateLights(DayCycle.nightAt(clock), DayCycle.lampsAt(clock))
             task.wait(1)
         end
     end)

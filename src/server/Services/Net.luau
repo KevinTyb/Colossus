@@ -24,6 +24,7 @@ local EVENT_NAMES = {
     Remotes.MarkSeen,
     Remotes.DialogueAsked,
     Remotes.SwapTool,
+    Remotes.NodeCooldown,
     Remotes.Strike,
     Remotes.PlayerStruck,
     Remotes.Charge,
