@@ -22,6 +22,7 @@ local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Res
 
 local AwakeningCinematic = require(script.Parent.AwakeningCinematic)
 local DialogueController = require(script.Parent.DialogueController)
+local RepairCinematic = require(script.Parent.RepairCinematic)
 local StateController = require(script.Parent.StateController)
 
 type StateSnapshot = Remotes.StateSnapshot
@@ -39,6 +40,11 @@ local originalPivots: { [Model]: CFrame } = {}
 -- While a Colossus's cinematic plays, its awakened look waits for the cinematic to reveal it.
 local cinematicPlaying: { [string]: boolean } = {}
 local markSeen: RemoteEvent? = nil
+-- Whether this client last drew each component repaired, so a fresh repair (not one
+-- loaded on joining) can play its scene. Colossi whose repairs have a scene:
+local knownRestored: { [Instance]: boolean } = {}
+local repairScenePlaying: { [Instance]: boolean } = {}
+local REPAIR_SCENES: { [string]: boolean } = { Guardian = true }
 
 local function rememberOriginal(part: BasePart): Original
     local existing: Original? = originals[part]
@@ -115,6 +121,25 @@ local function applyComponent(model: Instance, state: StateSnapshot)
     end
     local restored = Restoration.isRestored(state.restoration, colossusId, component.id)
     local awake = Restoration.isAwakened(state.restoration, colossusId)
+    if repairScenePlaying[model] then
+        return
+    end
+    local fresh = restored and knownRestored[model] == false and REPAIR_SCENES[colossusId] == true
+    knownRestored[model] = restored
+    if fresh and model:IsA("Model") then
+        repairScenePlaying[model] = true
+        setPromptsEnabled(model, "RepairPrompt", false)
+        local count = Restoration.restoredCount(state.restoration, colossusId)
+        local total = #Colossi.get(colossusId).components
+        task.spawn(RepairCinematic.play, model, `{component.displayName} repaired ({count}/{total})`, function()
+            repairScenePlaying[model] = nil
+            local latest = StateController.get()
+            if latest ~= nil then
+                applyComponent(model, latest)
+            end
+        end)
+        return
+    end
 
     for _, descendant in model:GetDescendants() do
         if descendant:IsA("BasePart") and descendant:GetAttribute("RestoredColor") ~= nil then

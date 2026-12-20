@@ -39,3 +39,4 @@ Quick setup in Studio: give yourself materials with the command bar, or set the 
 - [ ] The first six repair in any order. The core says it goes in last until the other six are done.
 - [ ] The Control Blueprint (Archive) and Guardian Core (Warden) can't be found yet; they come in steps 4 and 5.
 - [ ] Once the Groundskeeper is awake and you've reached the Ruins, the objective panel lists the Guardian's seven systems with what each still needs, and the next-step line points to a repair you can make now, or to what to craft, gather or level up for.
+- [ ] Each Guardian repair plays a short scene (about 5 s): the camera turns to that part of him, the moss and vines tear off and tumble into the Basin in a shower of leaves, the brass mends shine through and the post lights teal, with "<system> repaired (n/7)". Skip ends it at once. Rejoining doesn't replay it.

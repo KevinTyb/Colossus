@@ -244,6 +244,8 @@ local function patchAt(position: Vector3, normal: Vector3, size: number, seed: n
         )
         clump.CanQuery = false
         clump.CanTouch = false
+        -- The repair scene (client RepairCinematic) throws it off this way.
+        clump:SetAttribute("Normal", normal)
         Build.restoredLook(clump, clump.Color, nil, 1)
     end
     -- Vines hang straight down from the clump's lower edge (not from tops).
@@ -261,6 +263,7 @@ local function patchAt(position: Vector3, normal: Vector3, size: number, seed: n
         )
         vine.CanQuery = false
         vine.CanTouch = false
+        vine:SetAttribute("Normal", normal)
         Build.restoredLook(vine, vine.Color, nil, 1)
     end
     -- The mend: a riveted brass plate on the surface, shown once repaired.
