@@ -168,4 +168,60 @@ test("Steps done out of order are skipped", function()
     assertEqual(idOf(state), "Guardian", "all done")
 end)
 
+local function atGuardian(): Objectives.ObjectiveState
+    local state = awakened()
+    setFlag(state, "VisitedQuarry")
+    setFlag(state, "ShaftCleared")
+    setFlag(state, "VisitedCaverns")
+    setFlag(state, "VisitedRuins")
+    return state
+end
+
+test("At the Guardian, the tracker starts with its frame", function()
+    local state = atGuardian()
+    local objective = Objectives.next(state)
+    assertEqual(objective.id, "Guardian" :: Objectives.ObjectiveId, "start")
+    assert(string.find(objective.detail, "Iron 0/40") ~= nil, `Detail: {objective.detail}`)
+end)
+
+test("A Guardian system the player can pay for comes first", function()
+    local state = atGuardian()
+    state.inventory = { EnergyConduit = 3 }
+    local objective = Objectives.next(state)
+    assertEqual(objective.id, "Repair" :: Objectives.ObjectiveId, "repair")
+    assert(string.find(objective.title, "Energy Conduits") ~= nil, `Title: {objective.title}`)
+end)
+
+test("Ancient Alloy below level 5 asks for a level", function()
+    local state = atGuardian()
+    local GUARDIAN: Colossi.ColossusId = "Guardian"
+    state.restoration[GUARDIAN] = { restored = { Frame = true }, awakened = false }
+    local objective = Objectives.next(state)
+    assertEqual(objective.id, "LevelUp" :: Objectives.ObjectiveId, "level up for alloy")
+end)
+
+test("The last Guardian steps need the blueprint, then the core", function()
+    local state = atGuardian()
+    state.xp = 1e6
+    local GUARDIAN: Colossi.ColossusId = "Guardian"
+    local progress: Restoration.ColossusProgress = {
+        restored = {
+            Frame = true,
+            LegActuators = true,
+            ArmAssemblies = true,
+            OpticalSystem = true,
+            EnergyConduits = true,
+        },
+        awakened = false,
+    }
+    state.restoration[GUARDIAN] = progress
+    local objective = Objectives.next(state)
+    assertEqual(objective.id, "FindQuestItem" :: Objectives.ObjectiveId, "blueprint")
+    assert(string.find(objective.title, "Blueprint") ~= nil, `Title: {objective.title}`)
+    local control: Colossi.ComponentId = "ControlSystem"
+    progress.restored[control] = true
+    objective = Objectives.next(state)
+    assert(string.find(objective.title, "Guardian Core") ~= nil, `Title: {objective.title}`)
+end)
+
 TestHelpers.finish("Objectives")

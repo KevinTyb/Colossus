@@ -6,7 +6,7 @@
     and they do not count against storage capacity.
 ]]
 
-export type QuestItemId = "GroundskeeperCore"
+export type QuestItemId = "GroundskeeperCore" | "ControlBlueprint" | "GuardianCore"
 
 export type QuestItemDefinition = {
     id: QuestItemId,
@@ -25,6 +25,18 @@ local definitions: { [QuestItemId]: QuestItemDefinition } = {
         displayName = "Groundskeeper Core",
         description = "A dim lantern-shaped core, recovered from the abandoned workshop in the Grove.",
         hint = "Search the abandoned workshop in the Grove.",
+    }),
+    ControlBlueprint = define({
+        id = "ControlBlueprint",
+        displayName = "Guardian Control Blueprint",
+        description = "The Restorers' plan of the Guardian's control system, kept in the Sealed Archive.",
+        hint = "It lies somewhere in the Sealed Archive, north-west of the Basin.",
+    }),
+    GuardianCore = define({
+        id = "GuardianCore",
+        displayName = "Guardian Core",
+        description = "The Guardian's heart. It holds a sliver of the light that was taken.",
+        hint = "The Corrupted Warden holds it, deep in the Vault below the Archive.",
     }),
 }
 

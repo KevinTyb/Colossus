@@ -186,4 +186,55 @@ test("The core quest item is needed until the core is installed", function()
     assert(not Restoration.needsQuestItem(state, "GroundskeeperCore"), "Not needed after installing")
 end)
 
+-- Enough of everything for the Guardian's seven systems.
+local function guardianPlayer(): (Restoration.RestorationState, Inventory.Items, QuestItemSet.QuestItemSet)
+    local items: Inventory.Items = {
+        Iron = 60,
+        MechanicalScrap = 20,
+        AncientAlloy = 10,
+        Copper = 20,
+        AdvancedCircuit = 2,
+        EnergyConduit = 3,
+    }
+    local questItems = QuestItemSet.new()
+    QuestItemSet.grant(questItems, "ControlBlueprint")
+    QuestItemSet.grant(questItems, "GuardianCore")
+    return Restoration.new(), items, questItems
+end
+
+local GUARDIAN_SIX = { "Frame", "LegActuators", "ArmAssemblies", "OpticalSystem", "EnergyConduits", "ControlSystem" }
+
+test("The Guardian's core goes in last", function()
+    local state, items, questItems = guardianPlayer()
+    local ok, reason = Restoration.restore(state, items, questItems, "Guardian", "Core")
+    assert(not ok, "Core first should fail")
+    assertEqual(reason, "OthersFirst" :: Restoration.RestoreFailReason?, "reason")
+    assert(QuestItemSet.has(questItems, "GuardianCore"), "Core kept")
+    for i = 1, 5 do
+        Restoration.restore(state, items, questItems, "Guardian", GUARDIAN_SIX[i])
+    end
+    ok, reason = Restoration.restore(state, items, questItems, "Guardian", "Core")
+    assertEqual(reason, "OthersFirst" :: Restoration.RestoreFailReason?, "still one to go")
+    assert(Restoration.restore(state, items, questItems, "Guardian", "ControlSystem"), "control system")
+    assert(Restoration.restore(state, items, questItems, "Guardian", "Core"), "core last")
+    assert(Restoration.canAwaken(state, "Guardian"), "ready to awaken")
+end)
+
+test("The Guardian's first six systems repair in any order", function()
+    local state, items, questItems = guardianPlayer()
+    for i = #GUARDIAN_SIX, 1, -1 do
+        local ok, reason = Restoration.restore(state, items, questItems, "Guardian", GUARDIAN_SIX[i])
+        assert(ok, `{GUARDIAN_SIX[i]} failed: {reason}`)
+    end
+    assertEqual(Restoration.restoredCount(state, "Guardian"), 6, "six restored")
+    assertEqual(Inventory.get(items, "Iron"), 0, "iron spent")
+    assertEqual(Inventory.get(items, "AncientAlloy"), 0, "alloy spent")
+    assert(not QuestItemSet.has(questItems, "ControlBlueprint"), "blueprint used")
+end)
+
+test("The Groundskeeper's core has no last rule", function()
+    local state, items, questItems = richPlayer()
+    assert(Restoration.restore(state, items, questItems, "Groundskeeper", "Core"), "core any time")
+end)
+
 TestHelpers.finish("Restoration")

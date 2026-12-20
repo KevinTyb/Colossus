@@ -19,6 +19,7 @@ local Shared = ReplicatedStorage.Shared
 local Colossi = require(Shared.Config.Colossi)
 local Gauntlets = require(Shared.Config.Gauntlets)
 local Items = require(Shared.Config.Items)
+local Recipes = require(Shared.Config.Recipes)
 local QuestItems = require(Shared.Config.QuestItems)
 local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
 local Remotes = require(Shared.Net.Remotes)
@@ -96,12 +97,20 @@ local function onRepair(player: Player, anchor: BasePart, colossusId: Colossi.Co
     elseif reason == "NotEnough" then
         local crafted = false
         for itemId: Items.ItemId in component.cost do
-            if Items.get(itemId).category == "Component" then
+            if Items.get(itemId).category == "Component" or Recipes.isRecipeId(itemId) then
                 crafted = true
             end
         end
-        local hint = if crafted then ". Craft parts at the Camp workbench." else ""
+        local hint = if crafted then ". Craft parts at the Restorer's Forge in the Camp." else ""
         PlayerDataService.notify(player, `Needs {Colossi.describeRequirement(component)}{hint}`, "Warning")
+    elseif reason == "OthersFirst" then
+        local count = Restoration.restoredCount(data.Restoration, colossusId)
+        local others = #Colossi.get(colossusId).components - 1
+        PlayerDataService.notify(
+            player,
+            `The {component.displayName} goes in last. Repair the other systems first ({count}/{others}).`,
+            "Warning"
+        )
     elseif reason == "MissingQuestItem" and component.questItem ~= nil then
         local questItem = QuestItems.get(component.questItem)
         PlayerDataService.notify(player, `Needs the {questItem.displayName}. {questItem.hint}`, "Warning")
@@ -216,7 +225,8 @@ local function setUpComponent(instance: Instance)
     setUp[instance] = true
     local prompt = Proximity.createPrompt(anchor, "Repair", component.displayName, 1, PROMPT_DISTANCE)
     prompt.Name = "RepairPrompt"
-    if promptPoint(instance) ~= nil then
+    -- A Colossus whose repair posts stand apart (the Guardian) keeps one prompt at a time.
+    if promptPoint(instance) ~= nil and instance:GetAttribute("OnePromptAtATime") ~= true then
         -- The points stand side by side: show every repair at once, not only the nearest.
         prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
     end

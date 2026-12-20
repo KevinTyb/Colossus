@@ -47,6 +47,10 @@ export type ObjectiveState = {
 }
 
 local COLOSSUS: Colossi.ColossusId = "Groundskeeper"
+local GUARDIAN: Colossi.ColossusId = "Guardian"
+-- The order the tracker suggests the Guardian's systems in (any order works; core last).
+local GUARDIAN_ORDER: { Colossi.ComponentId } =
+    { "Frame", "LegActuators", "ArmAssemblies", "OpticalSystem", "EnergyConduits", "ControlSystem", "Core" }
 -- The order repairs are taught in. The crystals come first because the scan reveals them.
 local TEACHING_ORDER: { Colossi.ComponentId } = { "EnergySystem", "Frame", "Actuator", "Core" }
 
@@ -56,6 +60,7 @@ local SOURCES: { [Items.ItemId]: string } = {
     Copper = "copper veins in the Grove",
     MechanicalScrap = "scrap piles in the Grove",
     EnergyCrystal = "the soft crystals you found by the rocks",
+    CircuitFragment = "salvage in the Sentinel Ruins",
 }
 
 local Objectives = {}
@@ -109,7 +114,7 @@ local function towardsCraft(recipe: Recipes.RecipeDefinition, state: ObjectiveSt
     return gather(recipe.cost, state.inventory, `a {recipe.displayName}`)
 end
 
-local function towardsComponent(component: Colossi.ComponentDefinition, state: ObjectiveState): Objective
+local function towardsComponent(component: Colossi.ComponentDefinition, state: ObjectiveState, where: string): Objective
     local questItem: QuestItems.QuestItemId? = component.questItem
     if questItem ~= nil and not QuestItemSet.has(state.questItems, questItem) then
         local definition = QuestItems.get(questItem)
@@ -121,12 +126,18 @@ local function towardsComponent(component: Colossi.ComponentDefinition, state: O
         return {
             id = "Repair",
             title = `Repair the {component.displayName}`,
-            detail = "You have everything it needs. Repair it on the Groundskeeper.",
+            detail = `You have everything it needs. Repair it {where}.`,
         }
     end
 
     -- A crafted part is the next step before any raw resources it lacks.
     for _, itemId: Items.ItemId in short do
+        if
+            Recipes.isRecipeId(itemId)
+            and Progression.levelForXp(state.xp) < Recipes.get((itemId :: string) :: Recipes.RecipeId).unlockLevel
+        then
+            return towardsCraft(Recipes.get((itemId :: string) :: Recipes.RecipeId), state)
+        end
         if Items.get(itemId).category == "Component" and Recipes.isRecipeId(itemId) then
             return towardsCraft(Recipes.get((itemId :: string) :: Recipes.RecipeId), state)
         end
@@ -136,6 +147,46 @@ end
 
 local function hasFlag(state: ObjectiveState, flag: PlayerFlags.FlagId): boolean
     return state.flags[flag] == true
+end
+
+--[[
+    The Guardian's seven systems: a repair the player can make now comes first, then
+    the next system in GUARDIAN_ORDER (craft, gather or find what it needs).
+]]
+local function towardsGuardian(state: ObjectiveState): Objective
+    local where = "at its post on the walkway round the Guardian's feet"
+    if Restoration.canAwaken(state.restoration, GUARDIAN) or Restoration.isAwakened(state.restoration, GUARDIAN) then
+        return {
+            id = "Guardian",
+            title = "The Guardian is repaired",
+            detail = "Every system is mended. It waits for the moment it wakes.",
+        }
+    end
+    for _, componentId: Colossi.ComponentId in GUARDIAN_ORDER do
+        if Restoration.canRestore(state.restoration, state.inventory, state.questItems, GUARDIAN, componentId) then
+            local component = Colossi.findComponent(GUARDIAN, componentId) :: Colossi.ComponentDefinition
+            return {
+                id = "Repair",
+                title = `Repair the Guardian's {component.displayName}`,
+                detail = `You have everything it needs. Repair it {where}.`,
+            }
+        end
+    end
+    for _, componentId: Colossi.ComponentId in GUARDIAN_ORDER do
+        if not Restoration.isRestored(state.restoration, GUARDIAN, componentId) then
+            local component = Colossi.findComponent(GUARDIAN, componentId) :: Colossi.ComponentDefinition
+            local objective = towardsComponent(component, state, where)
+            if Restoration.restoredCount(state.restoration, GUARDIAN) == 0 and objective.id == "Gather" then
+                return {
+                    id = "Guardian",
+                    title = "Start on the Guardian's repairs",
+                    detail = `Its Structural Frame needs {objective.detail}`,
+                }
+            end
+            return objective
+        end
+    end
+    return { id = "Guardian", title = "The Guardian is repaired", detail = "" }
 end
 
 --[[
@@ -172,11 +223,7 @@ local function afterAwakening(state: ObjectiveState): Objective
             detail = "North of the Quarry, past the Guardian's Basin. Sentinels guard it, so level 5 helps.",
         }
     end
-    return {
-        id = "Guardian",
-        title = "Start on the Guardian's repairs",
-        detail = "The Guardian sleeps in its Basin. Its repairs open up in the next update; until then, explore and level up.",
-    }
+    return towardsGuardian(state)
 end
 
 function Objectives.next(state: ObjectiveState): Objective
@@ -202,7 +249,7 @@ function Objectives.next(state: ObjectiveState): Objective
         if not Restoration.isRestored(state.restoration, COLOSSUS, componentId) then
             local component = Colossi.findComponent(COLOSSUS, componentId)
             if component ~= nil then
-                return towardsComponent(component, state)
+                return towardsComponent(component, state, "on the Groundskeeper")
             end
         end
     end
