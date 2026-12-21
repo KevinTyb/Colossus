@@ -54,3 +54,20 @@ Needs the ArchiveKit in ServerStorage.Art (the interior is built inside it).
 - [ ] The stair runs down under the valley floor (teal lamps turning magenta) to a landing: the Civilisation Mural discovery on the side wall, and the Vault's sealed gate ahead (the Warden comes in step 5). The banner says "The Warden's Vault" and the light dims like the Caverns.
 - [ ] Objectives: once the Guardian's first systems are done, the Control System step reads "Wake the Sealed Archive" (nodes n/3 and how many conduits you carry), then "Take the Control Blueprint".
 - [ ] The Journal now counts all ten discoveries as placed.
+
+## Step 4b: the Temple of the Restorers (replaces the Archive)
+
+Import `~/Documents/TempleKit/TempleKit.fbx` as ServerStorage.Art.TempleKit, then in Edit mode run this in the command bar once, so players can walk inside the hollow pieces:
+
+```
+local need={Stylobate=1,HallFloor=1,CellaWalls=1,WingWalls=1,StudyWalls=1,Statue=1,InnerColonnade=1,Pier=1,Column=1,ColumnMossy=1,ColumnBroken=1} for _,p in game.ServerStorage.Art.TempleKit:GetDescendants() do if p:IsA("MeshPart") then local n=p.Name:gsub("^VV_Temple_","") if need[n] then p.CollisionFidelity=Enum.CollisionFidelity.PreciseConvexDecomposition end end end
+```
+
+- [ ] The temple stands where the Archive was, facing the Basin, with the trail ending at its front stair. Nothing floats; nothing pokes into the hills behind it.
+- [ ] Below level 7 the bronze doors stay shut. At level 7 a notice says they'll open, and they swing inwards for you (another player under 7 still finds them shut).
+- [ ] Inside: the front hall with three power-node plinths (dark sockets that light teal with an Energy Conduit each) and the study, whose doorway is closed by dark stone with teal script until all three are lit.
+- [ ] The study: Control Blueprint on a lectern, Ancient Access Key on a brass pedestal, the Memory Crystal. Check none of them sits inside the study's own desk or shelf.
+- [ ] The great hall: mosaic floor, banners, piers, braziers lit orange, the seated giant with his lantern core glowing teal, and the chained Vault door between his legs pulsing magenta.
+- [ ] At level 8: "Something ominous has been unlocked...". The chains fall and the Vault door sinks into the floor (for you only), showing the chamber with the Civilisation Mural on its back wall.
+- [ ] Is it bright enough inside? Tell me if the hall is too dark or too flat.
+- [ ] Mirror check: walking in through the bronze doors, the study should be on your RIGHT and the three node plinths on your LEFT, and the study's doorway should line up with the door slab. If it's the other way round, tell me and I'll flip the layout.

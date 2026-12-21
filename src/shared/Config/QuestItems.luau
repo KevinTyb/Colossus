@@ -29,21 +29,21 @@ local definitions: { [QuestItemId]: QuestItemDefinition } = {
     ControlBlueprint = define({
         id = "ControlBlueprint",
         displayName = "Guardian Control Blueprint",
-        description = "The Restorers' plan of the Guardian's control system, kept in the Sealed Archive.",
-        hint = "It lies somewhere in the Sealed Archive, north-west of the Basin.",
+        description = "The Restorers' plan of the Guardian's control system, kept in the temple's study.",
+        hint = "It lies in the study of the Temple of the Restorers, north-west of the Basin.",
     }),
     GuardianCore = define({
         id = "GuardianCore",
         displayName = "Guardian Core",
         description = "The Guardian's heart. It holds a sliver of the light that was taken.",
-        hint = "The Corrupted Warden holds it, deep in the Vault below the Archive.",
+        hint = "The Gate Lion guards it in the temple's great hall.",
     }),
     -- Kept for Echo's secret quest (M6): nothing in M4 uses it up.
     AncientAccessKey = define({
         id = "AncientAccessKey",
         displayName = "Ancient Access Key",
         description = "A brass key shaped like a feather, cold to the touch. Some door, somewhere, still waits for it.",
-        hint = "It lies in the Archive's inner study, beside the Control Blueprint.",
+        hint = "It lies in the temple's study, beside the Control Blueprint.",
     }),
 }
 
