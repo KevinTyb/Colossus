@@ -76,8 +76,8 @@ local surface: { AreaDefinition } = {
     }),
     define({
         id = "Complex",
-        displayName = "Sealed Archive",
-        subtitle = "Level 6 to 8",
+        displayName = "Temple of the Restorers",
+        subtitle = "Level 7 and up",
         x = -240,
         z = -300,
         radius = 100,

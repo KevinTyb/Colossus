@@ -22,6 +22,7 @@ local Caverns = require(script.Parent.Caverns)
 local DiscoveryProps = require(script.Parent.DiscoveryProps)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local ArchiveInterior = require(script.Parent.ArchiveInterior)
+local TempleBuild = require(script.Parent.TempleBuild)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local GuardianRepairs = require(script.Parent.GuardianRepairs)
 local Kit = require(script.Parent.Kit)
@@ -437,8 +438,21 @@ local function archiveTowardBasin(): Vector3
     return (Vector3.new(BASIN.X, 0, BASIN.Z) - COMPLEX).Unit
 end
 
--- Where the Archive trail ends: at the foot of the new stairs, or before the old door.
+-- The Temple of the Restorers (TempleKit) stands this far towards the Basin from
+-- COMPLEX, so its back clears the northern hills.
+local TEMPLE_SHIFT = 15
+
+local function templeOrigin(): CFrame
+    local centre = COMPLEX + archiveTowardBasin() * TEMPLE_SHIFT
+    -- The kit's front is -Z, so it looks straight at the Basin.
+    return CFrame.lookAt(centre, centre + archiveTowardBasin())
+end
+
+-- Where the Archive trail ends: at the temple's stair, the new stairs, or the old door.
 local function archiveTrailEnd(): Vector3
+    if TempleBuild.available() then
+        return (templeOrigin() * CFrame.new(0, 0, TempleBuild.StairFootZ)).Position
+    end
     if Kit.has(ARCHIVE_KIT, "VV_Valley_Archive_Terrace") then
         return COMPLEX + archiveTowardBasin() * (ARCHIVE_STAIR_Z * ARCHIVE_V2_SCALE + 4)
     end
@@ -626,7 +640,7 @@ local function buildPaths(world: Instance): { Trails.Area }
                 Vector3.new(-200, 0, -200),
                 archiveEnd,
             },
-            fadeEnd = not Kit.has(ARCHIVE_KIT, "VV_Valley_Archive_Terrace"),
+            fadeEnd = not (TempleBuild.available() or Kit.has(ARCHIVE_KIT, "VV_Valley_Archive_Terrace")),
             layer = 4,
         },
         {
@@ -750,7 +764,7 @@ local function meadowKeepOut(corridors: { Trails.Area }): { MeadowFinds.Area }
         { centre = BASIN + Vector3.new(100, 0, -80), radius = 30 }, -- its crane
         { centre = RUINS, radius = 96 },
         { centre = RUINS + Vector3.new(0, 0, 100), radius = 30 },
-        { centre = COMPLEX, radius = 72 },
+        { centre = COMPLEX + archiveTowardBasin() * TEMPLE_SHIFT, radius = 100 },
         { centre = LOOKOUT, radius = 62 },
         { centre = SHORTCUT, radius = 36 },
         { centre = BASIN + Vector3.new(40, 0, 60), radius = 12 },
@@ -2675,6 +2689,13 @@ end
 local function buildComplex(world: Instance)
     local complex = Build.folder("ResearchComplex", world)
     local c = COMPLEX
+    -- The Temple of the Restorers replaces the Archive when its kit is in the place.
+    if TempleBuild.available() then
+        local origin = templeOrigin()
+        TempleBuild.build(origin, complex)
+        Build.label("Temple of the Restorers", "Level 7 and up", (origin * CFrame.new(0, 62, 0)).Position, complex, 450)
+        return
+    end
     local vaultSpot = buildArchiveV2(c, complex)
     if vaultSpot == nil then
         vaultSpot = buildArchiveFromKit(c, complex)
