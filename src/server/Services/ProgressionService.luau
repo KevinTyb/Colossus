@@ -15,6 +15,7 @@ local Progression = require(Shared.Progression.Progression)
 local MovementConfig = require(Shared.Config.MovementConfig)
 local Recipes = require(Shared.Config.Recipes)
 local Remotes = require(Shared.Net.Remotes)
+local Temple = require(Shared.World.Temple)
 
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -38,6 +39,16 @@ function ProgressionService.award(player: Player, data: PlayerDataSchema.PlayerD
         end
         if level == MovementConfig.DoubleJumpUnlockLevel then
             PlayerDataService.notify(player, "New ability: Double jump! Press jump again in mid-air.", "Success")
+        end
+        if level == Temple.DoorLevel then
+            PlayerDataService.notify(
+                player,
+                "The bronze doors of the Temple of the Restorers will open for you now.",
+                "Success"
+            )
+        end
+        if level == Temple.VaultLevel then
+            PlayerDataService.notify(player, Temple.VaultNotice, "Warning")
         end
         Net.event(Remotes.LevelUp):FireClient(player, level)
     end
