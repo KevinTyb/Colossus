@@ -12,7 +12,7 @@
 
 local PlayerFlags = require("../Config/PlayerFlags")
 
-export type AreaId = "Camp" | "Grove" | "Quarry" | "Caverns" | "Basin" | "Ruins" | "Complex" | "Vault"
+export type AreaId = "Camp" | "Grove" | "Quarry" | "Caverns" | "Basin" | "Ruins" | "Complex" | "Vault" | "Undercroft"
 
 export type AreaDefinition = {
     id: AreaId,
@@ -107,7 +107,19 @@ local vault = define({
     radius = 55,
 })
 
-local byId: { [AreaId]: AreaDefinition } = { Caverns = caverns, Vault = vault }
+-- Under the Temple of the Restorers (World/UndercroftBuild): the stair down and the
+-- Gate Lion's arena. Centred on the temple (COMPLEX moved 15 studs towards the Basin),
+-- wide enough for the whole stylobate.
+local undercroft = define({
+    id = "Undercroft",
+    displayName = "The Undercroft",
+    subtitle = "Level 8",
+    x = -230,
+    z = -289,
+    radius = 85,
+})
+
+local byId: { [AreaId]: AreaDefinition } = { Caverns = caverns, Vault = vault, Undercroft = undercroft }
 for _, area in surface do
     byId[area.id] = area
 end
@@ -115,7 +127,8 @@ table.freeze(byId)
 
 local Areas = {}
 
--- Below this height a player is underground: in the Vault's descent, else the Caverns.
+-- Below this height a player is underground: in the Vault's descent or the Undercroft,
+-- else the Caverns.
 Areas.UndergroundY = -8
 
 Areas.surface = surface
@@ -134,6 +147,10 @@ function Areas.at(x: number, y: number, z: number): AreaDefinition?
         local dx, dz = x - vault.x, z - vault.z
         if dx * dx + dz * dz <= vault.radius * vault.radius then
             return vault
+        end
+        dx, dz = x - undercroft.x, z - undercroft.z
+        if dx * dx + dz * dz <= undercroft.radius * undercroft.radius then
+            return undercroft
         end
         return caverns
     end

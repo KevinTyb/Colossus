@@ -5,6 +5,8 @@
     - "TempleDoor" leaves (with Hinge and Swing attributes) swing inwards at level 7.
     - "TempleVaultChains" fall away and the "TempleVaultDoor" sinks into the floor at
       level 8.
+    - "UndercroftSideDoor" (the bronze door of the stair house down to the Gate Lion's
+      Undercroft) sinks into the floor once they have the Control Blueprint.
     The first time it happens it animates; after that, and on joining, they are simply
     open. Other players keep their own doors, and the server never moves these parts.
 ]]
@@ -22,11 +24,13 @@ local StateController = require(script.Parent.StateController)
 local SWING_DEGREES = 100
 local DOOR_SECONDS = 3
 local VAULT_DROP = 25
+local SIDE_DOOR_DROP = 12
 
 local TempleController = {}
 
 local doorsOpen = false
 local vaultOpen = false
+local undercroftOpen = false
 local seenState = false
 local done: { [Instance]: boolean } = {}
 
@@ -123,7 +127,18 @@ function TempleController.start()
             vaultOpen = true
             openVault(seenState)
         end
+        if not undercroftOpen and Temple.undercroftOpen(state.questItems, state.restoration) then
+            undercroftOpen = true
+            for _, door in CollectionService:GetTagged("UndercroftSideDoor") do
+                sink(door, seenState, SIDE_DOOR_DROP, false)
+            end
+        end
         seenState = true
+    end)
+    CollectionService:GetInstanceAddedSignal("UndercroftSideDoor"):Connect(function(instance: Instance)
+        if undercroftOpen then
+            sink(instance, false, SIDE_DOOR_DROP, false)
+        end
     end)
     -- With streaming on, the doors can arrive after the state does.
     CollectionService:GetInstanceAddedSignal("TempleDoor"):Connect(function(instance: Instance)

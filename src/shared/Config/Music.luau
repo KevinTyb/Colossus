@@ -96,6 +96,8 @@ local byArea: { [Areas.AreaId]: PlaylistId } = {
     Complex = "Valley",
     -- The stair down to the Vault: the Caverns' dark music for now.
     Vault = "Caverns",
+    -- The Gate Lion's Undercroft: the Caverns' music until the fight has its own.
+    Undercroft = "Caverns",
 }
 table.freeze(byArea)
 

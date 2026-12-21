@@ -71,3 +71,24 @@ local need={Stylobate=1,HallFloor=1,CellaWalls=1,WingWalls=1,StudyWalls=1,Statue
 - [ ] At level 8: "Something ominous has been unlocked...". The chains fall and the Vault door sinks into the floor (for you only), showing the chamber with the Civilisation Mural on its back wall.
 - [ ] Is it bright enough inside? Tell me if the hall is too dark or too flat.
 - [ ] Mirror check: walking in through the bronze doors, the study should be on your RIGHT and the three node plinths on your LEFT, and the study's doorway should line up with the door slab. If it's the other way round, tell me and I'll flip the layout.
+
+## Step 4c: the Undercroft (the Gate Lion's arena)
+
+Import first:
+
+1. Import `~/Documents/UndercroftKit/UndercroftKit.fbx` into ServerStorage > Art. Studio names the folder after the file, so it should already be `UndercroftKit`. The emissive-map warning on the `_Glow` pieces is harmless; click Import.
+2. Paste this into the command bar and press Enter (it sets the collision on the pieces you walk on or inside):
+
+```lua
+local need={Stylobate=1,HallFloor=1,Room=1,Vault=1,Stair=1,StairHouse=1,Dais=1,Pier=1,PierBroken=1,PierFallen=1} for _,p in game.ServerStorage.Art.UndercroftKit:GetDescendants() do if p:IsA("MeshPart") then local n=p.Name:gsub("^VV_Undercroft_","") if need[n] then p.CollisionFidelity=Enum.CollisionFidelity.PreciseConvexDecomposition end end end
+```
+
+The temple keeps using TempleKit for everything else. With UndercroftKit in place it swaps in its own stylobate and hall floor (cut for the stair), drops the east pier nearest the stair house, and leaves out the three banners behind it.
+
+- [ ] In the great hall's east aisle, between the middle and back braziers, a roofed stone stair house with a bronze door, its seams glowing magenta.
+- [ ] Before you have the Control Blueprint the door stays shut. Take the blueprint from the study: a notice says the door has unsealed, and it sinks into the floor (for you only).
+- [ ] The stair: down to a landing, then a second flight back the other way with teal rune bands on its walls. Nothing floating, no gaps to the outside, no grass poking through.
+- [ ] At the foot, the portcullis is lifted (it only drops once the fight exists). The banner reads "The Undercroft", the lighting goes cave-dark, and the music changes.
+- [ ] The room: piers (two broken, two fallen), braziers lit orange, reliefs, magenta cracks running to the kneeling spot, the stepped dais with its teal altar socket, and the great relief above it.
+- [ ] Dash and double jump between the piers: is there enough room? Any spot you can get stuck?
+- [ ] Is it too dark or too bright?

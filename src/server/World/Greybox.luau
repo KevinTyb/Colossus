@@ -23,6 +23,7 @@ local DiscoveryProps = require(script.Parent.DiscoveryProps)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local ArchiveInterior = require(script.Parent.ArchiveInterior)
 local TempleBuild = require(script.Parent.TempleBuild)
+local UndercroftBuild = require(script.Parent.UndercroftBuild)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local GuardianRepairs = require(script.Parent.GuardianRepairs)
 local Kit = require(script.Parent.Kit)
@@ -2684,6 +2685,24 @@ local function paintArchiveGround()
     paintTerrain(COMPLEX, 34, Enum.Material.Slate)
     local trailEnd = archiveTrailEnd()
     paintLane(trailEnd, trailEnd:Lerp(COMPLEX, 0.5), 6, Enum.Material.Cobblestone)
+    -- The Undercroft fills the space under the stylobate down to Y -33, so no ground
+    -- there (2 studs in from the edge, so no hole shows round the stylobate).
+    if TempleBuild.available() and UndercroftBuild.available() then
+        local origin = templeOrigin()
+        local footprint = UndercroftBuild.Footprint
+        local midZ = (footprint.minZ + footprint.maxZ) / 2
+        local centre = (origin * CFrame.new(0, 0, midZ)).Position
+        local _, yaw, _ = origin:ToEulerAnglesYXZ()
+        ValleyFloor.rect(
+            floor,
+            centre.X,
+            centre.Z,
+            footprint.halfX * 2 - 4,
+            footprint.maxZ - footprint.minZ - 4,
+            yaw,
+            Enum.Material.Air
+        )
+    end
 end
 
 local function buildComplex(world: Instance)
