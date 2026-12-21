@@ -136,7 +136,7 @@ function AreaController.start()
             if root ~= nil and root:IsA("BasePart") then
                 local position = root.Position
                 local area = Areas.at(position.X, position.Y, position.Z)
-                setUnderground(area ~= nil and (area.id == "Caverns" or area.id == "Vault"))
+                setUnderground(area ~= nil and (area.id == "Caverns" or area.id == "Vault" or area.id == "Undercroft"))
                 local id: Areas.AreaId? = if area ~= nil then area.id else nil
                 if id ~= current or not announced then
                     current = id

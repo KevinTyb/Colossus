@@ -37,6 +37,12 @@ test("Under the Archive's west edge is the Vault, not the Caverns", function()
     assertEqual(idAt(400, -30, 195), "Caverns", "the Caverns are still the Caverns")
 end)
 
+test("Under the temple is the Undercroft", function()
+    assertEqual(idAt(-206, -28, -260), "Undercroft", "the arena floor")
+    assertEqual(idAt(-230, -10, -289), "Undercroft", "the stair's landing")
+    assertEqual(idAt(-206, 5, -260), "Complex", "the temple above")
+end)
+
 test("Visit flags are real flags", function()
     local withFlags = 0
     for _, id in { "Camp", "Grove", "Quarry", "Caverns", "Basin", "Ruins", "Complex" } do

@@ -10,11 +10,14 @@
 ]]
 
 local Progression = require("../Progression/Progression")
+local QuestItemSet = require("../QuestItems/QuestItemSet")
+local Restoration = require("../Restoration/Restoration")
 
 local Temple = {
     DoorLevel = 7,
     VaultLevel = 8,
     VaultNotice = "Something ominous has been unlocked...",
+    UndercroftHint = "A bronze door in the great hall's east aisle has unsealed.",
     VaultHint = "Deep in the Temple of the Restorers, the chains on the Vault door have fallen.",
 }
 
@@ -24,6 +27,19 @@ end
 
 function Temple.vaultOpen(xp: number): boolean
     return Progression.levelForXp(xp) >= Temple.VaultLevel
+end
+
+--[[
+    The Undercroft (the Gate Lion's arena, under the temple) opens to a player who has
+    taken the Control Blueprint from the study, or already fitted it to the Guardian.
+    So the order is: nodes, blueprint, Gate Lion, Guardian Core.
+]]
+function Temple.undercroftOpen(
+    questItems: QuestItemSet.QuestItemSet,
+    restoration: Restoration.RestorationState
+): boolean
+    return QuestItemSet.has(questItems, "ControlBlueprint")
+        or Restoration.isRestored(restoration, "Guardian", "ControlSystem")
 end
 
 return table.freeze(Temple)

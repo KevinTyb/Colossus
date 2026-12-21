@@ -7,9 +7,10 @@
     The layout is Blender's placement list (studs, Roblox axes, relative to the
     stylobate's ground centre, front -Z). Every piece rests on a floor or the ground.
     Inside, front to back: the porch and its bronze doors (open at level 7, per
-    player), the front hall with the three power nodes and the study, the great hall
-    (the Gate Lion's arena), and the seated Restorer giant whose throne holds the
-    Warden's Vault door (open at level 8, per player).
+    player), the front hall with the three power nodes and the study, the great hall,
+    and the seated Restorer giant whose throne holds the Warden's Vault door (open at
+    level 8, per player). The Gate Lion's arena is the Undercroft below
+    (World/UndercroftBuild), reached by a stair house in the great hall's east aisle.
 
     Pieces players walk on or inside need CollisionFidelity PreciseConvexDecomposition
     on the template in ServerStorage (the playtest doc has a command-bar line for it).
@@ -21,6 +22,7 @@ local Build = require(script.Parent.Build)
 local DiscoveryProps = require(script.Parent.DiscoveryProps)
 local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
+local UndercroftBuild = require(script.Parent.UndercroftBuild)
 
 local KIT = "TempleKit"
 
@@ -370,8 +372,14 @@ end
 ]]
 function TempleBuild.build(origin: CFrame, parent: Instance): Folder
     local folder = Build.folder("TempleOfTheRestorers", parent)
+    local undercroft = UndercroftBuild.available()
     for _, entry in LAYOUT do
-        place(entry, origin, folder)
+        if not (undercroft and UndercroftBuild.Replaces[entry.name]) then
+            place(entry, origin, folder)
+        end
+    end
+    if undercroft then
+        UndercroftBuild.build(origin, folder)
     end
     buildStudy(origin, folder)
     -- The Civilisation Mural on the back wall of the chamber behind the Vault door.
