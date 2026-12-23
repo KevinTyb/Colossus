@@ -104,7 +104,10 @@ export type Phase = {
 }
 
 -- A line spoken in a cutscene, `at` seconds in.
-export type Line = { at: number, text: string, speaker: string, seconds: number }
+-- A spoken line: when (seconds into its scene), the words (with any timed pauses in
+-- square brackets, Config/Voices), who says it, how long it lasts, and how
+-- ("Bellow" for a roar of words).
+export type Line = { at: number, text: string, speaker: string, seconds: number, style: string? }
 
 -- A cutscene's length, its lines, and the moments that matter (seconds in), which the
 -- server and every screen share so they stay in step.
@@ -319,19 +322,27 @@ end
     voice's pace (Voices.spokenSeconds, checked by the tests) before the next line or
     the moment the fight starts.
 ]]
-local INTRO = scene(23.5, { look = 1.5, rise = 5.6, turn = 7.4, faced = 10.8, roar = 21.2 }, {
-    { at = 2.2, text = "Who... are you?", speaker = "Lion", seconds = 2.6 },
+local INTRO = scene(27.4, { look = 1.5, rise = 8, turn = 9.8, faced = 13.2, roar = 25.1 }, {
+    { at = 2.2, text = "Hm...? [1] What... [0.8] are you?", speaker = "Lion", seconds = 5.1 },
     {
-        at = 11.2,
-        text = "It does not matter anyways, those who tread the path of these ruins are destined to see their grave.",
+        at = 13.6,
+        text = "Never the matter... [1] those who tread the path of these ruins... [0.5] are destined to see their grave.",
         speaker = "Lion",
-        seconds = 9.6,
+        seconds = 10.8,
     },
 })
-local RAGE = scene(14.5, { kneel = 0, rise = 3.4, weapon = 6.2, eyes = 7.8, scream = 12 }, {
-    { at = 8.4, text = "Enough... Tear them apart.", speaker = "Warden", seconds = 3.4 },
+-- On one knee, gasping, until he bellows; then the flames, the mace, the Warden in his
+-- eyes, and the scream.
+local RAGE = scene(17.9, { kneel = 0, bellow = 4.8, rise = 6.2, weapon = 9, eyes = 10.6, scream = 15.4 }, {
+    { at = 4.8, text = "Enough!", speaker = "Lion", seconds = 1, style = "Bellow" },
+    { at = 11, text = "Now... [0.8] tear them apart.", speaker = "Warden", seconds = 3.9 },
 })
-local PLEA: Line = { at = 0, text = "Please... take me out of my misery...", speaker = "Gatekeeper", seconds = 4.4 }
+local PLEA: Line = {
+    at = 0,
+    text = "Please... [0.6] take me out of my misery...",
+    speaker = "Gatekeeper",
+    seconds = 5,
+}
 table.freeze(PLEA)
 
 local definitions: { [BossId]: BossDefinition } = {
@@ -375,27 +386,37 @@ local definitions: { [BossId]: BossDefinition } = {
         phaseChangeSeconds = RAGE.seconds,
         phaseHeal = 0.05,
         pleaAt = 0.25,
-        pleaSeconds = 4.8,
+        pleaSeconds = 5.4,
         plea = PLEA,
         defeatSeconds = 10,
         intro = INTRO,
         rage = RAGE,
-        yielded = scene(4, { prompt = 4 }, {
-            { at = 1, text = "Do it... please...", speaker = "Gatekeeper", seconds = 2.8 },
+        yielded = scene(4.6, { prompt = 4.6 }, {
+            { at = 1, text = "Do it... [0.8] please...", speaker = "Gatekeeper", seconds = 3.3 },
         }),
         choiceSeconds = 60,
-        execute = scene(10.5, { raise = 4.4, swing = 5.6, strike = 5.85, banner = 8.2 }, {
-            { at = 0.6, text = "...thank you, Restorer...", speaker = "Gatekeeper", seconds = 3.6 },
+        execute = scene(11.4, { raise = 5.3, swing = 6.5, strike = 6.75, banner = 9.1 }, {
+            { at = 0.6, text = "...thank you... [0.6] Restorer...", speaker = "Gatekeeper", seconds = 4.4 },
         }),
         -- Spared, the Warden takes him: a rift opens behind him and the Warden's eyes open
-        -- in the dark above it (presence), his chains lash out of it and drag the Lion
-        -- down, and what is left burns away.
-        spare = scene(22.5, { presence = 0.8, chains = 6, drag = 8.4, ash = 13.4, banner = 20.4 }, {
-            { at = 1.6, text = "Mercy?", speaker = "Warden", seconds = 1.2 },
-            { at = 3.2, text = "How touching. But he was never yours to spare.", speaker = "Warden", seconds = 5 },
-            { at = 8.8, text = "Come, my beast. Back into the dark with you.", speaker = "Warden", seconds = 5 },
-            { at = 14.2, text = "...free...", speaker = "Gatekeeper", seconds = 2 },
-            { at = 16.6, text = "We will meet below, Restorer.", speaker = "Warden", seconds = 3.4 },
+        -- in the dark above it (presence), his hand comes up out of it, his chains lash
+        -- out and drag the Lion down, and what is left burns away.
+        spare = scene(30.7, { presence = 0.8, chains = 11, drag = 13.2, ash = 19.6, banner = 28.6 }, {
+            { at = 1.8, text = "Mercy...?", speaker = "Warden", seconds = 1.7 },
+            {
+                at = 4.3,
+                text = "How touching. [1] But he was never... [0.7] yours to spare.",
+                speaker = "Warden",
+                seconds = 7.6,
+            },
+            {
+                at = 13.6,
+                text = "Come, my beast. [0.9] Back... [0.6] into the dark.",
+                speaker = "Warden",
+                seconds = 6.5,
+            },
+            { at = 20.4, text = "...free...", speaker = "Gatekeeper", seconds = 1.9 },
+            { at = 23, text = "We will meet... [0.8] below, Restorer.", speaker = "Warden", seconds = 5.1 },
         }),
         questItem = "GuardianCore" :: QuestItems.QuestItemId,
     }),

@@ -8,10 +8,16 @@
                 └─ pitched under ─ fader ─┴─ distortion ─ chorus ─ tone ─ echo ─ hall ─ speakers
 
     Each line is made once and kept, and made a few seconds before it is needed
-    (BossVoice.prepare), because Roblox only makes so many a minute.
+    (BossVoice.prepare), because Roblox only makes so many a minute. A line with timed
+    pauses ("What... [0.9] are you?") is made as one piece per part, said one after
+    another with the pauses between.
+
+    While a line is being said the music and the other sounds dip under it (and a
+    little during any cutscene), then come back.
 ]]
 
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
@@ -19,8 +25,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
 local Voices = require(Shared:WaitForChild("Config"):WaitForChild("Voices"))
 
+local Cinematic = require(script.Parent.Cinematic)
+
 -- Seconds between asking for one line and the next.
 local REQUEST_GAP = 0.35
+-- The music's and the other sounds' volume while a line is said, and during a
+-- cutscene otherwise.
+local MUSIC_UNDER_VOICE = 0.3
+local EFFECTS_UNDER_VOICE = 0.5
+local MUSIC_IN_SCENE = 0.7
+local EFFECTS_IN_SCENE = 0.85
 
 local BossVoice = {}
 
@@ -65,14 +79,15 @@ local function speakers(): AudioDeviceOutput
 end
 
 -- The effects for one speaker, built once.
-local function chainFor(speaker: string): Chain
-    local existing = chains[speaker]
+local function chainFor(speaker: string, style: string?): Chain
+    local key = speaker .. (style or "")
+    local existing = chains[key]
     if existing ~= nil then
         return existing
     end
-    local voice = Voices.forSpeaker(speaker)
+    local voice = Voices.forSpeaker(speaker, style)
     local group = Instance.new("Folder")
-    group.Name = speaker
+    group.Name = key
     group.Parent = holder()
 
     local mix = Instance.new("AudioFader")
@@ -130,7 +145,7 @@ local function chainFor(speaker: string): Chain
     wire(reverb, speakers())
 
     local made: Chain = { dry = dry :: Instance, low = shifter :: Instance }
-    chains[speaker] = made
+    chains[key] = made
     return made
 end
 
@@ -147,15 +162,15 @@ local function voiceIdFor(speaker: string): string
     return Voices.forSpeaker(speaker).voiceId
 end
 
-local function lineFor(text: string, speaker: string): AudioTextToSpeech
+local function lineFor(text: string, speaker: string, style: string?): AudioTextToSpeech
     local voiceId = voiceIdFor(speaker)
-    local key = `{speaker}|{voiceId}|{text}`
+    local key = `{speaker}|{style or ""}|{voiceId}|{text}`
     local existing = lines[key]
     if existing ~= nil then
         return existing
     end
-    local voice = Voices.forSpeaker(speaker)
-    local chain = chainFor(speaker)
+    local voice = Voices.forSpeaker(speaker, style)
+    local chain = chainFor(speaker, style)
     local speech = Instance.new("AudioTextToSpeech")
     speech.Name = string.sub(text, 1, 40)
     speech.AutoLocalize = false
@@ -208,28 +223,104 @@ end
 -- Gets these lines ready to speak (a scene's, a few seconds before it plays).
 function BossVoice.prepare(toSay: { Bosses.Line })
     for _, line in toSay do
-        local speech = lineFor(line.text, line.speaker)
-        if not speech.IsLoaded and not table.find(queue, speech) then
-            table.insert(queue, speech)
+        for _, part in Voices.parts(line.text) do
+            local speech = lineFor(part.text, line.speaker, line.style)
+            if not speech.IsLoaded and not table.find(queue, speech) then
+                table.insert(queue, speech)
+            end
         end
     end
     drain()
 end
 
--- Speaks a line now (made on the spot if it wasn't prepared, so a little late).
-function BossVoice.say(text: string, speaker: string)
-    local speech = lineFor(text, speaker)
+-- The music and the other sounds, dipped under the voices.
+local speaking = 0
+local ducking = false
+
+local function duckTo(name: string, volume: number)
+    local group = SoundService:FindFirstChild(name)
+    if group ~= nil and group:IsA("SoundGroup") and math.abs(group.Volume - volume) > 0.01 then
+        TweenService:Create(group, TweenInfo.new(0.4, Enum.EasingStyle.Sine), { Volume = volume }):Play()
+    end
+end
+
+local function duck()
+    if ducking then
+        return
+    end
+    ducking = true
+    task.spawn(function()
+        while true do
+            local inScene = Cinematic.isPlaying()
+            if speaking > 0 then
+                duckTo("Music", MUSIC_UNDER_VOICE)
+                duckTo("Effects", EFFECTS_UNDER_VOICE)
+            elseif inScene then
+                duckTo("Music", MUSIC_IN_SCENE)
+                duckTo("Effects", EFFECTS_IN_SCENE)
+            else
+                duckTo("Music", 1)
+                duckTo("Effects", 1)
+                ducking = false
+                return
+            end
+            task.wait(0.2)
+        end
+    end)
+end
+
+-- Dips the music and other sounds for a cutscene (and under its voices) until it ends.
+function BossVoice.duckForScene()
+    duck()
+end
+
+-- Speaks a line now, part by part with its pauses (each part made on the spot if it
+-- wasn't prepared, so a little late). `onPart(index, seconds)` is told as each part
+-- starts and how long it lasts, so the subtitles can keep up; if the voice can't be
+-- made it is told on the estimated timing instead.
+function BossVoice.say(text: string, speaker: string, style: string?, onPart: ((number, number) -> ())?)
+    local parts = Voices.parts(text)
     task.spawn(function()
         local asked = os.clock()
-        if not load(speech) then
-            return
+        speaking += 1
+        duck()
+        local silent = false
+        for index, part in parts do
+            if part.pause > 0 then
+                task.wait(part.pause)
+            end
+            local estimate = Voices.partSeconds(part.text, speaker, style)
+            local speech = lineFor(part.text, speaker, style)
+            -- Too late to match its subtitle, or not to be had: the rest goes unsaid.
+            if not silent and (not load(speech) or (index == 1 and os.clock() - asked > 3)) then
+                silent = true
+            end
+            if silent then
+                if onPart ~= nil then
+                    onPart(index, estimate)
+                end
+                task.wait(estimate)
+                continue
+            end
+            local length = if speech.TimeLength > 0
+                then speech.TimeLength / math.max(speech.PlaybackSpeed, 0.05)
+                else estimate
+            if onPart ~= nil then
+                onPart(index, length)
+            end
+            speech.TimePosition = 0
+            speech:Play()
+            local finished = false
+            local connection = speech.Ended:Connect(function()
+                finished = true
+            end)
+            local started = os.clock()
+            while not finished and os.clock() - started < length + 0.5 do
+                task.wait()
+            end
+            connection:Disconnect()
         end
-        -- Too late to match its subtitle: better unsaid.
-        if os.clock() - asked > 3 then
-            return
-        end
-        speech.TimePosition = 0
-        speech:Play()
+        speaking -= 1
     end)
 end
 

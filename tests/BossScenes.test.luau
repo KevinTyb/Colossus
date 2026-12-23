@@ -22,7 +22,7 @@ test("Every line is given time to be said in full before the next one", function
     for _, entry in scenes do
         local lines = entry.scene.lines
         for i, line in lines do
-            local spoken = Voices.spokenSeconds(line.text, line.speaker)
+            local spoken = Voices.spokenSeconds(line.text, line.speaker, line.style)
             assert(line.seconds >= spoken - 0.05, `{entry.name}: "{line.text}" needs {spoken} s, has {line.seconds}`)
             local nextLine = lines[i + 1]
             if nextLine ~= nil then
@@ -34,7 +34,7 @@ test("Every line is given time to be said in full before the next one", function
         end
         local last = lines[#lines]
         if last ~= nil then
-            local ends = last.at + Voices.spokenSeconds(last.text, last.speaker)
+            local ends = last.at + Voices.spokenSeconds(last.text, last.speaker, last.style)
             assert(ends <= entry.by, `{entry.name}: the last line ends at {ends}, after {entry.by}`)
         end
         assert(entry.by <= entry.scene.seconds, `{entry.name}: the scene ends before its last mark`)
@@ -59,6 +59,28 @@ test("A scene's marks come in order", function()
     assert(spare.ash < spare.banner and spare.banner < definition.spare.seconds, "spare banner")
     local execute = definition.execute.marks
     assert(execute.raise < execute.swing and execute.swing < execute.strike, "execute")
+end)
+
+test("Timed pauses split a line into parts and are left out of the words shown", function()
+    local parts = Voices.parts("Hm...? [1] What... [0.8] are you?")
+    assert(#parts == 3, "three parts")
+    assert(parts[1].text == "Hm...?" and parts[1].pause == 0, "first part")
+    assert(parts[2].text == "What..." and parts[2].pause == 1, "second part")
+    assert(parts[3].text == "are you?" and parts[3].pause == 0.8, "third part")
+    assert(Voices.plain("Hm...? [1] What... [0.8] are you?") == "Hm...? What... are you?", "shown words")
+    assert(#Voices.parts("Enough!") == 1, "a line with no pauses is one part")
+    local paused = Voices.spokenSeconds("a [2] b", "Lion")
+    assert(paused >= Voices.spokenSeconds("a b", "Lion") + 1.9, "pauses add time")
+end)
+
+test("A bellow is its own voice; the Warden sounds nothing like the Lion", function()
+    local lion = Voices.forSpeaker("Lion")
+    local bellow = Voices.forSpeaker("Lion", "Bellow")
+    local warden = Voices.forSpeaker("Warden")
+    assert(bellow ~= lion and bellow.volume >= lion.volume, "the bellow is louder")
+    assert(Voices.forSpeaker("Warden", "Bellow") == warden, "no bellow of his own: his voice")
+    assert(warden.pitch >= 0, "the Warden is not pitched down")
+    assert(warden.voiceId ~= lion.voiceId, "a different man")
 end)
 
 test("Longer lines take longer to say, and pauses add time", function()
