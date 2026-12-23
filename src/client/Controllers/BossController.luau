@@ -9,10 +9,14 @@
     - The portcullis behind you slams down when the fight starts and grinds back up when
       it's over (on this screen only: others can still walk in and join).
     - Knockback from his hits, the notice when you try to slip out, and his lines as
-      subtitles: the Warden's voice in magenta, and the knight's own, faint and pale,
-      like a second voice coming through.
-    - The banner when he falls, and each move's sounds and shakes (BossFx, all clients).
-    - The fight's music over the area's (Config/Music GateLion, GateLionRage).
+      subtitles: the Lion's own voice in bone white, the Warden's in magenta, and the
+      knight he was, faint and pale, like a second voice coming through.
+    - The cutscenes (BossScenes): the intro, the phase change and the ending.
+    - The Execute and Spare prompts, shown only to those who fought him.
+    - The banner when it's over, and each move's sounds, warnings and shakes (BossFx,
+      all clients).
+    - The fight's music over the area's (Config/Music GateLion, GateLionRage, and the
+      eerie GateLionIntro under the cutscenes).
 
     The server decides everything that matters (BossService); this is only how it looks.
 ]]
@@ -26,6 +30,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
+local BossScenes = require(script.Parent.BossScenes)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local MusicController = require(script.Parent.MusicController)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -39,14 +44,13 @@ local FRAME = Color3.fromHex("#6B5A3A")
 local MUTED = Color3.fromHex("#C9BFA8")
 local WARDEN = Color3.fromHex("#E8345F")
 local GATEKEEPER = Color3.fromHex("#A8EEE2")
+local LION = Color3.fromHex("#E9DCC0")
 local GOLD = Color3.fromHex("#E2C47E")
 
 -- The bar's pale trail waits this long after the last hit, then catches up.
 local TRAIL_HOLD = 0.7
 local TRAIL_CATCH = 0.45
 local NOTCHES = { 0.5, 0.25 }
--- The banner shows this long after he falls, once the fall has read.
-local BANNER_DELAY = 2
 local GATE_DROP = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local GATE_LIFT = TweenInfo.new(2.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 -- Shakes and rumbles only reach players this close.
@@ -313,14 +317,6 @@ local function showBar(model: Model)
     end
     table.insert(connections, model:GetAttributeChangedSignal("Health"):Connect(onHealth))
     table.insert(connections, model:GetAttributeChangedSignal("MaxHealth"):Connect(onHealth))
-    table.insert(
-        connections,
-        model:GetAttributeChangedSignal("Phase"):Connect(function()
-            if model:GetAttribute("Phase") == 2 then
-                MusicController.override("GateLionRage")
-            end
-        end)
-    )
     ui.group.Visible = true
     TweenService:Create(ui.group, TweenInfo.new(1.2), { GroupTransparency = 0 }):Play()
 end
@@ -446,11 +442,12 @@ end
 -- Lines and notices ----------------------------------------------------------------
 
 -- How long the reveal takes, letter by letter: the knight's voice comes slowly, with
--- long pauses where it breaks off ("Please... take me...").
-local function revealTime(text: string, slow: boolean): number
-    local perLetter = if slow then 0.06 else 0.025
+-- long pauses where it breaks off ("Please... take me..."); the Lion's is measured.
+local function revealTime(text: string, speaker: string): number
+    local perLetter = if speaker == "Gatekeeper" then 0.06 elseif speaker == "Lion" then 0.035 else 0.025
+    local pause = if speaker == "Gatekeeper" then 0.5 elseif speaker == "Lion" then 0.4 else 0
     local _, pauses = string.gsub(text, "%.%.%.", "")
-    return #text * perLetter + (if slow then pauses * 0.5 else 0)
+    return #text * perLetter + pauses * pause
 end
 
 local function showLine(text: string, speaker: string, seconds: number)
@@ -461,10 +458,11 @@ local function showLine(text: string, speaker: string, seconds: number)
     subtitleGeneration += 1
     local mine = subtitleGeneration
     local knight = speaker == "Gatekeeper"
+    local lion = speaker == "Lion"
     ui.subtitle.Text = text
     ui.subtitle.FontFace = garamond(knight)
-    ui.subtitle.TextSize = if knight then 26 else 32
-    ui.subtitle.TextColor3 = if knight then GATEKEEPER else WARDEN
+    ui.subtitle.TextSize = if knight then 26 elseif lion then 30 else 32
+    ui.subtitle.TextColor3 = if knight then GATEKEEPER elseif lion then LION else WARDEN
     ui.subtitle.MaxVisibleGraphemes = 0
     ui.subtitle.TextTransparency = if knight then 0.15 else 0
     local line = ui.subtitle:FindFirstChildOfClass("UIStroke")
@@ -475,7 +473,7 @@ local function showLine(text: string, speaker: string, seconds: number)
     ui.echo.MaxVisibleGraphemes = 0
     ui.echo.TextTransparency = if knight then 0.8 else 1
     local length = utf8.len(text) or #text
-    local reveal = revealTime(text, knight)
+    local reveal = revealTime(text, speaker)
     task.spawn(function()
         local started = os.clock()
         while mine == subtitleGeneration do
@@ -558,22 +556,48 @@ local function knock(velocity: Vector3)
     EnemyFxController.shake(0.5, 0.3)
 end
 
-local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown)
+-- His state's moments that only this screen's fighter sees: the phase change's
+-- cutscene, and kneeling beaten for the choice.
+local function watchFight(model: Model)
+    table.insert(
+        connections,
+        model:GetAttributeChangedSignal("PhaseAt"):Connect(function()
+            if current == model and model:GetAttribute("State") == "PhaseChange" then
+                BossScenes.rage(model, showLine)
+            end
+        end)
+    )
+    table.insert(
+        connections,
+        model:GetAttributeChangedSignal("Ending"):Connect(function()
+            if current == model and model:GetAttribute("Ending") == "Yielded" then
+                hideBar(1.5)
+                BossScenes.yielded(model, showLine)
+            end
+        end)
+    )
+end
+
+local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
     if kind == "Start" and typeof(a) == "Instance" and a:IsA("Model") then
         current = a
         showBar(a)
+        watchFight(a)
         dropGate()
-        MusicController.override(if a:GetAttribute("Phase") == 2 then "GateLionRage" else "GateLion")
+        if a:GetAttribute("State") == "Awaken" then
+            BossScenes.intro(a, showLine)
+        else
+            MusicController.override(if a:GetAttribute("Phase") == 2 then "GateLionRage" else "GateLion")
+        end
     elseif kind == "End" and typeof(a) == "Instance" and a:IsA("Model") then
         local won = b == true
         current = nil
         if won then
-            hideBar(BANNER_DELAY)
-            task.delay(BANNER_DELAY, function()
-                showBanner(a)
-            end)
-            task.delay(BANNER_DELAY + 4, liftGate)
-            task.delay(BANNER_DELAY + 6, function()
+            -- Sent once his story has ended (the choice and its scene): the banner now.
+            hideBar(0)
+            showBanner(a)
+            task.delay(4, liftGate)
+            task.delay(6, function()
                 if current == nil then
                     MusicController.override(nil)
                 end
@@ -583,6 +607,10 @@ local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown)
             liftGate()
             MusicController.override(nil)
         end
+    elseif kind == "Ending" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "string" then
+        local chooser = if typeof(c) == "Instance" and c:IsA("Player") then c else nil
+        local startedAt = if type(d) == "number" then d else workspace:GetServerTimeNow()
+        BossScenes.ending(a, b, chooser, startedAt, showLine)
     elseif kind == "Knock" and typeof(a) == "Vector3" then
         knock(a)
     elseif kind == "Pulled" then
@@ -599,7 +627,39 @@ local function partOf(model: Model, name: string): BasePart?
     return if part ~= nil and part:IsA("BasePart") then part else nil
 end
 
-local function onBossFx(model: unknown, kind: unknown, position: unknown, seconds: unknown)
+-- A short burst of fire on the floor (an ember bursting).
+local function flameBurst(at: Vector3, radius: number)
+    local holder = Instance.new("Part")
+    holder.Name = "EmberBurst"
+    holder.Anchored = true
+    holder.CanCollide = false
+    holder.CanQuery = false
+    holder.CanTouch = false
+    holder.Transparency = 1
+    holder.Size = Vector3.new(radius, 0.2, radius)
+    holder.Position = at
+    holder.Parent = workspace
+    local fire = Instance.new("Fire")
+    fire.Color = Color3.fromHex("#FF7A2E")
+    fire.SecondaryColor = Color3.fromHex("#E8345F")
+    fire.Size = math.clamp(radius * 1.6, 4, 16)
+    fire.Heat = 18
+    fire.Parent = holder
+    local light = Instance.new("PointLight")
+    light.Color = Color3.fromHex("#FF7A2E")
+    light.Range = radius * 3
+    light.Brightness = 6
+    light.Parent = holder
+    TweenService:Create(light, TweenInfo.new(0.8), { Brightness = 0 }):Play()
+    task.delay(0.5, function()
+        fire.Enabled = false
+    end)
+    task.delay(2, function()
+        holder:Destroy()
+    end)
+end
+
+local function onBossFx(model: unknown, kind: unknown, position: unknown, seconds: unknown, radius: unknown)
     if typeof(model) ~= "Instance" or not (model :: Instance):IsA("Model") then
         return
     end
@@ -610,6 +670,7 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
     end
     local at: Vector3 = if typeof(position) == "Vector3" then position else root.Position
     local length: number = if type(seconds) == "number" then seconds else 1
+    local reach: number = if type(radius) == "number" then radius else 8
     local head: BasePart = partOf(boss, "Head") or root
     local sounds = Sfx.gateLion
     local feet = root.Position - Vector3.new(0, root.Size.Y / 2 + 6.5, 0)
@@ -636,8 +697,10 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
         end
     elseif kind == "Strike" then
         local move = boss:GetAttribute("Move")
-        if move == "SpearThrow" then
+        if move == "SpearThrow" or move == "EmberRain" then
             return
+        elseif move == "MaceSweep" or move == "MaceSmash" or move == "LeapSlam" then
+            SoundPlayer.play(sounds.swing, root)
         elseif move == "ShieldCharge" then
             SoundPlayer.play(sounds.roar, head, 0.6, 1.2)
             SoundPlayer.play(sounds.heavy, root)
@@ -662,6 +725,49 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
         SoundPlayer.play(sounds.impact, feet, 0.8, 0.8)
         EnemyFxController.shake(0.6 * near(root.Position, SHAKE_RANGE), 1.2)
         EnemyFxController.dust(feet, 30, 12, 3.5)
+    elseif kind == "Evade" then
+        SoundPlayer.play(sounds.evade, root)
+        EnemyFxController.dust(feet, 8, 7, 1.6)
+    elseif kind == "Block" then
+        -- The shield turns the blow aside.
+        SoundPlayer.play(sounds.block, at)
+        EnemyFxController.dust(at, 5, 9, 0.7)
+    elseif kind == "Whirlwind" then
+        -- The mace whistles round and round.
+        local swings = math.max(1, math.floor(length / 0.35))
+        for i = 0, swings - 1 do
+            task.delay(i * 0.35, function()
+                if boss.Parent ~= nil then
+                    SoundPlayer.play(sounds.swing, root, 0.7, 1 + 0.05 * (i % 3))
+                    EnemyFxController.dust(feet, 4, 10, 1.2)
+                end
+            end)
+        end
+    elseif kind == "Leap" then
+        -- Where he will land, warned before he gets there.
+        SoundPlayer.play(sounds.roar, head, 0.5, 1.25)
+        EnemyFxController.slamWarning(at, length, reach)
+    elseif kind == "Slam" then
+        SoundPlayer.play(sounds.smash, at)
+        EnemyFxController.shockwave(at, reach)
+    elseif kind == "Smash" then
+        SoundPlayer.play(sounds.smash, at)
+        EnemyFxController.shockwave(at, reach)
+        flameBurst(at, reach * 0.6)
+    elseif kind == "Embers" then
+        -- Each ember glows on the floor before it bursts.
+        EnemyFxController.slamWarning(at, length, reach)
+    elseif kind == "EmberBurst" then
+        SoundPlayer.play(sounds.burst, at)
+        flameBurst(at, reach)
+        EnemyFxController.dust(at, 10, 8, 1.5)
+        EnemyFxController.shake(0.3 * near(at, 30), 0.25)
+    elseif kind == "Behead" then
+        -- Stone parts at the neck.
+        SoundPlayer.play(sounds.behead, at)
+        SoundPlayer.play(sounds.felled, at, 0.6, 1.2)
+        EnemyFxController.dust(at, 24, 9, 1.8)
+        EnemyFxController.shake(0.5 * near(at, 40), 0.5)
     end
 end
 
@@ -671,6 +777,21 @@ function BossController.start(remotes: Folder)
     event.OnClientEvent:Connect(onBossEvent)
     local fx = remotes:WaitForChild(Remotes.BossFx) :: RemoteEvent
     fx.OnClientEvent:Connect(onBossFx)
+    -- The ending's prompts are only for those who fought him.
+    local function watchPrompts(instance: Instance)
+        if not instance:IsA("Model") then
+            return
+        end
+        instance.DescendantAdded:Connect(function(descendant: Instance)
+            if descendant:IsA("ProximityPrompt") and current ~= instance then
+                descendant.Enabled = false
+            end
+        end)
+    end
+    for _, model in CollectionService:GetTagged("Boss") do
+        watchPrompts(model)
+    end
+    CollectionService:GetInstanceAddedSignal("Boss"):Connect(watchPrompts)
     -- With streaming on, a gate piece can arrive while the gate is down.
     CollectionService:GetInstanceAddedSignal("UndercroftGate"):Connect(function(instance: Instance)
         if gateDown and instance:IsA("BasePart") then

@@ -45,11 +45,11 @@ local function awake(): (BossBrain.Brain, number)
 end
 
 test("The Gate Lion's numbers match the design", function()
-    assertEqual(lion.health, 1800, "health")
+    assertEqual(lion.health, 6000, "health")
     assertEqual(lion.level, 8, "level")
     assertEqual(lion.xp, 400, "xp")
-    assertEqual(Bosses.healthFor(lion, 1), 1800, "one player")
-    assertEqual(Bosses.healthFor(lion, 3), 3600, "plus half for each extra player")
+    assertEqual(Bosses.healthFor(lion, 1), 6000, "one player")
+    assertEqual(Bosses.healthFor(lion, 3), 12000, "plus half for each extra player")
     local combo = find("SpearCombo")
     assertEqual(#combo.steps, 3, "three jabs")
     assertEqual(combo.steps[1].charged, false, "first jab quick")
@@ -205,4 +205,34 @@ test("A cone hit needs the player in front and in reach", function()
     assertEqual(Bosses.inCone(0, -(r + 1), 0, -1, r, w), false, "out of reach")
     assertEqual(Bosses.inCone(8, -8, 0, -1, r, w), false, "45 degrees off a narrow jab")
     assertEqual(Bosses.inCone(1, 1, 0, -1, r, w), true, "right against it")
+end)
+
+test("Phase 2 swings the mace, and the cutscenes fit their lengths", function()
+    local kinds: { [string]: boolean } = {}
+    for _, attack in lion.phases[2].attacks do
+        kinds[attack.kind] = true
+        assertEqual(string.sub(attack.id, 1, 5) ~= "Spear" and string.sub(attack.id, 1, 6) ~= "Shield", true, attack.id)
+    end
+    for _, kind in { "Sweep", "Smash", "Whirlwind", "LeapSlam", "EmberRain" } do
+        assertEqual(kinds[kind], true, `phase 2 has a {kind}`)
+    end
+    assertEqual(lion.awakenSeconds, lion.intro.seconds, "the brain waits out the intro")
+    assertEqual(lion.phaseChangeSeconds, lion.rage.seconds, "and the phase change scene")
+    local scenes: { [string]: Bosses.Scene } = {
+        intro = lion.intro,
+        rage = lion.rage,
+        yielded = lion.yielded,
+        execute = lion.execute,
+        spare = lion.spare,
+    }
+    for name, scene in scenes do
+        for _, line in scene.lines do
+            assertEqual(line.at + line.seconds <= scene.seconds + 1, true, `{name}: "{line.text}" fits`)
+        end
+        for mark, at in scene.marks do
+            assertEqual(at >= 0 and at <= scene.seconds, true, `{name}: {mark} inside the scene`)
+        end
+    end
+    assertEqual(lion.phases[1].guard < 1, true, "the shield guards in phase 1")
+    assertEqual(lion.phases[2].accel < lion.phases[1].accel, true, "phase 2 flows more smoothly")
 end)

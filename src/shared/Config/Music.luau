@@ -27,6 +27,7 @@ export type PlaylistId =
     | "Ruins"
     | "GateLion"
     | "GateLionRage"
+    | "GateLionIntro"
 
 export type Track = { id: string, name: string }
 
@@ -95,10 +96,24 @@ local playlists: { [PlaylistId]: Playlist } = {
         { id = "rbxassetid://9043585893", name = "Night Search (b)" },
         { id = "rbxassetid://9043585888", name = "Guilty (c)" },
     }),
-    -- The Gate Lion fight, phase 1 and phase 2 (played over the area's music while you
-    -- fight). Empty, so silent, until Kevin picks the orchestral tracks.
-    GateLion = playlist(0.55, {}, true),
-    GateLionRage = playlist(0.6, {}, true),
+    -- The Gate Lion fight (played over the area's music while you fight). Roblox-licensed
+    -- APMOfficial stand-ins, picked from their descriptions, until Kevin sends his own.
+    -- Other good fits: phase 1 "Darkness Incarnate (No Choir Version)" 9045951054 or
+    -- "Straight Through the Heart (Perc)" 9044583608; phase 2 "Straight Through the
+    -- Heart (A)" 9044583263 or "Edge Of Extinction" 9043171470.
+    -- Phase 1: drones and thumps building to stabbing strings and heavy brass.
+    GateLion = playlist(0.55, {
+        { id = "rbxassetid://9044583639", name = "Arch Enemies (A)" },
+    }, true),
+    -- Phase 2: relentless, hellish orchestra with choir and searing brass.
+    GateLionRage = playlist(0.6, {
+        { id = "rbxassetid://9045950824", name = "Darkness Incarnate" },
+    }, true),
+    -- Under the intro: eerie choral tones and a low rumble (ProSoundEffects). Another
+    -- choice, with murmuring voices: "Afterworld Presence Constant 4" 9113048986.
+    GateLionIntro = playlist(0.5, {
+        { id = "rbxassetid://9125602748", name = "Heavenly Presence Eerie Choral Tones" },
+    }, true),
 }
 table.freeze(playlists)
 

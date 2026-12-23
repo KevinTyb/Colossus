@@ -85,6 +85,10 @@ local function deg(pitch: number, yaw: number, roll: number): Vector3
     return Vector3.new(rad(pitch), rad(yaw), rad(roll))
 end
 
+local function rotation(angles: Vector3): CFrame
+    return CFrame.fromEulerAnglesYXZ(angles.X, angles.Y, angles.Z)
+end
+
 function LionRig.with(base: Pose, c: PoseChanges): Pose
     return {
         hips = c.hips or base.hips,
@@ -248,6 +252,127 @@ LionRig.plea = table.freeze(LionRig.with(LionRig.upright, {
     handR = v(3.5, 2.2, -1.2),
     gripR = deg(-55, 0, 0),
 }))
+
+-- How far along the mace's shaft the left hand holds it, from the right hand's grip
+-- (the leather wrap runs from 1.9 to 3.5 studs in front of it).
+LionRig.MaceLeftHand = 2.2
+
+-- Both hands on the mace: the left hand on the shaft, in front of the right.
+function LionRig.twoHanded(pose: Pose): Pose
+    local along = rotation(pose.gripR):VectorToWorldSpace(v(0, 0, -1))
+    return LionRig.with(pose, { handL = pose.handR + along * LionRig.MaceLeftHand, gripL = pose.gripR })
+end
+
+-- The intro --------------------------------------------------------------------------
+
+-- Kneeling with his back to you, he turns his head to look over his right shoulder.
+LionRig.kneelLook = table.freeze(LionRig.with(LionRig.kneel, {
+    chest = deg(-4, -14, 0),
+    head = deg(-6, -52, -6),
+}))
+
+-- Standing to face you, tall and still, the spear upright at his side.
+LionRig.standing = table.freeze(LionRig.with(LionRig.upright, {
+    hips = v(0, -0.5, 0.1),
+    spine = deg(-3, 0, 0),
+    chest = deg(-6, 0, 0),
+    head = deg(-4, 0, 0),
+    jaw = 0,
+    handL = v(-3.3, 4.6, -1.2),
+    handR = v(3.6, 4.4, -1.4),
+    gripR = deg(86, 0, 0),
+    footL = v(-1.7, 0, -0.5),
+    footR = v(1.7, 0, 0.6),
+}))
+
+-- The phase change --------------------------------------------------------------------
+
+-- Beaten down to one knee, a fist on the floor, head hanging, heaving for breath.
+LionRig.exhausted = table.freeze(LionRig.with(LionRig.kneel, {
+    hips = v(0, -3.5, 0.9),
+    spine = deg(-26, 0, 0),
+    chest = deg(-14, 0, 6),
+    head = deg(-38, 6, 8),
+    jaw = 0.3,
+    handL = v(-2.8, 0, -2.8),
+    handR = v(3.4, 2.4, -2.6),
+    gripR = deg(80, 0, 0),
+}))
+
+-- Rising slowly, arms hanging, head still down, as the flames take him.
+LionRig.rising = table.freeze(LionRig.with(LionRig.upright, {
+    hips = v(0, -1.4, 0.3),
+    spine = deg(-12, 0, 0),
+    chest = deg(-10, 0, 0),
+    head = deg(-24, 0, 0),
+    jaw = 0.1,
+    handL = v(-3.5, 3.4, -1),
+    handR = v(3.6, 3.4, -1.6),
+    gripR = deg(80, 0, 0),
+}))
+
+-- Upright, head level, glaring: the eyes narrow (the brows come down on their own).
+LionRig.glare = table.freeze(LionRig.twoHanded(LionRig.with(LionRig.upright, {
+    hips = v(0, -0.7, 0.2),
+    spine = deg(-8, 0, 0),
+    chest = deg(-12, -16, 0),
+    head = deg(8, 16, 0),
+    jaw = 0.08,
+    handR = v(1.6, 4.8, -2.4),
+    gripR = deg(-30, 16, 0),
+})))
+
+-- The scream: head thrown back, arms flung wide, the mace in his right hand.
+LionRig.scream = table.freeze(LionRig.with(LionRig.rage, {
+    gripR = deg(30, -60, 0),
+}))
+
+-- The end ---------------------------------------------------------------------------
+
+-- Yielded: kneeling, head bowed low for the blow, the mace's head resting on the floor.
+LionRig.yielded = table.freeze(LionRig.with(LionRig.kneel, {
+    hips = v(0, -3.4, 0.8),
+    spine = deg(-14, 0, 0),
+    chest = deg(-12, 0, 0),
+    head = deg(-52, 0, 0),
+    jaw = 0.05,
+    handR = v(3.4, 1.8, -2.2),
+    gripR = deg(-70, 0, 0),
+}))
+
+-- After the blow: the body sags forward.
+LionRig.beheaded = table.freeze(LionRig.with(LionRig.yielded, {
+    hips = v(0, -3.8, 0.9),
+    spine = deg(-30, 0, 0),
+    chest = deg(-18, 0, 6),
+    handL = v(-2.6, 1.6, -2.4),
+}))
+
+-- The Warden's chains drag him down: arms straining up, head thrown back.
+LionRig.dragged = table.freeze(LionRig.with(LionRig.kneel, {
+    hips = v(0, -3.4, 0.6),
+    spine = deg(4, 0, 0),
+    chest = deg(10, 0, 0),
+    head = deg(30, 0, 0),
+    jaw = 0.8,
+    handL = v(-3.8, 11, -1.4),
+    handR = v(3.8, 11, -1.4),
+    gripR = deg(0, 0, 0),
+    elbowL = v(-1, 0, 0.4),
+    elbowR = v(1, 0, 0.4),
+}))
+
+-- Phase 2 with the mace ----------------------------------------------------------------
+
+-- Prowling on two feet, the mace held low across him in both hands.
+LionRig.maceStance = table.freeze(LionRig.twoHanded(LionRig.with(LionRig.upright, {
+    hips = v(0, -1.2, 0.3),
+    spine = deg(-8, 0, 0),
+    chest = deg(-14, -12, 0),
+    head = deg(10, 12, -4),
+    handR = v(1.6, 4.8, -2.6),
+    gripR = deg(-30, 16, 0),
+})))
 
 -- One move's poses: the tell (wind-up) and the hit, by phase.
 export type MovePoses = { tell: Pose, strike: Pose, recover: Pose? }
@@ -475,9 +600,150 @@ local function uprightMoves(): { [string]: MovePoses }
     }
 end
 
+-- The mace's moves (phase 2), every pose with both hands on it.
+local function maceMoves(): { [string]: MovePoses }
+    local p = LionRig.maceStance
+    local function m(c: PoseChanges): Pose
+        return LionRig.twoHanded(LionRig.with(p, c))
+    end
+    -- Swung out to his right, the left hand lets go and flies out for balance.
+    local function one(c: PoseChanges): Pose
+        return LionRig.with(p, c)
+    end
+    local smashed = m({
+        hips = v(0, -2.6, -0.8),
+        spine = deg(-30, 0, 0),
+        chest = deg(-18, 0, 0),
+        head = deg(22, 0, 0),
+        jaw = 0.8,
+        handR = v(0.8, 4, -5),
+        gripR = deg(-48, 0, 0),
+        footL = v(-1.8, 0, -2.2),
+        footR = v(1.8, 0, 2),
+    })
+    return {
+        -- The sweep: wound back to his right, then a wide swing right to left.
+        Sweep = {
+            tell = one({
+                hips = v(0, -1.8, 0.6),
+                chest = deg(-8, -36, 0),
+                handR = v(3.4, 6.6, 0.4),
+                gripR = deg(18, -110, 0),
+                handL = v(-3.2, 6, -2.8),
+                footL = v(-1.8, 0, -1.6),
+                footR = v(1.8, 0, 1.8),
+            }),
+            strike = m({
+                hips = v(0, -2, -0.6),
+                chest = deg(-12, 38, 0),
+                handR = v(-0.6, 5.8, -4),
+                gripR = deg(-6, 80, 0),
+                footL = v(-1.8, 0, -2),
+                footR = v(1.8, 0, 1.8),
+            }),
+        },
+        -- The backhand: straight back the other way, left to right.
+        Backhand = {
+            tell = m({
+                hips = v(0, -1.8, 0.4),
+                chest = deg(-8, 34, 0),
+                handR = v(0, 6.4, -2.4),
+                gripR = deg(16, 110, 0),
+            }),
+            strike = one({
+                hips = v(0, -2, -0.6),
+                chest = deg(-12, -36, 0),
+                handR = v(3.6, 5.8, -3.4),
+                gripR = deg(-6, -80, 0),
+                handL = v(-3.4, 6.2, -2.6),
+                footL = v(-1.8, 0, -2),
+                footR = v(1.8, 0, 1.8),
+            }),
+        },
+        -- The smash: raised high over his head, then brought down in front.
+        Smash = {
+            tell = m({
+                hips = v(0, -0.6, 0.6),
+                spine = deg(6, 0, 0),
+                chest = deg(10, 0, 0),
+                head = deg(16, 0, 0),
+                jaw = 0.5,
+                handR = v(0.8, 11, 0),
+                gripR = deg(125, 0, 0),
+            }),
+            strike = smashed,
+        },
+        -- The whirlwind: wound to his right, then spinning with the mace held out
+        -- (BossAnimator turns him round and round).
+        Whirlwind = {
+            tell = one({
+                hips = v(0, -1.8, 0.6),
+                chest = deg(-6, -40, 0),
+                handR = v(3.8, 6.2, 0.6),
+                gripR = deg(0, -105, 0),
+                handL = v(-4.4, 7.2, -1),
+            }),
+            strike = one({
+                hips = v(0, -1.6, 0),
+                chest = deg(-8, 0, 0),
+                head = deg(4, 0, 0),
+                jaw = 0.6,
+                handR = v(4.2, 6.6, -1.6),
+                gripR = deg(4, -88, 0),
+                handL = v(-5.2, 7.8, 0),
+                footL = v(-2, 0, -0.6),
+                footR = v(2, 0, 0.6),
+            }),
+        },
+        -- The leap: a deep crouch with the mace up, a flight with it overhead (the
+        -- animator lifts him), and the slam where he lands.
+        LeapSlam = {
+            tell = m({
+                hips = v(0, -3, 0.8),
+                spine = deg(-22, 0, 0),
+                head = deg(24, 0, 0),
+                jaw = 0.4,
+                handR = v(1.4, 8.6, 0.2),
+                gripR = deg(100, 0, 0),
+                footL = v(-1.9, 0, -1.4),
+                footR = v(1.9, 0, 1.6),
+            }),
+            strike = m({
+                hips = v(0, -0.4, 0.4),
+                spine = deg(8, 0, 0),
+                chest = deg(10, 0, 0),
+                head = deg(10, 0, 0),
+                jaw = 0.7,
+                handR = v(0.8, 11.4, 0.4),
+                gripR = deg(130, 0, 0),
+                footL = v(-1.6, 2.6, -0.6),
+                footR = v(1.6, 2.2, 1.4),
+                kneeL = v(0, 0.3, -1),
+                kneeR = v(0, 0.3, -1),
+            }),
+            recover = smashed,
+        },
+        -- The ember rain: the mace held high as he roars, then driven into the floor.
+        EmberRain = {
+            tell = m({
+                hips = v(0, -0.6, 0.4),
+                spine = deg(6, 0, 0),
+                chest = deg(12, 0, 0),
+                head = deg(34, 0, 0),
+                jaw = 1,
+                handR = v(1.2, 11.2, -1.2),
+                gripR = deg(88, 0, 0),
+            }),
+            strike = smashed,
+        },
+    }
+end
+
 LionRig.moves = table.freeze({
     [1] = table.freeze(quadMoves()),
     [2] = table.freeze(uprightMoves()),
+    -- Phase 2 once the spear has become the mace.
+    [3] = table.freeze(maceMoves()),
 })
 
 -- Gaits ------------------------------------------------------------------------------
@@ -549,10 +815,6 @@ function LionRig.paw(t: number): Vector3
 end
 
 -- Solving ----------------------------------------------------------------------------
-
-local function rotation(angles: Vector3): CFrame
-    return CFrame.fromEulerAnglesYXZ(angles.X, angles.Y, angles.Z)
-end
 
 -- The smallest turn that points `from` along `to`.
 local function between(from: Vector3, to: Vector3): CFrame
