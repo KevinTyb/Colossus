@@ -411,9 +411,18 @@ local function fromArt(spec: ArtSpec, template: Model, position: Vector3, s: num
     local centre = CFrame.new(pivots[spec.centreFrom] - spec.centreOffset)
     local groundToCentre = spec.groundToCentre
     if groundToCentre ~= nil then
+        -- The ground is under the feet (other pieces, like the Lion's hanging flail, can
+        -- reach lower in the rest pose).
         local lowest = math.huge
-        for _, part in parts do
-            lowest = math.min(lowest, part.Position.Y - part.Size.Y / 2)
+        for name, part in parts do
+            if string.sub(name, 1, 4) == "Foot" then
+                lowest = math.min(lowest, part.Position.Y - part.Size.Y / 2)
+            end
+        end
+        if lowest == math.huge then
+            for _, part in parts do
+                lowest = math.min(lowest, part.Position.Y - part.Size.Y / 2)
+            end
         end
         local from = pivots[spec.centreFrom]
         centre = CFrame.new(from.X, lowest + groundToCentre, from.Z)
@@ -680,14 +689,36 @@ local LION_ART: ArtSpec = {
     groundToCentre = LION_CENTRE,
 }
 
+local EMBER = Color3.fromHex("#FF7A2E")
+
 -- The Gate Lion from ServerStorage.Art.GateLion (Blender pieces named as above).
 function EnemyModels.gateLionFromArt(template: Model, position: Vector3): Built?
     local made = fromArt(LION_ART, template, position, 1)
     if made ~= nil then
-        -- The Warden's veins glow through every crack.
+        -- The glowing pieces are plain colour in the art: the Core keeps a little of the
+        -- old teal, the Warden's magenta glows in the eyes and through every crack, and
+        -- the brazier burns orange.
         for _, part in made.model:GetDescendants() do
-            if part:IsA("BasePart") and string.sub(part.Name, -6) == "_Veins" then
+            if not part:IsA("BasePart") then
+                continue
+            end
+            local name = part.Name
+            local color: Color3? = nil
+            if name == "Core" then
+                color = Palette.CoreTeal
+            elseif name == "Core_Corruption" or name == "Head_Eyes" or string.sub(name, -6) == "_Veins" then
+                color = Palette.CorruptMagenta
+            elseif name == "FlailHead_Embers" then
+                color = EMBER
+            end
+            if color ~= nil then
                 part.Material = Enum.Material.Neon
+                part.Color = color
+                for _, child in part:GetChildren() do
+                    if child:IsA("SurfaceAppearance") then
+                        child:Destroy()
+                    end
+                end
             end
         end
         local light = made.core:FindFirstChild("CoreLight")
