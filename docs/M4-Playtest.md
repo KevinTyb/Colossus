@@ -123,7 +123,9 @@ Inside:
 
 ## Step 5: the Gate Lion, part 1 (stand-in Lion, phase 1, boss bar)
 
-Nothing to import yet: the Lion is a grey block stand-in until his Blender art is done (then it goes in ServerStorage > Art as `GateLion`, and the game uses it by itself). To fight him again after beating him, add a boolean attribute `ReplayGateLion` to Workspace and tick it (Studio only).
+Import first: open `~/Documents/GateLion/GateLion.fbx` in the 3D Importer (Scale Unit = Stud) and put it in ServerStorage > Art as `GateLion`. It has only 4 texture sets, but if Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Without it the game uses a grey block stand-in. To fight him again after beating him, add a boolean attribute `ReplayGateLion` to Workspace and tick it (Studio only).
+
+- [ ] The real Lion: starved and beastly, ribs showing, the bronze helm torn open on his left side. Eyes, veins and the chest crack glow magenta, the Core teal. No flail and no shield shards yet (they come in phase 2, part 2). His feet are on the floor, not floating or sunk.
 
 Before the fight:
 - [ ] In the Undercroft the Lion kneels in front of the altar like a knight, head bowed, the spear planted. Magenta eyes and veins, a magenta glow on his chest.
