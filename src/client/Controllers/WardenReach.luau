@@ -50,14 +50,28 @@ local CHAIN_SHORTEST = 6
 local LASH_SECONDS = 0.35
 -- In the fist (hand space): where the chains leave it, open and closed.
 local GRIP_OPEN = Vector3.new(0.1, 8.6, -2.6)
-local GRIP_CLOSED = Vector3.new(0.1, 8.6, -2.6)
+local GRIP_CLOSED = Vector3.new(0.1, 8, -2)
 -- Which side the thumb is on in the art (hand space X), to spot a model the importer
 -- turned round.
 local THUMB_SIDE = -1
 
 -- How each finger joint closes into the fist: its hinge (hand space, at rest) and how
--- far it turns, in degrees. Joints not listed stay as made.
-local CURL: { [string]: { axis: Vector3, angle: number } } = {}
+-- far it turns, in degrees (measured on the model in Blender). Joints not listed stay
+-- as made.
+local CURL: { [string]: { axis: Vector3, angle: number } } = {
+    Index_1 = { axis = Vector3.new(0.9397, 0.342, 0), angle = -55 },
+    Index_2 = { axis = Vector3.new(0.9397, 0.342, 0), angle = -72 },
+    Middle_1 = { axis = Vector3.new(0.9945, 0.1045, 0), angle = -60 },
+    Middle_2 = { axis = Vector3.new(0.9945, 0.1045, 0), angle = -74 },
+    Ring_1 = { axis = Vector3.new(0.9903, -0.1392, 0), angle = -57 },
+    Ring_2 = { axis = Vector3.new(0.9903, -0.1392, 0), angle = -72 },
+    Little_1 = { axis = Vector3.new(0.9135, -0.4067, 0), angle = -46 },
+    Little_2 = { axis = Vector3.new(0.9135, -0.4067, 0), angle = -66 },
+    Thumb_1 = { axis = Vector3.new(-0.4334, -0.8782, -0.2022), angle = 77.4 },
+    Thumb_2 = { axis = Vector3.new(0.1911, -0.7469, -0.6369), angle = 24.2 },
+}
+-- The fingers close one after another, little finger first, the thumb last (seconds).
+local CLOSE_DELAY: { [string]: number } = { Little = 0, Ring = 0.1, Middle = 0.2, Index = 0.3, Thumb = 0.45 }
 
 export type Layout = {
     endingAt: number,
@@ -69,7 +83,7 @@ export type Layout = {
     eyes: Vector3,
 }
 
-type Joint = { name: string, parent: string?, pivot: Vector3, axis: Vector3, angle: number }
+type Joint = { name: string, finger: string, parent: string?, pivot: Vector3, axis: Vector3, angle: number }
 type Piece = { part: BasePart, rel: CFrame, joint: string? }
 type Chain = {
     target: string,
@@ -267,6 +281,7 @@ local function buildHand(b: Built, source: Instance)
             local curl = CURL[joint]
             b.joints[joint] = {
                 name = joint,
+                finger = finger or joint,
                 parent = if finger ~= nil and n > 1 then `{finger}_{n - 1}` else nil,
                 pivot = origin:PointToObjectSpace(pivotOf(descendant)),
                 axis = if curl ~= nil then curl.axis.Unit else Vector3.xAxis,
@@ -467,8 +482,9 @@ local function build(layout: Layout): Built
     return b
 end
 
--- Each finger joint's turn (hand space), `close` of the way into a fist.
-local function jointFrames(b: Built, close: number): { [string]: CFrame }
+-- Each finger joint's turn (hand space), each finger `closeOf(finger)` of the way into
+-- a fist.
+local function jointFrames(b: Built, closeOf: (finger: string) -> number): { [string]: CFrame }
     local frames: { [string]: CFrame } = {}
     local function frameOf(name: string): CFrame
         local known = (frames :: { [string]: CFrame? })[name]
@@ -480,7 +496,7 @@ local function jointFrames(b: Built, close: number): { [string]: CFrame }
             return CFrame.identity
         end
         local own = CFrame.new(joint.pivot)
-            * CFrame.fromAxisAngle(joint.axis, joint.angle * close)
+            * CFrame.fromAxisAngle(joint.axis, joint.angle * closeOf(joint.finger))
             * CFrame.new(-joint.pivot)
         local parent = joint.parent
         local made = if parent ~= nil and b.joints[parent] ~= nil then frameOf(parent) * own else own
@@ -614,13 +630,17 @@ function WardenReach.update(model: Model, now: number)
     local rise = smooth((t - (marks.chains - HAND_RISE - 0.2)) / HAND_RISE)
     local pull = smooth((t - marks.drag) / (marks.ash - marks.drag + 1))
     local gone = smooth((t - marks.ash - 1.5) / 2.5)
-    local close = smooth((t - marks.drag + 0.2) / FIST_CLOSE)
+    local function closeOf(finger: string): number
+        local delay = (CLOSE_DELAY :: { [string]: number? })[finger] or 0
+        return smooth((t - marks.drag + 0.4 - delay) / FIST_CLOSE)
+    end
+    local close = closeOf("Index")
     local shake = if t >= marks.drag and t < marks.ash then 0.06 * math.sin(t * 37) else 0
     local hand = layout.hand
         * CFrame.new(shake, -HAND_DEPTH * (1 - rise) - HAND_PULL * pull - HAND_DEPTH * gone, 0)
         * CFrame.Angles(math.rad(8) * pull, 0, 0)
     if #b.pieces > 0 then
-        local frames = jointFrames(b, close)
+        local frames = jointFrames(b, closeOf)
         for _, piece in b.pieces do
             local joint = piece.joint
             local moved = if joint ~= nil then frames[joint] or CFrame.identity else CFrame.identity

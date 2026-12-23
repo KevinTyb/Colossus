@@ -242,3 +242,14 @@ Nothing to import. Tick `ReplayGateLion` on Workspace to fight him again.
 - [ ] The rift and the eyes never end up inside a wall or the ceiling, wherever he was beaten.
 
 To try other base voices by ear: the Workspace string attributes `VoiceLion`, `VoiceWarden` and `VoiceGatekeeper` still work (the Warden is now 3, US male; try 5 or 7 too).
+
+## Step 6e: the Warden's hand in the Spare ending
+
+Import first: open `~/Documents/WardenReach/WardenReach.fbx` in the 3D Importer (Scale Unit = Stud, the same settings as GateLion). This one goes in **ReplicatedStorage > Art** (not ServerStorage), because each screen draws it. Make sure it is named `WardenReach`. The hand, rift and chain overlap in the file; the game places them. If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Without it, the rift is slivers of light and the chains are beams.
+
+- [ ] Spare: the rift in the floor behind his right shoulder is a jagged crack with thin magenta light, not slivers.
+- [ ] A moment before the chains, the Warden's hand breaks up through the rift with a crack of stone and dust: blackened, rotten stone and corroded metal, open, reaching.
+- [ ] The chains are real iron links: two from the fist to his neck and sword arm, two out of the rift to his other wrist and his body. They lash out one after another.
+- [ ] As he is dragged down, the fingers close into a fist one after another (little finger first, thumb last), and the fist pulls down with him.
+- [ ] After he burns away the chains fade, the hand sinks back into the floor, and the rift seals as the eyes close.
+- [ ] Anything that looks broken: fingers bending the wrong way or sideways, gaps at the knuckles, the hand facing away, chains too short or squashed? Screenshots help.
