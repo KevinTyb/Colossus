@@ -17,6 +17,12 @@ local Palette = {
     StoneMid = hex("#A39886"),
     StoneShadow = hex("#605A55"),
     QuarryOchre = hex("#C98B4E"),
+    -- Terrain tints matched to the temple's hand-painted stone (Kevin, 23 Dec: the
+    -- same stone look everywhere), measured from TempleKit2's textures.
+    TerrainRock = hex("#7C7565"),
+    TerrainSlate = hex("#6F695A"),
+    TerrainCobble = hex("#7D7765"),
+    TerrainSandstone = hex("#866647"),
     QuarryDust = hex("#E2C690"),
     IronRust = hex("#8C4B32"),
     Soil = hex("#7A5A3E"),

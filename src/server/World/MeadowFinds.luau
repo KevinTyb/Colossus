@@ -167,7 +167,6 @@ function MeadowFinds.build(keepOut: { Area }, parent: Instance)
     -- West meadow, between the Grove and the Archive.
     colossusHand(Vector3.new(-282, 0, -40), math.rad(35), folder)
     pylon(Vector3.new(-300, 0, -185), math.rad(-20), folder)
-    pylon(Vector3.new(-122, 0, -170), math.rad(70), folder)
     -- Between the Basin and the observatory bluff.
     fallenColumn(Vector3.new(-60, 0, -205), math.rad(25), folder)
     -- East, between the Basin road and the Ruins.

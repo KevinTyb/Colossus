@@ -331,10 +331,11 @@ local function buildGround(world: Instance)
     local terrain = workspace.Terrain
     terrain:SetMaterialColor(Enum.Material.Grass, Palette.LeafMid)
     terrain:SetMaterialColor(Enum.Material.LeafyGrass, Palette.LeafMid)
-    terrain:SetMaterialColor(Enum.Material.Cobblestone, Palette.StoneMid)
+    terrain:SetMaterialColor(Enum.Material.Cobblestone, Palette.TerrainCobble)
     terrain:SetMaterialColor(Enum.Material.Ground, Palette.Soil)
-    terrain:SetMaterialColor(Enum.Material.Slate, Palette.StoneMid)
-    terrain:SetMaterialColor(Enum.Material.Sandstone, Palette.QuarryOchre)
+    terrain:SetMaterialColor(Enum.Material.Slate, Palette.TerrainSlate)
+    terrain:SetMaterialColor(Enum.Material.Sandstone, Palette.TerrainSandstone)
+    terrain:SetMaterialColor(Enum.Material.Rock, Palette.TerrainRock)
     terrain:SetMaterialColor(Enum.Material.Sand, Palette.QuarryDust)
     paintShaftHole()
     ValleyFloor.write(floor)
@@ -754,7 +755,6 @@ end
 local MEADOW_FINDS = {
     Vector3.new(-282, 0, -40),
     Vector3.new(-300, 0, -185),
-    Vector3.new(-122, 0, -170),
     Vector3.new(-60, 0, -205),
     Vector3.new(340, 0, -112),
     Vector3.new(420, 0, -262),
@@ -1978,7 +1978,6 @@ local function buildQuarryBanks(quarryRocks: Instance)
 
     -- Rocky ledges sticking out of the slopes, each a flat-topped shelf a few studs above
     -- the grass with a rock face on its downhill side, so the banks aren't one even ramp.
-    terrain:SetMaterialColor(Enum.Material.Rock, Palette.StoneShadow)
     local rng = Random.new(2211)
     local hillPieces: { string } = {}
     for _, prefix in { "VV_Valley_RockLedge_", "VV_Valley_RockOutcrop_" } do
@@ -2031,7 +2030,6 @@ end
 ]]
 local function buildCaveHill()
     local terrain = workspace.Terrain
-    terrain:SetMaterialColor(Enum.Material.Rock, Palette.StoneShadow)
     -- Grass skirts first, then rock cores on top of them.
     for _, mound in
         {
