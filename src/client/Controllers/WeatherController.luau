@@ -93,20 +93,78 @@ local AURORA_TOP_TINT = hex("#7A6CFF")
 -- The aurora redraws this often (seconds); it moves slowly, so this is plenty.
 local AURORA_STEP = 1 / 20
 
--- The star cloud (Kevin, 23 Dec: "another layer" to the night sky, like Skyrim's):
--- one wide band across the sky, a great circle tilted off the zenith, made of flat
--- panels round the camera, each showing its slice of the two NightSky textures. It
--- turns slowly through the night, as the real sky does.
+-- The star cloud (Kevin, 23 Dec: "another layer" to the night sky, like Skyrim's; then
+-- "more of them"): wide bands across the sky, each a great circle tilted off the
+-- zenith, made of flat panels round the camera that show slices of the two NightSky
+-- textures. The main band shows the whole picture; the fainter ones show part of it at
+-- other headings and scales, so they don't read as copies. They turn slowly through
+-- the night, as the real sky does.
 local BAND_RADIUS = 420
-local BAND_PANELS = 16
 local BAND_SLICE = 128 -- texture pixels per panel (8 panels per 1024-pixel image)
-local BAND_FROM = math.rad(26) -- elevation where the band starts, and where it ends
-local BAND_TO = math.rad(154)
-local BAND_HEIGHT = math.rad(30) -- the band's angular width across the sky
-local BAND_TILT = math.rad(28) -- off the zenith, so it never runs straight overhead
-local BAND_HEADING = math.rad(35)
+local BAND_SLICES = 16 -- across both images
 local BAND_TURN = 0.0006 -- radians a second
-local BAND_OPACITY = 0.9
+
+type Band = {
+    heading: number, -- where the circle meets the horizon
+    tilt: number, -- off the zenith, so it never runs straight overhead
+    from: number, -- along the circle from the horizon, where the band starts and ends
+    to: number,
+    height: number, -- the band's angular width across the sky
+    firstSlice: number, -- the texture slice its first panel shows (0 to 15)
+    panels: number,
+    opacity: number,
+    -- Panels at each end fade out over this many, for bands that show only part of the
+    -- picture (the whole picture already fades at its ends).
+    fadePanels: number,
+}
+
+-- Keep (to - from) / panels close to 8/30 of the height, so the pixels stay square.
+local BANDS: { Band } = {
+    {
+        heading = math.rad(35),
+        tilt = math.rad(28),
+        from = math.rad(26),
+        to = math.rad(154),
+        height = math.rad(30),
+        firstSlice = 0,
+        panels = 16,
+        opacity = 0.9,
+        fadePanels = 0,
+    },
+    {
+        heading = math.rad(125),
+        tilt = math.rad(52),
+        from = math.rad(22),
+        to = math.rad(92),
+        height = math.rad(22),
+        firstSlice = 2,
+        panels = 12,
+        opacity = 0.7,
+        fadePanels = 2,
+    },
+    {
+        heading = math.rad(285),
+        tilt = math.rad(60),
+        from = math.rad(30),
+        to = math.rad(88),
+        height = math.rad(20),
+        firstSlice = 5,
+        panels = 11,
+        opacity = 0.6,
+        fadePanels = 2,
+    },
+    {
+        heading = math.rad(200),
+        tilt = math.rad(70),
+        from = math.rad(100),
+        to = math.rad(150),
+        height = math.rad(18),
+        firstSlice = 9,
+        panels = 10,
+        opacity = 0.55,
+        fadePanels = 2,
+    },
+}
 
 -- Trees sway within this distance of the camera, the nearest ones first.
 local SWAY_DISTANCE = 220
@@ -139,7 +197,7 @@ type Column = { beam: Beam, bottom: Attachment, top: Attachment, ribbon: number,
 local columns: { Column } = {}
 local auroraOn = false
 local auroraClock = 0
-type Panel = { part: Part, image: ImageLabel, angle: number }
+type Panel = { part: Part, image: ImageLabel, angle: number, band: Band, opacity: number }
 local panels: { Panel } = {}
 local bandOn = false
 local trees: { [BasePart]: Tree } = {}
@@ -326,41 +384,51 @@ local function setUpStarCloud()
     local folder = Instance.new("Folder")
     folder.Name = "StarCloud"
     folder.Parent = workspace.CurrentCamera
-    local step = (BAND_TO - BAND_FROM) / BAND_PANELS
-    -- A panel's width is its chord of the arc (a hair over, so no seam shows).
-    local width = 2 * BAND_RADIUS * math.sin(step / 2) + 0.4
-    local height = 2 * BAND_RADIUS * math.tan(BAND_HEIGHT / 2)
     local perImage = 1024 // BAND_SLICE
-    for i = 1, BAND_PANELS do
-        local part = Instance.new("Part")
-        part.Name = `StarCloud_{i}`
-        part.Anchored = true
-        part.CanCollide = false
-        part.CanQuery = false
-        part.CanTouch = false
-        part.CastShadow = false
-        part.Transparency = 1
-        part.Size = Vector3.new(width, height, 0.05)
-        part.Parent = folder
-        local gui = Instance.new("SurfaceGui")
-        gui.Face = Enum.NormalId.Front
-        gui.LightInfluence = 0
-        gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-        gui.CanvasSize = Vector2.new(BAND_SLICE, 512)
-        gui.Enabled = false
-        gui.Parent = part
-        local image = Instance.new("ImageLabel")
-        image.Size = UDim2.fromScale(1, 1)
-        image.BackgroundTransparency = 1
-        image.ImageTransparency = 1
-        -- A front face shows its image mirrored along the arc, so the slices run the
-        -- other way round to join up.
-        local slice = BAND_PANELS - i
-        image.Image = textures[slice // perImage + 1]
-        image.ImageRectOffset = Vector2.new((slice % perImage) * BAND_SLICE, 0)
-        image.ImageRectSize = Vector2.new(BAND_SLICE, 512)
-        image.Parent = gui
-        table.insert(panels, { part = part, image = image, angle = BAND_FROM + (i - 0.5) * step })
+    for b, band in BANDS do
+        local step = (band.to - band.from) / band.panels
+        -- A panel's width is its chord of the arc (a hair over, so no seam shows).
+        local width = 2 * BAND_RADIUS * math.sin(step / 2) + 0.4
+        local height = 2 * BAND_RADIUS * math.tan(band.height / 2)
+        for i = 1, band.panels do
+            local part = Instance.new("Part")
+            part.Name = `StarCloud_{b}_{i}`
+            part.Anchored = true
+            part.CanCollide = false
+            part.CanQuery = false
+            part.CanTouch = false
+            part.CastShadow = false
+            part.Transparency = 1
+            part.Size = Vector3.new(width, height, 0.05)
+            part.Parent = folder
+            local gui = Instance.new("SurfaceGui")
+            gui.Face = Enum.NormalId.Front
+            gui.LightInfluence = 0
+            gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+            gui.CanvasSize = Vector2.new(BAND_SLICE, 512)
+            gui.Enabled = false
+            gui.Parent = part
+            local image = Instance.new("ImageLabel")
+            image.Size = UDim2.fromScale(1, 1)
+            image.BackgroundTransparency = 1
+            image.ImageTransparency = 1
+            -- A front face shows its image mirrored along the arc, so the slices run the
+            -- other way round to join up.
+            local slice = (band.firstSlice + band.panels - i) % BAND_SLICES
+            image.Image = textures[slice // perImage + 1]
+            image.ImageRectOffset = Vector2.new((slice % perImage) * BAND_SLICE, 0)
+            image.ImageRectSize = Vector2.new(BAND_SLICE, 512)
+            image.Parent = gui
+            local fromEnd = math.min(i - 1, band.panels - i)
+            local fade = if fromEnd < band.fadePanels then (fromEnd + 0.5) / (band.fadePanels + 0.5) else 1
+            table.insert(panels, {
+                part = part,
+                image = image,
+                angle = band.from + (i - 0.5) * step,
+                band = band,
+                opacity = band.opacity * fade,
+            })
+        end
     end
 end
 
@@ -382,19 +450,24 @@ local function updateStarCloud(visible: number, t: number)
     if not on or camera == nil then
         return
     end
-    -- The band's plane: across the sky from heading h, tilted towards k.
-    local heading = BAND_HEADING + t * BAND_TURN
-    local h = Vector3.new(math.sin(heading), 0, math.cos(heading))
-    local k = -h:Cross(Vector3.yAxis)
-    local u = Vector3.yAxis * math.cos(BAND_TILT) + k * math.sin(BAND_TILT)
-    local normal = h:Cross(u)
+    -- Each band's plane: across the sky from heading h, tilted towards k.
     local centre = camera.CFrame.Position
+    local planes: { [Band]: { h: Vector3, u: Vector3, normal: Vector3 } } = {}
+    for _, band in BANDS do
+        local heading = band.heading + t * BAND_TURN
+        local h = Vector3.new(math.sin(heading), 0, math.cos(heading))
+        local k = -h:Cross(Vector3.yAxis)
+        local u = Vector3.yAxis * math.cos(band.tilt) + k * math.sin(band.tilt)
+        planes[band] = { h = h, u = u, normal = h:Cross(u) }
+    end
     for _, panel in panels do
+        local plane = planes[panel.band]
+        local h, u = plane.h, plane.u
         local direction = h * math.cos(panel.angle) + u * math.sin(panel.angle)
         local along = u * math.cos(panel.angle) - h * math.sin(panel.angle)
         -- Front face (-Z) towards the camera: back = along x normal = direction.
-        panel.part.CFrame = CFrame.fromMatrix(centre + direction * BAND_RADIUS, along, normal, direction)
-        panel.image.ImageTransparency = 1 - BAND_OPACITY * visible
+        panel.part.CFrame = CFrame.fromMatrix(centre + direction * BAND_RADIUS, along, plane.normal, direction)
+        panel.image.ImageTransparency = 1 - panel.opacity * visible
     end
 end
 

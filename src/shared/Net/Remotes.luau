@@ -92,6 +92,19 @@ local Remotes = {
     -- Kinds: "SpecialWindup" (seconds), "Charge" (seconds), "SlamLeap" (landing, seconds,
     -- radius), "Slam" (ground, radius).
     EnemyFx = "EnemyFx",
+    -- Server -> client: the boss fight, for this player (kind: string, ...). Kinds:
+    --   "Start" (model: Model)   the player is in the fight: the bar shows, the gate drops
+    --   "End" (model: Model, won: boolean)   the fight is over for them: the gate lifts
+    --   "Knock" (velocity: Vector3)   a boss hit throws them
+    --   "Pulled" ()   they slipped out of the arena and were put back
+    --   "Voice" (text: string, speaker: "Warden" | "Gatekeeper", seconds: number)   a line
+    --   spoken in the fight, shown as a subtitle
+    BossEvent = "BossEvent",
+    -- Server -> all clients: a boss move's sound and look (model: Model, kind: string,
+    -- position: Vector3?, seconds: number?, radius: number?). Kinds: "Roar", "Growl",
+    -- "Tell" (seconds), "Strike", "ChargeHit", "Skid", "Throw" (target, seconds),
+    -- "Return" (seconds), "Felled".
+    BossFx = "BossFx",
 }
 
 return table.freeze(Remotes)

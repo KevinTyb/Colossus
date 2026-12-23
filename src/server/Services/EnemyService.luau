@@ -62,9 +62,19 @@ export type Enemy = {
     slamAt: Vector3?,
 }
 
+-- Anything else the player's strike can hit, such as a boss (BossService): it lands
+-- its own damage.
+export type Target = {
+    id: string,
+    model: Model,
+    root: BasePart,
+    damage: (player: Player, amount: number) -> (),
+}
+
 local EnemyService = {}
 
 local enemies: { [string]: Enemy } = {}
+local others: { [string]: Target } = {}
 local folder: Folder? = nil
 local nextId = 0
 local random = Random.new()
@@ -469,6 +479,34 @@ local function update(): boolean
         enemy.model:SetAttribute("State", enemy.brain.mode)
     end
     return true
+end
+
+-- Adds a target the strike can hit besides the enemies (a boss), or takes it away.
+function EnemyService.addTarget(target: Target)
+    others[target.id] = target
+end
+
+function EnemyService.removeTarget(id: string)
+    others[id] = nil
+end
+
+-- Everything the strike can hit: living enemies and other targets.
+function EnemyService.targets(): { Target }
+    local list: { Target } = {}
+    for _, enemy in enemies do
+        table.insert(list, {
+            id = enemy.id,
+            model = enemy.model,
+            root = enemy.root,
+            damage = function(player: Player, amount: number)
+                EnemyService.damage(enemy, player, amount)
+            end,
+        })
+    end
+    for _, target in others do
+        table.insert(list, target)
+    end
+    return list
 end
 
 -- Living enemies, for the strike to choose from.

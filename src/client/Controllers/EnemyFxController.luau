@@ -500,7 +500,8 @@ local function onEnemyFx(model: unknown, kind: unknown, position: unknown, secon
 end
 
 local function track(instance: Instance)
-    if not instance:IsA("Model") or tracked[instance] ~= nil then
+    -- Bosses make their own sounds (BossController).
+    if not instance:IsA("Model") or tracked[instance] ~= nil or instance:GetAttribute("Boss") == true then
         return
     end
     local model = instance
@@ -608,6 +609,16 @@ local function applyShake()
             math.rad(math.noise(t, 7.1) * 2.5 * amount),
             math.rad(math.noise(t, 13.7) * 1.5 * amount)
         )
+end
+
+-- Shared with the boss fight's effects, so there's one camera shake and one dust look.
+-- `strength` 1 is a strong shake.
+function EnemyFxController.shake(strength: number, seconds: number)
+    shake(strength, seconds)
+end
+
+function EnemyFxController.dust(at: Vector3, count: number, speed: number, size: number)
+    dust(at, count, speed, size)
 end
 
 function EnemyFxController.start(remotes: Folder)
