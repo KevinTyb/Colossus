@@ -6,19 +6,21 @@
 
     Kevin's call (21 Dec 2026): the temple's bronze doors open at level 7, and the
     Warden's Vault inside it unlocks at level 8, with an ominous notice. These are level
-    gates on purpose (the GDD otherwise gates places by equipment).
+    gates on purpose (the GDD otherwise gates places by equipment). Since 23 Dec level 8
+    opens the spiral stair up to the Vault chamber; the Vault door itself needs the Gate
+    Lion beaten.
 ]]
 
 local Progression = require("../Progression/Progression")
-local QuestItemSet = require("../QuestItems/QuestItemSet")
-local Restoration = require("../Restoration/Restoration")
+local PlayerFlags = require("../Config/PlayerFlags")
 
 local Temple = {
     DoorLevel = 7,
     VaultLevel = 8,
     VaultNotice = "Something ominous has been unlocked...",
-    UndercroftHint = "A bronze door in the great hall's east aisle has unsealed.",
-    VaultHint = "Deep in the Temple of the Restorers, the chains on the Vault door have fallen.",
+    VaultLockedNotice = "The Vault will not yield. Something below the temple still keeps its seal.",
+    VaultEnterNotice = "The seal yields. Beyond the door, something vast stirs...",
+    VaultHint = "At the back of the Temple of the Restorers, the chained stair door has fallen open.",
 }
 
 function Temple.doorsOpen(xp: number): boolean
@@ -30,16 +32,13 @@ function Temple.vaultOpen(xp: number): boolean
 end
 
 --[[
-    The Undercroft (the Gate Lion's arena, under the temple) opens to a player who has
-    taken the Control Blueprint from the study, or already fitted it to the Guardian.
-    So the order is: nodes, blueprint, Gate Lion, Guardian Core.
+    The Warden's Vault door, at the top of the spiral stair (Kevin, 23 Dec): it stays
+    shut until this player has beaten the Gate Lion below, and even then it waits for
+    them to choose to go in.
 ]]
-function Temple.undercroftOpen(
-    questItems: QuestItemSet.QuestItemSet,
-    restoration: Restoration.RestorationState
-): boolean
-    return QuestItemSet.has(questItems, "ControlBlueprint")
-        or Restoration.isRestored(restoration, "Guardian", "ControlSystem")
+function Temple.vaultDoorOpens(flags: PlayerFlags.Flags): boolean
+    local beaten: PlayerFlags.FlagId = "GateLionDefeated"
+    return flags[beaten] == true
 end
 
 return table.freeze(Temple)

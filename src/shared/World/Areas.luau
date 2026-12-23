@@ -107,16 +107,16 @@ local vault = define({
     radius = 55,
 })
 
--- Under the Temple of the Restorers (World/UndercroftBuild): the stair down and the
--- Gate Lion's arena. Centred on the temple (COMPLEX moved 15 studs towards the Basin),
--- wide enough for the whole stylobate.
+-- Under the Temple of the Restorers (World/UndercroftBuild): the descent and the Gate
+-- Lion's arena, which lie under the temple's back half and the ground behind it. The
+-- circle is centred on them (temple frame (-2, 50.5)) and reaches every corner.
 local undercroft = define({
     id = "Undercroft",
     displayName = "The Undercroft",
     subtitle = "Level 8",
-    x = -230,
-    z = -289,
-    radius = 85,
+    x = -262,
+    z = -328,
+    radius = 100,
 })
 
 local byId: { [AreaId]: AreaDefinition } = { Caverns = caverns, Vault = vault, Undercroft = undercroft }
@@ -144,13 +144,14 @@ end
 -- The area at a position, or nil on the open valley between areas.
 function Areas.at(x: number, y: number, z: number): AreaDefinition?
     if y < Areas.UndergroundY then
-        local dx, dz = x - vault.x, z - vault.z
-        if dx * dx + dz * dz <= vault.radius * vault.radius then
-            return vault
-        end
-        dx, dz = x - undercroft.x, z - undercroft.z
+        -- The Undercroft first: its circle overlaps the old Archive's Vault landing.
+        local dx, dz = x - undercroft.x, z - undercroft.z
         if dx * dx + dz * dz <= undercroft.radius * undercroft.radius then
             return undercroft
+        end
+        dx, dz = x - vault.x, z - vault.z
+        if dx * dx + dz * dz <= vault.radius * vault.radius then
+            return vault
         end
         return caverns
     end

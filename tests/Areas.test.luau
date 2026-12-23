@@ -38,9 +38,9 @@ test("Under the Archive's west edge is the Vault, not the Caverns", function()
 end)
 
 test("Under the temple is the Undercroft", function()
-    assertEqual(idAt(-206, -28, -260), "Undercroft", "the arena floor")
-    assertEqual(idAt(-230, -10, -289), "Undercroft", "the stair's landing")
-    assertEqual(idAt(-206, 5, -260), "Complex", "the temple above")
+    assertEqual(idAt(-275, -48, -341), "Undercroft", "the arena floor")
+    assertEqual(idAt(-212, -20, -300), "Undercroft", "the descent")
+    assertEqual(idAt(-230, 5, -289), "Complex", "the temple above")
 end)
 
 test("Visit flags are real flags", function()

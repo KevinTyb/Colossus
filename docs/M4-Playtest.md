@@ -92,3 +92,31 @@ The temple keeps using TempleKit for everything else. With UndercroftKit in plac
 - [ ] The room: piers (two broken, two fallen), braziers lit orange, reliefs, magenta cracks running to the kneeling spot, the stepped dais with its teal altar socket, and the great relief above it.
 - [ ] Dash and double jump between the piers: is there enough room? Any spot you can get stuck?
 - [ ] Is it too dark or too bright?
+
+## Step 4d: the ruined temple remodel (replaces 4b and 4c)
+
+Import first:
+
+1. Import `~/Documents/TempleKit2/TempleKit2.fbx` and `~/Documents/UndercroftKit2/UndercroftKit2.fbx` into ServerStorage > Art (Scale Unit = Stud). The folders keep those names, so no renaming. The emissive-map warning on the `_Glow` pieces is harmless.
+2. Delete the old `TempleKit` and `UndercroftKit` folders from Art (nothing uses them now).
+3. Paste this into the command bar and press Enter (collision for the pieces you walk on or inside, and the invisible stair ramps):
+
+```lua
+local p2={Stylobate=1,CellaWalls=1,WingWall=1,HallBackWall=1,InnerWallE=1,InnerWallW=1,CorridorE=1,CorridorW=1,StudyWalls=1,NodeChamberWalls=1,HallFloor=1,Landings=1,DescentWalls=1,DescentKerb=1,SpiralShaft=1,ChamberFloor=1,ChamberWalls=1,Gateway=1,Floor=1,Walls=1,Roof=1,Dais=1} for _,k in {"TempleKit2","UndercroftKit2"} do for _,p in game.ServerStorage.Art[k]:GetDescendants() do if p:IsA("MeshPart") then local n=p.Name:gsub("^VV_%a+_","") if p2[n] then p.CollisionFidelity=Enum.CollisionFidelity.PreciseConvexDecomposition elseif n:find("Ramp") then p.CollisionFidelity=Enum.CollisionFidelity.Hull end end end end
+```
+
+Outside:
+- [ ] The trail now leaves the Ruins trail at a signpost and runs straight to a broken gateway; past it, the ruined forecourt (broken paving, grass between, lion statues, fallen drums). No lamps.
+- [ ] The temple looks ruined: broken columns and drums, a fallen pediment corner, roof holes with the blocks lying under them, moss and vines. No void round its base.
+- [ ] The bronze doors open outwards at level 7, with no centre pillars in front of them.
+
+Inside:
+- [ ] Vestibule with a doorway on each side. Each leads down a torch-lit corridor (about 5 s at walking pace): the node chamber on the left, the study on the right. Nothing blocks either doorway, and nothing sits inside a door.
+- [ ] Three node plinths in the node chamber; powering all three sinks the study's door. The Control Blueprint lies on the lectern's board, the Access Key stands on the pedestal, and the Memory Crystal is in the study.
+- [ ] Great hall: chained lions, and the open descent in the floor with magenta glow, nothing in front of it.
+- [ ] The descent: four flights with landings, barred arches looking into the arena, smooth to run and dash down (you walk on invisible ramps, not the steps). No ceiling clipping on the jump attack.
+- [ ] The Undercroft: much bigger and taller, four piers, braziers, reliefs, the altar at the far end, the portcullis raised. Banner "The Undercroft", cave lighting.
+- [ ] At the back of the hall, the spiral stair door is chained shut below level 8; at level 8 "Something ominous has been unlocked...", the chains fall and the door sinks.
+- [ ] The spiral up to the Vault chamber: the huge chained Vault door. Press E: "The Vault will not yield..." until the Gate Lion is beaten (the fight is next).
+- [ ] The Civilisation Mural on the chamber's left wall.
+- [ ] Is it bright enough in the corridors, the study and the Undercroft?

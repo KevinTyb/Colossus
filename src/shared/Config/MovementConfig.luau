@@ -15,6 +15,9 @@ local MovementConfig = {
     DashUnlockLevel = 5,
     DashSpeed = 70,
     DashSeconds = 0.18,
+    -- How hard the dash pushes (studs/s² times the character's mass): reaches full
+    -- speed in about 0.03 s, without the force to fling a character that catches an edge.
+    DashAcceleration = 2500,
     DashCooldownSeconds = 2,
     -- Enemy hits miss during this window, so a well-timed dash dodges a wind-up.
     DashGuardSeconds = 0.3,

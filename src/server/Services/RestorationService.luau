@@ -24,7 +24,6 @@ local QuestItems = require(Shared.Config.QuestItems)
 local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
 local Remotes = require(Shared.Net.Remotes)
 local Archive = require(Shared.World.Archive)
-local Temple = require(Shared.World.Temple)
 local Restoration = require(Shared.Restoration.Restoration)
 
 local GauntletService = require(script.Parent.GauntletService)
@@ -133,10 +132,6 @@ local function onPickup(player: Player, anchor: BasePart, questItemId: QuestItem
     end
     if QuestItemSet.grant(data.QuestItems, questItemId) then
         PlayerDataService.notify(player, `Recovered the {QuestItems.get(questItemId).displayName}`, "Success")
-        -- Taking the blueprint unseals the stair down to the Gate Lion (TempleController).
-        if questItemId == "ControlBlueprint" and #CollectionService:GetTagged("UndercroftSideDoor") > 0 then
-            PlayerDataService.notify(player, Temple.UndercroftHint, "Warning")
-        end
         PlayerDataService.replicate(player)
     end
 end

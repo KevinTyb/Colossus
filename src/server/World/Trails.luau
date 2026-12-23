@@ -36,6 +36,8 @@ export type Trail = {
     fadeStart: boolean?,
     -- Lifts the whole trail a hair, so trails that cross or meet never share a plane.
     layer: number?,
+    -- Places along the trail that want no lantern posts (e.g. in front of the temple).
+    noLamps: { Area }?,
 }
 -- One board on a signpost: what it says and which way it points.
 export type Sign = { text: string, toward: Vector3 }
@@ -155,7 +157,11 @@ function Trails.build(trail: Trail, keepOut: { Area }, seed: number, parent: Ins
         end
         -- A lantern post now and then, clear of the areas and the trail's own stones.
         sinceLamp += segment.length
-        if sinceLamp >= LAMP_SPACING and not inside(keepOut, middle, 14) then
+        if
+            sinceLamp >= LAMP_SPACING
+            and not inside(keepOut, middle, 14)
+            and not inside(trail.noLamps or {}, middle, 0)
+        then
             sinceLamp = 0
             local right = Vector3.new(direction.Z, 0, -direction.X)
             local base = middle + right * lampSide * (KIT_WIDTH / 2 + 2.5)
