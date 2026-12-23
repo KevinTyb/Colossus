@@ -764,28 +764,10 @@ function EnemyModels.addBurnedForm(made: Built, template: Model): number
         return 0
     end
     local pivots: { [string]: Vector3 } = {}
-    local lowest = math.huge
     for name, part in parts do
         part.PivotOffset = CFrame.new(part.PivotOffset.Position)
         pivots[name] = part:GetPivot().Position
-        if string.sub(name, 1, 6) == "B_Foot" then
-            lowest = math.min(lowest, part.Position.Y - part.Size.Y / 2)
-        end
     end
-    if lowest == math.huge then
-        for _, part in parts do
-            lowest = math.min(lowest, part.Position.Y - part.Size.Y / 2)
-        end
-    end
-    -- The same body centre as the Lion's, over the ground between the feet, turned so
-    -- the tail is behind (+Z), the way the importer may have flipped it.
-    local from = pivots.B_Pelvis
-    local centre = CFrame.new(from.X, lowest + LION_CENTRE, from.Z)
-    local tail: Vector3? = (pivots :: { [string]: Vector3? }).B_Tail
-    if tail ~= nil and centre:PointToObjectSpace(tail).Z < 0 then
-        centre *= CFrame.Angles(0, math.pi, 0)
-    end
-
     local bones: { [string]: BasePart } = {}
     for _, descendant in made.model:GetDescendants() do
         if descendant:IsA("BasePart") and descendant ~= made.root then
@@ -796,6 +778,21 @@ function EnemyModels.addBurnedForm(made: Built, template: Model): number
             end
         end
     end
+    -- The two bodies share their pivots, so the burned pelvis goes where the Lion's is
+    -- (still at rest here), turned so the face is in front (-Z) and the tail behind,
+    -- the way the importer may have flipped it.
+    local optional = pivots :: { [string]: Vector3? }
+    local centre = CFrame.new(pivots.B_Pelvis)
+    local head, tail = optional.B_Head, optional.B_Tail
+    local front = if head ~= nil and tail ~= nil then head - tail elseif tail ~= nil then pivots.B_Pelvis - tail else nil
+    if front ~= nil and front.Z > 0 then
+        centre *= CFrame.Angles(0, math.pi, 0)
+    end
+    local pelvisBone = (bones :: { [string]: BasePart? }).Pelvis
+    local anchor = if pelvisBone ~= nil
+        then CFrame.new(pelvisBone:GetPivot().Position) * made.root.CFrame.Rotation
+        else made.root.CFrame * CFrame.new(0, pivots.B_Pelvis.Y - LION_CENTRE, 0)
+
     local findBone = bones :: { [string]: BasePart? }
     local count = 0
     for name, part in parts do
@@ -806,10 +803,10 @@ function EnemyModels.addBurnedForm(made: Built, template: Model): number
         part.CanQuery = false
         part.CanTouch = false
         part.Massless = true
-        part.CFrame = made.root.CFrame * relative
+        part.CFrame = anchor * relative
         local color: Color3? = nil
         if string.sub(name, -7) == "_Embers" then
-            color = Color3.fromHex("#FF7A2E")
+            color = EMBER
         elseif string.sub(name, -6) == "_Veins" or name == "B_Head_Eyes" then
             color = Palette.CorruptMagenta
         end

@@ -214,3 +214,16 @@ His lines are spoken aloud by Roblox's built-in text-to-speech, twisted in code 
 - [ ] Execute: stone cracking as the head comes off. Spare: chains clanking, a winch as he's dragged down, rocks crumbling.
 - [ ] You HEAR his lines: "Who... are you?" deep and twisted; the plea and "Do it... please..." soft and far away; the Warden's "Enough." cold and many-voiced. Do they line up with the subtitles? Is the Lion deep and twisted enough?
 - [ ] Footsteps: deep thumps, not too loud or overlapping?
+
+## Step 6c: the burned-open body for phase 2
+
+Import first: open `~/Documents/GateLionBurned/GateLionBurned.fbx` in the 3D Importer (Scale Unit = Stud, the same settings as GateLion), put it in ServerStorage > Art and make sure it is named `GateLionBurned`. Keep `GateLion` as it is: the burned body is extra pieces that ride on the same skeleton. If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Without this import phase 2 simply keeps the first body.
+
+- [ ] Phase 1 looks exactly as before (no glowing cracks, no second body showing through anywhere).
+- [ ] At the phase change, at the flash on his right hand (the same moment the spear becomes the mace), his whole body changes: the hide split open with orange ember light inside and magenta at the edges, a mane of flame shards, the helm melted into a more human, anguished face, and the shield burned away. The Core still glows in his chest.
+- [ ] Then the close-up on his eyes: the new brows come down into a clear angry frown and the magenta eyes narrow.
+- [ ] Every piece moves with him in phase 2 (arms, legs, jaw, tail, the mane with the head). Nothing left floating in the rest pose or stuck at the spot where he knelt.
+- [ ] Die in phase 2, or let the room empty: when he kneels again for the next fight he has the first body back.
+- [ ] Execute: his burned head comes off with its own cut face, and the headless statue that stays for you is the burned body. Leave and come back: still the burned headless statue.
+- [ ] Choose nothing until the banner: the grey kneeling statue is the burned body.
+- [ ] Anything that looks broken: holes in the hide, glowing pieces that look flat or too pale, pieces facing backwards or offset from the body? Screenshots help.
