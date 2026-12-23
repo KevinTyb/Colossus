@@ -643,6 +643,8 @@ local function buildPaths(world: Instance): { Trails.Area }
             },
             fadeEnd = not (TempleBuild.available() or Kit.has(ARCHIVE_KIT, "VV_Valley_Archive_Terrace")),
             layer = 4,
+            -- Kevin (23 Dec): no lantern posts in front of the temple.
+            noLamps = { { centre = archiveEnd, radius = 90 } },
         },
         {
             name = "Trail_Lookout",
@@ -2685,23 +2687,26 @@ local function paintArchiveGround()
     paintTerrain(COMPLEX, 34, Enum.Material.Slate)
     local trailEnd = archiveTrailEnd()
     paintLane(trailEnd, trailEnd:Lerp(COMPLEX, 0.5), 6, Enum.Material.Cobblestone)
-    -- The Undercroft fills the space under the stylobate down to Y -33, so no ground
-    -- there (2 studs in from the edge, so no hole shows round the stylobate).
+    -- The Undercroft's vaults and stair rise into the valley floor's layer (Y -4..0)
+    -- under the stylobate, so the ground is cleared there.
     if TempleBuild.available() and UndercroftBuild.available() then
         local origin = templeOrigin()
-        local footprint = UndercroftBuild.Footprint
-        local midZ = (footprint.minZ + footprint.maxZ) / 2
-        local centre = (origin * CFrame.new(0, 0, midZ)).Position
         local _, yaw, _ = origin:ToEulerAnglesYXZ()
-        ValleyFloor.rect(
-            floor,
-            centre.X,
-            centre.Z,
-            footprint.halfX * 2 - 4,
-            footprint.maxZ - footprint.minZ - 4,
-            yaw,
-            Enum.Material.Air
-        )
+        -- Voxels are 4 studs on the world grid and the temple is turned, so a cleared
+        -- voxel can reach about 2.9 studs past its rectangle: each one stays at least
+        -- that far inside the stylobate's edge (X ±39), or the ground opens round it.
+        for _, box in UndercroftBuild.TerrainClear do
+            local centre = (origin * CFrame.new((box.minX + box.maxX) / 2, 0, (box.minZ + box.maxZ) / 2)).Position
+            ValleyFloor.rect(
+                floor,
+                centre.X,
+                centre.Z,
+                box.maxX - box.minX,
+                box.maxZ - box.minZ,
+                yaw,
+                Enum.Material.Air
+            )
+        end
     end
 end
 

@@ -36,9 +36,7 @@ local LAYOUT: { Placement } = {
     { name = "Column_02", piece = "VV_Temple_Column", at = Vector3.new(33, 4.5, 71), yaw = 0, glow = false },
     { name = "Column_03", piece = "VV_Temple_Column", at = Vector3.new(19.8, 4.5, -71), yaw = 0, glow = false },
     { name = "Column_04", piece = "VV_Temple_Column", at = Vector3.new(19.8, 4.5, 71), yaw = 0, glow = false },
-    { name = "Column_05", piece = "VV_Temple_Column", at = Vector3.new(6.6, 4.5, -71), yaw = 0, glow = false },
     { name = "Column_06", piece = "VV_Temple_Column", at = Vector3.new(6.6, 4.5, 71), yaw = 0, glow = false },
-    { name = "Column_07", piece = "VV_Temple_Column", at = Vector3.new(-6.6, 4.5, -71), yaw = 0, glow = false },
     { name = "Column_08", piece = "VV_Temple_Column", at = Vector3.new(-6.6, 4.5, 71), yaw = 0, glow = false },
     { name = "Column_09", piece = "VV_Temple_Column", at = Vector3.new(-19.8, 4.5, -71), yaw = 0, glow = false },
     { name = "Column_10", piece = "VV_Temple_ColumnMossy", at = Vector3.new(-19.8, 4.5, 71), yaw = 180, glow = false },
@@ -250,9 +248,10 @@ end
 local function tagDoor(part: BasePart, entry: Placement, origin: CFrame)
     if entry.piece == "VV_Temple_BronzeDoorL" or entry.piece == "VV_Temple_BronzeDoorR" then
         local left = entry.piece == "VV_Temple_BronzeDoorL"
-        -- Each leaf turns on its outer edge and swings inwards (+Z).
+        -- Each leaf turns on its outer edge and swings outwards onto the porch (-Z), so
+        -- the open leaves never cover the doorways inside (Kevin, 23 Dec).
         part:SetAttribute("Hinge", (origin * CFrame.new(if left then 7 else -7, 0, -61)).Position)
-        part:SetAttribute("Swing", if left then 1 else -1)
+        part:SetAttribute("Swing", if left then -1 else 1)
         CollectionService:AddTag(part, "TempleDoor")
     elseif entry.piece == "VV_Temple_VaultDoor" then
         CollectionService:AddTag(part, "TempleVaultDoor")

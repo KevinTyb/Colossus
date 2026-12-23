@@ -157,6 +157,26 @@ end
 
 local diving = false
 
+-- Head clearance the dive keeps under a ceiling (from the root's centre).
+local CEILING_CLEARANCE = 4
+
+local function diveParams(character: Model): RaycastParams
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { character }
+    params.RespectCanCollide = true
+    return params
+end
+
+-- How far the root can rise from `from` (up to `up`) before its head meets a ceiling.
+local function headroom(from: Vector3, up: number, params: RaycastParams): number
+    local hit = workspace:Raycast(from, Vector3.new(0, up + CEILING_CLEARANCE, 0), params)
+    if hit == nil then
+        return up
+    end
+    return math.clamp(hit.Position.Y - from.Y - CEILING_CLEARANCE, 0, up)
+end
+
 -- Where the dive lands: on the enemy in front within reach, else straight ahead, on
 -- the ground (or short of a wall).
 local function diveTarget(character: Model, root: BasePart, look: Vector3, charge: number): Vector3
@@ -182,9 +202,7 @@ local function diveTarget(character: Model, root: BasePart, look: Vector3, charg
             end
         end
     end
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = { character }
+    local params = diveParams(character)
     -- Short of any wall on the way.
     local flatTo = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
     local wall = workspace:Raycast(root.Position + Vector3.new(0, 1, 0), flatTo, params)
@@ -193,8 +211,10 @@ local function diveTarget(character: Model, root: BasePart, look: Vector3, charg
     end
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     local stand = (if humanoid ~= nil then humanoid.HipHeight else 2) + root.Size.Y / 2
-    local ground =
-        workspace:Raycast(Vector3.new(target.X, root.Position.Y + 30, target.Z), Vector3.new(0, -90, 0), params)
+    -- Look for the floor from under any ceiling there, never from on top of it.
+    local column = Vector3.new(target.X, root.Position.Y, target.Z)
+    local top = column + Vector3.new(0, headroom(column, 30, params), 0)
+    local ground = workspace:Raycast(top, Vector3.new(0, -90, 0), params)
     local y = if ground ~= nil then ground.Position.Y else root.Position.Y - stand
     return Vector3.new(target.X, y + stand, target.Z)
 end
@@ -211,9 +231,13 @@ local function dive(character: Model, charge: number)
     look = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
     local start = root.Position
     local landing = diveTarget(character, root, look, charge)
-    local apex = start:Lerp(landing, 0.3)
-        + Vector3.new(0, CombatConfig.DiveHeight * (0.7 + 0.3 * charge) + math.max(landing.Y - start.Y, 0), 0)
-    local rise, fall = SwordPoses.LeapSeconds, SwordPoses.DiveSeconds
+    local rise = CombatConfig.DiveHeight * (0.7 + 0.3 * charge) + math.max(landing.Y - start.Y, 0)
+    -- Never up through a ceiling: the leap tops out under it, at the start and the apex.
+    local params = diveParams(character)
+    local apexFlat = start:Lerp(landing, 0.3)
+    rise = math.min(headroom(start, rise, params), headroom(Vector3.new(apexFlat.X, start.Y, apexFlat.Z), rise, params))
+    local apex = Vector3.new(apexFlat.X, start.Y + rise, apexFlat.Z)
+    local riseSeconds, fall = SwordPoses.LeapSeconds, SwordPoses.DiveSeconds
     diving = true
     humanoid.PlatformStand = true
     if chargeRemote ~= nil then
@@ -226,14 +250,14 @@ local function dive(character: Model, charge: number)
         local t = os.clock() - began
         local position: Vector3
         local finished = false
-        if t < rise then
-            local u = t / rise
+        if t < riseSeconds then
+            local u = t / riseSeconds
             local flat = start:Lerp(apex, u)
             -- Up fast, slowing at the top.
             local height = start.Y + (apex.Y - start.Y) * (1 - (1 - u) * (1 - u))
             position = Vector3.new(flat.X, height, flat.Z)
         else
-            local u = math.clamp((t - rise) / fall, 0, 1)
+            local u = math.clamp((t - riseSeconds) / fall, 0, 1)
             -- Down at an angle, faster and faster, like a thrown spear.
             position = apex:Lerp(landing, u * u)
             finished = u >= 1

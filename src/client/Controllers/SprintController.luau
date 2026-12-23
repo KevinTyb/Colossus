@@ -15,6 +15,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -90,6 +91,19 @@ local function dash()
     end
     direction = direction.Unit
 
+    -- Nothing to dash into: a wall right ahead (at chest height, so stair steps
+    -- don't count) cancels the dash rather than slamming into it.
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { character }
+    params.RespectCanCollide = true
+    local function blocked(reach: number): boolean
+        return workspace:Raycast(root.Position + Vector3.new(0, 0.5, 0), direction * reach, params) ~= nil
+    end
+    if blocked(3) then
+        return
+    end
+
     local attachment = Instance.new("Attachment")
     attachment.Name = "DashAttachment"
     attachment.Parent = root
@@ -100,9 +114,40 @@ local function dash()
     push.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
     push.LineDirection = direction
     push.LineVelocity = MovementConfig.DashSpeed
-    push.MaxForce = 1e6
+    -- Enough to reach dash speed in a few frames, not enough to fling the character
+    -- off an edge it catches (the old 1e6 spun players off steps and walls).
+    push.MaxForce = root.AssemblyMass * MovementConfig.DashAcceleration
     push.Parent = root
     dustPuff(root.Position - Vector3.new(0, 2.5, 0))
+
+    local finished = false
+    local watch: RBXScriptConnection
+    local function finish()
+        if finished then
+            return
+        end
+        finished = true
+        watch:Disconnect()
+        push:Destroy()
+        attachment:Destroy()
+        -- Leave the dash at running speed, upright and not spinning.
+        if root.Parent ~= nil then
+            local velocity = root.AssemblyLinearVelocity
+            local flat = Vector3.new(velocity.X, 0, velocity.Z)
+            local cap = humanoid.WalkSpeed
+            if flat.Magnitude > cap then
+                flat = flat.Unit * cap
+            end
+            root.AssemblyLinearVelocity = Vector3.new(flat.X, math.min(velocity.Y, 20), flat.Z)
+            root.AssemblyAngularVelocity = Vector3.zero
+        end
+    end
+    -- Stop at a wall before reaching it.
+    watch = RunService.Heartbeat:Connect(function(dt: number)
+        if root.Parent == nil or blocked(MovementConfig.DashSpeed * dt + 2) then
+            finish()
+        end
+    end)
 
     local camera = workspace.CurrentCamera
     if camera ~= nil then
@@ -113,10 +158,7 @@ local function dash()
             TweenService:Create(camera, TweenInfo.new(0.25), { FieldOfView = fov }):Play()
         end)
     end
-    task.delay(MovementConfig.DashSeconds, function()
-        push:Destroy()
-        attachment:Destroy()
-    end)
+    task.delay(MovementConfig.DashSeconds, finish)
 end
 
 local function apply()
@@ -176,12 +218,17 @@ function SprintController.start()
     ContextActionService:SetTitle(ACTION, "Sprint")
     ContextActionService:SetPosition(ACTION, UDim2.new(1, -150, 1, -150))
 
-    Players.LocalPlayer.CharacterAdded:Connect(function(character: Model)
-        character:WaitForChild("Humanoid")
+    -- A hard knock (a dash or a leap into an edge) must never tumble the character
+    -- over and send it spinning: those Humanoid states stay off.
+    local function steady(character: Model)
+        local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+        humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+        humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
         apply()
-    end)
+    end
+    Players.LocalPlayer.CharacterAdded:Connect(steady)
     if Players.LocalPlayer.Character ~= nil then
-        apply()
+        task.spawn(steady, Players.LocalPlayer.Character)
     end
 end
 

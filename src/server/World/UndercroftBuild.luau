@@ -62,7 +62,6 @@ local LAYOUT: { Placement } = {
     entry("PierFallen_1", "PierFallen", -27.5, -30, -29.5, 62, true),
     entry("PierFallen_2", "PierFallen", 26.5, -30, -11.5, 170, true),
     entry("Dais", "Dais", 0, -30, -62.6, 0, true),
-    entry("Cracks", "Cracks", 0, -30, -52, 0, true),
     entry("Chains", "Chains", 0, -30, -51.5, 0, false),
     entry("WallBrazier_1", "WallBrazier", 36, -30, -46.5, 90, true),
     entry("WallBrazier_2", "WallBrazier", 36, -30, -27.5, 90, true),
@@ -107,6 +106,13 @@ UndercroftBuild.Replaces = table.freeze({
 UndercroftBuild.FloorY = -30
 UndercroftBuild.RoomCentre = Vector3.new(0, -30, -37)
 UndercroftBuild.Footprint = { halfX = 39, minZ = -82, maxZ = 78 }
+-- Where the ground layer (Y -4..0) must go, in the temple frame: over the room's
+-- vaults and over the stair. Both stay well inside the stylobate, so no ground is
+-- taken away round its edge (Kevin saw the void there on 23 Dec).
+UndercroftBuild.TerrainClear = table.freeze({
+    { minX = -33, maxX = 33, minZ = -66, maxZ = -8 },
+    { minX = -7, maxX = 24, minZ = 3, maxZ = 34 },
+})
 -- How far the gate lifts into the wall above it to open.
 UndercroftBuild.GateLift = 12
 
