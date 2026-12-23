@@ -124,6 +124,36 @@ Sfx.swordDiveImpact = sound(ROCK_IMPACT, 0.9, 0.75, { pitchJitter = 0.05, minDis
 Sfx.swordChargeReady = sound(XP_BELL, 0.35, 0.7, { pitchJitter = 0.02, maxDistance = 60, cut = 0.8 })
 
 --[[
+    The Gate Lion (M4 boss). Stand-ins re-pitched from the sounds above until Kevin picks
+    real roars and growls: the Sentinel's roar slowed right down reads as a big cat's
+    rumble. Heard across the whole Undercroft.
+]]
+local BOSS = { minDistance = 40, maxDistance = 320 }
+Sfx.gateLion = {
+    -- Waking, the phase change and the end of the plea.
+    roar = sound(SENTINEL_ROAR, 1, 0.55, { pitchJitter = 0.03, minDistance = 40, maxDistance = 320, cut = 3 }),
+    -- Low and rough, while he paws the floor before a charge.
+    growl = sound(SENTINEL_ROAR, 0.75, 0.4, { pitchJitter = 0.04, minDistance = 40, maxDistance = 320, cut = 1.2 }),
+    -- Claws scraping stone as he paws.
+    paw = sound(ROCK_IMPACT, 0.45, 0.55, { pitchJitter = 0.1, minDistance = 30, maxDistance = 200, cut = 0.45 }),
+    -- A quick jab, and the heavy charged one.
+    jab = sound(WHOOSH, 0.7, 1.05, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.45 }),
+    heavy = sound(WHOOSH, 1, 0.65, { pitchJitter = 0.04, minDistance = 40, maxDistance = 260, cut = 0.9 }),
+    -- The charge hits someone, or he skids to a stop.
+    impact = sound(ROCK_IMPACT, 1, 0.6, BOSS),
+    skid = sound(ROCK_IMPACT, 0.6, 0.42, { pitchJitter = 0.05, minDistance = 40, maxDistance = 320, cut = 0.9 }),
+    -- The spear thrown, and flying back to his hand.
+    throw = sound(WHOOSH, 0.9, 0.6, { pitchJitter = 0.05, minDistance = 40, maxDistance = 320, cut = 1 }),
+    -- Heavy footfalls.
+    step = sound(ROCK_IMPACT, 0.22, 0.5, { pitchJitter = 0.08, minDistance = 20, maxDistance = 160, cut = 0.4 }),
+    -- He falls still, and the rumble under it.
+    felled = sound(HOLLOW_RUMBLE, 1, 0.8, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 3.5 }),
+    -- The portcullis slams down behind you, or grinds back up.
+    gate = sound(ROCK_IMPACT, 1, 0.45, BOSS),
+    gateRumble = sound(HOLLOW_RUMBLE, 0.8, 1, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 2.2 }),
+}
+
+--[[
     Experience: a chime for each XP orb you pick up (climbing in pitch through a quick run
     of them, so a burst of orbs plays like a little scale), a softer tick for XP from
     anything else (mining, crafting, discoveries), and a fanfare on reaching a new level.

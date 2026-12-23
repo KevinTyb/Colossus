@@ -70,7 +70,8 @@ end
 
 local function run(playlistId: Music.PlaylistId, mine: number)
     local playlist = Music.playlists[playlistId]
-    if #playlist.tracks == 0 or not waitWhile(Music.StartDelaySeconds, mine) then
+    local delay = if playlist.continuous then 0 else Music.StartDelaySeconds
+    if #playlist.tracks == 0 or not waitWhile(delay, mine) then
         return
     end
     local last: number? = nil
@@ -100,7 +101,8 @@ local function run(playlistId: Music.PlaylistId, mine: number)
         else
             warn(`[MusicController] Couldn't load "{sound.Name}" ({sound.SoundId}); skipping it.`)
         end
-        if not waitWhile(Music.gap(rng:NextNumber()), mine) then
+        local gap = if playlist.continuous then 0.1 else Music.gap(rng:NextNumber())
+        if not waitWhile(gap, mine) then
             return
         end
     end
@@ -120,20 +122,33 @@ local function switchTo(playlistId: Music.PlaylistId)
     task.spawn(run, playlistId, generation)
 end
 
+local area: Areas.AreaId? = nil
+local night = false
+local override: Music.PlaylistId? = nil
+
+local function refresh()
+    local depth = DayCycle.nightAt(DayCycle.clockAt(workspace:GetServerTimeNow()))
+    local playlistId: Music.PlaylistId, isNight: boolean = Music.choose(area, depth, night)
+    night = isNight
+    switchTo(override or playlistId)
+end
+
+-- Plays `playlistId` instead of the area's music (a boss fight), or goes back to the
+-- area's music when nil.
+function MusicController.override(playlistId: Music.PlaylistId?)
+    if playlistId == override then
+        return
+    end
+    override = playlistId
+    refresh()
+end
+
 function MusicController.start()
     local soundGroup = Instance.new("SoundGroup")
     soundGroup.Name = "Music"
     soundGroup.Volume = 1
     soundGroup.Parent = SoundService
     group = soundGroup
-    local area: Areas.AreaId? = nil
-    local night = false
-    local function refresh()
-        local depth = DayCycle.nightAt(DayCycle.clockAt(workspace:GetServerTimeNow()))
-        local playlistId: Music.PlaylistId, isNight: boolean = Music.choose(area, depth, night)
-        night = isNight
-        switchTo(playlistId)
-    end
     AreaController.onChanged(function(areaId)
         area = areaId
         refresh()

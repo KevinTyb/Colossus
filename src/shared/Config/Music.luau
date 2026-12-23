@@ -16,7 +16,17 @@
 
 local Areas = require("../World/Areas")
 
-export type PlaylistId = "Valley" | "ValleyNight" | "Camp" | "Grove" | "Quarry" | "Caverns" | "Basin" | "Ruins"
+export type PlaylistId =
+    "Valley"
+    | "ValleyNight"
+    | "Camp"
+    | "Grove"
+    | "Quarry"
+    | "Caverns"
+    | "Basin"
+    | "Ruins"
+    | "GateLion"
+    | "GateLionRage"
 
 export type Track = { id: string, name: string }
 
@@ -24,13 +34,15 @@ export type Playlist = {
     -- 0 to 1, before the player's own volume.
     volume: number,
     tracks: { Track },
+    -- Boss music: starts at once and plays track after track with no silence between.
+    continuous: boolean,
 }
 
-local function playlist(volume: number, tracks: { Track }): Playlist
+local function playlist(volume: number, tracks: { Track }, continuous: boolean?): Playlist
     for _, track in tracks do
         table.freeze(track)
     end
-    return table.freeze({ volume = volume, tracks = table.freeze(tracks) })
+    return table.freeze({ volume = volume, tracks = table.freeze(tracks), continuous = continuous == true })
 end
 
 local playlists: { [PlaylistId]: Playlist } = {
@@ -83,6 +95,10 @@ local playlists: { [PlaylistId]: Playlist } = {
         { id = "rbxassetid://9043585893", name = "Night Search (b)" },
         { id = "rbxassetid://9043585888", name = "Guilty (c)" },
     }),
+    -- The Gate Lion fight, phase 1 and phase 2 (played over the area's music while you
+    -- fight). Empty, so silent, until Kevin picks the orchestral tracks.
+    GateLion = playlist(0.55, {}, true),
+    GateLionRage = playlist(0.6, {}, true),
 }
 table.freeze(playlists)
 

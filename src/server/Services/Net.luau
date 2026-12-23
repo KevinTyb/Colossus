@@ -34,6 +34,8 @@ local EVENT_NAMES = {
     Remotes.Dash,
     Remotes.Discovered,
     Remotes.EnemyFx,
+    Remotes.BossEvent,
+    Remotes.BossFx,
 }
 
 function Net.start()

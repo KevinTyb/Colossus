@@ -525,6 +525,10 @@ local function setUpEnemy(instance: Instance)
     fill.BorderSizePixel = 0
     fill.Parent = track
     billboard.Parent = model
+    -- A boss has its bar at the bottom of the screen instead (BossController).
+    if model:GetAttribute("Boss") == true then
+        billboard.Enabled = false
+    end
 
     local level = model:GetAttribute("Level")
     local displayName = model:GetAttribute("DisplayName")

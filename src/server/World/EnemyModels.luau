@@ -308,6 +308,12 @@ type ArtSpec = {
     coreParent: string,
     neon: { [string]: boolean },
     lightRange: number,
+    -- Parts fixed to a named part by the start of their name, checked before the
+    -- underscore rule (the Gate Lion's spear and shield go in its hands).
+    attach: { { prefix: string, to: string } }?,
+    -- If set, the body centre is this high above the art's lowest point (its feet),
+    -- instead of `centreOffset` below `centreFrom`'s origin.
+    groundToCentre: number?,
 }
 
 local SCAVENGER_ART: ArtSpec = {
@@ -403,6 +409,15 @@ local function fromArt(spec: ArtSpec, template: Model, position: Vector3, s: num
     -- The body centre, turned so the Core is in front (-Z, the way the Humanoid walks).
     -- The importer can bring a model in facing backwards; this puts it right either way.
     local centre = CFrame.new(pivots[spec.centreFrom] - spec.centreOffset)
+    local groundToCentre = spec.groundToCentre
+    if groundToCentre ~= nil then
+        local lowest = math.huge
+        for _, part in parts do
+            lowest = math.min(lowest, part.Position.Y - part.Size.Y / 2)
+        end
+        local from = pivots[spec.centreFrom]
+        centre = CFrame.new(from.X, lowest + groundToCentre, from.Z)
+    end
     if centre:PointToObjectSpace(pivots.Core).Z > 0 then
         centre *= CFrame.Angles(0, math.pi, 0)
     end
@@ -439,14 +454,27 @@ local function fromArt(spec: ArtSpec, template: Model, position: Vector3, s: num
         placed[fixedRoot] = true
     end
     for _, joint in spec.joints do
-        local part0 = if joint.from == "root" then root else parts[joint.from]
-        local jointWorld = root.CFrame * CFrame.new(centre:PointToObjectSpace(pivots[joint.part]) * s)
-        motorAt(joint.part, part0, parts[joint.part], jointWorld)
-        placed[joint.part] = true
+        local part1 = find[joint.part]
+        local part0 = if joint.from == "root" then root else find[joint.from]
+        -- Optional joints (the flail's chain) are skipped when the art has no such piece.
+        if part0 ~= nil and part1 ~= nil then
+            local jointWorld = root.CFrame * CFrame.new(centre:PointToObjectSpace(pivots[joint.part]) * s)
+            motorAt(joint.part, part0, part1, jointWorld)
+            placed[joint.part] = true
+        end
     end
     for name, part in parts do
         if not placed[name] then
             local owner = if name == "Core" then spec.coreParent else string.match(name, "^([^_]+)_")
+            local rules = spec.attach
+            if rules ~= nil then
+                for _, rule in rules do
+                    if string.sub(name, 1, #rule.prefix) == rule.prefix then
+                        owner = rule.to
+                        break
+                    end
+                end
+            end
             local parent = if owner ~= nil then find[owner] else nil
             weldTo(parent or parts[spec.centreFrom], part)
         end
@@ -572,6 +600,424 @@ function EnemyModels.sentinel(position: Vector3, scale: number): Built
             { material = Enum.Material.Grass }
         )
     )
+    return { model = model, root = root, humanoid = humanoid, core = core, body = body }
+end
+
+--[[
+    The Gate Lion (M4 mini boss, docs 13-Gate-Lion.md): a man-lion 16 studs tall,
+    once the Restorers' Gatekeeper. Its joints are named like the Blender pieces
+    (Pelvis, Torso, Head, Jaw, UpperArmL, ForearmL, HandL, ThighL, ShinL, FootL and the
+    same on the right, Tail), so the client's BossAnimator poses the greybox and the
+    final art the same way: on all fours as a beast, or upright.
+]]
+
+local LION_ROOT_SIZE = Vector3.new(6, 5, 6)
+local LION_HIP_HEIGHT = 7
+-- The root's centre above the ground between its feet.
+local LION_CENTRE = LION_HIP_HEIGHT + LION_ROOT_SIZE.Y / 2
+
+local LION_ART: ArtSpec = {
+    name = "GateLion",
+    rootSize = LION_ROOT_SIZE,
+    hipHeight = LION_HIP_HEIGHT,
+    centreFrom = "Pelvis",
+    centreOffset = Vector3.zero,
+    required = {
+        "Pelvis",
+        "Torso",
+        "Head",
+        "Jaw",
+        "Core",
+        "UpperArmL",
+        "UpperArmR",
+        "ForearmL",
+        "ForearmR",
+        "HandL",
+        "HandR",
+        "ThighL",
+        "ThighR",
+        "ShinL",
+        "ShinR",
+        "FootL",
+        "FootR",
+        "Tail",
+        "Spear",
+        "Shield",
+    },
+    joints = {
+        { part = "Pelvis", from = "root" },
+        { part = "Torso", from = "Pelvis" },
+        { part = "Head", from = "Torso" },
+        { part = "Jaw", from = "Head" },
+        { part = "UpperArmL", from = "Torso" },
+        { part = "UpperArmR", from = "Torso" },
+        { part = "ForearmL", from = "UpperArmL" },
+        { part = "ForearmR", from = "UpperArmR" },
+        { part = "HandL", from = "ForearmL" },
+        { part = "HandR", from = "ForearmR" },
+        { part = "ThighL", from = "Pelvis" },
+        { part = "ThighR", from = "Pelvis" },
+        { part = "ShinL", from = "ThighL" },
+        { part = "ShinR", from = "ThighR" },
+        { part = "FootL", from = "ShinL" },
+        { part = "FootR", from = "ShinR" },
+        { part = "Tail", from = "Pelvis" },
+        -- Phase 2's brazier flail swings on its chain.
+        { part = "FlailChain", from = "Flail" },
+        { part = "FlailHead", from = "FlailChain" },
+    },
+    fixedToRoot = nil,
+    coreParent = "Torso",
+    neon = { Core = true, Core_Corruption = true, Head_Eyes = true, FlailHead_Embers = true },
+    lightRange = 18,
+    attach = {
+        { prefix = "Spear", to = "HandR" },
+        { prefix = "ShieldShard", to = "ForearmL" },
+        { prefix = "Shield", to = "ForearmL" },
+        { prefix = "FlailHead", to = "FlailHead" },
+        { prefix = "Flail", to = "HandR" },
+    },
+    groundToCentre = LION_CENTRE,
+}
+
+-- The Gate Lion from ServerStorage.Art.GateLion (Blender pieces named as above).
+function EnemyModels.gateLionFromArt(template: Model, position: Vector3): Built?
+    local made = fromArt(LION_ART, template, position, 1)
+    if made ~= nil then
+        -- The Warden's veins glow through every crack.
+        for _, part in made.model:GetDescendants() do
+            if part:IsA("BasePart") and string.sub(part.Name, -6) == "_Veins" then
+                part.Material = Enum.Material.Neon
+            end
+        end
+        local light = made.core:FindFirstChild("CoreLight")
+        if light ~= nil and light:IsA("PointLight") then
+            light.Color = Palette.CorruptMagenta
+        end
+    end
+    return made
+end
+
+-- One greybox bone: `joint` is where it pivots and `centre` where the part sits, both
+-- from the ground between the feet (front -Z), in the rest pose (standing).
+local function bone(
+    model: Model,
+    root: BasePart,
+    parent: BasePart,
+    name: string,
+    joint: Vector3,
+    centre: Vector3,
+    size: Vector3,
+    color: Color3,
+    material: Enum.Material
+): Part
+    local lift = Vector3.new(0, LION_CENTRE, 0)
+    local part = makePart(model, name, size, color, { material = material })
+    part.CFrame = root.CFrame * CFrame.new(centre - lift)
+    motorAt(name, parent, part, root.CFrame * CFrame.new(joint - lift))
+    return part
+end
+
+-- A greybox piece fixed to a bone, placed from the ground like the bones.
+local function piece(
+    model: Model,
+    root: BasePart,
+    parent: BasePart,
+    name: string,
+    centre: Vector3,
+    size: Vector3,
+    color: Color3,
+    material: Enum.Material
+): Part
+    local part = makePart(model, name, size, color, { material = material })
+    part.CFrame = root.CFrame * CFrame.new(centre - Vector3.new(0, LION_CENTRE, 0))
+    weldTo(parent, part)
+    return part
+end
+
+-- The greybox Gate Lion, until the Blender art is imported.
+function EnemyModels.gateLion(position: Vector3): Built
+    local model, root, humanoid = rig("GateLion", LION_ROOT_SIZE, LION_HIP_HEIGHT, position)
+    root.CFrame = CFrame.new(root.Position)
+    local stone = Palette.StoneMid
+    local dark = Palette.StoneShadow
+    local bronze = Palette.Brass
+    local slate = Enum.Material.Slate
+    local metal = Enum.Material.Metal
+    local cloth = Enum.Material.Fabric
+    local body: { BasePart } = {}
+    local function add(part: BasePart): BasePart
+        table.insert(body, part)
+        return part
+    end
+
+    local pelvis = add(
+        bone(
+            model,
+            root,
+            root,
+            "Pelvis",
+            Vector3.new(0, 7.6, 0),
+            Vector3.new(0, 7.4, 0.1),
+            Vector3.new(4.2, 2.2, 2.6),
+            dark,
+            slate
+        )
+    )
+    local torso = add(
+        bone(
+            model,
+            root,
+            pelvis,
+            "Torso",
+            Vector3.new(0, 8.4, 0),
+            Vector3.new(0, 10.8, -0.2),
+            Vector3.new(5.4, 5, 3.4),
+            stone,
+            slate
+        )
+    )
+    local head = add(
+        bone(
+            model,
+            root,
+            torso,
+            "Head",
+            Vector3.new(0, 13.3, -0.8),
+            Vector3.new(0, 14.3, -1.6),
+            Vector3.new(3, 2.8, 3.2),
+            stone,
+            slate
+        )
+    )
+    add(
+        bone(
+            model,
+            root,
+            head,
+            "Jaw",
+            Vector3.new(0, 13.6, -2.2),
+            Vector3.new(0, 13.2, -3.1),
+            Vector3.new(1.6, 0.6, 1.8),
+            dark,
+            slate
+        )
+    )
+    add(piece(model, root, head, "Head_Mane", Vector3.new(0, 14.1, -0.5), Vector3.new(4.8, 4.6, 3.4), dark, slate))
+    add(piece(model, root, head, "Head_Muzzle", Vector3.new(0, 13.9, -3.4), Vector3.new(1.8, 1.3, 1.6), stone, slate))
+    local eyes = piece(
+        model,
+        root,
+        head,
+        "Head_Eyes",
+        Vector3.new(0, 14.75, -3.22),
+        Vector3.new(2, 0.3, 0.2),
+        Palette.CorruptMagenta,
+        Enum.Material.Neon
+    )
+    add(eyes)
+    local core = piece(
+        model,
+        root,
+        torso,
+        "Core",
+        Vector3.new(0, 11.2, -1.95),
+        Vector3.new(1.3, 1.3, 0.6),
+        Palette.CoreTeal,
+        Enum.Material.Neon
+    )
+    add(
+        piece(
+            model,
+            root,
+            torso,
+            "Torso_Corruption",
+            Vector3.new(0.5, 11, -1.92),
+            Vector3.new(1.6, 1.8, 0.5),
+            Palette.CorruptMagenta,
+            Enum.Material.Neon
+        )
+    )
+    add(piece(model, root, torso, "Torso_Collar", Vector3.new(0, 13.1, -0.6), Vector3.new(3.4, 0.8, 3), bronze, metal))
+    add(
+        piece(
+            model,
+            root,
+            torso,
+            "Torso_Cloak",
+            Vector3.new(0, 10.2, 1.75),
+            Vector3.new(5.6, 6.2, 0.4),
+            Palette.Ink,
+            cloth
+        )
+    )
+    add(
+        piece(
+            model,
+            root,
+            pelvis,
+            "Pelvis_Tabard",
+            Vector3.new(0, 6.3, -1.45),
+            Vector3.new(2.6, 3.2, 0.3),
+            Palette.Ink,
+            cloth
+        )
+    )
+
+    for side = -1, 1, 2 do
+        local letter = if side < 0 then "L" else "R"
+        local upper = add(
+            bone(
+                model,
+                root,
+                torso,
+                `UpperArm{letter}`,
+                Vector3.new(side * 3.2, 12.4, -0.2),
+                Vector3.new(side * 3.4, 10.6, -0.3),
+                Vector3.new(1.6, 3.6, 1.6),
+                stone,
+                slate
+            )
+        )
+        local fore = add(
+            bone(
+                model,
+                root,
+                upper,
+                `Forearm{letter}`,
+                Vector3.new(side * 3.5, 8.8, -0.4),
+                Vector3.new(side * 3.6, 7.1, -0.5),
+                Vector3.new(1.4, 3.4, 1.4),
+                stone,
+                slate
+            )
+        )
+        local hand = add(
+            bone(
+                model,
+                root,
+                fore,
+                `Hand{letter}`,
+                Vector3.new(side * 3.7, 5.4, -0.6),
+                Vector3.new(side * 3.7, 4.6, -0.8),
+                Vector3.new(1.5, 1.6, 1.7),
+                dark,
+                slate
+            )
+        )
+        add(
+            piece(
+                model,
+                root,
+                fore,
+                `Forearm{letter}_Bracer`,
+                Vector3.new(side * 3.6, 7.6, -0.5),
+                Vector3.new(1.6, 1.6, 1.6),
+                bronze,
+                metal
+            )
+        )
+        local thigh = add(
+            bone(
+                model,
+                root,
+                pelvis,
+                `Thigh{letter}`,
+                Vector3.new(side * 1.4, 7, 0.2),
+                Vector3.new(side * 1.4, 5.6, -0.4),
+                Vector3.new(1.9, 3.2, 1.9),
+                stone,
+                slate
+            )
+        )
+        local shin = add(
+            bone(
+                model,
+                root,
+                thigh,
+                `Shin{letter}`,
+                Vector3.new(side * 1.4, 4.2, -1),
+                Vector3.new(side * 1.4, 2.9, -0.1),
+                Vector3.new(1.4, 3, 1.4),
+                dark,
+                slate
+            )
+        )
+        add(
+            bone(
+                model,
+                root,
+                shin,
+                `Foot{letter}`,
+                Vector3.new(side * 1.4, 1.5, 0.9),
+                Vector3.new(side * 1.4, 0.5, -0.2),
+                Vector3.new(1.6, 1, 2.6),
+                dark,
+                slate
+            )
+        )
+        if side > 0 then
+            -- The spear in the right hand, carried forward and low.
+            add(
+                piece(
+                    model,
+                    root,
+                    hand,
+                    "Spear",
+                    Vector3.new(3.7, 4.8, -4),
+                    Vector3.new(0.35, 0.35, 18),
+                    Palette.BrassShadow,
+                    metal
+                )
+            )
+            add(
+                piece(
+                    model,
+                    root,
+                    hand,
+                    "Spear_Tip",
+                    Vector3.new(3.7, 4.8, -14),
+                    Vector3.new(0.9, 0.25, 2.2),
+                    bronze,
+                    metal
+                )
+            )
+        else
+            -- The shield strapped to the left forearm, facing out.
+            add(
+                piece(
+                    model,
+                    root,
+                    fore,
+                    "Shield",
+                    Vector3.new(-4.7, 7.2, -0.7),
+                    Vector3.new(0.5, 5.4, 4.2),
+                    bronze,
+                    metal
+                )
+            )
+        end
+    end
+    add(
+        bone(
+            model,
+            root,
+            pelvis,
+            "Tail",
+            Vector3.new(0, 7.4, 1.3),
+            Vector3.new(0, 6.6, 3.6),
+            Vector3.new(0.8, 0.8, 5),
+            dark,
+            slate
+        )
+    )
+
+    glow(core, 18)
+    local light = core:FindFirstChild("CoreLight")
+    if light ~= nil and light:IsA("PointLight") then
+        -- Half taken by the Warden: the light is his.
+        light.Color = Palette.CorruptMagenta
+    end
     return { model = model, root = root, humanoid = humanoid, core = core, body = body }
 end
 

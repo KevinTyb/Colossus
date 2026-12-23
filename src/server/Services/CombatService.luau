@@ -64,7 +64,7 @@ local function characterParts(player: Player): (Model?, Humanoid?, BasePart?)
 end
 
 -- True if nothing solid (walls, rocks, cliffs) sits between the player and the enemy.
-local function clearLine(character: Model, from: Vector3, enemy: EnemyService.Enemy): boolean
+local function clearLine(character: Model, from: Vector3, enemy: EnemyService.Target): boolean
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances = { character, enemy.model }
@@ -160,7 +160,9 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
     local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
     look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis
     local candidates: { Strike.Candidate } = {}
-    for _, enemy in EnemyService.list() do
+    local byId: { [string]: EnemyService.Target } = {}
+    for _, enemy in EnemyService.targets() do
+        byId[enemy.id] = enemy
         local offset = enemy.root.Position - origin
         local flat = Vector3.new(offset.X, 0, offset.Z)
         -- Measured to the enemy's edge (legs and shell reach past the root), so big
@@ -183,10 +185,10 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
             then Strike.pickDiveTargets(candidates)
             else Strike.pickCleaveTargets(candidates)
         for _, id in targets do
-            local enemy = EnemyService.get(id)
+            local enemy = byId[id]
             if enemy ~= nil and clearLine(character, origin, enemy) then
                 hitAny = true
-                EnemyService.damage(enemy, player, damage)
+                enemy.damage(player, damage)
             end
         end
         if not hitAny and not ShaftService.onStrike(player, data) then
@@ -195,7 +197,7 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
         return
     end
     local targetId = Strike.pickTarget(candidates)
-    local enemy = if targetId ~= nil then EnemyService.get(targetId) else nil
+    local enemy = if targetId ~= nil then byId[targetId] else nil
     if enemy == nil or not clearLine(character, root.Position, enemy) then
         -- No enemy to hit: the strike may land on the shaft rubble or the Vault seal.
         if not ShaftService.onStrike(player, data) then
@@ -203,7 +205,7 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
         end
         return
     end
-    EnemyService.damage(enemy, player, damage)
+    enemy.damage(player, damage)
 end
 
 -- Movement is the client's; the server only checks the dash is allowed and gives the

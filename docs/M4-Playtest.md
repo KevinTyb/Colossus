@@ -120,3 +120,33 @@ Inside:
 - [ ] The spiral up to the Vault chamber: the huge chained Vault door. Press E: "The Vault will not yield..." until the Gate Lion is beaten (the fight is next).
 - [ ] The Civilisation Mural on the chamber's left wall.
 - [ ] Is it bright enough in the corridors, the study and the Undercroft?
+
+## Step 5: the Gate Lion, part 1 (stand-in Lion, phase 1, boss bar)
+
+Nothing to import yet: the Lion is a grey block stand-in until his Blender art is done (then it goes in ServerStorage > Art as `GateLion`, and the game uses it by itself). To fight him again after beating him, add a boolean attribute `ReplayGateLion` to Workspace and tick it (Studio only).
+
+Before the fight:
+- [ ] In the Undercroft the Lion kneels in front of the altar like a knight, head bowed, the spear planted. Magenta eyes and veins, a magenta glow on his chest.
+- [ ] Step past the portcullis into the room: it slams down behind you with a thud and dust, he roars, and he drops onto all fours.
+- [ ] The boss bar fades in along the bottom of the screen: "The Gate Lion", "Bound to the Warden", with notches at half and a quarter. The area music stops (the fight's own music comes when you pick the tracks).
+
+Phase 1, the beast:
+- [ ] He prowls on all fours: rushes at you, circles you, holds and watches. The legs step in time with his speed, with heavy footfalls. His head snaps and twitches; he is never quite still.
+- [ ] Spear combo up close: two quick jabs, then a slow coil with the spear point glowing magenta and a snarl, and a hard lunging jab. Can you read and dodge each one? The quick jabs 12 damage, the charged one 28.
+- [ ] Shield charge from a distance: he paws the floor with a growl (claws on stone, dust), then charges; it knocks you flying (26 damage). He skids to a stop. He never runs through a pier or out of the room.
+- [ ] Spear throw from far away: he rears up and throws, the spear flies at you, sticks where it lands and flies back to his hand.
+- [ ] Shield bash when you stand right next to him: a quick shove that pushes you back.
+- [ ] Your hits show damage numbers, and the bar drops with a pale trail behind it.
+- [ ] Try to leave: you get "The gate is sealed. The only way out is through him." and you're put back inside.
+
+At half health (for now phase 2 uses the same attacks; the flail, the plea scene and the music come in part 2):
+- [ ] The Warden's voice in magenta: "Enough." He rises onto two legs, arms wide, head back, and heals a little.
+- [ ] Phase 2: upright and hunched, trembling. Now and then he freezes and shakes, as if fighting it.
+- [ ] At a quarter: he goes still, head bowed and turned away, and a faint pale-teal line types out slowly, doubled like a second voice: "Please... take me out of my misery..."
+
+The end:
+- [ ] He slumps on his knees and goes grey stone. "THE GATE LION IS AT REST" across the screen, your XP orbs, the Guardian Core notice, then the portcullis grinds back up.
+- [ ] Leave and come back (or rejoin): he stays a grey kneeling statue for you, and you can walk in without a fight.
+- [ ] Die in the fight: you wake at the Camp, the portcullis is up again for you, and when nobody is left in the room he kneels again, fully healed.
+- [ ] With two players: the bar shows for each, the second one joining adds health, and both get the Core.
+- [ ] Anything that looks broken: bent limbs, feet through the floor, the spear in a strange place? Screenshots help.

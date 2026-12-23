@@ -47,7 +47,8 @@ local EnemyAnimator = {}
 local animated: { [Model]: Animated } = {}
 
 local function setUp(instance: Instance)
-    if not instance:IsA("Model") or animated[instance] ~= nil then
+    -- Bosses have their own animator (BossAnimator).
+    if not instance:IsA("Model") or animated[instance] ~= nil or instance:GetAttribute("Boss") == true then
         return
     end
     local model = instance

@@ -90,6 +90,10 @@ local UndercroftBuild = {}
 
 UndercroftBuild.KitName = KIT
 UndercroftBuild.FloorY = -50
+
+-- The arena's floor space (temple frame): inside the walls (X -57..57) and from just
+-- past the portcullis (Z 10.5) to the dais (Z 111), up to the ribs.
+local ARENA = { X = 110, Z = 96, centreZ = 62, height = 42 }
 -- How far the portcullis lifts into the wall above it to open.
 UndercroftBuild.GateLift = 14
 
@@ -152,6 +156,10 @@ local function place(item: Placement, origin: CFrame, folder: Instance)
             CollectionService:AddTag(part, "UndercroftGate")
             part:SetAttribute("Lift", UndercroftBuild.GateLift)
         end
+        if item.piece == "VV_Undercroft_Pier" then
+            -- The Gate Lion steers round these, and its charge stops at them.
+            CollectionService:AddTag(part, "BossObstacle")
+        end
     end
     if item.glow then
         local glow = Kit.place(KIT, item.piece .. "_Glow", item.name .. "_Glow", ground, nil, folder)
@@ -190,6 +198,34 @@ local function placeMarks(origin: CFrame, folder: Instance)
     socket.Transparency = 1
     socket.CanQuery = false
     CollectionService:AddTag(socket, "GuardianCoreSocket")
+
+    -- The fight's floor space, inside the walls and past the portcullis: a player in it
+    -- is in the fight, and can't leave it until the fight ends (BossService).
+    local arena = Build.part(
+        "GateLionArena",
+        Vector3.new(ARENA.X, ARENA.height, ARENA.Z),
+        origin * CFrame.new(0, UndercroftBuild.FloorY + ARENA.height / 2, ARENA.centreZ),
+        Palette.StoneMid,
+        folder,
+        { canCollide = false, castShadow = false }
+    )
+    arena.Transparency = 1
+    arena.CanQuery = false
+    arena:SetAttribute("Boss", "GateLion")
+    CollectionService:AddTag(arena, "BossArena")
+    -- Where a player who slips out is put back: just inside the portcullis, facing in.
+    local entry = Build.part(
+        "GateLionEntry",
+        Vector3.new(1, 1, 1),
+        origin * CFrame.new(0, UndercroftBuild.FloorY + 3, 18) * CFrame.Angles(0, math.pi, 0),
+        Palette.StoneMid,
+        folder,
+        { canCollide = false, castShadow = false }
+    )
+    entry.Transparency = 1
+    entry.CanQuery = false
+    entry:SetAttribute("Boss", "GateLion")
+    CollectionService:AddTag(entry, "BossEntry")
 end
 
 -- Builds the Undercroft into `parent`, in the temple's frame `origin`.
