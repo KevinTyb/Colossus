@@ -150,6 +150,9 @@ local FIRE_BURST = "rbxassetid://9114444052" -- "Fire Whoosh 5", 1.3 s
 local CHAINS = "rbxassetid://9113764228" -- "Chains And Metal Impacts 1", 3.8 s
 local CHAIN_WINCH = "rbxassetid://9113766302" -- "Chain Winch 2", 1.4 s
 local GIANT_STEP = "rbxassetid://9125404774" -- "Boomy Footsteps Giant Thumpy Dinosaur", 4.4 s
+local BULL_BREATHS = "rbxassetid://9113629834" -- "Bull Breaths 6", 4.3 s: bestial breaths and grunts
+local LION_BREATHY = "rbxassetid://9113973300" -- "Creature Growls Lion 10", 2.7 s: quiet, breathy, gurgling groan
+local LION_BELLOW = "rbxassetid://9116296498" -- "Lion Roar Cu 6", 1.7 s: deep yawning bellow
 
 Sfx.gateLion = {
     -- Waking and the end of the plea; the phase change's scream is the blast.
@@ -162,8 +165,11 @@ Sfx.gateLion = {
     -- Felled, and his cry in the plea.
     tired = sound(LION_TIRED, 0.9, 0.85, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 3.5 }),
     pained = sound(LION_PAINED, 0.8, 0.9, { pitchJitter = 0.03, minDistance = 40, maxDistance = 280, cut = 2.8 }),
-    -- A ragged gasp for breath on his knee (a stand-in: his growl, low and short).
-    gasp = sound(LION_GROWL, 0.45, 0.62, { pitchJitter = 0.05, minDistance = 40, maxDistance = 220, cut = 1.1 }),
+    -- Heaving for breath on his knee, with a wet groan under it; and the bellow under
+    -- his shouted "Enough!".
+    gasp = sound(BULL_BREATHS, 0.8, 0.85, { pitchJitter = 0, minDistance = 40, maxDistance = 240, cut = 4.6 }),
+    groan = sound(LION_BREATHY, 0.5, 0.85, { pitchJitter = 0, minDistance = 40, maxDistance = 220 }),
+    bellow = sound(LION_BELLOW, 0.9, 0.9, { pitchJitter = 0, minDistance = 40, maxDistance = 320 }),
     -- Claws scraping stone as he paws.
     paw = sound(ROCK_IMPACT, 0.45, 0.55, { pitchJitter = 0.1, minDistance = 30, maxDistance = 200, cut = 0.45 }),
     -- A quick jab, and the heavy charged one.

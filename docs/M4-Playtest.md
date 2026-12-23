@@ -263,4 +263,4 @@ Nothing to import. In Studio he now has 15% of his health (900); tick `GateLionF
 - [ ] The Warden: his own, natural pitch (not deep like the Lion), slow and cold, with pauses: "Mercy...?", "How touching." ... "But he was never..." ... "yours to spare."
 - [ ] The subtitles appear part by part as each part is said, and wait through the pauses.
 - [ ] Whenever someone speaks, the music and other sounds dip under the voice, and they sit a little lower through every cutscene. Everything comes back after.
-- [ ] The gasps are a stand-in sound for now (his growl, low and short). Too growly?
+- [ ] The gasping is "Bull Breaths 6" with a quiet "Creature Growls Lion 10" groan under it, and the bellow under "Enough!" is "Lion Roar Cu 6" (ProSoundEffects, picked from descriptions, not yet heard). Do they fit? The ids are in `src/shared/Config/Sfx.luau`.

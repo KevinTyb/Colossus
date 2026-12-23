@@ -32,7 +32,6 @@ local Cinematic = require(script.Parent.Cinematic)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local MusicController = require(script.Parent.MusicController)
 local SoundPlayer = require(script.Parent.SoundPlayer)
-local LionRig = require(script.Parent.LionRig)
 local SwordAnimation = require(script.Parent.SwordAnimation)
 local WardenReach = require(script.Parent.WardenReach)
 
@@ -210,17 +209,16 @@ function BossScenes.rage(model: Model, say: Say)
     end
     speak(scene, startedAt, say)
     MusicController.override("GateLionIntro")
-    -- Ragged gasps on his knee, each as his chest heaves (LionRig.GaspRate).
-    local gaspAt = (math.pi / 2) / LionRig.GaspRate
-    while gaspAt < marks.bellow - 0.4 do
-        at(startedAt, gaspAt - 0.15, function()
-            SoundPlayer.play(Sfx.gateLion.gasp, root)
-        end)
-        gaspAt += (math.pi * 2) / LionRig.GaspRate
-    end
-    -- The bellow: a roar under his words that shakes the room.
+    -- Heaving for breath on his knee, a wet groan under it, then the bellow: a roar
+    -- under his words that shakes the room.
+    at(startedAt, 0.3, function()
+        SoundPlayer.play(Sfx.gateLion.gasp, root)
+    end)
+    at(startedAt, 1.9, function()
+        SoundPlayer.play(Sfx.gateLion.groan, root)
+    end)
     at(startedAt, marks.bellow, function()
-        SoundPlayer.play(Sfx.gateLion.roar, root, 0.7, 0.85)
+        SoundPlayer.play(Sfx.gateLion.bellow, root)
         EnemyFxController.shake(0.4, 1.2)
     end)
     at(startedAt, marks.rise, function()
