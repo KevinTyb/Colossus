@@ -359,6 +359,28 @@ local function setWeapon(b: Built, kind: "Spear" | "Mace")
     b.model:SetAttribute("Weapon", if mace then "Mace" else "Spear")
 end
 
+-- His body: the starved beast, or (from the peak of the phase change's flames) the
+-- burned-open one. Only if the burned art is imported.
+local function setForm(b: Built, form: "Beast" | "Burned")
+    local pieces: { BasePart } = {}
+    local hasBurned = false
+    for _, part in b.model:GetDescendants() do
+        if part:IsA("BasePart") and part:GetAttribute("Form") ~= nil then
+            table.insert(pieces, part)
+            hasBurned = hasBurned or part:GetAttribute("Form") == "Burned"
+        end
+    end
+    if not hasBurned then
+        return
+    end
+    for _, part in pieces do
+        local shown = part:GetAttribute("Shown")
+        local visible = part:GetAttribute("Form") == form
+        part.Transparency = if visible and type(shown) == "number" then shown elseif visible then 0 else 1
+    end
+    b.model:SetAttribute("Form", form)
+end
+
 local function clearMoves(b: Built)
     charge = nil
     whirl = nil
@@ -409,6 +431,7 @@ local function resetFight()
     BossBrain.reset(brain, os.clock())
     clearMoves(b)
     setWeapon(b, "Spear")
+    setForm(b, "Beast")
     health = baseHealth()
     maxHealth = health
     syncHealth(b)
@@ -536,9 +559,13 @@ local function behead(b: Built)
     if joint ~= nil and joint:IsA("Motor6D") then
         joint.Enabled = false
     end
+    -- The cut faces of whichever body he has now.
+    local burned = b.model:GetAttribute("Form") == "Burned"
     for _, part in b.model:GetDescendants() do
         if part:IsA("BasePart") and string.sub(part.Name, -7) == "NeckCut" then
-            part.Transparency = 0
+            if (string.sub(part.Name, 1, 2) == "B_") == burned then
+                part.Transparency = 0
+            end
         end
     end
     head.CanCollide = true
@@ -1244,6 +1271,7 @@ local function updateScenes(m: BossMotion.Motion, b: Built, now: number)
             -- The flames take the spear, and it comes out of them a mace.
             sceneDone.rageWeapon = true
             setWeapon(b, "Mace")
+            setForm(b, "Burned")
         end
         if t >= definition.rage.marks.scream and not sceneDone.rageScream then
             sceneDone.rageScream = true
@@ -1352,6 +1380,15 @@ local function spawnLion(at: CFrame): Built?
     end
     if made == nil then
         made = EnemyModels.gateLion(ground)
+    elseif template ~= nil then
+        -- Phase 2's burned body, if its art is imported.
+        local burned = EnemyModels.template("GateLionBurned")
+        if burned ~= nil then
+            local ok, result = pcall(EnemyModels.addBurnedForm, made, burned)
+            if not ok then
+                warn(`[BossService] The burned Gate Lion art failed: {result}`)
+            end
+        end
     end
     return made
 end
@@ -1395,6 +1432,7 @@ local function setUpLion(): boolean
         Charged = false,
         Unarmed = false,
         Weapon = "Spear",
+        Form = "Beast",
         Evade = 0,
         Ending = "",
         EndingAt = 0,
