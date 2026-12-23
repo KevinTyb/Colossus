@@ -754,7 +754,6 @@ end
 local MEADOW_FINDS = {
     Vector3.new(-282, 0, -40),
     Vector3.new(-300, 0, -185),
-    Vector3.new(-122, 0, -170),
     Vector3.new(-60, 0, -205),
     Vector3.new(340, 0, -112),
     Vector3.new(420, 0, -262),

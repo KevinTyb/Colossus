@@ -3,8 +3,8 @@
 --[[
     The valley's sky, on each screen: the day and night cycle, wind, swaying trees,
     passing rain, a coloured sunset and sunrise (a blue hour in the rain), and at night
-    stars and northern lights, with the lights on the ground
-    brighter. All of it follows the server's clock (Shared/World/DayCycle), so every
+    stars, a purple star cloud across the sky and northern lights, with the lights on
+    the ground brighter. All of it follows the server's clock (Shared/World/DayCycle), so every
     player sees the same sky, and nothing is sent over the network.
 
     This is the only code that sets the Lighting and Atmosphere colours: the daytime
@@ -93,6 +93,21 @@ local AURORA_TOP_TINT = hex("#7A6CFF")
 -- The aurora redraws this often (seconds); it moves slowly, so this is plenty.
 local AURORA_STEP = 1 / 20
 
+-- The star cloud (Kevin, 23 Dec: "another layer" to the night sky, like Skyrim's):
+-- one wide band across the sky, a great circle tilted off the zenith, made of flat
+-- panels round the camera, each showing its slice of the two NightSky textures. It
+-- turns slowly through the night, as the real sky does.
+local BAND_RADIUS = 420
+local BAND_PANELS = 16
+local BAND_SLICE = 128 -- texture pixels per panel (8 panels per 1024-pixel image)
+local BAND_FROM = math.rad(26) -- elevation where the band starts, and where it ends
+local BAND_TO = math.rad(154)
+local BAND_HEIGHT = math.rad(30) -- the band's angular width across the sky
+local BAND_TILT = math.rad(28) -- off the zenith, so it never runs straight overhead
+local BAND_HEADING = math.rad(35)
+local BAND_TURN = 0.0006 -- radians a second
+local BAND_OPACITY = 0.9
+
 -- Trees sway within this distance of the camera, the nearest ones first.
 local SWAY_DISTANCE = 220
 local SWAY_MAX_TREES = 160
@@ -124,6 +139,9 @@ type Column = { beam: Beam, bottom: Attachment, top: Attachment, ribbon: number,
 local columns: { Column } = {}
 local auroraOn = false
 local auroraClock = 0
+type Panel = { part: Part, image: ImageLabel, angle: number }
+local panels: { Panel } = {}
+local bandOn = false
 local trees: { [BasePart]: Tree } = {}
 local swaying: { Tree } = {}
 local groundLights: { [Light]: GroundLight } = {}
@@ -297,6 +315,86 @@ local function updateAurora(visible: number, t: number, dt: number)
             NumberSequenceKeypoint.new(0.4, lerp(core, 1, 0.35)),
             NumberSequenceKeypoint.new(1, 1),
         })
+    end
+end
+
+local function setUpStarCloud()
+    local textures = { EffectsArt.NightSkyTextureA, EffectsArt.NightSkyTextureB }
+    if textures[1] == "" or textures[2] == "" then
+        return
+    end
+    local folder = Instance.new("Folder")
+    folder.Name = "StarCloud"
+    folder.Parent = workspace.CurrentCamera
+    local step = (BAND_TO - BAND_FROM) / BAND_PANELS
+    -- A panel's width is its chord of the arc (a hair over, so no seam shows).
+    local width = 2 * BAND_RADIUS * math.sin(step / 2) + 0.4
+    local height = 2 * BAND_RADIUS * math.tan(BAND_HEIGHT / 2)
+    local perImage = 1024 // BAND_SLICE
+    for i = 1, BAND_PANELS do
+        local part = Instance.new("Part")
+        part.Name = `StarCloud_{i}`
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+        part.CastShadow = false
+        part.Transparency = 1
+        part.Size = Vector3.new(width, height, 0.05)
+        part.Parent = folder
+        local gui = Instance.new("SurfaceGui")
+        gui.Face = Enum.NormalId.Front
+        gui.LightInfluence = 0
+        gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+        gui.CanvasSize = Vector2.new(BAND_SLICE, 512)
+        gui.Enabled = false
+        gui.Parent = part
+        local image = Instance.new("ImageLabel")
+        image.Size = UDim2.fromScale(1, 1)
+        image.BackgroundTransparency = 1
+        image.ImageTransparency = 1
+        -- A front face shows its image mirrored along the arc, so the slices run the
+        -- other way round to join up.
+        local slice = BAND_PANELS - i
+        image.Image = textures[slice // perImage + 1]
+        image.ImageRectOffset = Vector2.new((slice % perImage) * BAND_SLICE, 0)
+        image.ImageRectSize = Vector2.new(BAND_SLICE, 512)
+        image.Parent = gui
+        table.insert(panels, { part = part, image = image, angle = BAND_FROM + (i - 0.5) * step })
+    end
+end
+
+local function updateStarCloud(visible: number, t: number)
+    if #panels == 0 then
+        return
+    end
+    local camera = workspace.CurrentCamera
+    local on = visible > 0.01 and camera ~= nil
+    if on ~= bandOn then
+        bandOn = on
+        for _, panel in panels do
+            local gui = panel.image.Parent
+            if gui ~= nil and gui:IsA("SurfaceGui") then
+                gui.Enabled = on
+            end
+        end
+    end
+    if not on or camera == nil then
+        return
+    end
+    -- The band's plane: across the sky from heading h, tilted towards k.
+    local heading = BAND_HEADING + t * BAND_TURN
+    local h = Vector3.new(math.sin(heading), 0, math.cos(heading))
+    local k = Vector3.yAxis:Cross(h)
+    local u = Vector3.yAxis * math.cos(BAND_TILT) + k * math.sin(BAND_TILT)
+    local normal = h:Cross(u)
+    local centre = camera.CFrame.Position
+    for _, panel in panels do
+        local direction = h * math.cos(panel.angle) + u * math.sin(panel.angle)
+        local along = u * math.cos(panel.angle) - h * math.sin(panel.angle)
+        -- Front face (-Z) towards the camera: back = along x normal = direction.
+        panel.part.CFrame = CFrame.fromMatrix(centre + direction * BAND_RADIUS, along, normal, direction)
+        panel.image.ImageTransparency = 1 - BAND_OPACITY * visible
     end
 end
 
@@ -529,6 +627,7 @@ local function apply(dt: number)
     end
 
     updateAurora(night * (1 - rain) * above, t, dt)
+    updateStarCloud(night * (1 - rain) * above, t)
 end
 
 -- Underground: blend to the cave's light (and back) over a moment.
@@ -541,6 +640,7 @@ function WeatherController.start()
     setUpSky()
     setUpRain()
     setUpAurora()
+    setUpStarCloud()
 
     for _, descendant in workspace:GetDescendants() do
         trackTree(descendant)
