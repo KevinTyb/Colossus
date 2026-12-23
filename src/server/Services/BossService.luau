@@ -1172,7 +1172,8 @@ local function onEvent(m: BossMotion.Motion, b: Built, out: BossBrain.Output, ta
         clearMoves(b)
         BossMotion.stop(m, STOP_ACCEL)
         b.model:SetAttribute("PleaAt", serverNow())
-        voice("Please... take me out of my misery...", "Gatekeeper", 4)
+        fx("Plea", b.root.Position)
+        voice(definition.plea.text, definition.plea.speaker, definition.plea.seconds)
     elseif out.event == "PleaEnd" then
         fx("Roar", b.root.Position)
     end

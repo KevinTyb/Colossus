@@ -27,10 +27,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
 local BossScenes = require(script.Parent.BossScenes)
+local BossVoice = require(script.Parent.BossVoice)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local MusicController = require(script.Parent.MusicController)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -455,6 +457,7 @@ local function showLine(text: string, speaker: string, seconds: number)
     if ui == nil then
         return
     end
+    BossVoice.say(text, speaker)
     subtitleGeneration += 1
     local mine = subtitleGeneration
     local knight = speaker == "Gatekeeper"
@@ -558,7 +561,29 @@ end
 
 -- His state's moments that only this screen's fighter sees: the phase change's
 -- cutscene, and kneeling beaten for the choice.
+local lion = Bosses.get("GateLion")
+
 local function watchFight(model: Model)
+    -- Each scene's lines are made a little ahead of it (Roblox makes only so many a
+    -- minute): the intro's and the phase change's now, the rest as the fight goes on.
+    local scenes = { lion.intro.lines, lion.rage.lines }
+    for _, toSay in scenes do
+        BossVoice.prepare(toSay)
+    end
+    table.insert(
+        connections,
+        model:GetAttributeChangedSignal("PhaseAt"):Connect(function()
+            BossVoice.prepare({ lion.plea })
+            BossVoice.prepare(lion.yielded.lines)
+        end)
+    )
+    table.insert(
+        connections,
+        model:GetAttributeChangedSignal("PleaAt"):Connect(function()
+            BossVoice.prepare(lion.execute.lines)
+            BossVoice.prepare(lion.spare.lines)
+        end)
+    )
     table.insert(
         connections,
         model:GetAttributeChangedSignal("PhaseAt"):Connect(function()
@@ -675,7 +700,9 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
     local sounds = Sfx.gateLion
     local feet = root.Position - Vector3.new(0, root.Size.Y / 2 + 6.5, 0)
     if kind == "Roar" then
-        SoundPlayer.play(sounds.roar, head)
+        -- The phase change's scream is the great one, thunder and all.
+        local scream = boss:GetAttribute("State") == "PhaseChange"
+        SoundPlayer.play(if scream then sounds.roarBlast else sounds.roar, head)
         EnemyFxController.shake(0.45 * near(root.Position, SHAKE_RANGE), math.min(length, 2.5))
         EnemyFxController.dust(feet, 18, 10, 3)
     elseif kind == "Growl" then
@@ -702,7 +729,7 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
         elseif move == "MaceSweep" or move == "MaceSmash" or move == "LeapSlam" then
             SoundPlayer.play(sounds.swing, root)
         elseif move == "ShieldCharge" then
-            SoundPlayer.play(sounds.roar, head, 0.6, 1.2)
+            SoundPlayer.play(sounds.snarl, head)
             SoundPlayer.play(sounds.heavy, root)
         elseif boss:GetAttribute("Charged") == true then
             SoundPlayer.play(sounds.heavy, root)
@@ -721,6 +748,7 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
     elseif kind == "Return" then
         SoundPlayer.play(sounds.throw, at, 0.8, 1.3)
     elseif kind == "Felled" then
+        SoundPlayer.play(sounds.tired, head)
         SoundPlayer.play(sounds.felled, root)
         SoundPlayer.play(sounds.impact, feet, 0.8, 0.8)
         EnemyFxController.shake(0.6 * near(root.Position, SHAKE_RANGE), 1.2)
@@ -745,13 +773,15 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
         end
     elseif kind == "Leap" then
         -- Where he will land, warned before he gets there.
-        SoundPlayer.play(sounds.roar, head, 0.5, 1.25)
+        SoundPlayer.play(sounds.snarl, head)
         EnemyFxController.slamWarning(at, length, reach)
     elseif kind == "Slam" then
         SoundPlayer.play(sounds.smash, at)
+        SoundPlayer.play(sounds.smashStone, at)
         EnemyFxController.shockwave(at, reach)
     elseif kind == "Smash" then
         SoundPlayer.play(sounds.smash, at)
+        SoundPlayer.play(sounds.smashStone, at)
         EnemyFxController.shockwave(at, reach)
         flameBurst(at, reach * 0.6)
     elseif kind == "Embers" then
@@ -762,6 +792,8 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
         flameBurst(at, reach)
         EnemyFxController.dust(at, 10, 8, 1.5)
         EnemyFxController.shake(0.3 * near(at, 30), 0.25)
+    elseif kind == "Plea" then
+        SoundPlayer.play(sounds.pained, head)
     elseif kind == "Behead" then
         -- Stone parts at the neck.
         SoundPlayer.play(sounds.behead, at)

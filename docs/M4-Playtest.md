@@ -199,3 +199,18 @@ The end:
 - [ ] Leave and come back: if you executed him, a headless stone statue kneels there; if you spared him, nothing is there; either way no fight.
 - [ ] With two players: both see the scene, either can choose, and both get the Core.
 - [ ] Anything that looks broken: the mace in the wrong place or angle, the left hand off the shaft, the brows sticking out, the head flying somewhere odd? Screenshots help.
+
+## Step 6b: the Gate Lion's own sounds and voices
+
+His sounds are now his own (ProSoundEffects, picked from descriptions, not yet heard): lion roars and snarls, a deep guttural growl, his own jab and swing whooshes, a metal clang on the shield, deep booms with cracking stone for the mace, fire for the flames and embers, chains for the Warden, and stone cracking for the beheading. The ids are in `src/shared/Config/Sfx.luau` (Sfx.gateLion) if any should change.
+
+His lines are spoken aloud by Roblox's built-in text-to-speech, twisted in code (`src/shared/Config/Voices.luau`): the Lion deep, doubled an octave down, rough and wavering; the knight he was in his own soft, faraway voice (the same base voice: they are the same man); the Warden cold and many-voiced. To try another base voice by ear in Studio, add a string attribute to Workspace named `VoiceLion`, `VoiceWarden` or `VoiceGatekeeper` set to a number: 1 British male, 2 British female, 3 US male, 4 US female, 5 US male 2, 6 US female 2, 7 Australian male, 8 Australian female, 9 and 10 retro, 11 host.
+
+- [ ] The intro roar is a lion's roar (with a roll of thunder), not the Sentinel's. The phase change scream is bigger, with a thunder crack.
+- [ ] Before the charge: a deep guttural growl. The leap and the charge: a short snarl.
+- [ ] Spear jabs swish; the charged jab and the mace whoosh heavier and deeper. A blocked hit rings like metal.
+- [ ] The mace smash and the leap's landing boom, with stone cracking. Embers burst with a whoosh of fire.
+- [ ] The plea starts with a pained cry; felled, a tired roar.
+- [ ] Execute: stone cracking as the head comes off. Spare: chains clanking, a winch as he's dragged down, rocks crumbling.
+- [ ] You HEAR his lines: "Who... are you?" deep and twisted; the plea and "Do it... please..." soft and far away; the Warden's "Enough." cold and many-voiced. Do they line up with the subtitles? Is the Lion deep and twisted enough?
+- [ ] Footsteps: deep thumps, not too loud or overlapping?

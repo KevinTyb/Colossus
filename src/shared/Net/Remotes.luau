@@ -107,7 +107,7 @@ local Remotes = {
     -- "Tell" (seconds), "Strike", "ChargeHit", "Skid", "Throw" (target, seconds),
     -- "Return" (seconds), "Felled", "Evade", "Block", "Whirlwind" (seconds), "Leap"
     -- (landing, seconds, radius), "Slam" (radius), "Smash" (radius), "Embers" (where,
-    -- seconds until it bursts, radius), "EmberBurst" (radius), "Behead".
+    -- seconds until it bursts, radius), "EmberBurst" (radius), "Plea", "Behead".
     BossFx = "BossFx",
 }
 
