@@ -113,10 +113,10 @@ type Entry = {
     looks: { [BasePart]: Look },
     lights: { [Light]: boolean },
     glint: PointLight?,
-    -- The frown (0 calm, 1 full), the eyes it narrows and their size as made.
+    -- The frown (0 calm, 1 full), and the eyes it narrows (each body's) with their
+    -- sizes as made.
     squint: number,
-    eyes: BasePart?,
-    eyesSize: Vector3,
+    eyes: { [BasePart]: Vector3 },
     -- The flames: his aura, the mace's own fire, and the flash as the spear burns.
     fires: { Fire },
     aura: number,
@@ -339,7 +339,13 @@ local function setUp(instance: Instance)
         light.Parent = hand
         flash = light
     end
-    local eyes = partOf(model, "Head_Eyes")
+    local eyes: { [BasePart]: Vector3 } = {}
+    for _, name in { "Head_Eyes", "B_Head_Eyes" } do
+        local part = partOf(model, name)
+        if part ~= nil then
+            eyes[part] = part.Size
+        end
+    end
     local entry: Entry = {
         model = model,
         root = root,
@@ -360,7 +366,6 @@ local function setUp(instance: Instance)
         glint = makeGlint(model),
         squint = 0,
         eyes = eyes,
-        eyesSize = if eyes ~= nil then eyes.Size else Vector3.one,
         fires = fires,
         aura = 0,
         maceFire = if maceHead ~= nil then makeFire(maceHead, 5) else nil,
@@ -417,22 +422,48 @@ local function setResting(entry: Entry, resting: boolean)
 end
 
 local function isHeadPiece(name: string): boolean
-    return string.sub(name, 1, 4) == "Head" or string.sub(name, 1, 3) == "Jaw" or string.sub(name, 1, 4) == "Brow"
+    local bare = if string.sub(name, 1, 2) == "B_" then string.sub(name, 3) else name
+    return string.sub(bare, 1, 4) == "Head" or string.sub(bare, 1, 3) == "Jaw" or string.sub(bare, 1, 4) == "Brow"
 end
 
--- Each part's local see-through: everything gone, or only the head (the statue).
-local function setFinish(entry: Entry, finish: Finish)
+-- How he is left: each part's local see-through (everything gone, or only the head for
+-- the statue), and on a statue the body he died in (the burned one, if it exists),
+-- shown on this screen alone.
+local function setFinish(entry: Entry, finish: Finish, statue: boolean)
     if entry.finish == finish then
         return
     end
     entry.finish = finish
     setResting(entry, finish ~= "Alive")
-    for _, part in entry.model:GetDescendants() do
-        if part:IsA("BasePart") and part ~= entry.root then
-            local hidden = finish == "Gone" or (finish == "Headless" and isHeadPiece(part.Name))
-            part.LocalTransparencyModifier = if hidden then 1 else 0
-            -- The cut stone at the neck shows on the statue.
-            if part.Name == "Torso_NeckCut" and finish == "Headless" then
+    local model = entry.model
+    local burnedHere = false
+    if statue then
+        for _, part in model:GetDescendants() do
+            if part:IsA("BasePart") and part:GetAttribute("Form") == "Burned" then
+                burnedHere = true
+                break
+            end
+        end
+    end
+    local serverBurned = model:GetAttribute("Form") == "Burned"
+    for _, part in model:GetDescendants() do
+        if not part:IsA("BasePart") or part == entry.root then
+            continue
+        end
+        local form = part:GetAttribute("Form")
+        local hidden = finish == "Gone"
+            or (finish == "Headless" and isHeadPiece(part.Name))
+            or (burnedHere and form == "Beast")
+        part.LocalTransparencyModifier = if hidden then 1 else 0
+        if form == "Burned" and not serverBurned then
+            -- Shown here for the statue, hidden again otherwise (the server's body).
+            local shown = part:GetAttribute("Shown")
+            part.Transparency = if burnedHere and type(shown) == "number" then shown else 1
+        end
+        -- The cut stone at the neck shows on the headless statue.
+        if finish == "Headless" then
+            local cut = if burnedHere then "B_Torso_NeckCut" else "Torso_NeckCut"
+            if part.Name == cut then
                 part.Transparency = 0
             end
         end
@@ -731,12 +762,12 @@ local function frown(entry: Entry, amount: number)
             motor.Transform = CFrame.fromAxisAngle(axis, BROW_ANGLE * amount)
         end
     end
-    local eyes = entry.eyes
-    if eyes ~= nil and eyes.Parent ~= nil then
-        local size = entry.eyesSize
-        local want = Vector3.new(size.X, size.Y * (1 - SQUINT_CLOSE * amount), size.Z)
-        if (eyes.Size - want).Magnitude > 0.01 then
-            eyes.Size = want
+    for eyes, size in entry.eyes do
+        if eyes.Parent ~= nil then
+            local want = Vector3.new(size.X, size.Y * (1 - SQUINT_CLOSE * amount), size.Z)
+            if (eyes.Size - want).Magnitude > 0.01 then
+                eyes.Size = want
+            end
         end
     end
 end
@@ -858,7 +889,7 @@ local function animate(entry: Entry, now: number, dt: number)
             finish = "Stone"
         end
     end
-    setFinish(entry, finish)
+    setFinish(entry, finish, dormant and (finish == "Headless" or finish == "Stone"))
     if finish == "Gone" then
         return
     end

@@ -157,6 +157,8 @@ The end:
 
 Import first: the Lion's art has changed (the flail is gone; a burning two-handed mace, frowning brows and the cut neck are new). In ServerStorage > Art, rename the old `GateLion` to `GateLion_Old`, open `~/Documents/GateLion/GateLion.fbx` in the 3D Importer (Scale Unit = Stud), put it in ServerStorage > Art and make sure it is named `GateLion`. Then delete `GateLion_Old`. If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Tick the Workspace attribute `ReplayGateLion` to fight him again.
 
+For quick test runs he has a tenth of his health in Studio (600). Add a boolean attribute `GateLionFullHealth` to Workspace and tick it for the real fight. The live game always uses the full 6,000.
+
 The music is Roblox-licensed APMOfficial for now, picked from descriptions and not yet heard: phase 1 "Arch Enemies (A)", phase 2 "Darkness Incarnate", with "Heavenly Presence" (eerie choir) under the cutscenes. Send your own ids whenever you like (they go in `src/shared/Config/Music.luau`).
 
 The intro:
@@ -166,7 +168,7 @@ The intro:
 - [ ] Facing you, his mouth moving: "It does not matter anyways, those who tread the path of these ruins are destined to see their grave."
 - [ ] He roars with arms flung wide as the camera rushes in, the fight music starts, and he drops onto all fours. You can move again. Skip works and gives you the camera back.
 
-Phase 1 (harder now: about 6,000 health, so roughly 45 to 60 seconds of steady hits):
+Phase 1 (harder now: 6,000 health with GateLionFullHealth ticked, so roughly 45 to 60 seconds of steady hits):
 - [ ] He glides rather than jumps between spots: circling you, darting in and back out, weaving, changing pace. Turns are smooth, never snapped. Nothing laggy?
 - [ ] Hit him from the front while he prowls: often a crack and dust from the shield, and much smaller damage numbers. Hits from the side or behind, or while he attacks, land in full.
 - [ ] Hit him a few times: sometimes he leaps aside with a whoosh, then comes straight back at you.
@@ -197,3 +199,31 @@ The end:
 - [ ] Leave and come back: if you executed him, a headless stone statue kneels there; if you spared him, nothing is there; either way no fight.
 - [ ] With two players: both see the scene, either can choose, and both get the Core.
 - [ ] Anything that looks broken: the mace in the wrong place or angle, the left hand off the shaft, the brows sticking out, the head flying somewhere odd? Screenshots help.
+
+## Step 6b: the Gate Lion's own sounds and voices
+
+His sounds are now his own (ProSoundEffects, picked from descriptions, not yet heard): lion roars and snarls, a deep guttural growl, his own jab and swing whooshes, a metal clang on the shield, deep booms with cracking stone for the mace, fire for the flames and embers, chains for the Warden, and stone cracking for the beheading. The ids are in `src/shared/Config/Sfx.luau` (Sfx.gateLion) if any should change.
+
+His lines are spoken aloud by Roblox's built-in text-to-speech, twisted in code (`src/shared/Config/Voices.luau`): the Lion deep, doubled an octave down, rough and wavering; the knight he was in his own soft, faraway voice (the same base voice: they are the same man); the Warden cold and many-voiced. To try another base voice by ear in Studio, add a string attribute to Workspace named `VoiceLion`, `VoiceWarden` or `VoiceGatekeeper` set to a number: 1 British male, 2 British female, 3 US male, 4 US female, 5 US male 2, 6 US female 2, 7 Australian male, 8 Australian female, 9 and 10 retro, 11 host.
+
+- [ ] The intro roar is a lion's roar (with a roll of thunder), not the Sentinel's. The phase change scream is bigger, with a thunder crack.
+- [ ] Before the charge: a deep guttural growl. The leap and the charge: a short snarl.
+- [ ] Spear jabs swish; the charged jab and the mace whoosh heavier and deeper. A blocked hit rings like metal.
+- [ ] The mace smash and the leap's landing boom, with stone cracking. Embers burst with a whoosh of fire.
+- [ ] The plea starts with a pained cry; felled, a tired roar.
+- [ ] Execute: stone cracking as the head comes off. Spare: chains clanking, a winch as he's dragged down, rocks crumbling.
+- [ ] You HEAR his lines: "Who... are you?" deep and twisted; the plea and "Do it... please..." soft and far away; the Warden's "Enough." cold and many-voiced. Do they line up with the subtitles? Is the Lion deep and twisted enough?
+- [ ] Footsteps: deep thumps, not too loud or overlapping?
+
+## Step 6c: the burned-open body for phase 2
+
+Import first: open `~/Documents/GateLionBurned/GateLionBurned.fbx` in the 3D Importer (Scale Unit = Stud, the same settings as GateLion), put it in ServerStorage > Art and make sure it is named `GateLionBurned`. Keep `GateLion` as it is: the burned body is extra pieces that ride on the same skeleton. If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Without this import phase 2 simply keeps the first body.
+
+- [ ] Phase 1 looks exactly as before (no glowing cracks, no second body showing through anywhere).
+- [ ] At the phase change, at the flash on his right hand (the same moment the spear becomes the mace), his whole body changes: the hide split open with orange ember light inside and magenta at the edges, a mane of flame shards, the helm melted into a more human, anguished face, and the shield burned away. The Core still glows in his chest.
+- [ ] Then the close-up on his eyes: the new brows come down into a clear angry frown and the magenta eyes narrow.
+- [ ] Every piece moves with him in phase 2 (arms, legs, jaw, tail, the mane with the head). Nothing left floating in the rest pose or stuck at the spot where he knelt.
+- [ ] Die in phase 2, or let the room empty: when he kneels again for the next fight he has the first body back.
+- [ ] Execute: his burned head comes off with its own cut face, and the headless statue that stays for you is the burned body. Leave and come back: still the burned headless statue.
+- [ ] Choose nothing until the banner: the grey kneeling statue is the burned body.
+- [ ] Anything that looks broken: holes in the hide, glowing pieces that look flat or too pale, pieces facing backwards or offset from the body? Screenshots help.

@@ -129,6 +129,8 @@ export type BossDefinition = {
     -- The plea: at this fraction it stops and begs, for this long.
     pleaAt: number,
     pleaSeconds: number,
+    -- What he says in the plea.
+    plea: Line,
     -- How long it lies beaten before it kneels again for anyone who hasn't beaten it.
     defeatSeconds: number,
     -- The cutscenes: meeting it, its phase change, and the two endings.
@@ -354,6 +356,12 @@ local definitions: { [BossId]: BossDefinition } = {
         phaseHeal = 0.05,
         pleaAt = 0.25,
         pleaSeconds = 4,
+        plea = table.freeze({
+            at = 0,
+            text = "Please... take me out of my misery...",
+            speaker = "Gatekeeper",
+            seconds = 4,
+        }),
         defeatSeconds = 10,
         intro = scene(13, { look = 0.9, rise = 4.4, turn = 4.8, faced = 7, roar = 11.6 }, {
             { at = 1.3, text = "Who... are you?", speaker = "Lion", seconds = 2.4 },

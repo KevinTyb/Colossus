@@ -124,49 +124,79 @@ Sfx.swordDiveImpact = sound(ROCK_IMPACT, 0.9, 0.75, { pitchJitter = 0.05, minDis
 Sfx.swordChargeReady = sound(XP_BELL, 0.35, 0.7, { pitchJitter = 0.02, maxDistance = 60, cut = 0.8 })
 
 --[[
-    The Gate Lion (M4 boss). Stand-ins re-pitched from the sounds above until Kevin picks
-    real roars and growls: the Sentinel's roar slowed right down reads as a big cat's
-    rumble. Heard across the whole Undercroft.
+    The Gate Lion (M4 boss): his own sounds, so he never sounds like the Sentinel. All
+    ProSoundEffects, picked from their descriptions and not yet heard: lion roars,
+    growls and snarls, his own swings, metal, fire, chains and stone. Heard across the
+    whole Undercroft.
 ]]
 local BOSS = { minDistance = 40, maxDistance = 320 }
+local LION_ROAR = "rbxassetid://9126101636" -- "Thunder With Lion Roar Searing Blast Growl 1", 5 s
+local LION_ROAR_BLAST = "rbxassetid://9120029791" -- "... Searing Blast 5", 7.1 s, thunder crack
+local LION_SNARL = "rbxassetid://9125629454" -- "Lion Roar Short Attack Lunge Jumping", 3.6 s
+local LION_GROWL = "rbxassetid://9125470784" -- "Creature Growls Lion Deep Guttural Rumbling", 2.6 s
+local LION_TIRED = "rbxassetid://9116306703" -- "Lion Roar Tired 2", 4 s
+local LION_PAINED = "rbxassetid://9125628981" -- "Lion Roar Painful Bellows Cries Whines", 2.9 s
+local SWISH = "rbxassetid://9125495638" -- "Dowel Swish Bamboo Thick Midrange", 1.2 s
+local WHOOSH_THUD = "rbxassetid://9126229409" -- "Whoosh By Fast Airy Swooshing Whipping Thuds", 1.3 s
+local WHOOSH_THUD_2 = "rbxassetid://9126229280" -- the same, 1.6 s
+local AIRY_WHIP = "rbxassetid://9116398702" -- "Magic Movement Airy Whips Swooshes 7", 1.3 s
+local DEEP_BOOM = "rbxassetid://9125484367" -- "Deep Hits Big Reverberant Booms Rumbling Tail", 5.1 s
+local DEEP_IMPACT = "rbxassetid://9114036511" -- "Deep Impacts 7", 2.2 s
+local ROCK_CRACK = "rbxassetid://9118585250" -- "Rock Cracks Big Boulder Hits 4", 3.3 s
+local LOOSE_ROCKS = "rbxassetid://9116327951" -- "Loose Rocks 7", 3.2 s
+local METAL_CLANG = "rbxassetid://9125672551" -- "Metal Impact Sledge Hammer Hits On I-Beam", 1.5 s
+local FIRE_WHOOSH = "rbxassetid://9114439212" -- "Fire Whoosh 1", 9 s
+local FIRE_BURST = "rbxassetid://9114444052" -- "Fire Whoosh 5", 1.3 s
+local CHAINS = "rbxassetid://9113764228" -- "Chains And Metal Impacts 1", 3.8 s
+local CHAIN_WINCH = "rbxassetid://9113766302" -- "Chain Winch 2", 1.4 s
+local GIANT_STEP = "rbxassetid://9125404774" -- "Boomy Footsteps Giant Thumpy Dinosaur", 4.4 s
+
 Sfx.gateLion = {
-    -- Waking, the phase change and the end of the plea.
-    roar = sound(SENTINEL_ROAR, 1, 0.55, { pitchJitter = 0.03, minDistance = 40, maxDistance = 320, cut = 3 }),
+    -- Waking and the end of the plea; the phase change's scream is the blast.
+    roar = sound(LION_ROAR, 1, 0.95, { pitchJitter = 0.02, minDistance = 40, maxDistance = 320, cut = 4 }),
+    roarBlast = sound(LION_ROAR_BLAST, 1, 0.9, { pitchJitter = 0, minDistance = 40, maxDistance = 360, cut = 5.5 }),
+    -- A short snarl as he leaps or charges.
+    snarl = sound(LION_SNARL, 0.85, 0.95, { pitchJitter = 0.05, minDistance = 40, maxDistance = 280, cut = 1.8 }),
     -- Low and rough, while he paws the floor before a charge.
-    growl = sound(SENTINEL_ROAR, 0.75, 0.4, { pitchJitter = 0.04, minDistance = 40, maxDistance = 320, cut = 1.2 }),
+    growl = sound(LION_GROWL, 0.9, 0.85, { pitchJitter = 0.04, minDistance = 40, maxDistance = 280, cut = 2.4 }),
+    -- Felled, and his cry in the plea.
+    tired = sound(LION_TIRED, 0.9, 0.85, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 3.5 }),
+    pained = sound(LION_PAINED, 0.8, 0.9, { pitchJitter = 0.03, minDistance = 40, maxDistance = 280, cut = 2.8 }),
     -- Claws scraping stone as he paws.
     paw = sound(ROCK_IMPACT, 0.45, 0.55, { pitchJitter = 0.1, minDistance = 30, maxDistance = 200, cut = 0.45 }),
     -- A quick jab, and the heavy charged one.
-    jab = sound(WHOOSH, 0.7, 1.05, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.45 }),
-    heavy = sound(WHOOSH, 1, 0.65, { pitchJitter = 0.04, minDistance = 40, maxDistance = 260, cut = 0.9 }),
+    jab = sound(SWISH, 0.8, 0.8, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.6 }),
+    heavy = sound(WHOOSH_THUD, 1, 0.8, { pitchJitter = 0.04, minDistance = 40, maxDistance = 260, cut = 1.1 }),
     -- The charge hits someone, or he skids to a stop.
-    impact = sound(ROCK_IMPACT, 1, 0.6, BOSS),
+    impact = sound(DEEP_IMPACT, 1, 0.9, BOSS),
     skid = sound(ROCK_IMPACT, 0.6, 0.42, { pitchJitter = 0.05, minDistance = 40, maxDistance = 320, cut = 0.9 }),
     -- The spear thrown, and flying back to his hand.
-    throw = sound(WHOOSH, 0.9, 0.6, { pitchJitter = 0.05, minDistance = 40, maxDistance = 320, cut = 1 }),
-    -- Heavy footfalls.
-    step = sound(ROCK_IMPACT, 0.22, 0.5, { pitchJitter = 0.08, minDistance = 20, maxDistance = 160, cut = 0.4 }),
+    throw = sound(AIRY_WHIP, 0.9, 0.75, { pitchJitter = 0.05, minDistance = 40, maxDistance = 320, cut = 1.2 }),
+    -- Heavy footfalls (a long sound, cut short).
+    step = sound(GIANT_STEP, 0.2, 1.1, { pitchJitter = 0.08, minDistance = 20, maxDistance = 160, cut = 0.5 }),
     -- He falls still, and the rumble under it.
     felled = sound(HOLLOW_RUMBLE, 1, 0.8, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 3.5 }),
     -- The portcullis slams down behind you, or grinds back up.
     gate = sound(ROCK_IMPACT, 1, 0.45, BOSS),
     gateRumble = sound(HOLLOW_RUMBLE, 0.8, 1, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 2.2 }),
-    -- A blow turned aside by his shield: a sharp, high crack.
-    block = sound(ROCK_IMPACT, 0.8, 1.45, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.35 }),
+    -- A blow turned aside by his shield: metal ringing.
+    block = sound(METAL_CLANG, 0.7, 1, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.9 }),
     -- He leaps aside.
-    evade = sound(WHOOSH, 0.6, 1.25, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.4 }),
-    -- The mace: a deep swing, and the smash into stone.
-    swing = sound(WHOOSH, 1, 0.5, { pitchJitter = 0.05, minDistance = 40, maxDistance = 260, cut = 0.9 }),
-    smash = sound(ROCK_IMPACT, 1, 0.38, BOSS),
+    evade = sound(WHOOSH_THUD_2, 0.6, 1.2, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.6 }),
+    -- The mace: a deep swing, and the smash into stone (a boom with cracking stone).
+    swing = sound(WHOOSH_THUD_2, 1, 0.6, { pitchJitter = 0.05, minDistance = 40, maxDistance = 260, cut = 1.3 }),
+    smash = sound(DEEP_BOOM, 1, 0.9, BOSS),
+    smashStone = sound(ROCK_CRACK, 0.8, 0.85, { pitchJitter = 0.06, minDistance = 40, maxDistance = 280, cut = 2 }),
     -- Embers bursting into flame.
-    burst = sound(ROCK_IMPACT, 0.7, 0.8, { pitchJitter = 0.12, minDistance = 30, maxDistance = 220, cut = 0.6 }),
+    burst = sound(FIRE_BURST, 0.8, 0.9, { pitchJitter = 0.12, minDistance = 30, maxDistance = 220, cut = 1.2 }),
     -- The flames that wrap him in the phase change.
-    flare = sound(WHOOSH, 0.9, 0.35, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 1.6 }),
+    flare = sound(FIRE_WHOOSH, 1, 0.9, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 3.5 }),
     -- Stone parting at the neck.
-    behead = sound(ROCK_IMPACT, 1, 0.7, BOSS),
-    -- The Warden's chains, and what's left of him crumbling.
-    chains = sound(ROCK_IMPACT, 0.6, 1.7, { pitchJitter = 0.15, minDistance = 30, maxDistance = 220, cut = 0.3 }),
-    crumble = sound(HOLLOW_RUMBLE, 0.9, 1.3, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 3 }),
+    behead = sound(ROCK_CRACK, 1, 0.95, BOSS),
+    -- The Warden's chains, dragging him down, and what's left of him crumbling.
+    chains = sound(CHAINS, 0.8, 0.9, { pitchJitter = 0.1, minDistance = 30, maxDistance = 240, cut = 3 }),
+    drag = sound(CHAIN_WINCH, 0.9, 0.8, { pitchJitter = 0.05, minDistance = 30, maxDistance = 240 }),
+    crumble = sound(LOOSE_ROCKS, 0.9, 0.8, { pitchJitter = 0, minDistance = 40, maxDistance = 320 }),
 }
 
 --[[

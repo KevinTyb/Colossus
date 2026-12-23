@@ -139,6 +139,17 @@ local evadeReadyAt = 0
 local sceneDone: { [string]: boolean? } = {}
 local random = Random.new()
 
+-- His health at the start of a fight. In Studio it is a tenth, for quick test runs,
+-- unless the Workspace attribute GateLionFullHealth is ticked. The live game always
+-- uses the full amount.
+local TEST_HEALTH_SHARE = 0.1
+local function baseHealth(): number
+    if RunService:IsStudio() and workspace:GetAttribute("GateLionFullHealth") ~= true then
+        return math.round(definition.health * TEST_HEALTH_SHARE)
+    end
+    return definition.health
+end
+
 local function serverNow(): number
     return workspace:GetServerTimeNow()
 end
@@ -348,6 +359,28 @@ local function setWeapon(b: Built, kind: "Spear" | "Mace")
     b.model:SetAttribute("Weapon", if mace then "Mace" else "Spear")
 end
 
+-- His body: the starved beast, or (from the peak of the phase change's flames) the
+-- burned-open one. Only if the burned art is imported.
+local function setForm(b: Built, form: "Beast" | "Burned")
+    local pieces: { BasePart } = {}
+    local hasBurned = false
+    for _, part in b.model:GetDescendants() do
+        if part:IsA("BasePart") and part:GetAttribute("Form") ~= nil then
+            table.insert(pieces, part)
+            hasBurned = hasBurned or part:GetAttribute("Form") == "Burned"
+        end
+    end
+    if not hasBurned then
+        return
+    end
+    for _, part in pieces do
+        local shown = part:GetAttribute("Shown")
+        local visible = part:GetAttribute("Form") == form
+        part.Transparency = if visible and type(shown) == "number" then shown elseif visible then 0 else 1
+    end
+    b.model:SetAttribute("Form", form)
+end
+
 local function clearMoves(b: Built)
     charge = nil
     whirl = nil
@@ -398,8 +431,9 @@ local function resetFight()
     BossBrain.reset(brain, os.clock())
     clearMoves(b)
     setWeapon(b, "Spear")
-    health = definition.health
-    maxHealth = definition.health
+    setForm(b, "Beast")
+    health = baseHealth()
+    maxHealth = health
     syncHealth(b)
     kneel()
     setAttributes(b.model, { State = brain.mode, Phase = 1, Gait = "Hold", Ending = "" })
@@ -412,14 +446,14 @@ local function join(player: Player)
     end
     fighters[player] = true
     if brain.mode == "Dormant" then
-        maxHealth = Bosses.healthFor(definition, 1)
+        maxHealth = baseHealth()
         health = maxHealth
         table.clear(sceneDone)
         BossBrain.awaken(brain, os.clock())
         b.model:SetAttribute("AwakenAt", serverNow())
     else
         -- A late arrival makes him tougher, as if they'd been there from the start.
-        local extra = math.round(definition.health * definition.healthPerExtraPlayer)
+        local extra = math.round(baseHealth() * definition.healthPerExtraPlayer)
         maxHealth += extra
         health += extra
     end
@@ -525,9 +559,13 @@ local function behead(b: Built)
     if joint ~= nil and joint:IsA("Motor6D") then
         joint.Enabled = false
     end
+    -- The cut faces of whichever body he has now.
+    local burned = b.model:GetAttribute("Form") == "Burned"
     for _, part in b.model:GetDescendants() do
         if part:IsA("BasePart") and string.sub(part.Name, -7) == "NeckCut" then
-            part.Transparency = 0
+            if (string.sub(part.Name, 1, 2) == "B_") == burned then
+                part.Transparency = 0
+            end
         end
     end
     head.CanCollide = true
@@ -1161,7 +1199,8 @@ local function onEvent(m: BossMotion.Motion, b: Built, out: BossBrain.Output, ta
         clearMoves(b)
         BossMotion.stop(m, STOP_ACCEL)
         b.model:SetAttribute("PleaAt", serverNow())
-        voice("Please... take me out of my misery...", "Gatekeeper", 4)
+        fx("Plea", b.root.Position)
+        voice(definition.plea.text, definition.plea.speaker, definition.plea.seconds)
     elseif out.event == "PleaEnd" then
         fx("Roar", b.root.Position)
     end
@@ -1232,6 +1271,7 @@ local function updateScenes(m: BossMotion.Motion, b: Built, now: number)
             -- The flames take the spear, and it comes out of them a mace.
             sceneDone.rageWeapon = true
             setWeapon(b, "Mace")
+            setForm(b, "Burned")
         end
         if t >= definition.rage.marks.scream and not sceneDone.rageScream then
             sceneDone.rageScream = true
@@ -1340,6 +1380,15 @@ local function spawnLion(at: CFrame): Built?
     end
     if made == nil then
         made = EnemyModels.gateLion(ground)
+    elseif template ~= nil then
+        -- Phase 2's burned body, if its art is imported.
+        local burned = EnemyModels.template("GateLionBurned")
+        if burned ~= nil then
+            local ok, result = pcall(EnemyModels.addBurnedForm, made, burned)
+            if not ok then
+                warn(`[BossService] The burned Gate Lion art failed: {result}`)
+            end
+        end
     end
     return made
 end
@@ -1360,8 +1409,8 @@ local function setUpLion(): boolean
     model.Name = "GateLion"
     -- Streams in whole, so the client animator always has every joint.
     model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-    health = definition.health
-    maxHealth = definition.health
+    health = baseHealth()
+    maxHealth = health
     setAttributes(model, {
         EnemyId = BOSS_ID,
         EnemyType = BOSS_ID,
@@ -1383,6 +1432,7 @@ local function setUpLion(): boolean
         Charged = false,
         Unarmed = false,
         Weapon = "Spear",
+        Form = "Beast",
         Evade = 0,
         Ending = "",
         EndingAt = 0,

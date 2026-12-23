@@ -729,6 +729,111 @@ function EnemyModels.gateLionFromArt(template: Model, position: Vector3): Built?
     return made
 end
 
+-- True for the Lion's pieces that are neither body nor hide: the weapons, the Core and
+-- the hidden cut faces, which the body swap leaves alone.
+local function outsideForms(name: string): boolean
+    return string.sub(name, 1, 4) == "Core"
+        or string.sub(name, 1, 4) == "Mace"
+        or string.sub(name, 1, 5) == "Spear"
+        or string.sub(name, 1, 5) == "Flail"
+        or string.sub(name, 1, 11) == "ShieldShard"
+        or string.sub(name, -7) == "NeckCut"
+end
+
+--[[
+    Phase 2's burned body (ServerStorage.Art.GateLionBurned: every piece named
+    B_<bone>, B_<bone>_<detail>, with the Lion's own pivots). Each piece is welded to the
+    bone it rides on, hidden until the phase change. The Lion's own pieces are marked
+    Form = "Beast" and the new ones Form = "Burned", each with the see-through it should
+    have when shown (Shown), so BossService can swap the two. Returns how many pieces
+    were added (0 if the art doesn't fit).
+]]
+function EnemyModels.addBurnedForm(made: Built, template: Model): number
+    local source = template:Clone()
+    local parts: { [string]: BasePart } = {}
+    for _, descendant in source:GetDescendants() do
+        if descendant:IsA("BasePart") and string.sub(descendant.Name, 1, 2) == "B_" then
+            parts[descendant.Name] = descendant
+        end
+    end
+    local find = parts :: { [string]: BasePart? }
+    local pelvis = find.B_Pelvis
+    if pelvis == nil then
+        warn("[EnemyModels] The GateLionBurned art has no B_Pelvis; phase 2 keeps the first body")
+        source:Destroy()
+        return 0
+    end
+    local pivots: { [string]: Vector3 } = {}
+    for name, part in parts do
+        part.PivotOffset = CFrame.new(part.PivotOffset.Position)
+        pivots[name] = part:GetPivot().Position
+    end
+    local bones: { [string]: BasePart } = {}
+    for _, descendant in made.model:GetDescendants() do
+        if descendant:IsA("BasePart") and descendant ~= made.root then
+            bones[descendant.Name] = descendant
+            if not outsideForms(descendant.Name) then
+                descendant:SetAttribute("Form", "Beast")
+                descendant:SetAttribute("Shown", descendant.Transparency)
+            end
+        end
+    end
+    -- The two bodies share their pivots, so the burned pelvis goes where the Lion's is
+    -- (still at rest here), turned so the face is in front (-Z) and the tail behind,
+    -- the way the importer may have flipped it.
+    local optional = pivots :: { [string]: Vector3? }
+    local centre = CFrame.new(pivots.B_Pelvis)
+    local head, tail = optional.B_Head, optional.B_Tail
+    local front = if head ~= nil and tail ~= nil then head - tail elseif tail ~= nil then pivots.B_Pelvis - tail else nil
+    if front ~= nil and front.Z > 0 then
+        centre *= CFrame.Angles(0, math.pi, 0)
+    end
+    local pelvisBone = (bones :: { [string]: BasePart? }).Pelvis
+    local anchor = if pelvisBone ~= nil
+        then CFrame.new(pelvisBone:GetPivot().Position) * made.root.CFrame.Rotation
+        else made.root.CFrame * CFrame.new(0, pivots.B_Pelvis.Y - LION_CENTRE, 0)
+
+    local findBone = bones :: { [string]: BasePart? }
+    local count = 0
+    for name, part in parts do
+        local relative = centre:ToObjectSpace(part.CFrame)
+        part.Parent = made.model
+        part.Anchored = false
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+        part.Massless = true
+        part.CFrame = anchor * relative
+        local color: Color3? = nil
+        if string.sub(name, -7) == "_Embers" then
+            color = EMBER
+        elseif string.sub(name, -6) == "_Veins" or name == "B_Head_Eyes" then
+            color = Palette.CorruptMagenta
+        end
+        if color ~= nil then
+            part.Material = Enum.Material.Neon
+            part.Color = color
+            for _, child in part:GetChildren() do
+                if child:IsA("SurfaceAppearance") then
+                    child:Destroy()
+                end
+            end
+        end
+        local owner = string.match(name, "^B_([^_]+)")
+        local bone = if owner ~= nil then findBone[owner] else nil
+        weldTo(bone or bones.Pelvis or made.root, part)
+        -- The cut faces stay hidden until the beheading; the rest wait for the swap.
+        if string.sub(name, -7) ~= "NeckCut" then
+            part:SetAttribute("Form", "Burned")
+            part:SetAttribute("Shown", part.Transparency)
+        end
+        part.Transparency = 1
+        count += 1
+    end
+    source:Destroy()
+    return count
+end
+
 -- One greybox bone: `joint` is where it pivots and `centre` where the part sits, both
 -- from the ground between the feet (front -Z), in the rest pose (standing).
 local function bone(

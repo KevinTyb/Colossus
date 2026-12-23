@@ -351,6 +351,7 @@ function BossScenes.ending(model: Model, kind: string, chooser: Player?, started
             SoundPlayer.play(Sfx.gateLion.gateRumble, root)
         end)
         at(startedAt, marks.drag, function()
+            SoundPlayer.play(Sfx.gateLion.drag, root)
             SoundPlayer.play(Sfx.gateLion.crumble, root)
             EnemyFxController.shake(0.35, 2)
         end)
