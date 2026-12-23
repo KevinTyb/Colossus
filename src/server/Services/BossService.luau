@@ -143,6 +143,8 @@ local random = Random.new()
 -- unless the Workspace attribute GateLionFullHealth is ticked. The live game always
 -- uses the full amount.
 local TEST_HEALTH_SHARE = 0.1
+-- How far apart (pixels from the middle) the Execute and Spare prompts sit on screen.
+local PROMPT_SPREAD = 120
 local function baseHealth(): number
     if RunService:IsStudio() and workspace:GetAttribute("GateLionFullHealth") ~= true then
         return math.round(definition.health * TEST_HEALTH_SHARE)
@@ -497,7 +499,9 @@ local function makePrompts(b: Built)
         made.Parent = holder
         attachment = made
     end
-    local function prompt(action: string, key: Enum.KeyCode, pad: Enum.KeyCode, kind: "Execute" | "Spare")
+    -- Side by side on screen (they share a spot on him): Execute on the left, Spare on
+    -- the right.
+    local function prompt(action: string, key: Enum.KeyCode, pad: Enum.KeyCode, kind: "Execute" | "Spare", side: number)
         local p = Instance.new("ProximityPrompt")
         p.Name = kind
         p.ActionText = action
@@ -507,14 +511,16 @@ local function makePrompts(b: Built)
         p.HoldDuration = 0.8
         p.MaxActivationDistance = 14
         p.RequiresLineOfSight = false
+        p.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+        p.UIOffset = Vector2.new(PROMPT_SPREAD * side, 0)
         p.Parent = attachment
         p.Triggered:Connect(function(player: Player)
             choose(player, kind)
         end)
         table.insert(prompts, p)
     end
-    prompt("Execute", Enum.KeyCode.E, Enum.KeyCode.ButtonX, "Execute")
-    prompt("Spare", Enum.KeyCode.G, Enum.KeyCode.ButtonY, "Spare")
+    prompt("Execute", Enum.KeyCode.E, Enum.KeyCode.ButtonX, "Execute", -1)
+    prompt("Spare", Enum.KeyCode.G, Enum.KeyCode.ButtonY, "Spare", 1)
 end
 
 choose = function(player: Player, kind: "Execute" | "Spare")
@@ -1250,8 +1256,9 @@ local function updateScenes(m: BossMotion.Motion, b: Built, now: number)
             local target = nearestFighter(b.root.Position)
             local root = if target ~= nil then rootOf(target) else nil
             if root ~= nil then
-                -- He turns slowly round to face them.
-                BossMotion.face(m, root.Position, 1.8)
+                -- He turns slowly round to face them, easing into it (his feet step
+                -- round under him on every screen).
+                BossMotion.face(m, root.Position, 1.15 * math.clamp((t - marks.turn) / 0.8, 0.2, 1))
             end
         else
             BossMotion.face(m, nil, 0.01)

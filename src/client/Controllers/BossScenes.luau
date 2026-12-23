@@ -11,7 +11,9 @@
       spear burns into a mace, right in on his narrowing eyes, and a fast pull-out on
       the scream.
     - The ending: the player's blade raised over his bowed neck and the stroke; or the
-      Warden's chains dragging him down to burn.
+      Warden come for him: a rift of magenta light opens in the floor behind him, the
+      Warden's eyes open high in the smoke pouring out of it, he whispers, and his
+      chains lash out of the rift and drag the Lion down to burn.
 
     Each starts from the time the server gave (AwakenAt, PhaseAt, EndingAt), so a screen
     that was a moment late joins it part way through. Skipping only gives the camera
@@ -30,6 +32,7 @@ local EnemyFxController = require(script.Parent.EnemyFxController)
 local MusicController = require(script.Parent.MusicController)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local SwordAnimation = require(script.Parent.SwordAnimation)
+local WardenReach = require(script.Parent.WardenReach)
 
 export type Say = (text: string, speaker: string, seconds: number) -> ()
 
@@ -342,6 +345,20 @@ function BossScenes.ending(model: Model, kind: string, chooser: Player?, started
         local scene = definition.spare
         local marks = scene.marks
         speak(scene, startedAt, say)
+        local layout = WardenReach.layout(model)
+        local eyes = if layout ~= nil then layout.eyes else torso + Vector3.new(0, 10, 0)
+        local reach = if layout ~= nil then layout.hand.Position + Vector3.new(0, 6, 0) else torso
+        at(startedAt, marks.presence, function()
+            SoundPlayer.play(Sfx.gateLion.gateRumble, root)
+            SoundPlayer.play(Sfx.gateLion.flare, root, 0.6, 0.7)
+            EnemyFxController.shake(0.2, 1.5)
+        end)
+        -- The Warden's hand breaks up through the floor.
+        at(startedAt, marks.chains - 1.6, function()
+            SoundPlayer.play(Sfx.gateLion.crumble, reach)
+            SoundPlayer.play(Sfx.gateLion.smashStone, reach, 0.7, 0.8)
+            EnemyFxController.dust(reach - Vector3.new(0, 6, 0), 24, 8, 2.5)
+        end)
         at(startedAt, marks.chains, function()
             for i = 0, 4 do
                 task.delay(i * 0.18, function()
@@ -361,23 +378,33 @@ function BossScenes.ending(model: Model, kind: string, chooser: Player?, started
             local floorY = root.Position.Y - root.Size.Y / 2 - 7
             EnemyFxController.dust(Vector3.new(root.Position.X, floorY, root.Position.Z), 40, 10, 3)
         end)
+        local burned = marks.ash + 3.2
         film(startedAt, scene.seconds, {
             {
                 -- In front of him, kneeling.
                 from = 0,
-                to = marks.chains,
+                to = marks.presence,
                 camera = function(_t: number, u: number): CFrame
                     local offset = Vector3.new(0, 2, -19):Lerp(Vector3.new(0, 2, -17), u)
                     return CFrame.lookAt(place(offset), neck)
                 end,
             },
             {
-                -- Higher and wider as the chains take hold.
+                -- Low in front, looking up past his head at what opens in the dark behind him.
+                from = marks.presence,
+                to = marks.chains,
+                camera = function(_t: number, u: number): CFrame
+                    local offset = Vector3.new(3, -3, -16):Lerp(Vector3.new(2.5, -3.2, -13.5), smooth(u))
+                    return CFrame.lookAt(place(offset), neck:Lerp(eyes, smooth(u / 0.4)))
+                end,
+            },
+            {
+                -- Higher and wider as the chains lash out of the rift and take hold.
                 from = marks.chains,
                 to = marks.drag,
                 camera = function(_t: number, u: number): CFrame
-                    local offset = Vector3.new(11, 9, -22):Lerp(Vector3.new(9, 10, -20), u)
-                    return CFrame.lookAt(place(offset), torso)
+                    local offset = Vector3.new(14, 8, -16):Lerp(Vector3.new(12, 9, -15), u)
+                    return CFrame.lookAt(place(offset), torso:Lerp(reach, 0.45))
                 end,
             },
             {
@@ -392,10 +419,19 @@ function BossScenes.ending(model: Model, kind: string, chooser: Player?, started
             {
                 -- Close on what burns.
                 from = marks.ash,
-                to = scene.seconds,
+                to = burned,
                 camera = function(_t: number, u: number): CFrame
                     local offset = Vector3.new(5, 2, -13):Lerp(Vector3.new(4, 1.5, -11), u)
                     return CFrame.lookAt(place(offset), torso - Vector3.new(0, 7, 0))
+                end,
+            },
+            {
+                -- Low and wide on the empty floor, the Warden's eyes above, until they close.
+                from = burned,
+                to = scene.seconds,
+                camera = function(_t: number, u: number): CFrame
+                    local offset = Vector3.new(-4, -3, -21):Lerp(Vector3.new(-3, -2.5, -17), smooth(u))
+                    return CFrame.lookAt(place(offset), (torso - Vector3.new(0, 4, 0)):Lerp(eyes, 0.7))
                 end,
             },
         })

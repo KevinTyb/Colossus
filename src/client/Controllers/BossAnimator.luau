@@ -18,7 +18,8 @@
       smash, a whirlwind spin, a leap and a slam. Now and then he freezes and trembles,
       as if fighting what drives him.
     - Beaten, he kneels with his head bowed. Executed, his body sags and turns to grey
-      stone; spared, the Warden's chains drag him down and he burns to ash.
+      stone; spared, the Warden's chains drag him down and he burns to ash (WardenReach
+      draws the Warden's rift, eyes, hand and chains).
     - For a player who has beaten him, he stays as their ending left him: a headless
       statue, nothing at all, or (if they never chose) grey stone on his knees.
     The server decides where he is and what he hits; this is only how he looks.
@@ -36,6 +37,7 @@ local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local LionRig = require(script.Parent.LionRig)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local StateController = require(script.Parent.StateController)
+local WardenReach = require(script.Parent.WardenReach)
 
 -- Past this far from the camera he keeps his last pose.
 local ANIMATE_DISTANCE = 260
@@ -59,6 +61,14 @@ local HOP_HEIGHT = 2.2
 local HOP_SECONDS = 0.4
 -- How far the Warden's chains drag him down into the floor.
 local SINK_DEPTH = 14
+-- Turning on the spot in a cutscene: each step's length (seconds) and lift, how far a
+-- planted foot may be left behind before it steps, and how far the chest and head lead
+-- the turn (radians at most).
+local STEP_SECONDS = 0.45
+local STEP_LIFT = 1.1
+local STEP_REACH = 0.75
+local TURN_LEAD = 0.5
+local FEET = { "footL", "footR" }
 -- The pieces that burn in his aura.
 local AURA_PARTS = { "Torso", "Pelvis", "Head", "UpperArmL", "UpperArmR", "ThighL", "ThighR" }
 local REQUIRED = {
@@ -92,6 +102,9 @@ type Twitch = {
 
 type Look = { color: Color3, material: Enum.Material }
 
+-- A foot planted on the floor (world), or stepping from `from` since `stepAt`.
+type Plant = { world: Vector3?, from: Vector3?, stepAt: number? }
+
 -- How he looks apart from his pose: as made, grey stone, a headless statue, gone.
 type Finish = "Alive" | "Stone" | "Headless" | "Gone"
 
@@ -105,6 +118,13 @@ type Entry = {
     gaitWeight: number,
     speed: number,
     lastStep: { [string]: number },
+    -- His turn (radians a second, from his facing frame to frame) and the feet he
+    -- turns on in a cutscene.
+    lastYaw: number?,
+    yawRate: number,
+    plants: { [string]: Plant },
+    plantWeight: number,
+    nextPlantStep: number,
     twitch: Twitch?,
     nextTwitchAt: number,
     freezeAt: number,
@@ -125,9 +145,7 @@ type Entry = {
     -- The spin and the sink, kept smooth from frame to frame.
     spin: number,
     sink: number,
-    -- The Warden's chains (the spare ending), and how far he has burned away.
-    chains: { Instance },
-    chainsFor: number,
+    -- How far he has burned away (the spare ending).
     fade: number,
     finish: Finish,
 }
@@ -356,6 +374,11 @@ local function setUp(instance: Instance)
         gaitWeight = 0,
         speed = 0,
         lastStep = {},
+        lastYaw = nil,
+        yawRate = 0,
+        plants = { footL = {}, footR = {} },
+        plantWeight = 0,
+        nextPlantStep = 0,
         twitch = nil,
         nextTwitchAt = 0,
         freezeAt = os.clock() + 4,
@@ -372,16 +395,12 @@ local function setUp(instance: Instance)
         flash = flash,
         spin = 0,
         sink = 0,
-        chains = {},
-        chainsFor = 0,
         fade = 0,
         finish = "Alive",
     }
     animated[model] = entry
     model.Destroying:Connect(function()
-        for _, chain in entry.chains do
-            chain:Destroy()
-        end
+        WardenReach.clear(model)
         animated[model] = nil
     end)
 end
@@ -501,6 +520,8 @@ type Target = {
     -- The frown he should wear, and how strongly his aura burns.
     squint: number,
     aura: number,
+    -- His feet stay planted and step round as he turns (in the cutscenes).
+    plant: boolean?,
     -- How far he spins round (the whirlwind), is lifted (the leap) or sinks.
     spin: number?,
     lift: number?,
@@ -514,7 +535,7 @@ end
 -- True while a line of this scene is being spoken, `t` seconds into it.
 local function speaking(scene: Bosses.Scene, t: number): boolean
     for _, line in scene.lines do
-        if t >= line.at and t <= line.at + #line.text * 0.035 + 0.3 then
+        if t >= line.at and t <= line.at + line.seconds then
             return true
         end
     end
@@ -538,6 +559,7 @@ local function introTarget(t: number): Target
     end
     result.talking = speaking(definition.intro, t)
     result.squint = if t >= marks.faced then 0.35 else 0
+    result.plant = t >= marks.turn - 0.3 and t < marks.roar
     return result
 end
 
@@ -556,6 +578,7 @@ local function rageTarget(t: number): Target
     end
     result.talking = speaking(definition.rage, t)
     result.squint = smooth((t - marks.eyes) / 0.5)
+    result.plant = t >= marks.rise + 1.5
     result.aura = if t < marks.rise then 0 else 0.3 + 0.7 * smooth((t - marks.rise) / (marks.weapon - marks.rise))
     return result
 end
@@ -799,69 +822,68 @@ local function burn(entry: Entry, now: number, dt: number, aura: number)
     end
 end
 
--- The Warden's chains of light, from the floor round him to his arms and body.
-local function chain(entry: Entry, now: number)
-    local model = entry.model
-    local spared = stringAttribute(model, "State") == "Defeated" and stringAttribute(model, "Ending") == "Spare"
-    local endingAt = numberAttribute(model, "EndingAt", 0)
-    local t = now - endingAt
-    local marks = definition.spare.marks
-    local want = spared and t >= marks.chains and t < marks.ash + 1.5
-    if not want then
-        if #entry.chains > 0 then
-            for _, made in entry.chains do
-                made:Destroy()
+-- Turning on the spot: each foot stays where it stands until he has turned far enough
+-- off it, then lifts and steps round to where the pose wants it (a little further on,
+-- as he is still turning). One foot at a time, the one left furthest behind first.
+local function plantFeet(entry: Entry, pose: LionRig.Pose, clock: number, active: boolean)
+    local look = entry.root.CFrame.LookVector
+    local flat = Vector3.new(look.X, 0, look.Z)
+    if flat.Magnitude < 0.01 then
+        return
+    end
+    local frame = CFrame.lookAt(entry.root.Position, entry.root.Position + flat.Unit)
+    local ahead = frame * CFrame.Angles(0, math.clamp(entry.yawRate, -3, 3) * STEP_SECONDS * 0.5, 0)
+    local spots = pose :: any
+    local stepping = false
+    for _, name in FEET do
+        if entry.plants[name].stepAt ~= nil then
+            stepping = true
+        end
+    end
+    -- The foot furthest from where it should be steps next.
+    local worst: string? = nil
+    local worstBy = STEP_REACH
+    for _, name in FEET do
+        local plant = entry.plants[name]
+        local want: Vector3 = spots[name]
+        local world: Vector3 = plant.world or frame:PointToWorldSpace(Vector3.new(want.X, 0, want.Z))
+        plant.world = world
+        local here = frame:PointToObjectSpace(world)
+        local off = (Vector3.new(here.X, 0, here.Z) - Vector3.new(want.X, 0, want.Z)).Magnitude
+        if plant.stepAt == nil and off > worstBy then
+            worst = name
+            worstBy = off
+        end
+    end
+    if active and not stepping and worst ~= nil and clock >= entry.nextPlantStep then
+        local plant = entry.plants[worst]
+        plant.from = plant.world
+        plant.stepAt = clock
+        entry.nextPlantStep = clock + STEP_SECONDS * 0.85
+    end
+    for _, name in FEET do
+        local plant = entry.plants[name]
+        local want: Vector3 = spots[name]
+        local land = ahead:PointToWorldSpace(Vector3.new(want.X, 0, want.Z))
+        local at = plant.world or land
+        local lift = 0
+        local stepAt = plant.stepAt
+        if stepAt ~= nil then
+            local u = (clock - stepAt) / STEP_SECONDS
+            if u >= 1 then
+                plant.world = land
+                plant.stepAt = nil
+                at = land
+                local foot = frame:PointToWorldSpace(Vector3.new(want.X, entry.skeleton.floor, want.Z))
+                SoundPlayer.play(Sfx.gateLion.step, foot, 0.7)
+            else
+                at = (plant.from or at):Lerp(land, smooth(u))
+                lift = STEP_LIFT * math.sin(math.pi * u)
             end
-            table.clear(entry.chains)
         end
-        return
-    end
-    if entry.chainsFor == endingAt and #entry.chains > 0 then
-        return
-    end
-    entry.chainsFor = endingAt
-    local anchor = Instance.new("Part")
-    anchor.Name = "WardenChains"
-    anchor.Anchored = true
-    anchor.CanCollide = false
-    anchor.CanQuery = false
-    anchor.CanTouch = false
-    anchor.Transparency = 1
-    anchor.Size = Vector3.one
-    anchor.CFrame = entry.root.CFrame * CFrame.new(0, entry.skeleton.floor, 0)
-    anchor.Parent = workspace
-    table.insert(entry.chains, anchor)
-    local holds = {
-        { part = "HandL", from = Vector3.new(-8, 0, -6) },
-        { part = "HandR", from = Vector3.new(8, 0, -6) },
-        { part = "Torso", from = Vector3.new(-7, 0, 7) },
-        { part = "Pelvis", from = Vector3.new(7, 0, 7) },
-        { part = "Torso", from = Vector3.new(0, 0, -9) },
-    }
-    for _, hold in holds do
-        local part = partOf(model, hold.part)
-        if part == nil then
-            continue
-        end
-        local floor = Instance.new("Attachment")
-        floor.Position = hold.from
-        floor.Parent = anchor
-        local grip = Instance.new("Attachment")
-        grip.Name = "WardenChain"
-        grip.Parent = part
-        table.insert(entry.chains, grip)
-        local beam = Instance.new("Beam")
-        beam.Attachment0 = floor
-        beam.Attachment1 = grip
-        beam.Color = ColorSequence.new(MAGENTA)
-        beam.LightEmission = 1
-        beam.LightInfluence = 0
-        beam.Width0 = 0.6
-        beam.Width1 = 0.35
-        beam.FaceCamera = true
-        beam.Segments = 1
-        beam.Transparency = NumberSequence.new(0.05)
-        beam.Parent = anchor
+        local here = frame:PointToObjectSpace(at)
+        local placed = Vector3.new(here.X, want.Y + lift, here.Z)
+        spots[name] = want:Lerp(placed, entry.plantWeight)
     end
 end
 
@@ -933,6 +955,32 @@ local function animate(entry: Entry, now: number, dt: number)
         end
         entry.lastStep[limb] = t
     end
+    -- How fast he is turning, and (in the cutscenes) the feet he turns on: planted,
+    -- stepping round one at a time, the chest and head leading the hips.
+    local look = entry.root.CFrame.LookVector
+    local yaw = math.atan2(-look.X, -look.Z)
+    local lastYaw = entry.lastYaw
+    if lastYaw ~= nil and dt > 0 then
+        local turned = (yaw - lastYaw + math.pi) % (2 * math.pi) - math.pi
+        entry.yawRate += (turned / dt - entry.yawRate) * (1 - math.exp(-8 * dt))
+    end
+    entry.lastYaw = yaw
+    local planting = target.plant == true
+    entry.plantWeight += ((if planting then 1 else 0) - entry.plantWeight) * (1 - math.exp(-5 * dt))
+    if entry.plantWeight > 0.02 then
+        plantFeet(entry, pose, clock, planting)
+        local lead = math.clamp(entry.yawRate * 0.35, -TURN_LEAD, TURN_LEAD) * entry.plantWeight
+        pose.spine += Vector3.new(0, lead * 0.25, 0)
+        pose.chest += Vector3.new(0, lead * 0.35, 0)
+        pose.head += Vector3.new(0, lead * 0.5, 0)
+    else
+        for _, plant in entry.plants do
+            plant.world = nil
+            plant.from = nil
+            plant.stepAt = nil
+        end
+    end
+
     local cycle = entry.gaitPhase * math.pi * 2
     local mace = phase >= 2 and holdsMace(model)
     if phase >= 2 then
@@ -1030,7 +1078,6 @@ local function animate(entry: Entry, now: number, dt: number)
     entry.squint += (target.squint - entry.squint) * (1 - math.exp(-6 * dt))
     frown(entry, entry.squint)
     burn(entry, now, dt, target.aura)
-    chain(entry, now)
 
     -- Spared: what the chains leave of him burns away to nothing.
     local fade = 0
@@ -1068,8 +1115,11 @@ local function update(dt: number)
     for model, entry in animated do
         if model.Parent == nil then
             animated[model] = nil
+            WardenReach.clear(model)
             continue
         end
+        -- The Warden, if he has come for him (placed by time, wherever the camera is).
+        WardenReach.update(model, now)
         if camera ~= nil and (camera.CFrame.Position - entry.root.Position).Magnitude > ANIMATE_DISTANCE then
             continue
         end

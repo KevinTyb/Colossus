@@ -4,8 +4,8 @@
     Speaks the boss fight's lines aloud on this screen, with Roblox's text-to-speech run
     through a chain of audio effects per speaker (Config/Voices):
 
-        speech ─┬──────────────────────────┐
-                └─ an octave down ─ fader ─┴─ distortion ─ chorus ─ darker ─ echo ─ hall ─ speakers
+        speech ─┬──────────────────────┐
+                └─ pitched under ─ fader ─┴─ distortion ─ chorus ─ tone ─ echo ─ hall ─ speakers
 
     Each line is made once and kept, and made a few seconds before it is needed
     (BossVoice.prepare), because Roblox only makes so many a minute.
@@ -83,8 +83,8 @@ local function chainFor(speaker: string): Chain
     dry.Parent = group
     wire(dry, mix)
     local shifter = Instance.new("AudioPitchShifter")
-    shifter.Name = "OctaveDown"
-    shifter.Pitch = 0.5
+    shifter.Name = "Under"
+    shifter.Pitch = math.clamp(voice.under, 0.5, 2)
     shifter.Parent = group
     local low = Instance.new("AudioFader")
     low.Name = "Octave"
@@ -104,9 +104,9 @@ local function chainFor(speaker: string): Chain
     chorus.Bypass = voice.warble <= 0
     chorus.Parent = group
     local equalizer = Instance.new("AudioEqualizer")
-    equalizer.LowGain = voice.dark / 2
-    equalizer.MidGain = 0
-    equalizer.HighGain = -voice.dark
+    equalizer.LowGain = voice.lows
+    equalizer.MidGain = voice.mids
+    equalizer.HighGain = voice.highs
     equalizer.Parent = group
     local echo = Instance.new("AudioEcho")
     echo.DelayTime = 0.24

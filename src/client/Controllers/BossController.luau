@@ -28,6 +28,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
+local Voices = require(Shared:WaitForChild("Config"):WaitForChild("Voices"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
@@ -48,6 +49,8 @@ local WARDEN = Color3.fromHex("#E8345F")
 local GATEKEEPER = Color3.fromHex("#A8EEE2")
 local LION = Color3.fromHex("#E9DCC0")
 local GOLD = Color3.fromHex("#E2C47E")
+-- How long a spoken line stays up once it has been said.
+local HOLD = 0.8
 
 -- The bar's pale trail waits this long after the last hit, then catches up.
 local TRAIL_HOLD = 0.7
@@ -445,11 +448,9 @@ end
 
 -- How long the reveal takes, letter by letter: the knight's voice comes slowly, with
 -- long pauses where it breaks off ("Please... take me..."); the Lion's is measured.
+-- The words appear as they are spoken.
 local function revealTime(text: string, speaker: string): number
-    local perLetter = if speaker == "Gatekeeper" then 0.06 elseif speaker == "Lion" then 0.035 else 0.025
-    local pause = if speaker == "Gatekeeper" then 0.5 elseif speaker == "Lion" then 0.4 else 0
-    local _, pauses = string.gsub(text, "%.%.%.", "")
-    return #text * perLetter + pauses * pause
+    return Voices.spokenSeconds(text, speaker) * 0.9
 end
 
 local function showLine(text: string, speaker: string, seconds: number)
@@ -492,7 +493,7 @@ local function showLine(text: string, speaker: string, seconds: number)
             if t >= reveal and not knight then
                 break
             end
-            if t >= reveal + seconds then
+            if t >= math.max(reveal, seconds) + HOLD then
                 break
             end
             task.wait()
@@ -502,7 +503,7 @@ local function showLine(text: string, speaker: string, seconds: number)
         end
         ui.subtitle.MaxVisibleGraphemes = -1
         ui.echo.MaxVisibleGraphemes = -1
-        task.wait(if knight then 0 else seconds)
+        task.wait(if knight then 0 else math.max(seconds - reveal, 0) + HOLD)
         if mine == subtitleGeneration then
             fadeText(ui.subtitle, 1, 1.2)
             fadeText(ui.echo, 1, 1.6)
