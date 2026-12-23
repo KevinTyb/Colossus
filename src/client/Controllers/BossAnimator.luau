@@ -33,6 +33,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
+local Voices = require(Shared:WaitForChild("Config"):WaitForChild("Voices"))
 
 local LionRig = require(script.Parent.LionRig)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -532,11 +533,21 @@ local function make(pose: LionRig.Pose, rate: number, gait: number, tremble: num
     return { pose = pose, rate = rate, gait = gait, tremble = tremble, squint = 0, aura = 0 }
 end
 
--- True while a line of this scene is being spoken, `t` seconds into it.
+-- True while a line of this scene is being spoken, `t` seconds into it (the mouth is
+-- still through a line's timed pauses).
 local function speaking(scene: Bosses.Scene, t: number): boolean
     for _, line in scene.lines do
-        if t >= line.at and t <= line.at + line.seconds then
-            return true
+        if t < line.at or t > line.at + line.seconds + 0.5 then
+            continue
+        end
+        local from = line.at
+        for _, part in Voices.parts(line.text) do
+            from += part.pause
+            local length = Voices.partSeconds(part.text, line.speaker, line.style)
+            if t >= from and t <= from + length then
+                return true
+            end
+            from += length
         end
     end
     return false
@@ -567,8 +578,10 @@ end
 local function rageTarget(t: number): Target
     local marks = definition.rage.marks
     local result: Target
-    if t < marks.rise then
+    if t < marks.bellow then
         result = make(LionRig.exhausted, 3, 0, 0.5)
+    elseif t < marks.rise then
+        result = make(LionRig.bellow, 9, 0, 0.6)
     elseif t < marks.eyes then
         result = make(LionRig.rising, 1.2, 0, 0.3)
     elseif t < marks.scream then
@@ -1009,13 +1022,16 @@ local function animate(entry: Entry, now: number, dt: number)
     end
 
     -- Breathing (heaving on his knee in the phase change), the tail, and his words.
-    local heaving = state == "PhaseChange" and now - numberAttribute(model, "PhaseAt", now) < definition.rage.marks.rise
+    -- On his knee he gasps in time with the scene (BossScenes plays each gasp).
+    local sinceRage = now - numberAttribute(model, "PhaseAt", now)
+    local heaving = state == "PhaseChange" and sinceRage < definition.rage.marks.bellow
+    local gasp = math.sin(sinceRage * LionRig.GaspRate)
     local breath = if heaving
-        then math.sin(now * 3.4) * 0.09
+        then gasp * 0.13
         elseif phase >= 2 then math.sin(now * 1.7) * 0.03
         else math.sin(now * 4.2) * 0.025
     pose.chest += Vector3.new(breath, 0, 0)
-    pose.jaw += math.max(0, math.sin(now * 4.2)) * 0.05
+    pose.jaw += if heaving then math.max(0, gasp) * 0.4 else math.max(0, math.sin(now * 4.2)) * 0.05
     if target.talking then
         pose.jaw += 0.3 * math.abs(math.sin(now * 11)) + 0.1 * math.abs(math.sin(now * 17))
     end

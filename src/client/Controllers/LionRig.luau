@@ -299,6 +299,19 @@ LionRig.exhausted = table.freeze(LionRig.with(LionRig.kneel, {
     gripR = deg(80, 0, 0),
 }))
 
+-- How fast he gasps for breath on his knee (radians a second of the heave: each gasp
+-- peaks a quarter of the way into it).
+LionRig.GaspRate = 3.4
+
+-- Still on one knee, he throws his head back and bellows, chest heaving up.
+LionRig.bellow = table.freeze(LionRig.with(LionRig.exhausted, {
+    hips = v(0, -3.1, 0.9),
+    spine = deg(-10, 0, 0),
+    chest = deg(10, 0, 0),
+    head = deg(24, 0, 0),
+    jaw = 1,
+}))
+
 -- Rising slowly, arms hanging, head still down, as the flames take him.
 LionRig.rising = table.freeze(LionRig.with(LionRig.upright, {
     hips = v(0, -1.4, 0.3),

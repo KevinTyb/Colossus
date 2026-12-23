@@ -139,10 +139,10 @@ local evadeReadyAt = 0
 local sceneDone: { [string]: boolean? } = {}
 local random = Random.new()
 
--- His health at the start of a fight. In Studio it is a tenth, for quick test runs,
+-- His health at the start of a fight. In Studio it is 15%, for quick test runs,
 -- unless the Workspace attribute GateLionFullHealth is ticked. The live game always
 -- uses the full amount.
-local TEST_HEALTH_SHARE = 0.1
+local TEST_HEALTH_SHARE = 0.15
 -- How far apart (pixels from the middle) the Execute and Spare prompts sit on screen.
 local PROMPT_SPREAD = 120
 local function baseHealth(): number

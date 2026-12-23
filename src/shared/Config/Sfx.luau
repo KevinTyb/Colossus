@@ -162,6 +162,8 @@ Sfx.gateLion = {
     -- Felled, and his cry in the plea.
     tired = sound(LION_TIRED, 0.9, 0.85, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 3.5 }),
     pained = sound(LION_PAINED, 0.8, 0.9, { pitchJitter = 0.03, minDistance = 40, maxDistance = 280, cut = 2.8 }),
+    -- A ragged gasp for breath on his knee (a stand-in: his growl, low and short).
+    gasp = sound(LION_GROWL, 0.45, 0.62, { pitchJitter = 0.05, minDistance = 40, maxDistance = 220, cut = 1.1 }),
     -- Claws scraping stone as he paws.
     paw = sound(ROCK_IMPACT, 0.45, 0.55, { pitchJitter = 0.1, minDistance = 30, maxDistance = 200, cut = 0.45 }),
     -- A quick jab, and the heavy charged one.

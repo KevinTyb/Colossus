@@ -27,14 +27,16 @@ local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local SwordPoses = require(Shared:WaitForChild("Combat"):WaitForChild("SwordPoses"))
 
+local BossVoice = require(script.Parent.BossVoice)
 local Cinematic = require(script.Parent.Cinematic)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local MusicController = require(script.Parent.MusicController)
 local SoundPlayer = require(script.Parent.SoundPlayer)
+local LionRig = require(script.Parent.LionRig)
 local SwordAnimation = require(script.Parent.SwordAnimation)
 local WardenReach = require(script.Parent.WardenReach)
 
-export type Say = (text: string, speaker: string, seconds: number) -> ()
+export type Say = (text: string, speaker: string, seconds: number, style: string?) -> ()
 
 -- A scene this far gone when it reaches this screen isn't worth starting.
 local LATE_LIMIT = 2.5
@@ -84,7 +86,7 @@ local function speak(scene: Bosses.Scene, startedAt: number, say: Say)
     for _, line in scene.lines do
         local wait = line.at - elapsed
         if wait >= -0.3 then
-            task.delay(math.max(wait, 0), say, line.text, line.speaker, line.seconds)
+            task.delay(math.max(wait, 0), say, line.text, line.speaker, line.seconds, line.style)
         end
     end
 end
@@ -106,6 +108,8 @@ local function film(startedAt: number, length: number, shots: { Shot }, onEnd: (
     if shot == nil then
         return
     end
+    -- The music and the other sounds step back for the scene.
+    BossVoice.duckForScene()
     shot:follow(function(): CFrame
         local t = serverNow() - startedAt
         local chosen = shots[#shots]
@@ -206,6 +210,19 @@ function BossScenes.rage(model: Model, say: Say)
     end
     speak(scene, startedAt, say)
     MusicController.override("GateLionIntro")
+    -- Ragged gasps on his knee, each as his chest heaves (LionRig.GaspRate).
+    local gaspAt = (math.pi / 2) / LionRig.GaspRate
+    while gaspAt < marks.bellow - 0.4 do
+        at(startedAt, gaspAt - 0.15, function()
+            SoundPlayer.play(Sfx.gateLion.gasp, root)
+        end)
+        gaspAt += (math.pi * 2) / LionRig.GaspRate
+    end
+    -- The bellow: a roar under his words that shakes the room.
+    at(startedAt, marks.bellow, function()
+        SoundPlayer.play(Sfx.gateLion.roar, root, 0.7, 0.85)
+        EnemyFxController.shake(0.4, 1.2)
+    end)
     at(startedAt, marks.rise, function()
         SoundPlayer.play(Sfx.gateLion.flare, root)
     end)
@@ -230,12 +247,21 @@ function BossScenes.rage(model: Model, say: Say)
     end
     film(startedAt, scene.seconds, {
         {
-            -- From the side, on one knee, heaving.
+            -- From the side, on one knee, gasping.
             from = 0,
-            to = marks.rise,
+            to = marks.bellow - 0.2,
             camera = function(_t: number, u: number): CFrame
                 local offset = Vector3.new(13, 1, -7):Lerp(Vector3.new(10, 0.5, -10), u)
                 return CFrame.lookAt(place(offset), pointOf(model, root, "Torso"))
+            end,
+        },
+        {
+            -- Low and close in front as he throws his head back and bellows.
+            from = marks.bellow - 0.2,
+            to = marks.rise,
+            camera = function(_t: number, u: number): CFrame
+                local offset = Vector3.new(3, -2.5, -11):Lerp(Vector3.new(2.5, -2.8, -9.5), smooth(u))
+                return CFrame.lookAt(place(offset), pointOf(model, root, "Head"))
             end,
         },
         {

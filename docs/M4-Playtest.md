@@ -253,3 +253,14 @@ Import first: open `~/Documents/WardenReach/WardenReach.fbx` in the 3D Importer 
 - [ ] As he is dragged down, the fingers close into a fist one after another (little finger first, thumb last), and the fist pulls down with him.
 - [ ] After he burns away the chains fade, the hand sinks back into the floor, and the rift seals as the eyes close.
 - [ ] Anything that looks broken: fingers bending the wrong way or sideways, gaps at the knuckles, the hand facing away, chains too short or squashed? Screenshots help.
+
+## Step 6f: pauses between words, the bellow, a quieter mix
+
+Nothing to import. In Studio he now has 15% of his health (900); tick `GateLionFullHealth` for the real 6,000.
+
+- [ ] Intro: "Hm...?", a second's silence, "What...", a beat, "are you?". Later: "Never the matter...", a pause, then the rest of the line, with a small beat before "are destined to see their grave."
+- [ ] Phase change: about five seconds on one knee, gasping (his chest heaves and his mouth opens with each gasp). Then he throws his head back and BELLOWS "Enough!" (louder, rawer, with a roar under it and the room shaking), and the flames rise. On his eyes the Warden whispers "Now... tear them apart." before the scream.
+- [ ] The Warden: his own, natural pitch (not deep like the Lion), slow and cold, with pauses: "Mercy...?", "How touching." ... "But he was never..." ... "yours to spare."
+- [ ] The subtitles appear part by part as each part is said, and wait through the pauses.
+- [ ] Whenever someone speaks, the music and other sounds dip under the voice, and they sit a little lower through every cutscene. Everything comes back after.
+- [ ] The gasps are a stand-in sound for now (his growl, low and short). Too growly?

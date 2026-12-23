@@ -449,23 +449,39 @@ end
 -- How long the reveal takes, letter by letter: the knight's voice comes slowly, with
 -- long pauses where it breaks off ("Please... take me..."); the Lion's is measured.
 -- The words appear as they are spoken.
-local function revealTime(text: string, speaker: string): number
-    return Voices.spokenSeconds(text, speaker) * 0.9
-end
-
-local function showLine(text: string, speaker: string, seconds: number)
+local function showLine(text: string, speaker: string, seconds: number, style: string?)
     local ui = bar
     if ui == nil then
+        BossVoice.say(text, speaker, style)
         return
     end
-    BossVoice.say(text, speaker)
     subtitleGeneration += 1
     local mine = subtitleGeneration
     local knight = speaker == "Gatekeeper"
     local lion = speaker == "Lion"
-    ui.subtitle.Text = text
+    local bellow = style == "Bellow"
+    local shownText = Voices.plain(text)
+    -- Where each part of the line ends in the words shown (they are joined by spaces).
+    local ends: { number } = {}
+    local count = 0
+    for index, part in Voices.parts(text) do
+        count += (if index > 1 then 1 else 0) + #part.text
+        ends[index] = count
+    end
+    -- The words appear part by part as each is said, holding through the pauses.
+    local revealFrom, revealTo, revealStart, revealLength = 0, 0, os.clock(), 0
+    BossVoice.say(text, speaker, style, function(index: number, partSeconds: number)
+        if mine ~= subtitleGeneration then
+            return
+        end
+        revealFrom = if index > 1 then (ends[index - 1] or 0) + 1 else 0
+        revealTo = ends[index] or #shownText
+        revealStart = os.clock()
+        revealLength = partSeconds * 0.9
+    end)
+    ui.subtitle.Text = shownText
     ui.subtitle.FontFace = garamond(knight)
-    ui.subtitle.TextSize = if knight then 26 elseif lion then 30 else 32
+    ui.subtitle.TextSize = if bellow then 40 elseif knight then 26 elseif lion then 30 else 32
     ui.subtitle.TextColor3 = if knight then GATEKEEPER elseif lion then LION else WARDEN
     ui.subtitle.MaxVisibleGraphemes = 0
     ui.subtitle.TextTransparency = if knight then 0.15 else 0
@@ -473,27 +489,30 @@ local function showLine(text: string, speaker: string, seconds: number)
     if line ~= nil then
         line.Transparency = if knight then 0.6 else 0.2
     end
-    ui.echo.Text = text
+    ui.echo.Text = shownText
     ui.echo.MaxVisibleGraphemes = 0
     ui.echo.TextTransparency = if knight then 0.8 else 1
-    local length = utf8.len(text) or #text
-    local reveal = revealTime(text, speaker)
+    local length = #shownText
+    local expected = Voices.spokenSeconds(text, speaker, style)
     task.spawn(function()
         local started = os.clock()
         while mine == subtitleGeneration do
-            local t = os.clock() - started
-            local shownLetters = if reveal <= 0 then length else math.floor(length * math.min(t / reveal, 1))
-            -- Each "..." holds the reveal for a moment, like a breath.
+            local clock = os.clock()
+            local t = clock - started
+            local k = if revealLength <= 0 then 1 else math.min((clock - revealStart) / revealLength, 1)
+            local shownLetters = math.floor(revealFrom + (revealTo - revealFrom) * k)
             ui.subtitle.MaxVisibleGraphemes = shownLetters
             ui.echo.MaxVisibleGraphemes = shownLetters
             if knight then
                 -- The second voice drifts a little behind the first.
                 ui.echo.Position = UDim2.new(0.5, 3 + math.sin(t * 2.1) * 2, 0.72, 2 + math.sin(t * 1.3) * 1.5)
             end
-            if t >= reveal and not knight then
+            local said = revealTo >= length and k >= 1
+            if said and (not knight or t >= seconds) then
                 break
             end
-            if t >= math.max(reveal, seconds) + HOLD then
+            -- However the voice went, the words are all shown in the end.
+            if t >= math.max(expected, seconds) + 4 then
                 break
             end
             task.wait()
@@ -503,7 +522,7 @@ local function showLine(text: string, speaker: string, seconds: number)
         end
         ui.subtitle.MaxVisibleGraphemes = -1
         ui.echo.MaxVisibleGraphemes = -1
-        task.wait(if knight then 0 else math.max(seconds - reveal, 0) + HOLD)
+        task.wait(HOLD)
         if mine == subtitleGeneration then
             fadeText(ui.subtitle, 1, 1.2)
             fadeText(ui.echo, 1, 1.6)
