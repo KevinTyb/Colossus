@@ -139,6 +139,17 @@ local evadeReadyAt = 0
 local sceneDone: { [string]: boolean? } = {}
 local random = Random.new()
 
+-- His health at the start of a fight. In Studio it is a tenth, for quick test runs,
+-- unless the Workspace attribute GateLionFullHealth is ticked. The live game always
+-- uses the full amount.
+local TEST_HEALTH_SHARE = 0.1
+local function baseHealth(): number
+    if RunService:IsStudio() and workspace:GetAttribute("GateLionFullHealth") ~= true then
+        return math.round(definition.health * TEST_HEALTH_SHARE)
+    end
+    return definition.health
+end
+
 local function serverNow(): number
     return workspace:GetServerTimeNow()
 end
@@ -398,8 +409,8 @@ local function resetFight()
     BossBrain.reset(brain, os.clock())
     clearMoves(b)
     setWeapon(b, "Spear")
-    health = definition.health
-    maxHealth = definition.health
+    health = baseHealth()
+    maxHealth = health
     syncHealth(b)
     kneel()
     setAttributes(b.model, { State = brain.mode, Phase = 1, Gait = "Hold", Ending = "" })
@@ -412,14 +423,14 @@ local function join(player: Player)
     end
     fighters[player] = true
     if brain.mode == "Dormant" then
-        maxHealth = Bosses.healthFor(definition, 1)
+        maxHealth = baseHealth()
         health = maxHealth
         table.clear(sceneDone)
         BossBrain.awaken(brain, os.clock())
         b.model:SetAttribute("AwakenAt", serverNow())
     else
         -- A late arrival makes him tougher, as if they'd been there from the start.
-        local extra = math.round(definition.health * definition.healthPerExtraPlayer)
+        local extra = math.round(baseHealth() * definition.healthPerExtraPlayer)
         maxHealth += extra
         health += extra
     end
@@ -1360,8 +1371,8 @@ local function setUpLion(): boolean
     model.Name = "GateLion"
     -- Streams in whole, so the client animator always has every joint.
     model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-    health = definition.health
-    maxHealth = definition.health
+    health = baseHealth()
+    maxHealth = health
     setAttributes(model, {
         EnemyId = BOSS_ID,
         EnemyType = BOSS_ID,

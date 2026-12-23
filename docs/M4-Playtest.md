@@ -157,6 +157,8 @@ The end:
 
 Import first: the Lion's art has changed (the flail is gone; a burning two-handed mace, frowning brows and the cut neck are new). In ServerStorage > Art, rename the old `GateLion` to `GateLion_Old`, open `~/Documents/GateLion/GateLion.fbx` in the 3D Importer (Scale Unit = Stud), put it in ServerStorage > Art and make sure it is named `GateLion`. Then delete `GateLion_Old`. If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Tick the Workspace attribute `ReplayGateLion` to fight him again.
 
+For quick test runs he has a tenth of his health in Studio (600). Add a boolean attribute `GateLionFullHealth` to Workspace and tick it for the real fight. The live game always uses the full 6,000.
+
 The music is Roblox-licensed APMOfficial for now, picked from descriptions and not yet heard: phase 1 "Arch Enemies (A)", phase 2 "Darkness Incarnate", with "Heavenly Presence" (eerie choir) under the cutscenes. Send your own ids whenever you like (they go in `src/shared/Config/Music.luau`).
 
 The intro:
@@ -166,7 +168,7 @@ The intro:
 - [ ] Facing you, his mouth moving: "It does not matter anyways, those who tread the path of these ruins are destined to see their grave."
 - [ ] He roars with arms flung wide as the camera rushes in, the fight music starts, and he drops onto all fours. You can move again. Skip works and gives you the camera back.
 
-Phase 1 (harder now: about 6,000 health, so roughly 45 to 60 seconds of steady hits):
+Phase 1 (harder now: 6,000 health with GateLionFullHealth ticked, so roughly 45 to 60 seconds of steady hits):
 - [ ] He glides rather than jumps between spots: circling you, darting in and back out, weaving, changing pace. Turns are smooth, never snapped. Nothing laggy?
 - [ ] Hit him from the front while he prowls: often a crack and dust from the shield, and much smaller damage numbers. Hits from the side or behind, or while he attacks, land in full.
 - [ ] Hit him a few times: sometimes he leaps aside with a whoosh, then comes straight back at you.
