@@ -385,7 +385,7 @@ local function updateStarCloud(visible: number, t: number)
     -- The band's plane: across the sky from heading h, tilted towards k.
     local heading = BAND_HEADING + t * BAND_TURN
     local h = Vector3.new(math.sin(heading), 0, math.cos(heading))
-    local k = Vector3.yAxis:Cross(h)
+    local k = -h:Cross(Vector3.yAxis)
     local u = Vector3.yAxis * math.cos(BAND_TILT) + k * math.sin(BAND_TILT)
     local normal = h:Cross(u)
     local centre = camera.CFrame.Position
