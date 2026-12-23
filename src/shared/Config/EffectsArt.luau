@@ -31,8 +31,8 @@ EffectsArt.RainStreakTexture = "rbxassetid://113186854648389"
 -- NightSky_A.png and NightSky_B.png: the two halves of the night sky's purple and
 -- pink star cloud (1024 x 512 each, A first), laid across the sky at night.
 -- Empty: no star cloud, only the stars and the northern lights.
-EffectsArt.NightSkyTextureA = ""
-EffectsArt.NightSkyTextureB = ""
+EffectsArt.NightSkyTextureA = "rbxassetid://115415330575231"
+EffectsArt.NightSkyTextureB = "rbxassetid://91059340825586"
 
 -- True for an empty id (not uploaded yet) or a proper asset id.
 function EffectsArt.isValidTexture(id: string): boolean
