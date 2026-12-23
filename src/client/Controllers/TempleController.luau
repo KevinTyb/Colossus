@@ -3,10 +3,8 @@
 --[[
     Opens this player's own Temple of the Restorers doors by level (Shared/World/Temple):
     - "TempleDoor" leaves (with Hinge and Swing attributes) swing inwards at level 7.
-    - "TempleVaultChains" fall away and the "TempleVaultDoor" sinks into the floor at
-      level 8.
-    - "UndercroftSideDoor" (the bronze door of the stair house down to the Gate Lion's
-      Undercroft) sinks into the floor once they have the Control Blueprint.
+    - "TempleVaultChains" fall away and the "TempleVaultDoor" (the chained door to the
+      spiral stair up to the Warden's Vault) sinks into the floor at level 8.
     The first time it happens it animates; after that, and on joining, they are simply
     open. Other players keep their own doors, and the server never moves these parts.
 ]]
@@ -24,13 +22,11 @@ local StateController = require(script.Parent.StateController)
 local SWING_DEGREES = 100
 local DOOR_SECONDS = 3
 local VAULT_DROP = 25
-local SIDE_DOOR_DROP = 12
 
 local TempleController = {}
 
 local doorsOpen = false
 local vaultOpen = false
-local undercroftOpen = false
 local seenState = false
 local done: { [Instance]: boolean } = {}
 
@@ -98,6 +94,12 @@ local function sink(instance: Instance, animate: boolean, drop: number, fade: bo
     end
 end
 
+-- How far a sealed door sinks: its Drop attribute, else far enough for the old Vault door.
+local function dropOf(instance: Instance): number
+    local drop = instance:GetAttribute("Drop")
+    return if type(drop) == "number" then drop else VAULT_DROP
+end
+
 local function openDoors(animate: boolean)
     for _, leaf in CollectionService:GetTagged("TempleDoor") do
         swing(leaf, animate)
@@ -112,7 +114,7 @@ local function openVault(animate: boolean)
     local delay = if animate then 1.2 else 0
     task.delay(delay, function()
         for _, door in CollectionService:GetTagged("TempleVaultDoor") do
-            sink(door, animate, VAULT_DROP, false)
+            sink(door, animate, dropOf(door), false)
         end
     end)
 end
@@ -127,18 +129,7 @@ function TempleController.start()
             vaultOpen = true
             openVault(seenState)
         end
-        if not undercroftOpen and Temple.undercroftOpen(state.questItems, state.restoration) then
-            undercroftOpen = true
-            for _, door in CollectionService:GetTagged("UndercroftSideDoor") do
-                sink(door, seenState, SIDE_DOOR_DROP, false)
-            end
-        end
         seenState = true
-    end)
-    CollectionService:GetInstanceAddedSignal("UndercroftSideDoor"):Connect(function(instance: Instance)
-        if undercroftOpen then
-            sink(instance, false, SIDE_DOOR_DROP, false)
-        end
     end)
     -- With streaming on, the doors can arrive after the state does.
     CollectionService:GetInstanceAddedSignal("TempleDoor"):Connect(function(instance: Instance)
@@ -149,7 +140,12 @@ function TempleController.start()
     for _, tag in { "TempleVaultDoor", "TempleVaultChains" } do
         CollectionService:GetInstanceAddedSignal(tag):Connect(function(instance: Instance)
             if vaultOpen then
-                sink(instance, false, if tag == "TempleVaultDoor" then VAULT_DROP else 6, tag ~= "TempleVaultDoor")
+                sink(
+                    instance,
+                    false,
+                    if tag == "TempleVaultDoor" then dropOf(instance) else 6,
+                    tag ~= "TempleVaultDoor"
+                )
             end
         end)
     end

@@ -32,6 +32,9 @@ export type FlagId =
     | "ArchiveNodeNorth"
     | "VaultSealBroken"
     | "VisitedArchive"
+    -- The Gate Lion, beaten in the Undercroft (M4): it stays down for this player, and
+    -- the Warden's Vault door above the spiral stair will open for them.
+    | "GateLionDefeated"
 
 export type Flags = { [FlagId]: boolean }
 
@@ -52,6 +55,7 @@ local ids: { FlagId } = {
     "ArchiveNodeNorth",
     "VaultSealBroken",
     "VisitedArchive",
+    "GateLionDefeated",
 }
 table.freeze(ids)
 

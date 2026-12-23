@@ -9,6 +9,10 @@
     - "VaultSeal": the seal over the stair to the Warden's Vault. A strike that hits
       no enemy but lands within reach of it breaks it with the Empowered Blade.
 
+    - "WardenVaultDoor": the Vault door at the top of the temple's spiral stair. Its
+      prompt lets a player who has beaten the Gate Lion go in (Shared/World/Temple);
+      anyone else is told the seal holds.
+
     Both are saved as flags per player (Shared/World/Archive); each client draws its
     own player's nodes, study door and seal (ArchiveController).
 ]]
@@ -19,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Archive = require(Shared.World.Archive)
+local Temple = require(Shared.World.Temple)
 local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -82,6 +87,34 @@ local function setUpNode(instance: Instance)
     end)
 end
 
+local VAULT_PROMPT_DISTANCE = 14
+
+local function onEnterVault(player: Player, anchor: BasePart)
+    local data = PlayerDataService.getData(player)
+    if data == nil or Proximity.distanceTo(player, anchor) > VAULT_PROMPT_DISTANCE then
+        return
+    end
+    if not Temple.vaultDoorOpens(data.Flags) then
+        warnOnce(player, Temple.VaultLockedNotice)
+        return
+    end
+    -- The Warden's fight (the cutscene through the door, then the arena) is the next
+    -- M4 step; until then the door only answers.
+    warnOnce(player, Temple.VaultEnterNotice)
+end
+
+local function setUpVaultDoor(instance: Instance)
+    if setUp[instance] or not instance:IsA("BasePart") then
+        return
+    end
+    setUp[instance] = true
+    local prompt = Proximity.createPrompt(instance, "Enter the Vault", "Warden's Vault", 0, VAULT_PROMPT_DISTANCE)
+    prompt.Name = "VaultPrompt"
+    prompt.Triggered:Connect(function(player: Player)
+        onEnterVault(player, instance)
+    end)
+end
+
 local function distanceToSeal(player: Player): number
     local nearest = math.huge
     for _, piece in CollectionService:GetTagged("VaultSeal") do
@@ -124,6 +157,7 @@ end
 
 function ArchiveService.start()
     watchTag("ArchiveNode", setUpNode)
+    watchTag("WardenVaultDoor", setUpVaultDoor)
     Players.PlayerRemoving:Connect(function(player: Player)
         lastWarning[player] = nil
     end)
