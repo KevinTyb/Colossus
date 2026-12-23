@@ -406,9 +406,6 @@ local Bosses = {}
 
 Bosses.definitions = definitions
 
--- Spared, the Warden reaches up out of a rift in the floor this far behind the Lion.
-Bosses.WardenRiftBehind = 8
-
 -- After an evade it won't evade again for this long; the leap aside lasts EvadeSeconds
 -- at EvadeSpeed studs a second.
 Bosses.EvadeCooldown = 2.2

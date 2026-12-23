@@ -18,7 +18,8 @@
       smash, a whirlwind spin, a leap and a slam. Now and then he freezes and trembles,
       as if fighting what drives him.
     - Beaten, he kneels with his head bowed. Executed, his body sags and turns to grey
-      stone; spared, the Warden's chains drag him down and he burns to ash.
+      stone; spared, the Warden's chains drag him down and he burns to ash (WardenReach
+      draws the Warden's rift, eyes, hand and chains).
     - For a player who has beaten him, he stays as their ending left him: a headless
       statue, nothing at all, or (if they never chose) grey stone on his knees.
     The server decides where he is and what he hits; this is only how he looks.
@@ -36,6 +37,7 @@ local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local LionRig = require(script.Parent.LionRig)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local StateController = require(script.Parent.StateController)
+local WardenReach = require(script.Parent.WardenReach)
 
 -- Past this far from the camera he keeps his last pose.
 local ANIMATE_DISTANCE = 260
@@ -143,9 +145,7 @@ type Entry = {
     -- The spin and the sink, kept smooth from frame to frame.
     spin: number,
     sink: number,
-    -- The Warden's chains (the spare ending), and how far he has burned away.
-    chains: { Instance },
-    chainsFor: number,
+    -- How far he has burned away (the spare ending).
     fade: number,
     finish: Finish,
 }
@@ -395,16 +395,12 @@ local function setUp(instance: Instance)
         flash = flash,
         spin = 0,
         sink = 0,
-        chains = {},
-        chainsFor = 0,
         fade = 0,
         finish = "Alive",
     }
     animated[model] = entry
     model.Destroying:Connect(function()
-        for _, chain in entry.chains do
-            chain:Destroy()
-        end
+        WardenReach.clear(model)
         animated[model] = nil
     end)
 end
@@ -826,74 +822,6 @@ local function burn(entry: Entry, now: number, dt: number, aura: number)
     end
 end
 
--- The Warden's chains of light, from the floor round him to his arms and body.
-local function chain(entry: Entry, now: number)
-    local model = entry.model
-    local spared = stringAttribute(model, "State") == "Defeated" and stringAttribute(model, "Ending") == "Spare"
-    local endingAt = numberAttribute(model, "EndingAt", 0)
-    local t = now - endingAt
-    local marks = definition.spare.marks
-    local want = spared and t >= marks.chains and t < marks.ash + 1.5
-    if not want then
-        if #entry.chains > 0 then
-            for _, made in entry.chains do
-                made:Destroy()
-            end
-            table.clear(entry.chains)
-        end
-        return
-    end
-    if entry.chainsFor == endingAt and #entry.chains > 0 then
-        return
-    end
-    entry.chainsFor = endingAt
-    local anchor = Instance.new("Part")
-    anchor.Name = "WardenChains"
-    anchor.Anchored = true
-    anchor.CanCollide = false
-    anchor.CanQuery = false
-    anchor.CanTouch = false
-    anchor.Transparency = 1
-    anchor.Size = Vector3.one
-    anchor.CFrame = entry.root.CFrame * CFrame.new(0, entry.skeleton.floor, 0)
-    anchor.Parent = workspace
-    table.insert(entry.chains, anchor)
-    -- All of them out of the rift behind him, where the Warden reaches up from.
-    local rift = numberAttribute(model, "WardenRift", Bosses.WardenRiftBehind)
-    local holds = {
-        { part = "HandL", from = Vector3.new(-2.5, 0, rift - 1) },
-        { part = "HandR", from = Vector3.new(2.5, 0, rift - 1) },
-        { part = "Torso", from = Vector3.new(-1, 0, rift + 1) },
-        { part = "Pelvis", from = Vector3.new(1.5, 0, rift) },
-        { part = "Head", from = Vector3.new(0, 0, rift + 0.5) },
-    }
-    for _, hold in holds do
-        local part = partOf(model, hold.part)
-        if part == nil then
-            continue
-        end
-        local floor = Instance.new("Attachment")
-        floor.Position = hold.from
-        floor.Parent = anchor
-        local grip = Instance.new("Attachment")
-        grip.Name = "WardenChain"
-        grip.Parent = part
-        table.insert(entry.chains, grip)
-        local beam = Instance.new("Beam")
-        beam.Attachment0 = floor
-        beam.Attachment1 = grip
-        beam.Color = ColorSequence.new(MAGENTA)
-        beam.LightEmission = 1
-        beam.LightInfluence = 0
-        beam.Width0 = 0.6
-        beam.Width1 = 0.35
-        beam.FaceCamera = true
-        beam.Segments = 1
-        beam.Transparency = NumberSequence.new(0.05)
-        beam.Parent = anchor
-    end
-end
-
 -- Turning on the spot: each foot stays where it stands until he has turned far enough
 -- off it, then lifts and steps round to where the pose wants it (a little further on,
 -- as he is still turning). One foot at a time, the one left furthest behind first.
@@ -1150,7 +1078,6 @@ local function animate(entry: Entry, now: number, dt: number)
     entry.squint += (target.squint - entry.squint) * (1 - math.exp(-6 * dt))
     frown(entry, entry.squint)
     burn(entry, now, dt, target.aura)
-    chain(entry, now)
 
     -- Spared: what the chains leave of him burns away to nothing.
     local fade = 0
@@ -1188,8 +1115,11 @@ local function update(dt: number)
     for model, entry in animated do
         if model.Parent == nil then
             animated[model] = nil
+            WardenReach.clear(model)
             continue
         end
+        -- The Warden, if he has come for him (placed by time, wherever the camera is).
+        WardenReach.update(model, now)
         if camera ~= nil and (camera.CFrame.Position - entry.root.Position).Magnitude > ANIMATE_DISTANCE then
             continue
         end
