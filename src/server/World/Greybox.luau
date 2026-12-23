@@ -23,7 +23,6 @@ local DiscoveryProps = require(script.Parent.DiscoveryProps)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local ArchiveInterior = require(script.Parent.ArchiveInterior)
 local TempleBuild = require(script.Parent.TempleBuild)
-local UndercroftBuild = require(script.Parent.UndercroftBuild)
 local GuardianMesh = require(script.Parent.GuardianMesh)
 local GuardianRepairs = require(script.Parent.GuardianRepairs)
 local Kit = require(script.Parent.Kit)
@@ -605,6 +604,21 @@ local function buildPaths(world: Instance): { Trails.Area }
     -- Guardian (east of the Basin the Quarry's hill leaves no room for a trail).
     local junction = Vector3.new(-140, 0, 30)
     local archiveEnd = archiveTrailEnd()
+    -- The temple faces the Basin, and its forecourt's axis crosses the Ruins trail's
+    -- second leg: there the trail to the temple leaves the Ruins trail and runs
+    -- straight up the axis to the forecourt's gateway.
+    local ruinsLegFrom, ruinsLegTo = Vector3.new(-122, 0, -95), Vector3.new(-40, 0, -186)
+    local templeRoute = TempleBuild.available()
+    local templeJunction = ruinsLegFrom
+    if templeRoute then
+        local toward = archiveTowardBasin()
+        local leg = ruinsLegTo - ruinsLegFrom
+        -- Solve archiveEnd + toward * s = ruinsLegFrom + leg * t (flat).
+        local denominator = toward.X * leg.Z - toward.Z * leg.X
+        local offset = ruinsLegFrom - archiveEnd
+        local t = (toward.Z * offset.X - toward.X * offset.Z) / denominator
+        templeJunction = ruinsLegFrom + leg * math.clamp(t, 0, 1)
+    end
     -- Only the Ruins' floor covers a trail's end; everywhere else the trail is the ground.
     local keepOut: { Trails.Area } = {
         { centre = RUINS, radius = 58 },
@@ -619,28 +633,49 @@ local function buildPaths(world: Instance): { Trails.Area }
         },
         {
             name = "Trail_BasinRuins",
-            points = {
-                junction,
-                Vector3.new(-122, 0, -95),
-                Vector3.new(-40, 0, -186),
-                Vector3.new(60, 0, -192),
-                fork,
-                Vector3.new(226, 0, -132),
-                RUINS + Vector3.new(0, 0, 75),
-                RUINS + Vector3.new(0, 0, 40),
-            },
+            -- With the temple, the trunk as far as the temple's junction is the temple
+            -- trail's; the Ruins trail carries on from there.
+            points = if templeRoute
+                then {
+                    templeJunction,
+                    ruinsLegTo,
+                    Vector3.new(60, 0, -192),
+                    fork,
+                    Vector3.new(226, 0, -132),
+                    RUINS + Vector3.new(0, 0, 75),
+                    RUINS + Vector3.new(0, 0, 40),
+                }
+                else {
+                    junction,
+                    ruinsLegFrom,
+                    ruinsLegTo,
+                    Vector3.new(60, 0, -192),
+                    fork,
+                    Vector3.new(226, 0, -132),
+                    RUINS + Vector3.new(0, 0, 75),
+                    RUINS + Vector3.new(0, 0, 40),
+                },
             layer = 3,
         },
         {
             name = "Trail_BasinArchive",
-            points = {
-                basinLanding,
-                Vector3.new(-60, 0, 104),
-                Vector3.new(-140, 0, 30),
-                Vector3.new(-172, 0, -90),
-                Vector3.new(-200, 0, -200),
-                archiveEnd,
-            },
+            points = if templeRoute
+                then {
+                    basinLanding,
+                    Vector3.new(-60, 0, 104),
+                    junction,
+                    ruinsLegFrom,
+                    templeJunction,
+                    archiveEnd,
+                }
+                else {
+                    basinLanding,
+                    Vector3.new(-60, 0, 104),
+                    junction,
+                    Vector3.new(-172, 0, -90),
+                    Vector3.new(-200, 0, -200),
+                    archiveEnd,
+                },
             fadeEnd = not (TempleBuild.available() or Kit.has(ARCHIVE_KIT, "VV_Valley_Archive_Terrace")),
             layer = 4,
             -- Kevin (23 Dec): no lantern posts in front of the temple.
@@ -674,13 +709,22 @@ local function buildPaths(world: Instance): { Trails.Area }
     end
     Trails.waymarker(basinLanding + Vector3.new(14, 0, 8), {
         { text = "Restorer's Camp", toward = CAMP },
-        { text = "Ruins & Archive", toward = Vector3.new(-60, 0, 104) },
+        { text = if templeRoute then "Ruins & Temple" else "Ruins & Archive", toward = Vector3.new(-60, 0, 104) },
     }, paths)
-    Trails.waymarker(junction + Vector3.new(12, 0, 4), {
-        { text = "Sentinel Ruins", toward = Vector3.new(-122, 0, -95) },
-        { text = "Sealed Archive", toward = Vector3.new(-172, 0, -90) },
-        { text = "Guardian's Basin", toward = Vector3.new(-60, 0, 104) },
-    }, paths)
+    if templeRoute then
+        local side = (ruinsLegTo - ruinsLegFrom).Unit
+        Trails.waymarker(templeJunction + Vector3.new(side.Z, 0, -side.X) * 10 + side * 6, {
+            { text = "Sentinel Ruins", toward = ruinsLegTo },
+            { text = "Temple of the Restorers", toward = archiveEnd },
+            { text = "Guardian's Basin", toward = ruinsLegFrom },
+        }, paths)
+    else
+        Trails.waymarker(junction + Vector3.new(12, 0, 4), {
+            { text = "Sentinel Ruins", toward = ruinsLegFrom },
+            { text = "Sealed Archive", toward = Vector3.new(-172, 0, -90) },
+            { text = "Guardian's Basin", toward = Vector3.new(-60, 0, 104) },
+        }, paths)
+    end
     Trails.waymarker(fork + Vector3.new(10, 0, 8), {
         { text = "Sentinel Ruins", toward = Vector3.new(226, 0, -132) },
         { text = "Lookout", toward = Vector3.new(138, 0, -210) },
@@ -768,6 +812,8 @@ local function meadowKeepOut(corridors: { Trails.Area }): { MeadowFinds.Area }
         { centre = RUINS, radius = 96 },
         { centre = RUINS + Vector3.new(0, 0, 100), radius = 30 },
         { centre = COMPLEX + archiveTowardBasin() * TEMPLE_SHIFT, radius = 100 },
+        -- The temple's forecourt, out in front of it.
+        { centre = COMPLEX + archiveTowardBasin() * (TEMPLE_SHIFT + 112), radius = 42 },
         { centre = LOOKOUT, radius = 62 },
         { centre = SHORTCUT, radius = 36 },
         { centre = BASIN + Vector3.new(40, 0, 60), radius = 12 },
@@ -2685,28 +2731,21 @@ local function paintArchiveGround()
         paintTerrain(spot, rng:NextNumber(3, 8), material)
     end
     paintTerrain(COMPLEX, 34, Enum.Material.Slate)
-    local trailEnd = archiveTrailEnd()
-    paintLane(trailEnd, trailEnd:Lerp(COMPLEX, 0.5), 6, Enum.Material.Cobblestone)
-    -- The Undercroft's vaults and stair rise into the valley floor's layer (Y -4..0)
-    -- under the stylobate, so the ground is cleared there.
-    if TempleBuild.available() and UndercroftBuild.available() then
+    -- The temple's forecourt has its own broken paving, with leafy ground between.
+    if not TempleBuild.available() then
+        local trailEnd = archiveTrailEnd()
+        paintLane(trailEnd, trailEnd:Lerp(COMPLEX, 0.5), 6, Enum.Material.Cobblestone)
+    end
+    -- The descent to the Undercroft cuts through the valley floor's layer (Y -4..0).
+    -- Voxels are 4 studs on the world grid and the temple is turned, so a cleared
+    -- voxel reaches about 2.9 studs past the rectangle; it stays well inside the
+    -- stylobate's edge (X ±39), so the ground never opens round the temple.
+    if TempleBuild.available() then
         local origin = templeOrigin()
         local _, yaw, _ = origin:ToEulerAnglesYXZ()
-        -- Voxels are 4 studs on the world grid and the temple is turned, so a cleared
-        -- voxel can reach about 2.9 studs past its rectangle: each one stays at least
-        -- that far inside the stylobate's edge (X ±39), or the ground opens round it.
-        for _, box in UndercroftBuild.TerrainClear do
-            local centre = (origin * CFrame.new((box.minX + box.maxX) / 2, 0, (box.minZ + box.maxZ) / 2)).Position
-            ValleyFloor.rect(
-                floor,
-                centre.X,
-                centre.Z,
-                box.maxX - box.minX,
-                box.maxZ - box.minZ,
-                yaw,
-                Enum.Material.Air
-            )
-        end
+        local box = TempleBuild.GroundClear
+        local centre = (origin * CFrame.new((box.minX + box.maxX) / 2, 0, (box.minZ + box.maxZ) / 2)).Position
+        ValleyFloor.rect(floor, centre.X, centre.Z, box.maxX - box.minX, box.maxZ - box.minZ, yaw, Enum.Material.Air)
     end
 end
 
@@ -2716,6 +2755,15 @@ local function buildComplex(world: Instance)
     -- The Temple of the Restorers replaces the Archive when its kit is in the place.
     if TempleBuild.available() then
         local origin = templeOrigin()
+        -- Nothing in the ground under the descent and the Undercroft: the northern and
+        -- western ridges reach down to Y -8 there. The box stops at Y -4, under the
+        -- valley floor's layer.
+        local box = TempleBuild.UndergroundClear
+        workspace.Terrain:FillBlock(
+            origin * CFrame.new((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, (box.minZ + box.maxZ) / 2),
+            Vector3.new(box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ),
+            Enum.Material.Air
+        )
         TempleBuild.build(origin, complex)
         Build.label("Temple of the Restorers", "Level 7 and up", (origin * CFrame.new(0, 62, 0)).Position, complex, 450)
         return
