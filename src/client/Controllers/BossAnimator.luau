@@ -452,8 +452,9 @@ local function animate(entry: Entry, now: number, dt: number)
         end
         local t = (entry.gaitPhase + offsets[limb]) % 1
         local step = LionRig.step(gait, t, travel) * w
-        local spot: Vector3 = (pose :: any)[limb];
-        (pose :: any)[limb] = spot + step
+        local spots = pose :: any
+        local spot: Vector3 = spots[limb]
+        spots[limb] = spot + step
         -- A heavy footfall as each foot lands.
         local last = entry.lastStep[limb]
         if last ~= nil and t < last and w > 0.5 and not isArm then
