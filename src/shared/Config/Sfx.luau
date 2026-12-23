@@ -151,6 +151,22 @@ Sfx.gateLion = {
     -- The portcullis slams down behind you, or grinds back up.
     gate = sound(ROCK_IMPACT, 1, 0.45, BOSS),
     gateRumble = sound(HOLLOW_RUMBLE, 0.8, 1, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 2.2 }),
+    -- A blow turned aside by his shield: a sharp, high crack.
+    block = sound(ROCK_IMPACT, 0.8, 1.45, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.35 }),
+    -- He leaps aside.
+    evade = sound(WHOOSH, 0.6, 1.25, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.4 }),
+    -- The mace: a deep swing, and the smash into stone.
+    swing = sound(WHOOSH, 1, 0.5, { pitchJitter = 0.05, minDistance = 40, maxDistance = 260, cut = 0.9 }),
+    smash = sound(ROCK_IMPACT, 1, 0.38, BOSS),
+    -- Embers bursting into flame.
+    burst = sound(ROCK_IMPACT, 0.7, 0.8, { pitchJitter = 0.12, minDistance = 30, maxDistance = 220, cut = 0.6 }),
+    -- The flames that wrap him in the phase change.
+    flare = sound(WHOOSH, 0.9, 0.35, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 1.6 }),
+    -- Stone parting at the neck.
+    behead = sound(ROCK_IMPACT, 1, 0.7, BOSS),
+    -- The Warden's chains, and what's left of him crumbling.
+    chains = sound(ROCK_IMPACT, 0.6, 1.7, { pitchJitter = 0.15, minDistance = 30, maxDistance = 220, cut = 0.3 }),
+    crumble = sound(HOLLOW_RUMBLE, 0.9, 1.3, { pitchJitter = 0, minDistance = 40, maxDistance = 320, cut = 3 }),
 }
 
 --[[

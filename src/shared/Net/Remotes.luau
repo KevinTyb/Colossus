@@ -97,13 +97,17 @@ local Remotes = {
     --   "End" (model: Model, won: boolean)   the fight is over for them: the gate lifts
     --   "Knock" (velocity: Vector3)   a boss hit throws them
     --   "Pulled" ()   they slipped out of the arena and were put back
-    --   "Voice" (text: string, speaker: "Warden" | "Gatekeeper", seconds: number)   a line
-    --   spoken in the fight, shown as a subtitle
+    --   "Voice" (text: string, speaker: "Warden" | "Gatekeeper" | "Lion", seconds: number)
+    --   a line spoken in the fight, shown as a subtitle
+    --   "Ending" (model, "Execute" | "Spare", chooser: Player, startedAt: number) whoever beat
+    --   it chose its fate: the ending's cutscene plays
     BossEvent = "BossEvent",
     -- Server -> all clients: a boss move's sound and look (model: Model, kind: string,
     -- position: Vector3?, seconds: number?, radius: number?). Kinds: "Roar", "Growl",
     -- "Tell" (seconds), "Strike", "ChargeHit", "Skid", "Throw" (target, seconds),
-    -- "Return" (seconds), "Felled".
+    -- "Return" (seconds), "Felled", "Evade", "Block", "Whirlwind" (seconds), "Leap"
+    -- (landing, seconds, radius), "Slam" (radius), "Smash" (radius), "Embers" (where,
+    -- seconds until it bursts, radius), "EmberBurst" (radius), "Behead".
     BossFx = "BossFx",
 }
 

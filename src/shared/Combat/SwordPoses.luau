@@ -229,6 +229,43 @@ SwordPoses.Behold = track("Behold", math.huge, -1, -1, {
     key(15.8, "Smooth", SwordPoses.Carry),
 })
 
+-- The Gate Lion's end, if the player chooses to execute him: the blade raised high in
+-- both hands, held a long moment over his bowed neck, then brought down in one stroke.
+local executionRaised = {
+    armPitch = 175,
+    armYaw = 10,
+    elbow = 30,
+    wrist = -20,
+    waistBend = -12,
+    neckBow = -14,
+    lArmPitch = 165,
+    lArmOut = 8,
+    lHip = 10,
+    rHip = -8,
+}
+local executionHit = {
+    armPitch = 55,
+    armYaw = 8,
+    elbow = 0,
+    wrist = -70,
+    waistBend = 30,
+    rootLean = 10,
+    neckBow = 18,
+    lArmPitch = 60,
+    lArmOut = 6,
+    lHip = 40,
+    lKnee = 50,
+    rHip = -25,
+    rKnee = 10,
+}
+SwordPoses.Execution = track("Execution", 1.45, 1.2, 1.6, {
+    key(0.7, "Smooth", executionRaised),
+    key(1.2, "Smooth", executionRaised),
+    key(1.45, "Snap", executionHit),
+    key(2.6, "Smooth", executionHit),
+    key(3.4, "Smooth", SwordPoses.Carry),
+})
+
 -- The awakened blade's dive: spring up with the blade swung back over the head, knees
 -- tucked; at the top, plunge at an angle with the blade thrust ahead like a spear and
 -- the body stretched behind it; land crouched with the blade driven into the ground.

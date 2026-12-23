@@ -21,11 +21,21 @@ export type BossId = "GateLion"
 --   Bash       a short shove in a wide cone in front, with a knockback
 --   Charge     a dash in a straight line; anyone it runs into is hit once, knocked back
 --   Throw      the spear flies at the target, then flies back after `returnAfter`
---   Sweep      (phase 2) a wide arc in front
+--   Sweep      (phase 2) a wide arc of the mace in front, with a knockback
+--   Smash      (phase 2) the mace brought down overhead: a narrow, heavy hit in front
 --   Whirlwind  (phase 2) a spin that drifts towards the target, hitting every `tick`
---   EmberRain  (phase 2) burning pools fall round the room
+--   EmberRain  (phase 2) embers fall round the room and burst into flame
 --   LeapSlam   (phase 2) a leap to the target and a shockwave on landing
-export type AttackKind = "Jab" | "Bash" | "Charge" | "Throw" | "Sweep" | "Whirlwind" | "EmberRain" | "LeapSlam"
+export type AttackKind =
+    "Jab"
+    | "Bash"
+    | "Charge"
+    | "Throw"
+    | "Sweep"
+    | "Smash"
+    | "Whirlwind"
+    | "EmberRain"
+    | "LeapSlam"
 
 export type AttackStep = {
     -- The telegraph before it hits.
@@ -61,19 +71,44 @@ export type Attack = {
     knockback: number,
     -- Throw: seconds the spear stays out before it flies back.
     returnAfter: number,
+    -- Whirlwind: seconds between hits while it spins, and how fast it drifts after
+    -- its prey (studs a second). Its `reach` is the spin's radius.
+    tick: number?,
+    speed: number?,
+    -- EmberRain: how many embers fall, and how long each glows on the floor before it
+    -- bursts. Its `width` is the radius of each burst.
+    count: number?,
+    delay: number?,
 }
 
 export type Phase = {
     -- The phase starts when health falls to this fraction of the maximum.
     from: number,
     attacks: { Attack },
-    -- Its prowl between attacks: a slow circle and fast bursts.
+    -- Its prowl between attacks: circling at `orbit` studs, darting in at `burstSpeed`.
     walkSpeed: number,
     burstSpeed: number,
+    orbit: number,
+    -- How quickly it speeds up, slows down and changes direction (studs a second, per
+    -- second): high is sharp and sudden, low is smooth and flowing.
+    accel: number,
     -- Seconds between one attack's end and the next one starting (random between).
     gapMin: number,
     gapMax: number,
+    -- The chance it leaps aside after being hit while it prowls (not more often than
+    -- every EvadeCooldown seconds).
+    evadeChance: number,
+    -- The share of damage that gets through from the front while it prowls (its
+    -- shield takes the rest). 1 for no guard.
+    guard: number,
 }
+
+-- A line spoken in a cutscene, `at` seconds in.
+export type Line = { at: number, text: string, speaker: string, seconds: number }
+
+-- A cutscene's length, its lines, and the moments that matter (seconds in), which the
+-- server and every screen share so they stay in step.
+export type Scene = { seconds: number, lines: { Line }, marks: { [string]: number } }
 
 export type BossDefinition = {
     id: BossId,
@@ -86,7 +121,7 @@ export type BossDefinition = {
     healthPerExtraPlayer: number,
     xp: number,
     phases: { Phase },
-    -- It rises from its kneel before the first attack.
+    -- It rises from its kneel before the first attack (the intro cutscene).
     awakenSeconds: number,
     -- The phase change: it can't be hurt meanwhile, then heals a little.
     phaseChangeSeconds: number,
@@ -96,6 +131,15 @@ export type BossDefinition = {
     pleaSeconds: number,
     -- How long it lies beaten before it kneels again for anyone who hasn't beaten it.
     defeatSeconds: number,
+    -- The cutscenes: meeting it, its phase change, and the two endings.
+    intro: Scene,
+    rage: Scene,
+    -- Beaten, it kneels with its head bowed; then whoever beat it chooses. If nobody
+    -- chooses within `choiceSeconds`, it stays kneeling as a statue.
+    yielded: Scene,
+    choiceSeconds: number,
+    execute: Scene,
+    spare: Scene,
     -- Everyone who hurt it gets this, and the flag that keeps it down for them.
     questItem: QuestItems.QuestItemId,
 }
@@ -134,10 +178,10 @@ local SPEAR_COMBO = attack({
     cooldown = 5,
     weight = 3,
     steps = {
-        step(0.35, 0.15, 12, 13, 24, 2, false),
-        step(0.35, 0.15, 12, 13, 24, 2, false),
+        step(0.35, 0.15, 14, 13, 24, 2, false),
+        step(0.35, 0.15, 14, 13, 24, 2, false),
         -- The charged one: held longer, lunges further, hits hardest.
-        step(0.9, 0.3, 28, 17, 18, 8, true),
+        step(0.9, 0.3, 32, 17, 18, 8, true),
     },
     recover = 1.4,
     knockback = 0,
@@ -151,7 +195,7 @@ local SHIELD_CHARGE = attack({
     maxRange = 42,
     cooldown = 8,
     weight = 2,
-    steps = { step(0.9, 0.6, 26, 30, 4.5, 0, false) },
+    steps = { step(0.9, 0.6, 30, 30, 4.5, 0, false) },
     -- It skids and is dazed.
     recover = 1.5,
     knockback = 70,
@@ -165,7 +209,7 @@ local SPEAR_THROW = attack({
     maxRange = 70,
     cooldown = 11,
     weight = 1.5,
-    steps = { step(1, 0.6, 18, 75, 3.5, 0, true) },
+    steps = { step(1, 0.6, 20, 75, 3.5, 0, true) },
     -- Unarmed until the spear is back: the flight there, the wait, the flight back.
     recover = 2.9,
     knockback = 0,
@@ -179,11 +223,94 @@ local SHIELD_BASH = attack({
     maxRange = 7,
     cooldown = 3.5,
     weight = 4,
-    steps = { step(0.3, 0.15, 12, 8, 50, 1, false) },
+    steps = { step(0.3, 0.15, 14, 8, 50, 1, false) },
     recover = 0.6,
     knockback = 45,
     returnAfter = 0,
 })
+
+-- Phase 2: the burning mace, swung two-handed.
+local MACE_SWEEP = attack({
+    id = "MaceSweep",
+    kind = "Sweep",
+    minRange = 0,
+    maxRange = 13,
+    cooldown = 4,
+    weight = 3,
+    steps = {
+        -- Across from his right, then back the other way.
+        step(0.6, 0.25, 22, 14, 80, 2, false),
+        step(0.45, 0.25, 22, 14, 80, 2, false),
+    },
+    recover = 1.1,
+    knockback = 40,
+    returnAfter = 0,
+})
+
+local MACE_SMASH = attack({
+    id = "MaceSmash",
+    kind = "Smash",
+    minRange = 0,
+    maxRange = 14,
+    cooldown = 6,
+    weight = 2,
+    -- Raised high and held (it glows), then brought straight down.
+    steps = { step(1, 0.25, 36, 15, 22, 3, true) },
+    recover = 1.6,
+    knockback = 55,
+    returnAfter = 0,
+})
+
+local WHIRLWIND = attack({
+    id = "Whirlwind",
+    kind = "Whirlwind",
+    minRange = 0,
+    maxRange = 24,
+    cooldown = 11,
+    weight = 1.5,
+    steps = { step(0.8, 2.6, 10, 11, 0, 0, false) },
+    recover = 1.8,
+    knockback = 35,
+    returnAfter = 0,
+    tick = 0.35,
+    speed = 11,
+})
+
+local LEAP_SLAM = attack({
+    id = "LeapSlam",
+    kind = "LeapSlam",
+    minRange = 14,
+    maxRange = 50,
+    cooldown = 9,
+    weight = 2,
+    -- `reach` is the longest leap, `width` the shockwave's radius.
+    steps = { step(0.7, 0.9, 34, 50, 13, 0, false) },
+    recover = 1.4,
+    knockback = 60,
+    returnAfter = 0,
+})
+
+local EMBER_RAIN = attack({
+    id = "EmberRain",
+    kind = "EmberRain",
+    minRange = 0,
+    maxRange = 70,
+    cooldown = 16,
+    weight = 1.2,
+    steps = { step(1.1, 0.4, 20, 60, 6, 0, true) },
+    recover = 1.5,
+    knockback = 0,
+    returnAfter = 0,
+    count = 7,
+    delay = 1.2,
+})
+
+local function scene(seconds: number, marks: { [string]: number }, lines: { Line }): Scene
+    for _, line in lines do
+        table.freeze(line)
+    end
+    return table.freeze({ seconds = seconds, marks = table.freeze(marks), lines = table.freeze(lines) })
+end
 
 local definitions: { [BossId]: BossDefinition } = {
     GateLion = table.freeze({
@@ -191,35 +318,66 @@ local definitions: { [BossId]: BossDefinition } = {
         displayName = "The Gate Lion",
         title = "Bound to the Warden",
         level = 8,
-        health = 1800,
+        health = 6000,
         healthPerExtraPlayer = 0.5,
         xp = 400,
         phases = table.freeze({
+            -- The beast: sudden and sharp, darting in and out, the shield up.
             table.freeze({
                 from = 1,
                 attacks = table.freeze({ SPEAR_COMBO, SHIELD_CHARGE, SPEAR_THROW, SHIELD_BASH }),
-                walkSpeed = 15,
-                burstSpeed = 34,
-                gapMin = 0.6,
-                gapMax = 1.8,
+                walkSpeed = 16,
+                burstSpeed = 36,
+                orbit = 13,
+                accel = 85,
+                gapMin = 0.4,
+                gapMax = 1.2,
+                evadeChance = 0.45,
+                guard = 0.35,
             }),
-            -- Phase 2 (the brazier flail) comes in the next step; until then the
-            -- second half of the fight keeps the spear and shield, a little faster.
+            -- Almost a man again: smooth, sweeping, relentless. No shield now.
             table.freeze({
                 from = 0.5,
-                attacks = table.freeze({ SPEAR_COMBO, SHIELD_CHARGE, SPEAR_THROW, SHIELD_BASH }),
-                walkSpeed = 17,
-                burstSpeed = 36,
-                gapMin = 0.5,
-                gapMax = 1.4,
+                attacks = table.freeze({ MACE_SWEEP, MACE_SMASH, WHIRLWIND, LEAP_SLAM, EMBER_RAIN }),
+                walkSpeed = 18,
+                burstSpeed = 34,
+                orbit = 11,
+                accel = 55,
+                gapMin = 0.3,
+                gapMax = 0.9,
+                evadeChance = 0.35,
+                guard = 1,
             }),
         }),
-        awakenSeconds = 2.5,
-        phaseChangeSeconds = 4,
+        awakenSeconds = 13,
+        phaseChangeSeconds = 9.5,
         phaseHeal = 0.05,
         pleaAt = 0.25,
-        pleaSeconds = 2.5,
+        pleaSeconds = 4,
         defeatSeconds = 10,
+        intro = scene(13, { look = 0.9, rise = 4.4, turn = 4.8, faced = 7, roar = 11.6 }, {
+            { at = 1.3, text = "Who... are you?", speaker = "Lion", seconds = 2.4 },
+            {
+                at = 7,
+                text = "It does not matter anyways, those who tread the path of these ruins are destined to see their grave.",
+                speaker = "Lion",
+                seconds = 3.8,
+            },
+        }),
+        rage = scene(9.5, { kneel = 0, rise = 2.6, weapon = 4.2, eyes = 5.4, scream = 7.2 }, {
+            { at = 5.8, text = "Enough.", speaker = "Warden", seconds = 1.2 },
+        }),
+        yielded = scene(3, { prompt = 3 }, {
+            { at = 1, text = "Do it... please...", speaker = "Gatekeeper", seconds = 2.5 },
+        }),
+        choiceSeconds = 60,
+        execute = scene(7.5, { raise = 2.2, swing = 3.4, strike = 3.65, banner = 5.5 }, {
+            { at = 0.6, text = "...thank you, Restorer...", speaker = "Gatekeeper", seconds = 2 },
+        }),
+        spare = scene(10, { chains = 1, drag = 4, ash = 6.5, banner = 8 }, {
+            { at = 1.2, text = "Mercy? He was mine to end.", speaker = "Warden", seconds = 2.6 },
+            { at = 6.2, text = "...free...", speaker = "Gatekeeper", seconds = 1.8 },
+        }),
         questItem = "GuardianCore" :: QuestItems.QuestItemId,
     }),
 }
@@ -228,6 +386,14 @@ table.freeze(definitions)
 local Bosses = {}
 
 Bosses.definitions = definitions
+
+-- After an evade it won't evade again for this long; the leap aside lasts EvadeSeconds
+-- at EvadeSpeed studs a second.
+Bosses.EvadeCooldown = 2.2
+Bosses.EvadeSpeed = 48
+Bosses.EvadeSeconds = 0.32
+-- Its guard covers hits from within this many degrees of the way it faces.
+Bosses.GuardCone = 70
 
 function Bosses.isBossId(value: unknown): boolean
     return type(value) == "string" and definitions[value :: BossId] ~= nil

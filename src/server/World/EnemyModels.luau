@@ -671,20 +671,20 @@ local LION_ART: ArtSpec = {
         { part = "FootL", from = "ShinL" },
         { part = "FootR", from = "ShinR" },
         { part = "Tail", from = "Pelvis" },
-        -- Phase 2's brazier flail swings on its chain.
-        { part = "FlailChain", from = "Flail" },
-        { part = "FlailHead", from = "FlailChain" },
+        -- The brows frown in the phase change (skipped if the art has none).
+        { part = "BrowL", from = "Head" },
+        { part = "BrowR", from = "Head" },
     },
     fixedToRoot = nil,
     coreParent = "Torso",
-    neon = { Core = true, Core_Corruption = true, Head_Eyes = true, FlailHead_Embers = true },
+    neon = { Core = true, Core_Corruption = true, Head_Eyes = true, Mace_Embers = true },
     lightRange = 18,
     attach = {
         { prefix = "Spear", to = "HandR" },
         { prefix = "ShieldShard", to = "ForearmL" },
         { prefix = "Shield", to = "ForearmL" },
-        { prefix = "FlailHead", to = "FlailHead" },
-        { prefix = "Flail", to = "HandR" },
+        -- Phase 2's burning mace sits in the same grip as the spear.
+        { prefix = "Mace", to = "HandR" },
     },
     groundToCentre = LION_CENTRE,
 }
@@ -697,7 +697,7 @@ function EnemyModels.gateLionFromArt(template: Model, position: Vector3): Built?
     if made ~= nil then
         -- The glowing pieces are plain colour in the art: the Core keeps a little of the
         -- old teal, the Warden's magenta glows in the eyes and through every crack, and
-        -- the brazier burns orange.
+        -- the mace burns orange.
         for _, part in made.model:GetDescendants() do
             if not part:IsA("BasePart") then
                 continue
@@ -708,7 +708,7 @@ function EnemyModels.gateLionFromArt(template: Model, position: Vector3): Built?
                 color = Palette.CoreTeal
             elseif name == "Core_Corruption" or name == "Head_Eyes" or string.sub(name, -6) == "_Veins" then
                 color = Palette.CorruptMagenta
-            elseif name == "FlailHead_Embers" then
+            elseif name == "Mace_Embers" then
                 color = EMBER
             end
             if color ~= nil then

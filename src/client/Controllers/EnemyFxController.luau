@@ -621,6 +621,16 @@ function EnemyFxController.dust(at: Vector3, count: number, speed: number, size:
     dust(at, count, speed, size)
 end
 
+-- The orange circle that warns where a blow will land, filling up until it does.
+function EnemyFxController.slamWarning(position: Vector3, seconds: number, radius: number)
+    slamWarning(position, seconds, radius)
+end
+
+-- A ring of dust and stone rolling out from where a blow landed, with a shake.
+function EnemyFxController.shockwave(position: Vector3, radius: number)
+    shockwave(position, radius)
+end
+
 function EnemyFxController.start(remotes: Folder)
     local remote = remotes:WaitForChild(Remotes.EnemyFx) :: RemoteEvent
     remote.OnClientEvent:Connect(onEnemyFx)

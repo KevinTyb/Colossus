@@ -152,3 +152,48 @@ The end:
 - [ ] Die in the fight: you wake at the Camp, the portcullis is up again for you, and when nobody is left in the room he kneels again, fully healed.
 - [ ] With two players: the bar shows for each, the second one joining adds health, and both get the Core.
 - [ ] Anything that looks broken: bent limbs, feet through the floor, the spear in a strange place? Screenshots help.
+
+## Step 6: the Gate Lion, part 2 (cutscenes, mace, harder fight, the choice)
+
+Import first: the Lion's art has changed (the flail is gone; a burning two-handed mace, frowning brows and the cut neck are new). In ServerStorage > Art, rename the old `GateLion` to `GateLion_Old`, open `~/Documents/GateLion/GateLion.fbx` in the 3D Importer (Scale Unit = Stud), put it in ServerStorage > Art and make sure it is named `GateLion`. Then delete `GateLion_Old`. If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Tick the Workspace attribute `ReplayGateLion` to fight him again.
+
+The music is Roblox-licensed APMOfficial for now, picked from descriptions and not yet heard: phase 1 "Arch Enemies (A)", phase 2 "Darkness Incarnate", with "Heavenly Presence" (eerie choir) under the cutscenes. Send your own ids whenever you like (they go in `src/shared/Config/Music.luau`).
+
+The intro:
+- [ ] He kneels before the altar with his BACK to the gate. Walk in: the portcullis drops, the screen goes letterbox and the camera is close behind his shoulder. An eerie choir starts.
+- [ ] He turns his head to look over his right shoulder: "Who... are you?" in bone-white letters.
+- [ ] He rises and turns round to face you while the camera pulls out wide.
+- [ ] Facing you, his mouth moving: "It does not matter anyways, those who tread the path of these ruins are destined to see their grave."
+- [ ] He roars with arms flung wide as the camera rushes in, the fight music starts, and he drops onto all fours. You can move again. Skip works and gives you the camera back.
+
+Phase 1 (harder now: about 6,000 health, so roughly 45 to 60 seconds of steady hits):
+- [ ] He glides rather than jumps between spots: circling you, darting in and back out, weaving, changing pace. Turns are smooth, never snapped. Nothing laggy?
+- [ ] Hit him from the front while he prowls: often a crack and dust from the shield, and much smaller damage numbers. Hits from the side or behind, or while he attacks, land in full.
+- [ ] Hit him a few times: sometimes he leaps aside with a whoosh, then comes straight back at you.
+- [ ] After an attack he sometimes hops back out of reach. The gaps between attacks are short.
+- [ ] His hits hurt more: quick jabs 14, the charged jab 32, the charge 30, the throw 20.
+
+The phase change (at half health):
+- [ ] The camera takes over: he sinks to one knee from the side view, a fist on the floor, heaving.
+- [ ] He rises slowly as flames climb over his body (orange and magenta), with a roar of fire.
+- [ ] The camera is on his right hand: a flash of fire, and the spear is now a burning mace.
+- [ ] The camera goes right in on his eyes: the brows come down and the eyes narrow. The Warden's magenta "Enough."
+- [ ] He screams, arms wide, the camera pulls out fast, and the phase 2 music starts.
+
+Phase 2, the mace (both hands on it, still smouldering):
+- [ ] Sweep: wound back to his right, then a wide swing and a backhand. Sideways knockback.
+- [ ] Smash: raised overhead, brought down in front: a heavy hit, a shockwave ring and a burst of fire.
+- [ ] Whirlwind: he spins round and round, drifting after you, and every spin hurts if you stay close.
+- [ ] Leap: an orange circle shows where he will land; he jumps high (over piers too) and slams down with a ring.
+- [ ] Ember rain: he raises the mace and roars, orange circles glow round the room (one under you), and each bursts into flame.
+- [ ] At a quarter he still stops for the plea ("Please... take me out of my misery...").
+
+The end:
+- [ ] At zero he kneels with his head bowed (not grey). The boss bar fades. The knight's pale voice: "Do it... please..."
+- [ ] Walk up to him: two prompts, "Execute" (E, X on a pad) and "Spare" (G, Y on a pad), hold to choose. A friend who didn't fight him doesn't see them.
+- [ ] Execute: you're placed at his side with your sword. "...thank you, Restorer..." The camera looks up at your blade raised high, you bring it down, and his stone head breaks off and falls (no blood). His body sags and turns grey. Then "THE GATE LION IS AT REST", and the portcullis lifts.
+- [ ] Spare: the Warden's magenta "Mercy? He was mine to end." Chains of magenta light lash him from the floor, drag him down into it, and he burns away to nothing ("...free..."). Then the banner and the portcullis.
+- [ ] Choose nothing for a minute: the banner shows, the portcullis lifts and he stays a grey kneeling statue for you.
+- [ ] Leave and come back: if you executed him, a headless stone statue kneels there; if you spared him, nothing is there; either way no fight.
+- [ ] With two players: both see the scene, either can choose, and both get the Core.
+- [ ] Anything that looks broken: the mace in the wrong place or angle, the left hand off the shaft, the brows sticking out, the head flying somewhere odd? Screenshots help.
