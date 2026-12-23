@@ -314,6 +314,26 @@ local function scene(seconds: number, marks: { [string]: number }, lines: { Line
     return table.freeze({ seconds = seconds, marks = table.freeze(marks), lines = table.freeze(lines) })
 end
 
+--[[
+    The Gate Lion's cutscenes. Each line is given time to be spoken in full at its
+    voice's pace (Voices.spokenSeconds, checked by the tests) before the next line or
+    the moment the fight starts.
+]]
+local INTRO = scene(23.5, { look = 1.5, rise = 5.6, turn = 7.4, faced = 10.8, roar = 21.2 }, {
+    { at = 2.2, text = "Who... are you?", speaker = "Lion", seconds = 2.6 },
+    {
+        at = 11.2,
+        text = "It does not matter anyways, those who tread the path of these ruins are destined to see their grave.",
+        speaker = "Lion",
+        seconds = 9.6,
+    },
+})
+local RAGE = scene(14.5, { kneel = 0, rise = 3.4, weapon = 6.2, eyes = 7.8, scream = 12 }, {
+    { at = 8.4, text = "Enough... Tear them apart.", speaker = "Warden", seconds = 3.4 },
+})
+local PLEA: Line = { at = 0, text = "Please... take me out of my misery...", speaker = "Gatekeeper", seconds = 4.4 }
+table.freeze(PLEA)
+
 local definitions: { [BossId]: BossDefinition } = {
     GateLion = table.freeze({
         id = "GateLion" :: BossId,
@@ -351,40 +371,31 @@ local definitions: { [BossId]: BossDefinition } = {
                 guard = 1,
             }),
         }),
-        awakenSeconds = 13,
-        phaseChangeSeconds = 9.5,
+        awakenSeconds = INTRO.seconds,
+        phaseChangeSeconds = RAGE.seconds,
         phaseHeal = 0.05,
         pleaAt = 0.25,
-        pleaSeconds = 4,
-        plea = table.freeze({
-            at = 0,
-            text = "Please... take me out of my misery...",
-            speaker = "Gatekeeper",
-            seconds = 4,
-        }),
+        pleaSeconds = 4.8,
+        plea = PLEA,
         defeatSeconds = 10,
-        intro = scene(13, { look = 0.9, rise = 4.4, turn = 4.8, faced = 7, roar = 11.6 }, {
-            { at = 1.3, text = "Who... are you?", speaker = "Lion", seconds = 2.4 },
-            {
-                at = 7,
-                text = "It does not matter anyways, those who tread the path of these ruins are destined to see their grave.",
-                speaker = "Lion",
-                seconds = 3.8,
-            },
-        }),
-        rage = scene(9.5, { kneel = 0, rise = 2.6, weapon = 4.2, eyes = 5.4, scream = 7.2 }, {
-            { at = 5.8, text = "Enough.", speaker = "Warden", seconds = 1.2 },
-        }),
-        yielded = scene(3, { prompt = 3 }, {
-            { at = 1, text = "Do it... please...", speaker = "Gatekeeper", seconds = 2.5 },
+        intro = INTRO,
+        rage = RAGE,
+        yielded = scene(4, { prompt = 4 }, {
+            { at = 1, text = "Do it... please...", speaker = "Gatekeeper", seconds = 2.8 },
         }),
         choiceSeconds = 60,
-        execute = scene(7.5, { raise = 2.2, swing = 3.4, strike = 3.65, banner = 5.5 }, {
-            { at = 0.6, text = "...thank you, Restorer...", speaker = "Gatekeeper", seconds = 2 },
+        execute = scene(10.5, { raise = 4.4, swing = 5.6, strike = 5.85, banner = 8.2 }, {
+            { at = 0.6, text = "...thank you, Restorer...", speaker = "Gatekeeper", seconds = 3.6 },
         }),
-        spare = scene(10, { chains = 1, drag = 4, ash = 6.5, banner = 8 }, {
-            { at = 1.2, text = "Mercy? He was mine to end.", speaker = "Warden", seconds = 2.6 },
-            { at = 6.2, text = "...free...", speaker = "Gatekeeper", seconds = 1.8 },
+        -- Spared, the Warden takes him: a rift opens behind him and the Warden's eyes open
+        -- in the dark above it (presence), his chains lash out of it and drag the Lion
+        -- down, and what is left burns away.
+        spare = scene(22.5, { presence = 0.8, chains = 6, drag = 8.4, ash = 13.4, banner = 20.4 }, {
+            { at = 1.6, text = "Mercy?", speaker = "Warden", seconds = 1.2 },
+            { at = 3.2, text = "How touching. But he was never yours to spare.", speaker = "Warden", seconds = 5 },
+            { at = 8.8, text = "Come, my beast. Back into the dark with you.", speaker = "Warden", seconds = 5 },
+            { at = 14.2, text = "...free...", speaker = "Gatekeeper", seconds = 2 },
+            { at = 16.6, text = "We will meet below, Restorer.", speaker = "Warden", seconds = 3.4 },
         }),
         questItem = "GuardianCore" :: QuestItems.QuestItemId,
     }),
@@ -394,6 +405,9 @@ table.freeze(definitions)
 local Bosses = {}
 
 Bosses.definitions = definitions
+
+-- Spared, the Warden reaches up out of a rift in the floor this far behind the Lion.
+Bosses.WardenRiftBehind = 8
 
 -- After an evade it won't evade again for this long; the leap aside lasts EvadeSeconds
 -- at EvadeSpeed studs a second.

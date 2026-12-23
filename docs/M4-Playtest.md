@@ -227,3 +227,18 @@ Import first: open `~/Documents/GateLionBurned/GateLionBurned.fbx` in the 3D Imp
 - [ ] Execute: his burned head comes off with its own cut face, and the headless statue that stays for you is the burned body. Leave and come back: still the burned headless statue.
 - [ ] Choose nothing until the banner: the grey kneeling statue is the burned body.
 - [ ] Anything that looks broken: holes in the hide, glowing pieces that look flat or too pale, pieces facing backwards or offset from the body? Screenshots help.
+
+## Step 6d: slower cutscenes, a stepping turn, new voices, the Warden in the Spare ending
+
+Nothing to import. Tick `ReplayGateLion` on Workspace to fight him again.
+
+- [ ] Intro (about 23 s now): he looks over his shoulder, "Who... are you?", a pause, then he rises. He turns round on his feet: the head and chest lead, the hips follow, and the feet lift and step round one at a time (no spinning on the spot). He finishes the grave line before he roars and the fight starts.
+- [ ] Phase change (about 14 s): time to see him heave on one knee, rise in flames, the mace and the new body. On the eyes the Warden whispers "Enough... Tear them apart." and he screams only once it is said.
+- [ ] Every line is said in full, and the subtitles appear as the words are spoken (not all at once, and not long after).
+- [ ] The Lion's voice: deep, slow and gravelly, every word clear (closer to Gurranq), no wobble or heavy distortion. Too clean, or not deep enough?
+- [ ] The Warden's voice: a cold, rasping whisper, close, with a lower voice under it. Not the same man as the Lion.
+- [ ] Beaten: "Execute" on the left and "Spare" on the right, both readable.
+- [ ] Spare (about 22 s): the room dims, a rift of magenta light cracks open in the floor behind him with dark smoke pouring out, and two narrow magenta eyes and a glowing core open high in the smoke. The Warden whispers "Mercy?", "How touching. But he was never yours to spare." Chains lash out of the rift into him, "Come, my beast. Back into the dark with you.", he is dragged down and burns away ("...free..."), then "We will meet below, Restorer." and the eyes close before the banner.
+- [ ] The rift and the eyes never end up inside a wall or the ceiling, wherever he was beaten.
+
+To try other base voices by ear: the Workspace string attributes `VoiceLion`, `VoiceWarden` and `VoiceGatekeeper` still work (the Warden is now 3, US male; try 5 or 7 too).

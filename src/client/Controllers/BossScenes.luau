@@ -11,14 +11,18 @@
       spear burns into a mace, right in on his narrowing eyes, and a fast pull-out on
       the scream.
     - The ending: the player's blade raised over his bowed neck and the stroke; or the
-      Warden's chains dragging him down to burn.
+      Warden come for him: a rift of magenta light opens in the floor behind him, the
+      Warden's eyes open high in the smoke pouring out of it, he whispers, and his
+      chains lash out of the rift and drag the Lion down to burn.
 
     Each starts from the time the server gave (AwakenAt, PhaseAt, EndingAt), so a screen
     that was a moment late joins it part way through. Skipping only gives the camera
     back; the lines still play.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
@@ -35,6 +39,11 @@ export type Say = (text: string, speaker: string, seconds: number) -> ()
 
 -- A scene this far gone when it reaches this screen isn't worth starting.
 local LATE_LIMIT = 2.5
+local MAGENTA = Color3.fromHex("#E8345F")
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+-- The Warden's eyes: how high over the floor (at most), and how far behind the rift.
+local EYES_HEIGHT = 17
+local EYES_BEHIND = 4
 
 local BossScenes = {}
 
@@ -283,6 +292,200 @@ function BossScenes.yielded(model: Model, say: Say)
     MusicController.override("GateLionIntro")
 end
 
+local function anchoredPart(name: string, size: Vector3, placed: CFrame, parent: Instance): Part
+    local part = Instance.new("Part")
+    part.Name = name
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.CastShadow = false
+    part.Size = size
+    part.CFrame = placed
+    part.Parent = parent
+    return part
+end
+
+local function glowing(part: BasePart)
+    part.Material = Enum.Material.Neon
+    part.Color = MAGENTA
+end
+
+-- How far (up to `want`) the way from `from` along `direction` is clear of walls,
+-- the Lion and players aside.
+local function clearance(from: Vector3, direction: Vector3, want: number, model: Model): number
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local ignore: { Instance } = { model }
+    for _, player in Players:GetPlayers() do
+        if player.Character ~= nil then
+            table.insert(ignore, player.Character)
+        end
+    end
+    params.FilterDescendantsInstances = ignore
+    local hit = workspace:Raycast(from, direction.Unit * want, params)
+    return if hit ~= nil then hit.Distance else want
+end
+
+--[[
+    The Warden, come for the Lion (built on this screen only, for the Spare scene): a
+    jagged rift of magenta light in the floor behind him, dark smoke pouring up out of
+    it, the whole room dimming, and high in the smoke the Warden's narrow eyes and the
+    slow glow of his core. Kept clear of the walls and ceiling. Tells the animator where
+    the rift is (the WardenRift attribute, on this screen) so the chains come out of it.
+]]
+local function wardenPresence(model: Model, root: BasePart, base: CFrame, startedAt: number)
+    local marks = definition.spare.marks
+    local floorY = root.Position.Y - root.Size.Y / 2 - 7
+    local torso = pointOf(model, root, "Torso")
+    local back = base.LookVector * -1
+    local rift = math.min(Bosses.WardenRiftBehind, clearance(torso, back, Bosses.WardenRiftBehind + 3, model) - 3)
+    rift = math.max(rift, 4)
+    model:SetAttribute("WardenRift", rift)
+    local riftAt = Vector3.new(torso.X, floorY, torso.Z) + back * rift
+    local behind = math.min(EYES_BEHIND, clearance(riftAt + Vector3.new(0, 3, 0), back, EYES_BEHIND + 2, model) - 2)
+    local up = clearance(riftAt + Vector3.new(0, 1, 0), Vector3.yAxis, EYES_HEIGHT + 3, model) - 2.5
+    local eyesAt = riftAt + back * math.max(behind, 0) + Vector3.new(0, math.min(EYES_HEIGHT, up), 0)
+    local facing = CFrame.lookAt(eyesAt, eyesAt + base.LookVector)
+
+    local folder = Instance.new("Folder")
+    folder.Name = "WardenPresence"
+    folder.Parent = workspace
+
+    -- The rift: slivers of light radiating out of a dark centre, a breath above the floor.
+    local random = Random.new(7)
+    local slivers: { BasePart } = {}
+    local riftFrame = CFrame.lookAt(riftAt, riftAt + base.LookVector)
+    for i = 1, 9 do
+        local angle = (i / 9) * math.pi * 2 + random:NextNumber(-0.25, 0.25)
+        local length = random:NextNumber(3, 7.5)
+        local spot = riftFrame
+            * CFrame.Angles(0, angle, 0)
+            * CFrame.new(0, 0.08 + i * 0.004, -length / 2)
+            * CFrame.Angles(0, random:NextNumber(-0.2, 0.2), 0)
+        local sliver = anchoredPart("Rift", Vector3.new(random:NextNumber(0.25, 0.55), 0.12, length), spot, folder)
+        glowing(sliver)
+        sliver.Transparency = 1
+        table.insert(slivers, sliver)
+    end
+    local source = anchoredPart("RiftSmoke", Vector3.new(4, 0.2, 4), riftFrame * CFrame.new(0, 0.3, 0), folder)
+    source.Transparency = 1
+    local light = Instance.new("PointLight")
+    light.Color = MAGENTA
+    light.Range = 26
+    light.Brightness = 0
+    light.Shadows = false
+    light.Parent = source
+    local smoke = Instance.new("ParticleEmitter")
+    smoke.Texture = SMOKE
+    smoke.Color = ColorSequence.new(Color3.fromHex("#22121C"), Color3.fromHex("#07040A"))
+    smoke.LightEmission = 0
+    smoke.LightInfluence = 0.4
+    smoke.Size = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 3),
+        NumberSequenceKeypoint.new(1, 11),
+    })
+    smoke.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.2, 0.35),
+        NumberSequenceKeypoint.new(0.75, 0.45),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+    smoke.Lifetime = NumberRange.new(4, 6)
+    smoke.Speed = NumberRange.new(2.5, 4.5)
+    smoke.SpreadAngle = Vector2.new(18, 18)
+    smoke.Acceleration = Vector3.new(0, 0.5, 0)
+    smoke.Rotation = NumberRange.new(0, 360)
+    smoke.RotSpeed = NumberRange.new(-12, 12)
+    smoke.Rate = 0
+    smoke.EmissionDirection = Enum.NormalId.Top
+    smoke.Parent = source
+
+    -- His eyes, narrow and angled down at the inner ends, and his core below them.
+    local eyes: { BasePart } = {}
+    for _, side in { -1, 1 } do
+        local spot = facing * CFrame.new(1.25 * side, 0, 0) * CFrame.Angles(0, 0, math.rad(13 * side))
+        local eye = anchoredPart("WardenEye", Vector3.new(1.2, 0.05, 0.25), spot, folder)
+        glowing(eye)
+        local glow = Instance.new("PointLight")
+        glow.Color = MAGENTA
+        glow.Range = 7
+        glow.Brightness = 0
+        glow.Parent = eye
+        table.insert(eyes, eye)
+    end
+    local core = anchoredPart(
+        "WardenCore",
+        Vector3.new(1.1, 1.1, 1.1),
+        facing * CFrame.new(0, -5.5, 0.6) * CFrame.Angles(0, 0, math.rad(45)),
+        folder
+    )
+    glowing(core)
+    core.Transparency = 1
+    local coreLight = Instance.new("PointLight")
+    coreLight.Color = MAGENTA
+    coreLight.Range = 14
+    coreLight.Brightness = 0
+    coreLight.Parent = core
+
+    local dim = Instance.new("ColorCorrectionEffect")
+    dim.Name = "WardenDim"
+    dim.Parent = workspace.CurrentCamera
+
+    local function tween(instance: Instance, seconds: number, goal: { [string]: any })
+        TweenService:Create(instance, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), goal)
+            :Play()
+    end
+    at(startedAt, marks.presence, function()
+        smoke.Rate = 28
+        tween(light, 1.6, { Brightness = 3 })
+        tween(
+            dim,
+            1.8,
+            { Brightness = -0.1, Contrast = 0.12, Saturation = -0.4, TintColor = Color3.fromHex("#F2DDE6") }
+        )
+        for i, sliver in slivers do
+            local size = sliver.Size
+            sliver.Size = Vector3.new(size.X, size.Y, 0.2)
+            sliver.Transparency = 0
+            task.delay(i * 0.05, function()
+                tween(sliver, 0.7, { Size = size })
+            end)
+        end
+    end)
+    -- The eyes open in the dark just before he speaks.
+    at(startedAt, marks.presence + 0.5, function()
+        for _, eye in eyes do
+            tween(eye, 0.6, { Size = Vector3.new(1.2, 0.34, 0.25) })
+            local glow = eye:FindFirstChildOfClass("PointLight")
+            if glow ~= nil then
+                tween(glow, 0.6, { Brightness = 2 })
+            end
+        end
+        tween(core, 1.5, { Transparency = 0.25 })
+        tween(coreLight, 1.5, { Brightness = 2 })
+    end)
+    -- He has what he came for: the eyes close, the rift seals, the room comes back.
+    at(startedAt, marks.banner - 0.4, function()
+        smoke.Rate = 0
+        for _, eye in eyes do
+            tween(eye, 0.5, { Size = Vector3.new(1.2, 0.03, 0.25) })
+        end
+        tween(core, 1.2, { Transparency = 1 })
+        tween(coreLight, 1.2, { Brightness = 0 })
+        tween(light, 2, { Brightness = 0 })
+        tween(dim, 2.2, { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = Color3.new(1, 1, 1) })
+        for _, sliver in slivers do
+            tween(sliver, 1.6, { Transparency = 1 })
+        end
+    end)
+    task.delay(math.max(definition.spare.seconds - (serverNow() - startedAt), 0) + 6, function()
+        folder:Destroy()
+        dim:Destroy()
+    end)
+    return eyesAt
+end
+
 -- Executed by `chooser`, or spared (and taken by the Warden).
 function BossScenes.ending(model: Model, kind: string, chooser: Player?, startedAt: number, say: Say)
     local root = model.PrimaryPart
@@ -342,6 +545,12 @@ function BossScenes.ending(model: Model, kind: string, chooser: Player?, started
         local scene = definition.spare
         local marks = scene.marks
         speak(scene, startedAt, say)
+        local eyes = wardenPresence(model, root, base, startedAt)
+        at(startedAt, marks.presence, function()
+            SoundPlayer.play(Sfx.gateLion.gateRumble, root)
+            SoundPlayer.play(Sfx.gateLion.flare, root, 0.6, 0.7)
+            EnemyFxController.shake(0.2, 1.5)
+        end)
         at(startedAt, marks.chains, function()
             for i = 0, 4 do
                 task.delay(i * 0.18, function()
@@ -361,23 +570,33 @@ function BossScenes.ending(model: Model, kind: string, chooser: Player?, started
             local floorY = root.Position.Y - root.Size.Y / 2 - 7
             EnemyFxController.dust(Vector3.new(root.Position.X, floorY, root.Position.Z), 40, 10, 3)
         end)
+        local burned = marks.ash + 3.2
         film(startedAt, scene.seconds, {
             {
                 -- In front of him, kneeling.
                 from = 0,
-                to = marks.chains,
+                to = marks.presence,
                 camera = function(_t: number, u: number): CFrame
                     local offset = Vector3.new(0, 2, -19):Lerp(Vector3.new(0, 2, -17), u)
                     return CFrame.lookAt(place(offset), neck)
                 end,
             },
             {
-                -- Higher and wider as the chains take hold.
+                -- Low in front, looking up past his head at what opens in the dark behind him.
+                from = marks.presence,
+                to = marks.chains,
+                camera = function(_t: number, u: number): CFrame
+                    local offset = Vector3.new(3, -3, -16):Lerp(Vector3.new(2.5, -3.2, -13.5), smooth(u))
+                    return CFrame.lookAt(place(offset), neck:Lerp(eyes, smooth(u / 0.4)))
+                end,
+            },
+            {
+                -- Higher and wider as the chains lash out of the rift and take hold.
                 from = marks.chains,
                 to = marks.drag,
                 camera = function(_t: number, u: number): CFrame
-                    local offset = Vector3.new(11, 9, -22):Lerp(Vector3.new(9, 10, -20), u)
-                    return CFrame.lookAt(place(offset), torso)
+                    local offset = Vector3.new(14, 8, -16):Lerp(Vector3.new(12, 9, -15), u)
+                    return CFrame.lookAt(place(offset), torso + base.LookVector * -3)
                 end,
             },
             {
@@ -392,10 +611,19 @@ function BossScenes.ending(model: Model, kind: string, chooser: Player?, started
             {
                 -- Close on what burns.
                 from = marks.ash,
-                to = scene.seconds,
+                to = burned,
                 camera = function(_t: number, u: number): CFrame
                     local offset = Vector3.new(5, 2, -13):Lerp(Vector3.new(4, 1.5, -11), u)
                     return CFrame.lookAt(place(offset), torso - Vector3.new(0, 7, 0))
+                end,
+            },
+            {
+                -- Low and wide on the empty floor, the Warden's eyes above, until they close.
+                from = burned,
+                to = scene.seconds,
+                camera = function(_t: number, u: number): CFrame
+                    local offset = Vector3.new(-4, -3, -21):Lerp(Vector3.new(-3, -2.5, -17), smooth(u))
+                    return CFrame.lookAt(place(offset), (torso - Vector3.new(0, 4, 0)):Lerp(eyes, 0.7))
                 end,
             },
         })
