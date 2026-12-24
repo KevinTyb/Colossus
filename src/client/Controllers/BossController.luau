@@ -449,6 +449,22 @@ end
 -- How long the reveal takes, letter by letter: the knight's voice comes slowly, with
 -- long pauses where it breaks off ("Please... take me..."); the Lion's is measured.
 -- The words appear as they are spoken.
+-- With the lines unspoken (Config/Voices.Spoken), each part is carried by a sound of
+-- whoever says it: a low growl from the Lion (a roar for a bellow, which BossScenes
+-- already plays), a deep rumble for the Warden. The knight he was only sighs in words.
+local function utter(speaker: string, style: string?, index: number)
+    local model = current
+    local root = if model ~= nil then model.PrimaryPart else nil
+    if root == nil or Voices.Spoken or style == "Bellow" or workspace:GetAttribute("SpeakBossLines") == true then
+        return
+    end
+    if speaker == "Lion" then
+        SoundPlayer.play(Sfx.gateLion.growl, root, if index == 1 then 0.6 else 0.45, 0.9)
+    elseif speaker == "Warden" and index == 1 then
+        SoundPlayer.play(Sfx.gateLion.gateRumble, root, 0.5, 0.7)
+    end
+end
+
 local function showLine(text: string, speaker: string, seconds: number, style: string?)
     local ui = bar
     if ui == nil then
@@ -474,6 +490,7 @@ local function showLine(text: string, speaker: string, seconds: number, style: s
         if mine ~= subtitleGeneration then
             return
         end
+        utter(speaker, style, index)
         revealFrom = if index > 1 then (ends[index - 1] or 0) + 1 else 0
         revealTo = ends[index] or #shownText
         revealStart = os.clock()

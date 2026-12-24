@@ -50,6 +50,15 @@ export type Voice = {
 
 local Voices = {}
 
+--[[
+    Whether the lines are spoken aloud at all. Kevin's call (24 Dec): text-to-speech
+    can't match real voice acting, so for now the lines are subtitles only, each part
+    carried by a sound of the speaker instead (the Lion's growl, the bellow's roar, the
+    Warden's low rumble). The voices stay set up here for a recorded voice later. In
+    Studio, tick the Workspace attribute SpeakBossLines to hear them again.
+]]
+Voices.Spoken = false
+
 -- One part of a line: its words, and the pause before them (seconds).
 export type Part = { text: string, pause: number }
 

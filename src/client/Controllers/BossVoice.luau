@@ -220,8 +220,19 @@ local function drain()
     end)
 end
 
+-- Whether lines are said aloud (Voices.Spoken, or SpeakBossLines in Studio).
+local function speakingAloud(): boolean
+    if RunService:IsStudio() and workspace:GetAttribute("SpeakBossLines") == true then
+        return true
+    end
+    return Voices.Spoken
+end
+
 -- Gets these lines ready to speak (a scene's, a few seconds before it plays).
 function BossVoice.prepare(toSay: { Bosses.Line })
+    if not speakingAloud() then
+        return
+    end
     for _, line in toSay do
         for _, part in Voices.parts(line.text) do
             local speech = lineFor(part.text, line.speaker, line.style)
@@ -284,7 +295,7 @@ function BossVoice.say(text: string, speaker: string, style: string?, onPart: ((
         local asked = os.clock()
         speaking += 1
         duck()
-        local silent = false
+        local silent = not speakingAloud()
         for index, part in parts do
             if part.pause > 0 then
                 task.wait(part.pause)
