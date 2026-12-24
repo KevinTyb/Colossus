@@ -45,7 +45,9 @@ local BLOOD = Color3.fromHex("#9E2436")
 local TRAIL = Color3.fromHex("#D9B46A")
 local FRAME = Color3.fromHex("#6B5A3A")
 local MUTED = Color3.fromHex("#C9BFA8")
-local WARDEN = Color3.fromHex("#E8345F")
+-- The Warden's words: a pale corrupted pink with a solid dark edge, readable over his
+-- smoke.
+local WARDEN = Color3.fromHex("#F4A3B8")
 local GATEKEEPER = Color3.fromHex("#A8EEE2")
 local LION = Color3.fromHex("#E9DCC0")
 local GOLD = Color3.fromHex("#E2C47E")
@@ -257,13 +259,31 @@ local function build(): Bar
     }
 end
 
+-- Each label's fade in progress, so a new line can stop an old fade from hiding it.
+local fading: { [TextLabel]: { Tween } } = {}
+
+local function stopFade(label: TextLabel)
+    local tweens = fading[label]
+    if tweens ~= nil then
+        for _, tween in tweens do
+            tween:Cancel()
+        end
+        fading[label] = nil
+    end
+end
+
 local function fadeText(label: TextLabel, transparency: number, seconds: number)
+    stopFade(label)
     local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-    TweenService:Create(label, info, { TextTransparency = transparency }):Play()
+    local tweens = { TweenService:Create(label, info, { TextTransparency = transparency }) }
     local line = label:FindFirstChildOfClass("UIStroke")
     if line ~= nil then
-        TweenService:Create(line, info, { Transparency = math.max(transparency, 0.2) }):Play()
+        table.insert(tweens, TweenService:Create(line, info, { Transparency = math.max(transparency, 0.2) }))
     end
+    for _, tween in tweens do
+        tween:Play()
+    end
+    fading[label] = tweens
 end
 
 local function numberAttribute(model: Model, key: string, default: number): number
@@ -496,6 +516,9 @@ local function showLine(text: string, speaker: string, seconds: number, style: s
         revealStart = os.clock()
         revealLength = partSeconds * 0.9
     end)
+    -- The last line may still be fading out: stop it hiding this one.
+    stopFade(ui.subtitle)
+    stopFade(ui.echo)
     ui.subtitle.Text = shownText
     ui.subtitle.FontFace = garamond(knight)
     ui.subtitle.TextSize = if bellow then 40 elseif knight then 26 elseif lion then 30 else 32
@@ -504,7 +527,8 @@ local function showLine(text: string, speaker: string, seconds: number, style: s
     ui.subtitle.TextTransparency = if knight then 0.15 else 0
     local line = ui.subtitle:FindFirstChildOfClass("UIStroke")
     if line ~= nil then
-        line.Transparency = if knight then 0.6 else 0.2
+        line.Transparency = if knight then 0.6 elseif speaker == "Warden" then 0 else 0.2
+        line.Thickness = if speaker == "Warden" then 2.5 else 1.5
     end
     ui.echo.Text = shownText
     ui.echo.MaxVisibleGraphemes = 0

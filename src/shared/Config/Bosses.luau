@@ -130,7 +130,8 @@ export type BossDefinition = {
     phaseChangeSeconds: number,
     phaseHeal: number,
     -- The plea: at this fraction it stops and begs, for this long.
-    pleaAt: number,
+    -- At this share of its health it stops and pleads (nil: it never does).
+    pleaAt: number?,
     pleaSeconds: number,
     -- What he says in the plea.
     plea: Line,
@@ -322,21 +323,18 @@ end
     voice's pace (Voices.spokenSeconds, checked by the tests) before the next line or
     the moment the fight starts.
 ]]
-local INTRO = scene(27.4, { look = 1.5, rise = 8, turn = 9.8, faced = 13.2, roar = 25.1 }, {
+local INTRO = scene(24.7, { look = 1.5, rise = 8, turn = 9.8, faced = 13.2, roar = 22.4 }, {
     { at = 2.2, text = "Hm...? [1] What... [0.8] are you?", speaker = "Lion", seconds = 5.1 },
     {
         at = 13.6,
-        text = "Never the matter... [1] those who tread the path of these ruins... [0.5] are destined to see their grave.",
+        text = "Those who tread the path of these ruins... [0.5] are destined to see their grave.",
         speaker = "Lion",
-        seconds = 10.8,
+        seconds = 8.1,
     },
 })
--- On one knee, gasping, until he bellows; then the flames, the mace, the Warden in his
--- eyes, and the scream.
-local RAGE = scene(17.9, { kneel = 0, bellow = 4.8, rise = 6.2, weapon = 9, eyes = 10.6, scream = 15.4 }, {
-    { at = 4.8, text = "Enough!", speaker = "Lion", seconds = 1, style = "Bellow" },
-    { at = 11, text = "Now... [0.8] tear them apart.", speaker = "Warden", seconds = 3.9 },
-})
+-- On one knee, gasping, until he bellows (no words, Kevin's call); then the flames, the
+-- mace, his eyes, and the scream.
+local RAGE = scene(15.1, { kneel = 0, bellow = 4.8, rise = 6.2, weapon = 9, eyes = 10.6, scream = 12.6 }, {})
 local PLEA: Line = {
     at = 0,
     text = "Please... [0.6] take me out of my misery...",
@@ -385,7 +383,8 @@ local definitions: { [BossId]: BossDefinition } = {
         awakenSeconds = INTRO.seconds,
         phaseChangeSeconds = RAGE.seconds,
         phaseHeal = 0.05,
-        pleaAt = 0.25,
+        -- No plea (Kevin's call, 24 Dec): he fights to the end.
+        pleaAt = nil,
         pleaSeconds = 5.4,
         plea = PLEA,
         defeatSeconds = 10,
@@ -401,7 +400,7 @@ local definitions: { [BossId]: BossDefinition } = {
         -- Spared, the Warden takes him: a rift opens behind him and the Warden's eyes open
         -- in the dark above it (presence), his hand comes up out of it, his chains lash
         -- out and drag the Lion down, and what is left burns away.
-        spare = scene(30.7, { presence = 0.8, chains = 11, drag = 13.2, ash = 19.6, banner = 28.6 }, {
+        spare = scene(29.3, { presence = 0.8, chains = 11, drag = 13.2, ash = 19.6, banner = 27.2 }, {
             { at = 1.8, text = "Mercy...?", speaker = "Warden", seconds = 1.7 },
             {
                 at = 4.3,
@@ -415,8 +414,7 @@ local definitions: { [BossId]: BossDefinition } = {
                 speaker = "Warden",
                 seconds = 6.5,
             },
-            { at = 20.4, text = "...free...", speaker = "Gatekeeper", seconds = 1.9 },
-            { at = 23, text = "We will meet... [0.8] below, Restorer.", speaker = "Warden", seconds = 5.1 },
+            { at = 21, text = "You cannot defeat... [0.8] what cannot exist.", speaker = "Warden", seconds = 5.6 },
         }),
         questItem = "GuardianCore" :: QuestItems.QuestItemId,
     }),
