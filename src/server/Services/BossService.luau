@@ -407,6 +407,47 @@ local function kneel()
     BossMotion.snap(m, CFrame.new(position) * at.Rotation * CFrame.Angles(0, math.pi, 0))
 end
 
+-- Who has skipped the scene now playing (the intro or the phase change). Once every
+-- fighter has, it ends at once: what it would still have done (the roar, the mace and
+-- the burned body) happens now, and every screen is told the scene's start moved back.
+local skippedBy: { [Player]: boolean } = {}
+local skippedScene = ""
+
+local function onSkipScene(player: Player)
+    local b = built
+    local mode = brain.mode :: BossBrain.Mode
+    if b == nil or not fighters[player] or (mode ~= "Awaken" and mode ~= "PhaseChange") then
+        return
+    end
+    local sceneKey = `{mode}{brain.modeSince}`
+    if skippedScene ~= sceneKey then
+        skippedScene = sceneKey
+        table.clear(skippedBy)
+    end
+    skippedBy[player] = true
+    for fighter in fighters do
+        if not skippedBy[fighter] then
+            return
+        end
+    end
+    if not BossBrain.skipScene(brain, definition, os.clock()) then
+        return
+    end
+    if mode == "Awaken" then
+        sceneDone.introRoar = true
+        b.model:SetAttribute("AwakenAt", serverNow() - definition.intro.seconds)
+    else
+        if not sceneDone.rageWeapon then
+            sceneDone.rageWeapon = true
+            setWeapon(b, "Mace")
+            setForm(b, "Burned")
+        end
+        sceneDone.rageScream = true
+        b.model:SetAttribute("PhaseAt", serverNow() - definition.rage.seconds)
+    end
+    fx("Roar", b.root.Position, 1.5)
+end
+
 local function removePrompts()
     for _, prompt in prompts do
         prompt:Destroy()
@@ -1491,6 +1532,7 @@ respawn = function()
 end
 
 function BossService.start()
+    Net.event(Remotes.SkipBossScene).OnServerEvent:Connect(onSkipScene)
     local spotPart: Instance? = CollectionService:GetTagged("GateLionSpot")[1]
     if spotPart == nil or not spotPart:IsA("BasePart") then
         -- No Undercroft in this world (its art isn't imported): no fight.

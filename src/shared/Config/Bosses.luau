@@ -390,13 +390,12 @@ local definitions: { [BossId]: BossDefinition } = {
         defeatSeconds = 10,
         intro = INTRO,
         rage = RAGE,
-        yielded = scene(4.6, { prompt = 4.6 }, {
-            { at = 1, text = "Do it... [0.8] please...", speaker = "Gatekeeper", seconds = 3.3 },
+        yielded = scene(3, { prompt = 3 }, {
+            { at = 1, text = "Do it.", speaker = "Gatekeeper", seconds = 1.4 },
         }),
         choiceSeconds = 60,
-        execute = scene(11.4, { raise = 5.3, swing = 6.5, strike = 6.75, banner = 9.1 }, {
-            { at = 0.6, text = "...thank you... [0.6] Restorer...", speaker = "Gatekeeper", seconds = 4.4 },
-        }),
+        -- No words: the stroke falls in silence.
+        execute = scene(8.2, { raise = 2.1, swing = 3.3, strike = 3.55, banner = 5.9 }, {}),
         -- Spared, the Warden takes him: a rift opens behind him and the Warden's eyes open
         -- in the dark above it (presence), his hand comes up out of it, his chains lash
         -- out and drag the Lion down, and what is left burns away.
@@ -414,7 +413,7 @@ local definitions: { [BossId]: BossDefinition } = {
                 speaker = "Warden",
                 seconds = 6.5,
             },
-            { at = 21, text = "You cannot defeat... [0.8] what cannot exist.", speaker = "Warden", seconds = 5.6 },
+            { at = 21, text = "You cannot defeat what cannot exist.", speaker = "Warden", seconds = 4.4 },
         }),
         questItem = "GuardianCore" :: QuestItems.QuestItemId,
     }),
