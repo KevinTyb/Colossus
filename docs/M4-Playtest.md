@@ -320,7 +320,11 @@ To test without doing every repair: in Studio, tick the Workspace bool `TestGuar
 
 ## Step 7d: the stone wall round the Guardian's pool
 
-Import `~/Documents/BasinWall/BasinWall.fbx` to `ServerStorage.Art.BasinWall` (once it's exported). Without it the old dark slate rim stays.
+Import `~/Documents/BasinWall/BasinWall.fbx` to `ServerStorage.Art.BasinWall`. Without it the old dark slate rim stays. Then run this once in the command bar, so the landing's opening isn't closed by a rough collision shape:
+
+```lua
+for _, p in game.ServerStorage.Art.BasinWall:GetDescendants() do if p:IsA("MeshPart") then p.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition end end
+```
 
 - [ ] The dark raised mound is gone. A low, broken, mossy stone wall of straight sections with corner piers holds the pool, and the grass runs right up to it.
 - [ ] The footbridge passes through the wall's opening on the Camp side without touching it, and you can walk on and off it.
