@@ -13,6 +13,7 @@
 
 local Items = require("./Items")
 local QuestItems = require("./QuestItems")
+local PlayerFlags = require("./PlayerFlags")
 
 export type ColossusId = "Groundskeeper" | "Guardian"
 export type ComponentId =
@@ -45,6 +46,11 @@ export type ColossusDefinition = {
     awakeningXp: number,
     -- The gauntlet tier awakening grants, if any. Awakening never lowers a player's tier.
     awakeningGauntletTier: number?,
+    -- The Guardian wakes the moment his last system goes in, with no Awaken prompt
+    -- (Kevin, 24 Dec 2026), and his awakening XP bursts out round the player.
+    awakensOnLastRepair: boolean?,
+    -- A flag the server sets when this Colossus wakes, for dialogue and the world.
+    awakenedFlag: PlayerFlags.FlagId?,
 }
 
 local function defineComponent(definition: ComponentDefinition): ComponentDefinition
@@ -153,6 +159,8 @@ local definitions: { [ColossusId]: ColossusDefinition } = {
         components = guardianComponents,
         awakeningReward = guardianReward,
         awakeningXp = 300,
+        awakensOnLastRepair = true,
+        awakenedFlag = "GuardianAwakened" :: PlayerFlags.FlagId,
     }),
 }
 table.freeze(definitions)

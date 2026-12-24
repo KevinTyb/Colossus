@@ -95,7 +95,7 @@ local SYSTEMS: { SystemSpec } = {
         id = "EnergyConduits",
         post = Vector3.new(38, 0, 2),
         patches = join(both(10, 82, 0, FRONT, 6), both(9, 64, 0, FRONT, 6)),
-        glows = { "GD_Conduits" },
+        glows = { "GD_Conduits", "GD_ArmR_ForeConduit" },
     },
     {
         id = "ControlSystem",
@@ -329,6 +329,36 @@ local function adoptGlows(guardian: Model, names: { string }, into: Model)
     end
 end
 
+-- The moss and mends on his head lift with it when he wakes: they take the head's
+-- AwakenedTurnX and AwakenedPivot (set by GuardianMesh or the greybox).
+local function turnWithHead(guardian: Model)
+    local head: BasePart? = nil
+    for _, descendant in guardian:GetDescendants() do
+        if descendant:IsA("BasePart") and descendant:GetAttribute("AwakenedTurnX") ~= nil then
+            head = descendant
+            break
+        end
+    end
+    if head == nil then
+        return
+    end
+    local turn = head:GetAttribute("AwakenedTurnX")
+    local pivot = head:GetAttribute("AwakenedPivot")
+    if type(turn) ~= "number" or typeof(pivot) ~= "Vector3" then
+        return
+    end
+    for _, descendant in guardian:GetDescendants() do
+        if
+            descendant:IsA("BasePart")
+            and (descendant.Name == "VV_Guardian_Mend" or descendant.Name == "VV_Guardian_Moss")
+            and descendant.Position.Y > pivot.Y + 3
+        then
+            descendant:SetAttribute("AwakenedTurnX", turn)
+            descendant:SetAttribute("AwakenedPivot", pivot)
+        end
+    end
+end
+
 --[[
     Builds the walkway into `parent` and the seven systems into `guardian`, which
     stands at `origin` (feet centre, front along +Z). Call it once the Guardian's
@@ -349,10 +379,18 @@ function GuardianRepairs.build(guardian: Model, origin: CFrame, parent: Instance
         if system.glows ~= nil then
             adoptGlows(guardian, system.glows, model)
         end
-        model.PrimaryPart = post(origin, system.post, model)
+        local plate = post(origin, system.post, model)
+        model.PrimaryPart = plate
         -- Tagged last, so the services see a complete system.
         CollectionService:AddTag(model, "ColossusComponent")
+        if system.id == "Core" then
+            -- Setting the Core wakes him at once. This Awaken prompt only shows for a save
+            -- that has every system in but never woke (from before 24 Dec 2026).
+            plate:SetAttribute("ColossusId", COLOSSUS_ID)
+            CollectionService:AddTag(plate, "ColossusAwaken")
+        end
     end
+    turnWithHead(guardian)
 end
 
 return GuardianRepairs

@@ -1115,6 +1115,8 @@ local function buildCampExtras(camp: Instance)
             glow.Material = Enum.Material.SmoothPlastic
             glow.CanCollide = false
             glow:SetAttribute("UnlockedColor", Palette.CoreTeal)
+            -- Lit teal for a player whose Guardian has woken (client GuardianAwakening).
+            CollectionService:AddTag(glow, "WorldGateGlow")
         end
         local portal = Kit.place(
             CAMP_EXTRAS,
@@ -1125,19 +1127,35 @@ local function buildCampExtras(camp: Instance)
             camp
         )
         if portal ~= nil then
+            CollectionService:AddTag(portal, "WorldGatePortal")
             -- Sealed: a faint shimmering sheet that blocks the way through.
             portal.Color = Palette.TealDeep
             portal.Material = Enum.Material.ForceField
             portal.Transparency = 0.4
             portal.CastShadow = false
         end
-        Build.label(
+        local label = Build.label(
             "World Gate",
             "Sealed · the way to new regions",
             gateGround.Position + Vector3.new(0, 30, 0),
             camp,
             120
         )
+        label:SetAttribute("AwakenedSubtitle", "Connected · not yet reachable")
+        CollectionService:AddTag(label, "WorldGateLabel")
+        -- Where the Shattered Desert's hologram hangs once the Guardian wakes: its
+        -- underside centre, facing the square.
+        local spot = Build.part(
+            "WorldGateProjection",
+            Vector3.new(1, 1, 1),
+            gateGround * CFrame.new(0, 34, 0),
+            Palette.CoreTeal,
+            camp,
+            { transparency = 1, canCollide = false, castShadow = false }
+        )
+        spot.CanQuery = false
+        spot.CanTouch = false
+        CollectionService:AddTag(spot, "WorldGateProjection")
     end
 
     local shopGround = facingSquare(68, 60)
@@ -1235,6 +1253,21 @@ local function buildCamp(world: Instance)
         local houseName = `VV_Restorer_House_16_{variant}`
         -- Kit houses include their roof and have the door on +Z, facing the square.
         Build.label(house.name, house.subtitle, Vector3.new(x, height + 8, z), camp, 110)
+        if house.name == "Restorer's Lodge" then
+            -- In front of its door: "Remember" replays this player's awakenings (client
+            -- MemoriesController).
+            local memories = Build.part(
+                "LodgeMemories",
+                Vector3.new(2, 2, 2),
+                facing * CFrame.new(0, 3, -10.5),
+                Palette.Brass,
+                camp,
+                { transparency = 1, canCollide = false, castShadow = false }
+            )
+            memories.CanQuery = false
+            memories.CanTouch = false
+            CollectionService:AddTag(memories, "LodgeMemories")
+        end
         if Kit.place(CAMP_KIT, houseName, houseName, facing * TURN_ROUND, nil, camp) ~= nil then
             continue
         end
@@ -2302,6 +2335,8 @@ local function buildBasin(world: Instance)
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
     local guardian = Build.model("VV_Guardian_Silhouette", basin)
     guardian.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+    -- The point between his feet (front +Z): the awakening scene frames its shots from it.
+    guardian:SetAttribute("FeetAt", BASIN)
     -- Final art when the place has it (ServerStorage.Art.Guardian), otherwise the greybox below.
     -- Art problems must never stop the server starting.
     local template = GuardianMesh.template()
@@ -2336,7 +2371,7 @@ local function buildBasin(world: Instance)
     g("VV_Guardian_ShoulderR", Vector3.new(14, 12, 18), Vector3.new(26, 86, 0))
     g("VV_Guardian_ArmL_Broken", Vector3.new(10, 48, 11), Vector3.new(-28, 56, 3))
     g("VV_Guardian_ArmR_Broken", Vector3.new(10, 48, 11), Vector3.new(28, 56, 3))
-    Build.part(
+    local head = Build.part(
         "VV_Guardian_Head_Bowed",
         Vector3.new(14, 13, 14),
         CFrame.new(BASIN + Vector3.new(0, 98, 6)) * CFrame.Angles(math.rad(25), 0, 0),
@@ -2344,9 +2379,16 @@ local function buildBasin(world: Instance)
         guardian,
         { material = Enum.Material.Slate }
     )
+    -- Awake, he lifts his head (ColossusController).
+    head:SetAttribute("AwakenedTurnX", -25)
+    head:SetAttribute("AwakenedPivot", BASIN + Vector3.new(0, 91.5, 2))
     g("VV_Guardian_Core_Dormant", Vector3.new(8, 8, 2), Vector3.new(0, 76, 13.5), Palette.CaveMid)
+    local core = guardian:FindFirstChild("VV_Guardian_Core_Dormant")
+    if core ~= nil then
+        core:SetAttribute("AwakenedColor", Palette.CoreTeal)
+    end
     for i, moss in { Vector3.new(-14, 90, -4), Vector3.new(10, 92, 2), Vector3.new(-6, 60, 12), Vector3.new(16, 30, 6) } do
-        Build.part(
+        local clump = Build.part(
             `VV_Guardian_Overgrowth_{i}`,
             Vector3.new(14, 10, 14),
             CFrame.new(BASIN + moss),
@@ -2354,6 +2396,7 @@ local function buildBasin(world: Instance)
             guardian,
             { shape = Enum.PartType.Ball, material = Enum.Material.Grass }
         )
+        clump:SetAttribute("AwakenedHidden", true)
     end
     -- The waterfall from its shoulder.
     Build.part(

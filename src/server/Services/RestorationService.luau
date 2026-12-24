@@ -13,7 +13,9 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Colossi = require(Shared.Config.Colossi)
@@ -75,49 +77,6 @@ local function readColossusId(instance: Instance): Colossi.ColossusId?
     return nil
 end
 
-local function onRepair(player: Player, anchor: BasePart, colossusId: Colossi.ColossusId, componentId: string)
-    local data = PlayerDataService.getData(player)
-    if data == nil or Proximity.distanceTo(player, anchor) > PROMPT_DISTANCE then
-        return
-    end
-    local component = Colossi.findComponent(colossusId, componentId)
-    if component == nil then
-        return
-    end
-
-    local ok, reason = Restoration.restore(data.Restoration, data.Inventory, data.QuestItems, colossusId, componentId)
-    if ok then
-        local count = Restoration.restoredCount(data.Restoration, colossusId)
-        local total = #Colossi.get(colossusId).components
-        PlayerDataService.notify(player, `{component.displayName} repaired ({count}/{total})`, "Success")
-        if count == total then
-            PlayerDataService.notify(player, `{Colossi.get(colossusId).displayName} is ready to awaken`, "Success")
-        end
-        ProgressionService.award(player, data, component.xp)
-        PlayerDataService.replicate(player)
-    elseif reason == "NotEnough" then
-        local crafted = false
-        for itemId: Items.ItemId in component.cost do
-            if Items.get(itemId).category == "Component" or Recipes.isRecipeId(itemId) then
-                crafted = true
-            end
-        end
-        local hint = if crafted then ". Craft parts at the Restorer's Forge in the Camp." else ""
-        PlayerDataService.notify(player, `Needs {Colossi.describeRequirement(component)}{hint}`, "Warning")
-    elseif reason == "OthersFirst" then
-        local count = Restoration.restoredCount(data.Restoration, colossusId)
-        local others = #Colossi.get(colossusId).components - 1
-        PlayerDataService.notify(
-            player,
-            `The {component.displayName} goes in last. Repair the other systems first ({count}/{others}).`,
-            "Warning"
-        )
-    elseif reason == "MissingQuestItem" and component.questItem ~= nil then
-        local questItem = QuestItems.get(component.questItem)
-        PlayerDataService.notify(player, `Needs the {questItem.displayName}. {questItem.hint}`, "Warning")
-    end
-end
-
 local function onPickup(player: Player, anchor: BasePart, questItemId: QuestItems.QuestItemId)
     local data = PlayerDataService.getData(player)
     if data == nil or Proximity.distanceTo(player, anchor) > PROMPT_DISTANCE then
@@ -168,46 +127,124 @@ local function colossusFeet(instance: Instance): Vector3
     return if instance:IsA("BasePart") then instance.Position else Vector3.zero
 end
 
+-- Wakes the Colossus for this player, if every component is in, and hands out its
+-- rewards. `xpAt` is where the XP orbs burst out. Returns whether it woke.
+local function awaken(player: Player, colossusId: Colossi.ColossusId, xpAt: Vector3): boolean
+    local data = PlayerDataService.getData(player)
+    if data == nil then
+        return false
+    end
+    local definition = Colossi.get(colossusId)
+    local capacity = PlayerDataService.getCapacity(player)
+    local ok, reason, granted = Restoration.awaken(data.Restoration, data.Inventory, colossusId, capacity)
+    if not ok then
+        if reason == "NotAllRestored" then
+            local count = Restoration.restoredCount(data.Restoration, colossusId)
+            local total = #definition.components
+            PlayerDataService.notify(player, `Repair every component first ({count}/{total})`, "Warning")
+        end
+        return false
+    end
+    local flag = definition.awakenedFlag
+    if flag ~= nil then
+        data.Flags[flag :: any] = true
+    end
+    Net.event(Remotes.Awakened):FireClient(player, colossusId)
+    local rewards: { string } = {}
+    if granted ~= nil then
+        for _, itemId: Items.ItemId in Items.order do
+            local amount = granted[itemId]
+            if amount ~= nil then
+                table.insert(rewards, `{amount} {Items.get(itemId).displayName}`)
+            end
+        end
+    end
+    PlayerDataService.notify(player, `{definition.displayName} has awakened!`, "Success")
+    if #rewards > 0 then
+        PlayerDataService.notify(player, `Reward: {table.concat(rewards, ", ")}`, "Success")
+    end
+    local grantedTier = definition.awakeningGauntletTier
+    if grantedTier ~= nil and grantedTier > data.GauntletTier then
+        data.GauntletTier = grantedTier
+        GauntletService.refresh(player)
+        local gauntlet = Gauntlets.get(grantedTier)
+        PlayerDataService.notify(
+            player,
+            `{gauntlet.displayName} unlocked: mining power {gauntlet.miningPower}x`,
+            "Success"
+        )
+    end
+    dropAwakeningXp(player, xpAt, definition.awakeningXp)
+    PlayerDataService.replicate(player)
+    return true
+end
+
+-- Where the player stands, on the ground (for orbs that burst out round them).
+local function feetOf(player: Player, fallback: Vector3): Vector3
+    local character = player.Character
+    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+    if root ~= nil and root:IsA("BasePart") then
+        return root.Position - Vector3.new(0, 3, 0)
+    end
+    return fallback
+end
+
 local function onAwaken(player: Player, anchor: BasePart, colossusId: Colossi.ColossusId, source: Instance)
+    if Proximity.distanceTo(player, anchor) > PROMPT_DISTANCE then
+        return
+    end
+    local xpAt = if Colossi.get(colossusId).awakensOnLastRepair == true
+        then feetOf(player, anchor.Position)
+        else colossusFeet(source)
+    awaken(player, colossusId, xpAt)
+end
+
+local function onRepair(player: Player, anchor: BasePart, colossusId: Colossi.ColossusId, componentId: string)
     local data = PlayerDataService.getData(player)
     if data == nil or Proximity.distanceTo(player, anchor) > PROMPT_DISTANCE then
         return
     end
-    local capacity = PlayerDataService.getCapacity(player)
-    local ok, reason, granted = Restoration.awaken(data.Restoration, data.Inventory, colossusId, capacity)
+    local component = Colossi.findComponent(colossusId, componentId)
+    if component == nil then
+        return
+    end
+
+    local ok, reason = Restoration.restore(data.Restoration, data.Inventory, data.QuestItems, colossusId, componentId)
     if ok then
-        Net.event(Remotes.Awakened):FireClient(player, colossusId)
-        local rewards: { string } = {}
-        if granted ~= nil then
-            for _, itemId: Items.ItemId in Items.order do
-                local amount = granted[itemId]
-                if amount ~= nil then
-                    table.insert(rewards, `{amount} {Items.get(itemId).displayName}`)
-                end
-            end
-        end
-        local name = Colossi.get(colossusId).displayName
-        PlayerDataService.notify(player, `{name} has awakened!`, "Success")
-        if #rewards > 0 then
-            PlayerDataService.notify(player, `Reward: {table.concat(rewards, ", ")}`, "Success")
-        end
-        local grantedTier = Colossi.get(colossusId).awakeningGauntletTier
-        if grantedTier ~= nil and grantedTier > data.GauntletTier then
-            data.GauntletTier = grantedTier
-            GauntletService.refresh(player)
-            local gauntlet = Gauntlets.get(grantedTier)
-            PlayerDataService.notify(
-                player,
-                `{gauntlet.displayName} unlocked: mining power {gauntlet.miningPower}x`,
-                "Success"
-            )
-        end
-        dropAwakeningXp(player, colossusFeet(source), Colossi.get(colossusId).awakeningXp)
-        PlayerDataService.replicate(player)
-    elseif reason == "NotAllRestored" then
         local count = Restoration.restoredCount(data.Restoration, colossusId)
         local total = #Colossi.get(colossusId).components
-        PlayerDataService.notify(player, `Repair every component first ({count}/{total})`, "Warning")
+        PlayerDataService.notify(player, `{component.displayName} repaired ({count}/{total})`, "Success")
+        ProgressionService.award(player, data, component.xp)
+        if count == total and Colossi.get(colossusId).awakensOnLastRepair == true then
+            -- The last system wakes him there and then (the client plays the awakening,
+            -- not the repair scene).
+            awaken(player, colossusId, feetOf(player, anchor.Position))
+            return
+        end
+        if count == total then
+            PlayerDataService.notify(player, `{Colossi.get(colossusId).displayName} is ready to awaken`, "Success")
+        end
+        PlayerDataService.replicate(player)
+    elseif reason == "NotEnough" then
+        local crafted = false
+        for itemId: Items.ItemId in component.cost do
+            if Items.get(itemId).category == "Component" or Recipes.isRecipeId(itemId) then
+                crafted = true
+            end
+        end
+        local hint = if crafted then ". Craft parts at the Restorer's Forge in the Camp." else ""
+        PlayerDataService.notify(player, `Needs {Colossi.describeRequirement(component)}{hint}`, "Warning")
+    elseif reason == "OthersFirst" then
+        local count = Restoration.restoredCount(data.Restoration, colossusId)
+        local others = #Colossi.get(colossusId).components - 1
+        PlayerDataService.notify(
+            player,
+            `The {component.displayName} goes in last. Repair the other systems first ({count}/{others}).`,
+            "Warning"
+        )
+    elseif reason == "MissingQuestItem" and component.questItem ~= nil then
+        local questItem = QuestItems.get(component.questItem)
+        PlayerDataService.notify(player, `Needs the {questItem.displayName}. {questItem.hint}`, "Warning")
     end
 end
 
@@ -285,7 +322,44 @@ local function watchTag(tag: string, callback: (Instance) -> ())
     CollectionService:GetInstanceAddedSignal(tag):Connect(callback)
 end
 
+--[[
+    Studio test aid: tick the Workspace bool TestGuardianAwakening and every player in
+    the test has the Guardian's first six systems in, is not yet awake, and holds the
+    Guardian Core, ready to set it at the Core post. It unticks itself, so tick it again
+    to see the awakening once more. Never in a live server.
+]]
+local function watchStudioAid()
+    if not RunService:IsStudio() then
+        return
+    end
+    local ATTRIBUTE = "TestGuardianAwakening"
+    workspace:GetAttributeChangedSignal(ATTRIBUTE):Connect(function()
+        if workspace:GetAttribute(ATTRIBUTE) ~= true then
+            return
+        end
+        workspace:SetAttribute(ATTRIBUTE, false)
+        local guardianId: Colossi.ColossusId = "Guardian"
+        local guardian = Colossi.get(guardianId)
+        for _, player in Players:GetPlayers() do
+            local data = PlayerDataService.getData(player)
+            if data ~= nil then
+                local progress: Restoration.ColossusProgress = { restored = {}, awakened = false }
+                for _, component in guardian.components do
+                    if component.last ~= true then
+                        progress.restored[component.id] = true
+                    end
+                end
+                data.Restoration[guardianId] = progress
+                QuestItemSet.grant(data.QuestItems, "GuardianCore")
+                PlayerDataService.notify(player, "Studio: the Guardian waits for his Core", "Success")
+                PlayerDataService.replicate(player)
+            end
+        end
+    end)
+end
+
 function RestorationService.start()
+    watchStudioAid()
     watchTag("ColossusComponent", setUpComponent)
     watchTag("QuestItemPickup", setUpPickup)
     watchTag("ColossusAwaken", setUpAwaken)

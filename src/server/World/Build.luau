@@ -239,6 +239,7 @@ function Build.label(text: string, subtitle: string, position: Vector3, parent: 
     sub.TextStrokeColor3 = Color3.fromHex("#2B2A33")
     sub.TextStrokeTransparency = 0.3
     sub.Text = subtitle
+    sub.Name = "Subtitle"
     sub.Parent = gui
 
     return anchor

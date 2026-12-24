@@ -56,6 +56,10 @@ local speakers: { [DialogueId]: Speaker } = {
                 requires = { flag = "SeenBladeAwakening" } :: Requirement,
                 text = "...Stand there a moment. Let me look at you. No. Let me look at it.",
             },
+            {
+                requires = { flag = "GuardianAwakened" } :: Requirement,
+                text = "You felt that? The whole valley did. Every lamp in the Camp lit itself at once.",
+            },
         },
         topics = {
             {
@@ -103,6 +107,17 @@ local speakers: { [DialogueId]: Speaker } = {
                     "I don't know what you are. But I'd stand a little straighter, if I were you.",
                 },
             },
+            {
+                id = "Gate",
+                question = "The Guardian pointed at your gate.",
+                requires = { flag = "GuardianAwakened" } :: Requirement,
+                answer = {
+                    "A hundred years I've kept my stall beside that ring, and it never so much as hummed. Now it shows sand.",
+                    "Sand, and something buried in it. Bigger than he is.",
+                    "The Restorers' notes speak of a desert past the gate. The Shattered Desert, they called it. Not one of them wrote down why.",
+                    "It won't let anyone through yet. I tried. I'd thank you not to tell anyone that I tried.",
+                },
+            },
         },
     },
     Groundskeeper = {
@@ -113,6 +128,10 @@ local speakers: { [DialogueId]: Speaker } = {
             {
                 requires = { flag = "SeenBladeAwakening" } :: Requirement,
                 text = "...So. It chose you. I felt it in the roots, the moment it happened.",
+            },
+            {
+                requires = { flag = "GuardianAwakened" } :: Requirement,
+                text = "He is awake. I heard him in the roots, like thunder a long way under the ground.",
             },
         },
         firstGreeting = {
@@ -165,6 +184,16 @@ local speakers: { [DialogueId]: Speaker } = {
                     "Every blade before yours broke when the dark touched it. Yours drank it in, and still burns.",
                     "The Restorers waited a hundred years for one who could carry both. They stopped waiting too soon.",
                     "Go to the Guardian, chosen one. He will know you now.",
+                },
+            },
+            {
+                id = "GuardianAwake",
+                question = "The Guardian is awake.",
+                requires = { flag = "GuardianAwakened" } :: Requirement,
+                answer = {
+                    "He was the first of us to fall still. And the last to stop fighting it.",
+                    "If he points north, then north is where the hand that closed came from. Or where it went.",
+                    "Go carefully, small mender. Something at the top of the temple felt him wake as well.",
                 },
             },
         },

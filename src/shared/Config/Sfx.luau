@@ -208,6 +208,31 @@ Sfx.gateLion = {
 }
 
 --[[
+    The Guardian's awakening (client GuardianAwakening). Stand-ins from the sounds above,
+    Roblox-licensed ProSoundEffects and APMOfficial, unheard so far.
+]]
+local SCENE = { pitchJitter = 0, minDistance = 80, maxDistance = 900 }
+Sfx.guardian = table.freeze({
+    -- The Core sparking and failing, then catching with a deep swell.
+    spark = sound(METAL_CLANG, 0.35, 1.7, { pitchJitter = 0.1, minDistance = 80, maxDistance = 900, cut = 0.35 }),
+    ignite = sound(DEEP_BOOM, 0.9, 0.75, SCENE),
+    -- The hum that builds as light runs up the conduits.
+    hum = sound(HOLLOW_RUMBLE, 0.7, 1.3, SCENE),
+    -- The ground shaking, and stone and moss falling into the Basin.
+    quake = sound(HOLLOW_RUMBLE, 1, 0.7, SCENE),
+    rocks = sound(LOOSE_ROCKS, 0.9, 0.7, SCENE),
+    crack = sound(ROCK_CRACK, 0.8, 0.6, SCENE),
+    -- His head lifting: stone grinding on stone. Then his eyes lighting.
+    grind = sound(ROCK_CRACK, 0.9, 0.4, SCENE),
+    eyes = sound(DEEP_IMPACT, 1, 0.7, SCENE),
+    -- His arm swinging up through the waterfall.
+    arm = sound(WHOOSH_THUD_2, 1, 0.35, SCENE),
+    -- The World Gate answering, and each line of its message.
+    gate = sound(LEVEL_UP, 0.7, 0.7, SCENE),
+    line = sound(XP_BELL, 0.45, 0.6, { pitchJitter = 0, minDistance = 80, maxDistance = 900, cut = 0.9 }),
+})
+
+--[[
     Experience: a chime for each XP orb you pick up (climbing in pitch through a quick run
     of them, so a burst of orbs plays like a little scale), a softer tick for XP from
     anything else (mining, crafting, discoveries), and a fanfare on reaching a new level.

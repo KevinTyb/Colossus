@@ -28,6 +28,7 @@ export type PlaylistId =
     | "GateLion"
     | "GateLionRage"
     | "GateLionIntro"
+    | "GuardianAwakening"
 
 export type Track = { id: string, name: string }
 
@@ -113,6 +114,11 @@ local playlists: { [PlaylistId]: Playlist } = {
     -- choice, with murmuring voices: "Afterworld Presence Constant 4" 9113048986.
     GateLionIntro = playlist(0.5, {
         { id = "rbxassetid://9125602748", name = "Heavenly Presence Eerie Choral Tones" },
+    }, true),
+    -- Under the Guardian's awakening: a slow, swelling orchestral rise (APMOfficial,
+    -- stand-in, also in the Caverns list). Kevin may send his own.
+    GuardianAwakening = playlist(0.55, {
+        { id = "rbxassetid://9040208531", name = "Majestic Power (e)" },
     }, true),
 }
 table.freeze(playlists)

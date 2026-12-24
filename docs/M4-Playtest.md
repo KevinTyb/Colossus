@@ -278,3 +278,32 @@ Nothing to import. In Studio he now has 15% of his health (900); tick `GateLionF
 - [ ] Phase change: press Skip and he is in phase 2 at once, with the mace and the burned body.
 - [ ] With two players, the scene ends early only once both have pressed Skip (the first to skip just gets the camera back).
 - [ ] Beaten, the knight says only "Do it." Execute plays in silence. The Warden's last line reads "You cannot defeat what cannot exist."
+
+## Step 7: the Guardian's awakening (moment 3)
+
+Import first (each replaces nothing unless it says so):
+
+- `~/Documents/Guardian/Guardian.fbx` **replaces** `ServerStorage.Art.Guardian`. Delete the old `Guardian` folder first, then import and keep the name `Guardian`. The new file has his right arm in pieces, a pointing fist (hidden until the scene) and the head moss as its own piece.
+- `~/Documents/GuardianFall/GuardianFall.fbx` goes to **ReplicatedStorage**`.Art.GuardianFall` (the moss and stone that fall off him).
+- `~/Documents/GatewayDiorama/GatewayDiorama.fbx` goes to **ReplicatedStorage**`.Art.GatewayDiorama` (the hologram of the Shattered Desert).
+
+Without them the scene still plays, using plain stand-in pieces and no pointing.
+
+To test without doing every repair: in Studio, tick the Workspace bool `TestGuardianAwakening`. You'll have the first six systems in and hold the Guardian Core. Set the Core at its post on the front of the walkway. Tick it again to watch it once more.
+
+- [ ] Setting the Core starts the awakening at once, with no repair scene and no second prompt. The music changes to a slow orchestral rise.
+- [ ] The Core sparks twice and dies, then catches with a deep boom, and teal light spreads over his chest.
+- [ ] Beads of light run out from the Core along the conduits (up to the head, out to both arms, down both legs), and the conduits glow behind them.
+- [ ] Wide shot: the ground shakes, his moss fades away and clumps of moss and stone tumble into the Basin with splashes.
+- [ ] Low shot: his head lifts from the bow while his chest straightens and rises a little, as if taking a first breath, then settles. His eyes ignite.
+- [ ] Over his shoulder: his right arm swings up through the waterfall (a big splash) and the open hand becomes a fist pointing one finger at the World Gate.
+- [ ] High over the valley: the trail lanterns light in a wave rolling out from him.
+- [ ] The World Gate: its ring turns teal, the sealed sheet brightens, and the hologram unfolds above it. "Guardian connection established", "Destination discovered: the Shattered Desert", "Not yet reachable" type onto the screen.
+- [ ] Lore subtitles run through the scene (no voice). Do they read well, and is there enough time to read them?
+- [ ] Back to you: a card with the rewards (300 XP, 5 Ancient Alloy, 2 Advanced Circuits, 30 Iron, 30 Copper), and the XP orbs come to you.
+- [ ] Skip at any point ends it at once, with everything in its final state.
+- [ ] Afterwards, only for you: his head is up, eyes, Core and conduits lit teal, no moss. The World Gate ring is teal with "Connected · not yet reachable" and a faint hologram hovering over it. The lanterns go back to their usual dusk timing.
+- [ ] The journal says "Reach level 8" (below 8) or "Climb to the Warden's Vault".
+- [ ] The Tinker and the Groundskeeper greet you differently and each have one new question about the Guardian.
+- [ ] At the Restorer's Lodge in the Camp, "Remember" lists the moments you've lived (the Groundskeeper, the blade, the Guardian) and plays any of them again. Nothing is given twice.
+- [ ] A second player in the server sees their own Guardian still asleep (if theirs is), and nobody falls through anything.

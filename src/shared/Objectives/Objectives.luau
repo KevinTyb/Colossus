@@ -155,13 +155,36 @@ end
     The Guardian's seven systems: a repair the player can make now comes first, then
     the next system in GUARDIAN_ORDER (craft, gather or find what it needs).
 ]]
+--[[
+    After the Guardian wakes (the end of the main story): the Warden's Vault, at the top
+    of the temple's spiral stair, which opens at level 8. It is optional.
+]]
+local function afterGuardian(state: ObjectiveState): Objective
+    if not Temple.vaultOpen(state.xp) then
+        return {
+            id = "LevelUp",
+            title = `Reach level {Temple.VaultLevel}`,
+            detail = "The Guardian is awake. Something stirs at the top of the temple's spiral stair, and it will not open to you yet.",
+        }
+    end
+    return {
+        id = "Explore",
+        title = "Climb to the Warden's Vault",
+        detail = "The spiral stair at the back of the temple leads up to a chained door. What waits beyond it is in no song.",
+    }
+end
+
 local function towardsGuardian(state: ObjectiveState): Objective
     local where = "at its post on the walkway round the Guardian's feet"
-    if Restoration.canAwaken(state.restoration, GUARDIAN) or Restoration.isAwakened(state.restoration, GUARDIAN) then
+    if Restoration.isAwakened(state.restoration, GUARDIAN) then
+        return afterGuardian(state)
+    end
+    if Restoration.canAwaken(state.restoration, GUARDIAN) then
+        -- Setting the Core wakes him; this is only for a save that never woke.
         return {
-            id = "Guardian",
-            title = "The Guardian is repaired",
-            detail = "Every system is mended. It waits for the moment it wakes.",
+            id = "Awaken",
+            title = "Wake the Guardian",
+            detail = "Every system is mended. Go to his Core post on the front of the walkway.",
         }
     end
     for _, componentId: Colossi.ComponentId in GUARDIAN_ORDER do
