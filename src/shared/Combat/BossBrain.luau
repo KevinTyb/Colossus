@@ -101,6 +101,19 @@ function BossBrain.awaken(brain: Brain, now: number)
 end
 
 -- Back to kneeling, as new (nobody is fighting any more).
+-- Ends the intro or the phase change now (everyone skipped it): the next step goes on
+-- with the fight. True if there was a scene to end.
+function BossBrain.skipScene(brain: Brain, definition: Bosses.BossDefinition, now: number): boolean
+    if brain.mode == "Awaken" then
+        brain.modeSince = now - definition.awakenSeconds
+        return true
+    elseif brain.mode == "PhaseChange" then
+        brain.modeSince = now - definition.phaseChangeSeconds
+        return true
+    end
+    return false
+end
+
 function BossBrain.reset(brain: Brain, now: number)
     brain.phase = 1
     brain.attack = nil

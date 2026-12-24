@@ -571,6 +571,16 @@ local function showLine(text: string, speaker: string, seconds: number, style: s
     end)
 end
 
+-- A skipped scene takes its subtitle with it.
+BossScenes.hideLine = function()
+    local ui = bar
+    subtitleGeneration += 1
+    if ui ~= nil then
+        fadeText(ui.subtitle, 1, 0.3)
+        fadeText(ui.echo, 1, 0.3)
+    end
+end
+
 local function showNotice(text: string, seconds: number)
     local ui = bar
     if ui == nil then

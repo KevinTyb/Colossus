@@ -36,6 +36,7 @@ local EVENT_NAMES = {
     Remotes.EnemyFx,
     Remotes.BossEvent,
     Remotes.BossFx,
+    Remotes.SkipBossScene,
 }
 
 function Net.start()

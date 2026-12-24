@@ -24,6 +24,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
+local Music = require(Shared:WaitForChild("Config"):WaitForChild("Music"))
+local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local SwordPoses = require(Shared:WaitForChild("Combat"):WaitForChild("SwordPoses"))
 
@@ -79,13 +81,24 @@ local function pointOf(model: Model, root: BasePart, name: string): Vector3
     return if part ~= nil then part.Position else root.Position
 end
 
+-- Bumped when a scene is skipped: its lines and moments still waiting are dropped.
+local sceneToken = 0
+
+-- Hides the subtitle on screen (set by BossController).
+BossScenes.hideLine = nil :: (() -> ())?
+
 -- Plays each line of the scene at its time (those already past are skipped).
 local function speak(scene: Bosses.Scene, startedAt: number, say: Say)
     local elapsed = serverNow() - startedAt
+    local token = sceneToken
     for _, line in scene.lines do
         local wait = line.at - elapsed
         if wait >= -0.3 then
-            task.delay(math.max(wait, 0), say, line.text, line.speaker, line.seconds, line.style)
+            task.delay(math.max(wait, 0), function()
+                if sceneToken == token then
+                    say(line.text, line.speaker, line.seconds, line.style)
+                end
+            end)
         end
     end
 end
@@ -93,8 +106,29 @@ end
 -- Runs `fn` at `at` seconds into a scene that started at `startedAt` (server time).
 local function at(startedAt: number, mark: number, fn: () -> ())
     local wait = mark - (serverNow() - startedAt)
+    local token = sceneToken
     if wait >= -0.2 then
-        task.delay(math.max(wait, 0), fn)
+        task.delay(math.max(wait, 0), function()
+            if sceneToken == token then
+                fn()
+            end
+        end)
+    end
+end
+
+-- Skipped: the rest of the scene's lines and sounds are dropped, the fight music
+-- starts, and the server is told (the fight goes on once everyone has skipped).
+local function skipped(music: Music.PlaylistId)
+    sceneToken += 1
+    local hide = BossScenes.hideLine
+    if hide ~= nil then
+        hide()
+    end
+    MusicController.override(music)
+    local remotes = ReplicatedStorage:FindFirstChild(Remotes.FolderName)
+    local remote = if remotes ~= nil then remotes:FindFirstChild(Remotes.SkipBossScene) else nil
+    if remote ~= nil and remote:IsA("RemoteEvent") then
+        remote:FireServer()
     end
 end
 
@@ -102,7 +136,7 @@ type Shot = { from: number, to: number, camera: (t: number, u: number) -> CFrame
 
 -- Takes the camera for the scene and drives it shot by shot (each a function of the
 -- scene's time and how far through the shot it is), until the scene ends or is skipped.
-local function film(startedAt: number, length: number, shots: { Shot }, onEnd: (() -> ())?)
+local function film(startedAt: number, length: number, shots: { Shot }, onEnd: (() -> ())?, onSkip: (() -> ())?)
     local shot = Cinematic.begin()
     if shot == nil then
         return
@@ -122,8 +156,11 @@ local function film(startedAt: number, length: number, shots: { Shot }, onEnd: (
         return chosen.camera(t, u)
     end)
     task.spawn(function()
-        shot:wait(math.max(length - (serverNow() - startedAt), 0))
+        local finished = shot:wait(math.max(length - (serverNow() - startedAt), 0))
         shot:finish()
+        if not finished and onSkip ~= nil then
+            onSkip()
+        end
         if onEnd ~= nil then
             onEnd()
         end
@@ -156,45 +193,53 @@ function BossScenes.intro(model: Model, say: Say)
     local function place(offset: Vector3): Vector3
         return base:PointToWorldSpace(offset)
     end
-    film(startedAt, scene.seconds, {
+    film(
+        startedAt,
+        scene.seconds,
         {
-            -- Close behind his right shoulder as he turns his head.
-            from = 0,
-            to = marks.rise,
-            camera = function(_t: number, u: number): CFrame
-                return CFrame.lookAt(place(Vector3.new(4.5, 3.2, 10):Lerp(Vector3.new(4, 3, 8), u)), head())
-            end,
+            {
+                -- Close behind his right shoulder as he turns his head.
+                from = 0,
+                to = marks.rise,
+                camera = function(_t: number, u: number): CFrame
+                    return CFrame.lookAt(place(Vector3.new(4.5, 3.2, 10):Lerp(Vector3.new(4, 3, 8), u)), head())
+                end,
+            },
+            {
+                -- Pulling out wide as he rises and turns round.
+                from = marks.rise,
+                to = marks.faced,
+                camera = function(_t: number, u: number): CFrame
+                    local k = smooth(u)
+                    local from = place(Vector3.new(4, 3, 8))
+                    local to = place(Vector3.new(-12, 5, 27))
+                    return CFrame.lookAt(from:Lerp(to, k), head():Lerp(chest(), k))
+                end,
+            },
+            {
+                -- In front of him while he speaks.
+                from = marks.faced,
+                to = marks.roar,
+                camera = function(_t: number, u: number): CFrame
+                    return CFrame.lookAt(place(Vector3.new(-6, 2, 20):Lerp(Vector3.new(-4.5, 1.8, 16), u)), head())
+                end,
+            },
+            {
+                -- Rushing in on the roar.
+                from = marks.roar,
+                to = scene.seconds,
+                camera = function(_t: number, u: number): CFrame
+                    local k = smooth(u / 0.3)
+                    local position = place(Vector3.new(-4.5, 1.8, 16):Lerp(Vector3.new(-2, 1.2, 9), k))
+                    return CFrame.lookAt(position, head())
+                end,
+            },
         },
-        {
-            -- Pulling out wide as he rises and turns round.
-            from = marks.rise,
-            to = marks.faced,
-            camera = function(_t: number, u: number): CFrame
-                local k = smooth(u)
-                local from = place(Vector3.new(4, 3, 8))
-                local to = place(Vector3.new(-12, 5, 27))
-                return CFrame.lookAt(from:Lerp(to, k), head():Lerp(chest(), k))
-            end,
-        },
-        {
-            -- In front of him while he speaks.
-            from = marks.faced,
-            to = marks.roar,
-            camera = function(_t: number, u: number): CFrame
-                return CFrame.lookAt(place(Vector3.new(-6, 2, 20):Lerp(Vector3.new(-4.5, 1.8, 16), u)), head())
-            end,
-        },
-        {
-            -- Rushing in on the roar.
-            from = marks.roar,
-            to = scene.seconds,
-            camera = function(_t: number, u: number): CFrame
-                local k = smooth(u / 0.3)
-                local position = place(Vector3.new(-4.5, 1.8, 16):Lerp(Vector3.new(-2, 1.2, 9), k))
-                return CFrame.lookAt(position, head())
-            end,
-        },
-    })
+        nil,
+        function()
+            skipped("GateLion")
+        end
+    )
 end
 
 -- The phase change, when he falls to half health.
@@ -243,64 +288,72 @@ function BossScenes.rage(model: Model, say: Say)
         local eyes = pointOf(model, root, "Head_Eyes")
         return CFrame.lookAt(eyes + frame().LookVector * distance + Vector3.new(0, rise, 0), eyes)
     end
-    film(startedAt, scene.seconds, {
+    film(
+        startedAt,
+        scene.seconds,
         {
-            -- From the side, on one knee, gasping.
-            from = 0,
-            to = marks.bellow - 0.2,
-            camera = function(_t: number, u: number): CFrame
-                local offset = Vector3.new(13, 1, -7):Lerp(Vector3.new(10, 0.5, -10), u)
-                return CFrame.lookAt(place(offset), pointOf(model, root, "Torso"))
-            end,
+            {
+                -- From the side, on one knee, gasping.
+                from = 0,
+                to = marks.bellow - 0.2,
+                camera = function(_t: number, u: number): CFrame
+                    local offset = Vector3.new(13, 1, -7):Lerp(Vector3.new(10, 0.5, -10), u)
+                    return CFrame.lookAt(place(offset), pointOf(model, root, "Torso"))
+                end,
+            },
+            {
+                -- Low and close in front as he throws his head back and bellows.
+                from = marks.bellow - 0.2,
+                to = marks.rise,
+                camera = function(_t: number, u: number): CFrame
+                    local offset = Vector3.new(3, -2.5, -11):Lerp(Vector3.new(2.5, -2.8, -9.5), smooth(u))
+                    return CFrame.lookAt(place(offset), pointOf(model, root, "Head"))
+                end,
+            },
+            {
+                -- Low in front as he rises in flames.
+                from = marks.rise,
+                to = marks.weapon,
+                camera = function(_t: number, u: number): CFrame
+                    local offset = Vector3.new(4, -4, -17):Lerp(Vector3.new(3, -3, -13), smooth(u))
+                    return CFrame.lookAt(place(offset), pointOf(model, root, "Torso"))
+                end,
+            },
+            {
+                -- On his hand as the spear burns into a mace.
+                from = marks.weapon,
+                to = marks.eyes,
+                camera = function(_t: number, u: number): CFrame
+                    local hand = pointOf(model, root, "HandR")
+                    local offset = Vector3.new(9, 1, -11):Lerp(Vector3.new(8, 2, -9), u)
+                    return CFrame.lookAt(place(offset), hand)
+                end,
+            },
+            {
+                -- Right in on the eyes as they narrow.
+                from = marks.eyes,
+                to = marks.scream,
+                camera = function(_t: number, u: number): CFrame
+                    return eyesFrame(7 - 3.8 * smooth(u), 0.4)
+                end,
+            },
+            {
+                -- The scream: a fast pull-out.
+                from = marks.scream,
+                to = scene.seconds,
+                camera = function(_t: number, u: number): CFrame
+                    local k = 1 - (1 - math.min(u / 0.3, 1)) ^ 3
+                    local near = eyesFrame(3.2, 0.4)
+                    local far = CFrame.lookAt(place(Vector3.new(-6, 7, -28)), pointOf(model, root, "Torso"))
+                    return near:Lerp(far, k)
+                end,
+            },
         },
-        {
-            -- Low and close in front as he throws his head back and bellows.
-            from = marks.bellow - 0.2,
-            to = marks.rise,
-            camera = function(_t: number, u: number): CFrame
-                local offset = Vector3.new(3, -2.5, -11):Lerp(Vector3.new(2.5, -2.8, -9.5), smooth(u))
-                return CFrame.lookAt(place(offset), pointOf(model, root, "Head"))
-            end,
-        },
-        {
-            -- Low in front as he rises in flames.
-            from = marks.rise,
-            to = marks.weapon,
-            camera = function(_t: number, u: number): CFrame
-                local offset = Vector3.new(4, -4, -17):Lerp(Vector3.new(3, -3, -13), smooth(u))
-                return CFrame.lookAt(place(offset), pointOf(model, root, "Torso"))
-            end,
-        },
-        {
-            -- On his hand as the spear burns into a mace.
-            from = marks.weapon,
-            to = marks.eyes,
-            camera = function(_t: number, u: number): CFrame
-                local hand = pointOf(model, root, "HandR")
-                local offset = Vector3.new(9, 1, -11):Lerp(Vector3.new(8, 2, -9), u)
-                return CFrame.lookAt(place(offset), hand)
-            end,
-        },
-        {
-            -- Right in on the eyes as they narrow.
-            from = marks.eyes,
-            to = marks.scream,
-            camera = function(_t: number, u: number): CFrame
-                return eyesFrame(7 - 3.8 * smooth(u), 0.4)
-            end,
-        },
-        {
-            -- The scream: a fast pull-out.
-            from = marks.scream,
-            to = scene.seconds,
-            camera = function(_t: number, u: number): CFrame
-                local k = 1 - (1 - math.min(u / 0.3, 1)) ^ 3
-                local near = eyesFrame(3.2, 0.4)
-                local far = CFrame.lookAt(place(Vector3.new(-6, 7, -28)), pointOf(model, root, "Torso"))
-                return near:Lerp(far, k)
-            end,
-        },
-    })
+        nil,
+        function()
+            skipped("GateLionRage")
+        end
+    )
 end
 
 -- Beaten, he kneels and asks for it: only his words.

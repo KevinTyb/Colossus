@@ -201,6 +201,19 @@ test("A big drop changes phase first and pleads after", function()
     using = lion
 end)
 
+test("Skipping the intro or the phase change goes straight on with the fight", function()
+    local brain = BossBrain.new(0)
+    BossBrain.awaken(brain, 0)
+    assertEqual(BossBrain.skipScene(brain, lion, 1), true, "the intro skipped")
+    assertEqual(step(brain, 1 + E, 10).event, "Ready", "fighting at once")
+    local out = step(brain, brain.nextAttackAt, 5, 0.45)
+    assertEqual(out.event, "PhaseChange", "the phase change")
+    local at = brain.nextAttackAt
+    assertEqual(BossBrain.skipScene(brain, lion, at + 1), true, "the phase change skipped")
+    assertEqual(step(brain, at + 1 + E, 5, 0.45).event, "PhaseResume", "phase 2 at once")
+    assertEqual(BossBrain.skipScene(brain, lion, at + 2), false, "nothing to skip mid-fight")
+end)
+
 test("Reset puts it back to kneeling as new", function()
     using = pleading
     local brain, at = awake()

@@ -109,6 +109,9 @@ local Remotes = {
     -- (landing, seconds, radius), "Slam" (radius), "Smash" (radius), "Embers" (where,
     -- seconds until it bursts, radius), "EmberBurst" (radius), "Plea", "Behead".
     BossFx = "BossFx",
+    -- Client -> server: the player skipped the boss's intro or phase change cutscene.
+    -- Once every fighter has, the fight goes on at once.
+    SkipBossScene = "SkipBossScene",
 }
 
 return table.freeze(Remotes)

@@ -271,3 +271,10 @@ Nothing to import. In Studio he now has 15% of his health (900); tick `GateLionF
 - [ ] Phase change: no words at all. He gasps on his knee, bellows (a roar, no subtitle), the flames, the mace, his eyes, the scream. About 15 s.
 - [ ] No plea at a quarter health: he fights to the end.
 - [ ] Spare: every Warden line shows (they no longer vanish after "Mercy...?"), in pale pink with a dark edge that reads over the smoke. No "...free...". His last words: "You cannot defeat... what cannot exist."
+
+## Step 6i: Skip means skip, and fewer words at the end
+
+- [ ] Intro: press Skip and he is up and fighting straight away (roar, fight music, no lines still coming).
+- [ ] Phase change: press Skip and he is in phase 2 at once, with the mace and the burned body.
+- [ ] With two players, the scene ends early only once both have pressed Skip (the first to skip just gets the camera back).
+- [ ] Beaten, the knight says only "Do it." Execute plays in silence. The Warden's last line reads "You cannot defeat what cannot exist."
