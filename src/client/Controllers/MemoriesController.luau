@@ -139,7 +139,7 @@ local function open(at: BasePart)
     local panel = Instance.new("Frame")
     panel.AnchorPoint = Vector2.new(0.5, 0.5)
     panel.Position = UDim2.fromScale(0.5, 0.5)
-    panel.Size = UDim2.new(0, 420, 0, 0)
+    panel.Size = UDim2.fromOffset(420, 0)
     panel.AutomaticSize = Enum.AutomaticSize.Y
     panel.BackgroundColor3 = PARCHMENT
     panel.Parent = screen
