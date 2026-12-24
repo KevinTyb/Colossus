@@ -1,7 +1,7 @@
 --!strict
 
 --[[
-    Moment 3, the Guardian wakes (docs: 14-Guardian-Awakening.md). About 45 seconds,
+    Moment 3, the Guardian wakes (docs: 14-Guardian-Awakening.md). About a minute,
     personal, played on a non-colliding copy that only this player sees while the real
     Guardian is hidden for them (like the Groundskeeper's awakening):
 
@@ -100,19 +100,19 @@ local LORE: { [number]: { LoreLine } } = {
     },
     [2] = {
         { at = 0.2, text = "The Restorers called him the First. He kept the valley's light, and asked for nothing." },
-        { at = 3.2, text = "They meant to wake him. They ran out of years." },
+        { at = 7, text = "They meant to wake him. They ran out of years." },
     },
     [3] = {
         { at = 0.5, text = "Root and stone took him, as they take all things that wait." },
-        { at = 3.8, text = "They do not hold him now." },
+        { at = 5.6, text = "They do not hold him now." },
     },
     [4] = {
         { at = 0.3, text = "He lifts his head, and remembers." },
-        { at = 5.4, text = "And he knows the blade you carry." },
+        { at = 5.6, text = "And he knows the blade you carry." },
     },
     [5] = {
         { at = 0.4, text = "He does not speak. He has no need to." },
-        { at = 2.8, text = "North. Past the gate the Restorers built, and never dared to open." },
+        { at = 4, text = "North. Past the gate the Restorers built, and never dared to open." },
     },
     [6] = {
         { at = 0.3, text = "Across the valley, the old lamps answer him." },
@@ -863,11 +863,11 @@ function GuardianAwakening.play(root: Model, options: Options)
 
     local ok = true
     -- 1. The Core.
-    move(at(Vector3.new(14, 82, 52)), at(CORE), at(Vector3.new(9, 79, 38)), at(CORE), 5.5)
+    move(at(Vector3.new(14, 82, 52)), at(CORE), at(Vector3.new(9, 79, 38)), at(CORE), 7)
     SoundPlayer.play(Sfx.guardian.hum, at(CORE), 0.6)
     sparkCore(scene, hearts, at(CORE))
     tell(1)
-    ok = shot:wait(5.5)
+    ok = shot:wait(7)
     -- 2. Up the conduits, and the light spreading over him from the Core.
     if ok then
         runConduits(scene, feet, conduits)
@@ -882,9 +882,9 @@ function GuardianAwakening.play(root: Model, options: Options)
             at(Vector3.new(0, 70, 8)),
             at(Vector3.new(-6, 100, 86)),
             at(Vector3.new(0, 92, 4)),
-            6
+            11
         )
-        ok = shot:wait(6)
+        ok = shot:wait(11)
     end
     -- 3. The shaking and the falling moss.
     if ok then
@@ -895,12 +895,12 @@ function GuardianAwakening.play(root: Model, options: Options)
             at(Vector3.new(0, 60, 0)),
             at(Vector3.new(60, 36, 150)),
             at(Vector3.new(0, 64, 0)),
-            7
+            9.5
         )
-        animate(scene, 7, function(t: number)
+        animate(scene, 9.5, function(t: number)
             scene.shake = if scene.shake < 0 then scene.shake else 1 - 0.7 * t
         end)
-        ok = shot:wait(7)
+        ok = shot:wait(9.5)
     end
     -- 4. The head lifts, the eyes light.
     if ok then
@@ -913,9 +913,9 @@ function GuardianAwakening.play(root: Model, options: Options)
             at(Vector3.new(0, 92, 2)),
             at(Vector3.new(5, 18, 50)),
             at(Vector3.new(0, 98, 6)),
-            7.2
+            9.5
         )
-        ok = shot:wait(7.2)
+        ok = shot:wait(9.5)
     end
     -- 5. He points to the World Gate.
     if ok then
@@ -924,16 +924,16 @@ function GuardianAwakening.play(root: Model, options: Options)
         local look = at(SHOULDER) + (gateTarget - at(SHOULDER)).Unit * 120
         if pointArm(scene, clone, feet, gateTarget) then
             tell(5)
-            move(eye, look, eye + Vector3.new(4, 2, 8), look, 5.5)
-            ok = shot:wait(5.5)
+            move(eye, look, eye + Vector3.new(4, 2, 8), look, 9.5)
+            ok = shot:wait(9.5)
         end
     end
     -- 6. The valley lights up.
     if ok then
         lamps = lanternWave(scene, feet, 4.5)
         tell(6)
-        move(at(Vector3.new(-40, 200, -120)), gateTarget, at(Vector3.new(-30, 185, -96)), gateTarget, 5.5)
-        ok = shot:wait(5.5)
+        move(at(Vector3.new(-40, 200, -120)), gateTarget, at(Vector3.new(-30, 185, -96)), gateTarget, 6.5)
+        ok = shot:wait(6.5)
     end
     -- 7. The World Gate and the Shattered Desert.
     if ok and spot ~= nil then

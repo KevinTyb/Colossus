@@ -307,3 +307,8 @@ To test without doing every repair: in Studio, tick the Workspace bool `TestGuar
 - [ ] The Tinker and the Groundskeeper greet you differently and each have one new question about the Guardian.
 - [ ] At the Restorer's Lodge in the Camp, "Remember" lists the moments you've lived (the Groundskeeper, the blade, the Guardian) and plays any of them again. Nothing is given twice.
 - [ ] A second player in the server sees their own Guardian still asleep (if theirs is), and nobody falls through anything.
+
+## Step 7b: slower lore, and a bridge out to him
+
+- [ ] Every lore subtitle in the awakening stays up long enough to read at an easy pace (the scene is now about a minute).
+- [ ] The flat pier that ran into the Basin's rim is gone. A timber footbridge with rails arches over the water and the stone rim, from the front deck to the trail. You can walk it both ways without catching on anything, and nothing cuts into the bank.
