@@ -33,8 +33,6 @@ local REQUIRED = {
     "GD_Overgrowth",
     "GD_Rubble",
     "GD_PauldronChunk",
-    "GD_Waterfall",
-    "GD_WaterfallSplash",
 }
 
 -- Parts players can walk through: foliage, water and the small glow pieces.
@@ -154,8 +152,14 @@ function GuardianMesh.build(template: Model, origin: CFrame, into: Model): boole
         look(foreConduit, Palette.StoneShadow, Enum.Material.SmoothPlastic)
         foreConduit:SetAttribute("AwakenedColor", Palette.CoreTeal)
     end
-    look(parts.GD_Waterfall, Palette.River, Enum.Material.Glass, 0.3)
-    look(parts.GD_WaterfallSplash, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
+    -- The waterfall off his shoulder is left out (Kevin, 24 Dec 2026: it looked odd in
+    -- the scenes), so the art's GD_Waterfall and GD_WaterfallSplash are dropped if present.
+    for _, name in { "GD_Waterfall", "GD_WaterfallSplash" } do
+        local piece = (parts :: { [string]: BasePart? })[name]
+        if piece ~= nil then
+            piece:Destroy()
+        end
+    end
 
     -- What the client changes once he is awake (ColossusController): lit eyes, core and
     -- conduits, the overgrowth gone, the head lifted. Collision never changes.

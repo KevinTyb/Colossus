@@ -556,6 +556,11 @@ local function pointArm(scene: Scene, clone: Model, feet: Vector3, target: Vecto
     local elbow = feet + ELBOW
     local toward = target - shoulder
     local yaw = math.clamp(math.atan2(toward.X, toward.Z), -ARM_TURN_MAX, ARM_TURN_MAX)
+    local function upperMoveAt(t: number): CFrame
+        local e = ease(t)
+        local swing = CFrame.Angles(0, yaw * e, 0) * CFrame.Angles(-ARM_LIFT * e, 0, 0)
+        return CFrame.new(shoulder) * swing * CFrame.new(-shoulder)
+    end
     SoundPlayer.play(Sfx.guardian.arm, shoulder)
     animate(scene, 3.6, function(t: number)
         local e = ease(t)
@@ -570,12 +575,12 @@ local function pointArm(scene: Scene, clone: Model, feet: Vector3, target: Vecto
             setExtra(scene, part, foreMove)
         end
     end)
-    -- The arm breaks up through the waterfall that runs off his shoulder, and the
-    -- splash hides the moment the open hand becomes the pointing fist.
+    -- Stone dust shakes off the arm as it rises, and hides the moment the open hand
+    -- becomes the pointing fist.
     task.delay(1.3, function()
         if scene.shake >= 0 then
+            burst(scene, (upperMoveAt(1.3 / 3.6) * elbow), { STONE, Color3.fromHex("#B8AE9C") }, 36, 14, 1.4)
             swapHands()
-            burst(scene, feet + Vector3.new(-33, 66, 12), { WATER, Color3.new(1, 1, 1) }, 40, 26, 1.6)
         end
     end)
     return true

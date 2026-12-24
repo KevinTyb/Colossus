@@ -57,8 +57,6 @@ local SHORTCUT = Vector3.new(-186, 0, 8)
 
 -- The waterwheel turns in the Camp stream (Stream.luau), which runs north past it.
 local WHEEL_AT = Vector3.new(90, 0, CAMP.Z + 20)
--- The Basin's stone rim: the Guardian's pool fills inside this radius.
-local BASIN_RIM = 106
 
 -- The playable ground, and the ridges just outside it.
 local GROUND_CENTRE = Vector3.new(80, 0, 10)
@@ -2329,7 +2327,7 @@ local function buildBasin(world: Instance)
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Air)
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Water)
     -- The stream's spout stands on the rim, so it goes in once the rim is there.
-    Stream.buildSpout(BASIN, BASIN_RIM, basin)
+    -- No spout on the rim any more (Kevin, 24 Dec 2026): the pool is fed from below.
     buildScaffold(basin)
 
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
@@ -2398,15 +2396,6 @@ local function buildBasin(world: Instance)
         )
         clump:SetAttribute("AwakenedHidden", true)
     end
-    -- The waterfall from its shoulder.
-    Build.part(
-        "VV_Water_GuardianFalls",
-        Vector3.new(6, 88, 2),
-        CFrame.new(BASIN + Vector3.new(30, 46, 10)),
-        Palette.River,
-        guardian,
-        { material = Enum.Material.Glass, transparency = 0.3, canCollide = false }
-    )
     GuardianRepairs.build(guardian, CFrame.new(BASIN), basin)
     Build.label("Guardian's Basin", "Level 1 to 10 · the Guardian sleeps", BASIN + Vector3.new(0, 125, 0), basin, 450)
 end
