@@ -16,12 +16,14 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
 
 local COLOSSUS_ID = "Guardian"
 
--- The walkway's top, a step above the Basin's water (surface about y 2).
-local DECK_TOP = 3
+-- The walkway's top, two studs above the Basin's water (surface about y 2), so the
+-- whole walkway stands clear of it (Kevin, 24 Dec 2026).
+local DECK_TOP = 4
 local DECK_THICK = 1
 -- The Basin's floor under the water, where the pilings stand.
 local FLOOR_Y = -4
@@ -114,6 +116,9 @@ local SYSTEMS: { SystemSpec } = {
 }
 
 local GuardianRepairs = {}
+
+-- For props set on the walkway (the First Restorer's Emblem).
+GuardianRepairs.DeckTop = DECK_TOP
 
 local function plank(name: string, size: Vector3, cframe: CFrame, tone: number, parent: Instance)
     local colour = Palette.Timber:Lerp(Palette.Soil, tone)
@@ -358,8 +363,42 @@ end
 
 -- The repair post: a stone foot, a brass column and an angled plate that lights teal
 -- once its system is repaired. The plate is the component's PromptPoint.
+-- The valve post (RepairPost kit, Kevin's pick on 24 Dec 2026): a stone block with a
+-- brass hand wheel that spins as you repair (client RepairCinematic) and a small
+-- diamond light above it, dark until repaired. Offsets from the Valve's origin.
+local REPAIR_POST_KIT = "RepairPost"
+local WHEEL_AT = CFrame.new(0, 1.8, 1.22)
+local LIGHT_AT = CFrame.new(0, 3.68, 0.47)
+
+local function valvePost(foot: CFrame, into: Model): BasePart?
+    if Kit.place(REPAIR_POST_KIT, "VV_RepairPost_Valve", "VV_RepairPost_Valve", foot, nil, into) == nil then
+        return nil
+    end
+    Kit.place(REPAIR_POST_KIT, "VV_RepairPost_Wheel", "VV_RepairPost_Wheel", foot * WHEEL_AT, nil, into)
+    local light = Kit.place(REPAIR_POST_KIT, "VV_RepairPost_Light", "PromptPoint", foot * LIGHT_AT, nil, into)
+    if light == nil then
+        return nil
+    end
+    light.Color = Palette.CaveMid
+    light.Material = Enum.Material.SmoothPlastic
+    light.CanCollide = false
+    Build.restoredLook(light, Palette.CoreTeal, Enum.Material.Neon)
+    local glow = Instance.new("PointLight")
+    glow.Color = Palette.CoreTeal
+    glow.Range = 6
+    glow.Brightness = 0.8
+    glow.Enabled = false
+    glow.Parent = light
+    light:SetAttribute("LightWhenRestored", true)
+    return light
+end
+
 local function post(origin: CFrame, at: Vector3, into: Model): BasePart
     local foot = origin * CFrame.new(at.X, DECK_TOP, at.Z)
+    local valve = valvePost(foot, into)
+    if valve ~= nil then
+        return valve
+    end
     -- Every post faces the Camp (south, +Z), like the walkway.
     Build.part("VV_RepairPost_Foot", Vector3.new(2.6, 0.8, 2.6), foot * CFrame.new(0, 0.4, 0), Palette.StoneMid, into, {
         material = Enum.Material.Slate,

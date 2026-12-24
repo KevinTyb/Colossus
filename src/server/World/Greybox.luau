@@ -2374,7 +2374,9 @@ local function buildBasin(world: Instance)
     -- Water only fills empty space next to solid terrain (shorelines), so clear the
     -- inside of the rim to air first.
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Air)
-    terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Water)
+    -- The water fills -4 to 0: full voxels, whose surface shows at about y 2 (level with
+    -- the wall's wet band, below the walkway at 4 and the bridge landing's sill at 2.3).
+    terrain:FillCylinder(CFrame.new(BASIN + Vector3.new(0, -2, 0)), 4, 100, Enum.Material.Water)
     -- The stream's spout stands on the rim, so it goes in once the rim is there.
     -- No spout on the rim any more (Kevin, 24 Dec 2026): the pool is fed from below.
     if walled then
@@ -2924,7 +2926,9 @@ local function buildDiscoveries(world: Instance)
     local altarTop = RuinsKit.altar(directive, folder)
     local standOn = if altarTop ~= nil then altarTop + 0.03 else -0.35
     DiscoveryProps.place("OriginalDirective", directive + Vector3.new(0, standOn, 0), folder)
-    DiscoveryProps.place("FirstRestorersEmblem", at(BASIN + Vector3.new(40, 0, 60), 45), folder)
+    -- On the east end of the front walkway, where he would always see it (it stood in
+    -- the open water before 24 Dec 2026).
+    DiscoveryProps.place("FirstRestorersEmblem", at(BASIN + Vector3.new(40, GuardianRepairs.DeckTop, 22), 200), folder)
 
     local shortcut = SHORTCUT
     for i = 0, 6 do
