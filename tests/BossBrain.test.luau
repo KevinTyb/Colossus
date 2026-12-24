@@ -17,8 +17,13 @@ local function roll(value: number): () -> number
     end
 end
 
+-- A boss that pleads at a quarter health (the Gate Lion no longer does).
+local pleading = table.clone(lion)
+pleading.pleaAt = 0.25
+local using: Bosses.BossDefinition = lion
+
 local function step(brain: BossBrain.Brain, now: number, distance: number?, fraction: number?): BossBrain.Output
-    return BossBrain.step(brain, lion, {
+    return BossBrain.step(brain, using, {
         now = now,
         targetDistance = distance,
         healthFraction = fraction or 1,
@@ -163,7 +168,15 @@ test("At half health it changes phase between attacks, then heals and fights on"
     assertEqual(brain.mode, "Stalk", "prowling")
 end)
 
-test("At a quarter health it pleads once", function()
+test("The Gate Lion never stops to plead", function()
+    local brain, at = awake()
+    brain.phase = 2
+    local out = step(brain, at, 5, 0.2)
+    assert(out.event ~= "Plea", "no plea")
+end)
+
+test("At a quarter health a pleading boss pleads once", function()
+    using = pleading
     local brain, at = awake()
     brain.phase = 2
     local out = step(brain, at, 5, 0.2)
@@ -173,9 +186,11 @@ test("At a quarter health it pleads once", function()
     assertEqual(out.event, "PleaEnd", "snapped back")
     out = step(brain, brain.nextAttackAt, 5, 0.1)
     assertEqual(out.event, "Tell", "attacks again, no second plea")
+    using = lion
 end)
 
 test("A big drop changes phase first and pleads after", function()
+    using = pleading
     local brain, at = awake()
     local out = step(brain, at, 5, 0.2)
     assertEqual(out.event, "PhaseChange", "phase change first")
@@ -183,9 +198,11 @@ test("A big drop changes phase first and pleads after", function()
     assertEqual(out.event, "PhaseResume", "phase 2 starts")
     out = step(brain, at + lion.phaseChangeSeconds + 0.1, 5, 0.2)
     assertEqual(out.event, "Plea", "then the plea")
+    using = lion
 end)
 
 test("Reset puts it back to kneeling as new", function()
+    using = pleading
     local brain, at = awake()
     step(brain, at, 5, 0.2)
     BossBrain.reset(brain, at + 1)
@@ -195,6 +212,7 @@ test("Reset puts it back to kneeling as new", function()
     BossBrain.defeat(brain, at + 2)
     assertEqual(brain.mode, "Defeated", "beaten")
     assertEqual(step(brain, at + 3, 5).event, "None", "does nothing")
+    using = lion
 end)
 
 test("A cone hit needs the player in front and in reach", function()

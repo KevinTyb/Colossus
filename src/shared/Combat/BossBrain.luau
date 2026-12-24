@@ -176,7 +176,8 @@ local function between(brain: Brain, definition: Bosses.BossDefinition, input: I
         enter(brain, "PhaseChange", now)
         return out("PhaseChange", brain)
     end
-    if not brain.pleaded and input.healthFraction <= definition.pleaAt then
+    local pleaAt = definition.pleaAt
+    if pleaAt ~= nil and not brain.pleaded and input.healthFraction <= pleaAt then
         brain.pleaded = true
         brain.attack = nil
         enter(brain, "Plea", now)

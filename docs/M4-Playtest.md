@@ -264,3 +264,10 @@ Nothing to import. In Studio he now has 15% of his health (900); tick `GateLionF
 - [ ] The subtitles appear part by part as each part is said, and wait through the pauses.
 - [ ] Whenever someone speaks, the music and other sounds dip under the voice, and they sit a little lower through every cutscene. Everything comes back after.
 - [ ] The gasping is "Bull Breaths 6" with a quiet "Creature Growls Lion 10" groan under it, and the bellow under "Enough!" is "Lion Roar Cu 6" (ProSoundEffects, picked from descriptions, not yet heard). Do they fit? The ids are in `src/shared/Config/Sfx.luau`.
+
+## Step 6h: fewer words
+
+- [ ] Intro: "Hm...? What... are you?", then later only "Those who tread the path of these ruins... are destined to see their grave." (no "Never the matter").
+- [ ] Phase change: no words at all. He gasps on his knee, bellows (a roar, no subtitle), the flames, the mace, his eyes, the scream. About 15 s.
+- [ ] No plea at a quarter health: he fights to the end.
+- [ ] Spare: every Warden line shows (they no longer vanish after "Mercy...?"), in pale pink with a dark edge that reads over the smoke. No "...free...". His last words: "You cannot defeat... what cannot exist."
