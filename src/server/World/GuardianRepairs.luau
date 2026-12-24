@@ -20,8 +20,9 @@ local Palette = require(script.Parent.Palette)
 
 local COLOSSUS_ID = "Guardian"
 
--- The walkway's top, a step above the Basin's water (surface about y 2).
-local DECK_TOP = 3
+-- The walkway's top, two studs above the Basin's water (surface about y 2), so the
+-- whole walkway stands clear of it (Kevin, 24 Dec 2026).
+local DECK_TOP = 4
 local DECK_THICK = 1
 -- The Basin's floor under the water, where the pilings stand.
 local FLOOR_Y = -4
@@ -114,6 +115,9 @@ local SYSTEMS: { SystemSpec } = {
 }
 
 local GuardianRepairs = {}
+
+-- For props set on the walkway (the First Restorer's Emblem).
+GuardianRepairs.DeckTop = DECK_TOP
 
 local function plank(name: string, size: Vector3, cframe: CFrame, tone: number, parent: Instance)
     local colour = Palette.Timber:Lerp(Palette.Soil, tone)
