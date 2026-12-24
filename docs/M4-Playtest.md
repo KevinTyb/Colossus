@@ -312,3 +312,20 @@ To test without doing every repair: in Studio, tick the Workspace bool `TestGuar
 
 - [ ] Every lore subtitle in the awakening stays up long enough to read at an easy pace (the scene is now about a minute).
 - [ ] The flat pier that ran into the Basin's rim is gone. A timber footbridge with rails arches over the water and the stone rim, from the front deck to the trail. You can walk it both ways without catching on anything, and nothing cuts into the bank.
+
+## Step 7c: no shoulder waterfall, no rim spout
+
+- [ ] The waterfall off the Guardian's shoulder is gone, in the world and in the awakening. As his arm rises, stone dust shakes off it instead of a splash.
+- [ ] The mossy stone spout with the brass pipe on the Basin's rim (on the Camp side) is gone. The stream still runs into its stone arch by the Camp and drops underground.
+
+## Step 7d: the stone wall round the Guardian's pool
+
+Import `~/Documents/BasinWall/BasinWall.fbx` to `ServerStorage.Art.BasinWall`. Without it the old dark slate rim stays. Then run this once in the command bar, so the landing's opening isn't closed by a rough collision shape:
+
+```lua
+for _, p in game.ServerStorage.Art.BasinWall:GetDescendants() do if p:IsA("MeshPart") then p.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition end end
+```
+
+- [ ] The dark raised mound is gone. A low, broken, mossy stone wall of straight sections with corner piers holds the pool, and the grass runs right up to it.
+- [ ] The footbridge passes through the wall's opening on the Camp side without touching it, and you can walk on and off it.
+- [ ] Nothing floats, no water shows outside the wall, and the wall doesn't flicker where it meets the water.

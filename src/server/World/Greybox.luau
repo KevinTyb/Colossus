@@ -57,8 +57,6 @@ local SHORTCUT = Vector3.new(-186, 0, 8)
 
 -- The waterwheel turns in the Camp stream (Stream.luau), which runs north past it.
 local WHEEL_AT = Vector3.new(90, 0, CAMP.Z + 20)
--- The Basin's stone rim: the Guardian's pool fills inside this radius.
-local BASIN_RIM = 106
 
 -- The playable ground, and the ridges just outside it.
 local GROUND_CENTRE = Vector3.new(80, 0, 10)
@@ -2310,6 +2308,51 @@ local function buildScaffold(basin: Instance)
     end
 end
 
+--[[
+    The ancient stone wall round the Guardian's pool (BasinWall kit, Kevin approved
+    24 Dec 2026): 12 straight sides, each 52.8 long with its middle 98.5 from the
+    Basin's centre, squat piers on the corners (radius 102), and on the side facing the
+    Camp (+Z) the landing where the footbridge crosses, between two half pieces. Each
+    piece's origin is at ground level on the wall's centreline, water side -Z.
+]]
+local BASIN_WALL_KIT = "BasinWall"
+local BASIN_WALL_SIDES = 12
+local BASIN_WALL_APOTHEM = 98.5
+local BASIN_WALL_CORNER = 102
+local BASIN_WALL_PIECE = 13.2
+
+local function buildBasinWall(parent: Instance)
+    local folder = Build.folder("BasinWall", parent)
+    local centre = Vector3.new(BASIN.X, 0, BASIN.Z)
+    local rng = Random.new(2412)
+    local function place(piece: string, ground: CFrame)
+        Kit.place(BASIN_WALL_KIT, piece, piece, ground, nil, folder)
+    end
+    for side = 0, BASIN_WALL_SIDES - 1 do
+        local angle = side * (2 * math.pi / BASIN_WALL_SIDES)
+        local middle = centre + Vector3.new(math.sin(angle), 0, math.cos(angle)) * BASIN_WALL_APOTHEM
+        local frame = CFrame.lookAt(middle, centre)
+        if side == 0 then
+            place("VV_BasinWall_Landing_A", frame)
+            for _, along in { -1.5, 1.5 } do
+                place("VV_BasinWall_Half_A", frame * CFrame.new(along * BASIN_WALL_PIECE, 0, 0))
+            end
+        else
+            for _, along in { -1, 1 } do
+                local roll = rng:NextNumber()
+                local piece = if roll < 0.25
+                    then "VV_BasinWall_Broken_A"
+                    elseif roll < 0.6 then "VV_BasinWall_Straight_B"
+                    else "VV_BasinWall_Straight_A"
+                place(piece, frame * CFrame.new(along * BASIN_WALL_PIECE, 0, 0))
+            end
+        end
+        local cornerAngle = angle + math.pi / BASIN_WALL_SIDES
+        local corner = centre + Vector3.new(math.sin(cornerAngle), 0, math.cos(cornerAngle)) * BASIN_WALL_CORNER
+        place("VV_BasinWall_Corner_A", CFrame.lookAt(corner, centre))
+    end
+end
+
 local function buildBasin(world: Instance)
     local basin = Build.folder("GuardiansBasin", world)
     -- Real Terrain water (waves, reflections) around the Guardian's feet, inside a low
@@ -2323,13 +2366,20 @@ local function buildBasin(world: Instance)
     terrain.WaterWaveSize = 0.12
     terrain.WaterWaveSpeed = 8
     local fillCentre = CFrame.new(BASIN + Vector3.new(0, -1, 0))
-    terrain:FillCylinder(fillCentre, 6, 112, Enum.Material.Slate)
+    -- With the BasinWall art the pool is held by a low stone wall (Kevin, 24 Dec 2026),
+    -- so the slate under it stops at the wall and the valley floor runs up to it.
+    -- Without it, the old raised slate rim holds the water.
+    local walled = Kit.has(BASIN_WALL_KIT, "VV_BasinWall_Straight_A")
+    terrain:FillCylinder(fillCentre, 6, if walled then 104 else 112, Enum.Material.Slate)
     -- Water only fills empty space next to solid terrain (shorelines), so clear the
     -- inside of the rim to air first.
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Air)
     terrain:FillCylinder(fillCentre, 6, 100, Enum.Material.Water)
     -- The stream's spout stands on the rim, so it goes in once the rim is there.
-    Stream.buildSpout(BASIN, BASIN_RIM, basin)
+    -- No spout on the rim any more (Kevin, 24 Dec 2026): the pool is fed from below.
+    if walled then
+        buildBasinWall(basin)
+    end
     buildScaffold(basin)
 
     -- The Guardian at full height (110 studs), dormant pose: head bowed, arms lowered.
@@ -2398,15 +2448,6 @@ local function buildBasin(world: Instance)
         )
         clump:SetAttribute("AwakenedHidden", true)
     end
-    -- The waterfall from its shoulder.
-    Build.part(
-        "VV_Water_GuardianFalls",
-        Vector3.new(6, 88, 2),
-        CFrame.new(BASIN + Vector3.new(30, 46, 10)),
-        Palette.River,
-        guardian,
-        { material = Enum.Material.Glass, transparency = 0.3, canCollide = false }
-    )
     GuardianRepairs.build(guardian, CFrame.new(BASIN), basin)
     Build.label("Guardian's Basin", "Level 1 to 10 · the Guardian sleeps", BASIN + Vector3.new(0, 125, 0), basin, 450)
 end
