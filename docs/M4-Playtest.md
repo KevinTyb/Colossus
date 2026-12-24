@@ -334,3 +334,11 @@ for _, p in game.ServerStorage.Art.BasinWall:GetDescendants() do if p:IsA("MeshP
 
 - [ ] The pool's water sits lower (about 2 studs up), and the whole walkway, decks and bridge, stands clear above it.
 - [ ] The First Restorer's Emblem now sits on its stone plinth at the east end of the front walkway, not out in the water.
+
+## Step 7f: valve repair posts
+
+Import `~/Documents/RepairPost/RepairPost.fbx` to `ServerStorage.Art.RepairPost`. Without it the old posts with the glowing plates stay.
+
+- [ ] Each of the Guardian's seven repair posts is a stone block with a brass hand wheel and a small diamond light, all facing the Camp. The light is dark until that system is repaired, then a small teal glow.
+- [ ] When you repair a system, its post's wheel turns twice as the repair scene starts.
+- [ ] The repair and awaken prompts still appear at the posts as before.

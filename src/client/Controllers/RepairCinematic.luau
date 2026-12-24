@@ -61,7 +61,31 @@ end
     Plays the scene for one system Model, then calls `reveal` (which applies the
     repaired look for good). If another cinematic is playing, it just reveals.
 ]]
+-- The valve post's brass wheel turns a couple of times as the repair is made.
+local function spinWheel(model: Model)
+    local wheel = model:FindFirstChild("VV_RepairPost_Wheel", true)
+    if wheel == nil or not wheel:IsA("BasePart") then
+        return
+    end
+    local start = wheel.CFrame
+    local pivot = wheel:GetPivot()
+    local offset = pivot:ToObjectSpace(start)
+    local turns = Instance.new("NumberValue")
+    turns.Changed:Connect(function(value: number)
+        wheel.CFrame = pivot * CFrame.Angles(0, 0, -value * 2 * math.pi) * offset
+    end)
+    local tween = TweenService:Create(turns, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Value = 2,
+    })
+    tween.Completed:Connect(function()
+        wheel.CFrame = start
+        turns:Destroy()
+    end)
+    tween:Play()
+end
+
 function RepairCinematic.play(model: Model, caption: string, reveal: () -> ())
+    spinWheel(model)
     local foliage: { BasePart } = {}
     local others: { BasePart } = {}
     for _, descendant in model:GetDescendants() do
