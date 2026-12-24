@@ -23,6 +23,7 @@ local Archive = require(Shared:WaitForChild("World"):WaitForChild("Archive"))
 
 local AwakeningCinematic = require(script.Parent.AwakeningCinematic)
 local DialogueController = require(script.Parent.DialogueController)
+local GuardianAwakening = require(script.Parent.GuardianAwakening)
 local RepairCinematic = require(script.Parent.RepairCinematic)
 local StateController = require(script.Parent.StateController)
 
@@ -40,6 +41,11 @@ local originals: { [BasePart]: Original } = {}
 local originalPivots: { [Model]: CFrame } = {}
 -- While a Colossus's cinematic plays, its awakened look waits for the cinematic to reveal it.
 local cinematicPlaying: { [string]: boolean } = {}
+-- A Colossus that wakes on its last repair: set when that repair arrives, until its
+-- cinematic starts, so the awakened look can't show before the scene.
+local awakeningDue: { [string]: boolean } = {}
+-- Where each part that turns when awake (a raised head) stood while dormant.
+local dormantFrames: { [BasePart]: CFrame } = {}
 local markSeen: RemoteEvent? = nil
 -- Whether this client last drew each component repaired, so a fresh repair (not one
 -- loaded on joining) can play its scene. Colossi whose repairs have a scene:
@@ -127,6 +133,16 @@ local function applyComponent(model: Instance, state: StateSnapshot)
     end
     local fresh = restored and knownRestored[model] == false and REPAIR_SCENES[colossusId] == true
     knownRestored[model] = restored
+    if fresh and component.last == true and Colossi.get(colossusId).awakensOnLastRepair == true then
+        -- The awakening plays instead of the repair scene.
+        fresh = false
+        if not cinematicPlaying[colossusId] then
+            awakeningDue[colossusId] = true
+            task.delay(5, function()
+                awakeningDue[colossusId] = nil
+            end)
+        end
+    end
     if fresh and model:IsA("Model") then
         repairScenePlaying[model] = true
         setPromptsEnabled(model, "RepairPrompt", false)
@@ -168,6 +184,51 @@ local function applyPickup(part: Instance, state: StateSnapshot)
     setPromptsEnabled(part, "PickupPrompt", available)
 end
 
+--[[
+    The awakened look, from the attributes the world builder set: AwakenedColor (lit
+    Neon), AwakenedHidden (gone) and AwakenedTurnX with AwakenedPivot (turned about
+    the X axis at that point, such as a lifted head). `awake` false puts the dormant
+    look back, for a replay that starts from sleep.
+]]
+local function setAwakenedLook(colossusRoot: Model, awake: boolean, animate: boolean?)
+    for _, descendant in colossusRoot:GetDescendants() do
+        if not descendant:IsA("BasePart") then
+            continue
+        end
+        local color = descendant:GetAttribute("AwakenedColor")
+        local hidden = descendant:GetAttribute("AwakenedHidden") == true
+        local turn = descendant:GetAttribute("AwakenedTurnX")
+        local pivot = descendant:GetAttribute("AwakenedPivot")
+        if typeof(color) == "Color3" or hidden then
+            local original = rememberOriginal(descendant)
+            if not awake then
+                descendant.Color = original.color
+                descendant.Material = original.material
+                descendant.Transparency = original.transparency
+            elseif typeof(color) == "Color3" then
+                if animate then
+                    TweenService:Create(descendant, TweenInfo.new(1.2), { Color = color }):Play()
+                else
+                    descendant.Color = color
+                end
+                descendant.Material = Enum.Material.Neon
+            end
+            if awake and hidden then
+                descendant.Transparency = 1
+            end
+        end
+        if type(turn) == "number" and typeof(pivot) == "Vector3" then
+            local existing: CFrame? = dormantFrames[descendant]
+            local dormant: CFrame = if existing ~= nil then existing else descendant.CFrame
+            dormantFrames[descendant] = dormant
+            local hinge = CFrame.new(pivot)
+            descendant.CFrame = if awake
+                then hinge * CFrame.Angles(math.rad(turn), 0, 0) * hinge:Inverse() * dormant
+                else dormant
+        end
+    end
+end
+
 local function applyAwakened(colossusRoot: Instance, state: StateSnapshot, animate: boolean)
     if not colossusRoot:IsA("Model") then
         return
@@ -179,23 +240,13 @@ local function applyAwakened(colossusRoot: Instance, state: StateSnapshot, anima
     local awake = Restoration.isAwakened(state.restoration, colossusId)
     local ready = Restoration.canAwaken(state.restoration, colossusId)
     setPromptsEnabled(colossusRoot, "AwakenPrompt", ready)
-    if not awake or cinematicPlaying[colossusId] then
+    if colossusId == "Guardian" then
+        GuardianAwakening.applyWorld(awake and not cinematicPlaying[colossusId] and not awakeningDue[colossusId])
+    end
+    if not awake or cinematicPlaying[colossusId] or awakeningDue[colossusId] then
         return
     end
-    for _, descendant in colossusRoot:GetDescendants() do
-        if descendant:IsA("BasePart") then
-            local color = descendant:GetAttribute("AwakenedColor")
-            if typeof(color) == "Color3" then
-                rememberOriginal(descendant)
-                if animate then
-                    TweenService:Create(descendant, TweenInfo.new(1.2), { Color = color }):Play()
-                else
-                    descendant.Color = color
-                end
-                descendant.Material = Enum.Material.Neon
-            end
-        end
-    end
+    setAwakenedLook(colossusRoot, true, animate)
 end
 
 local function colossusRoots(): { Model }
@@ -224,7 +275,7 @@ local function applyAll(state: StateSnapshot)
 end
 
 -- Plays the awakening cinematic, then shows the awakened Colossus.
-local function playAwakening(colossusId: string)
+local function playAwakening(colossusId: string, replay: boolean?)
     if not Colossi.isColossusId(colossusId) then
         return
     end
@@ -233,26 +284,45 @@ local function playAwakening(colossusId: string)
     for _, root in colossusRoots() do
         if root:GetAttribute("ColossusId") == id and not cinematicPlaying[id] then
             cinematicPlaying[id] = true
-            AwakeningCinematic.play(root, {
-                -- The awakening's reward bursts out as XP orbs (from the server), so
-                -- nothing extra blooms here.
-                onBloom = function() end,
-                awardTier = awardTier,
-            })
+            awakeningDue[id] = nil
+            if replay then
+                -- Back to sleep for the length of the scene (the real model is hidden
+                -- while it plays, and the copy starts from this look).
+                setAwakenedLook(root, false)
+            end
+            if id == "Guardian" then
+                GuardianAwakening.play(root, { replay = replay })
+            else
+                AwakeningCinematic.play(root, {
+                    -- The awakening's reward bursts out as XP orbs (from the server), so
+                    -- nothing extra blooms here.
+                    onBloom = function() end,
+                    awardTier = awardTier,
+                })
+            end
             cinematicPlaying[id] = nil
             local state = StateController.get()
             if state ~= nil then
                 applyAwakened(root, state, false)
             end
-            if id == "Groundskeeper" and markSeen ~= nil then
+            if id == "Groundskeeper" and not replay and markSeen ~= nil then
                 markSeen:FireServer("SeenGroundskeeperAwakening")
             end
-            if id == "Groundskeeper" then
+            if id == "Groundskeeper" and not replay then
                 -- He wakes confused, and speaks to you (Config/Dialogue).
                 DialogueController.talk("Groundskeeper", true)
             end
         end
     end
+end
+
+-- Plays a Colossus's awakening again (the Restorer's Lodge), if this player woke it.
+function ColossusController.replay(colossusId: Colossi.ColossusId)
+    local state = StateController.get()
+    if state == nil or not Restoration.isAwakened(state.restoration, colossusId) then
+        return
+    end
+    task.spawn(playAwakening, colossusId, true)
 end
 
 function ColossusController.start(remotes: Folder)

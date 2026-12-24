@@ -55,6 +55,17 @@ test("After the awakening only the new questions show until they're asked", func
     assertEqual(#Dialogue.offered(keeper, 2, {}, {}), #Dialogue.topicsFor(keeper, 2, {}), "no moment, the full list")
 end)
 
+test("The Tinker and the Groundskeeper speak of the Guardian once he wakes", function()
+    for _, id in { "Tinker", "Groundskeeper" } do
+        local speaker = Dialogue.get(id :: Dialogue.DialogueId)
+        local before = #Dialogue.topicsFor(speaker, 3, { SeenBladeAwakening = true })
+        local after = #Dialogue.topicsFor(speaker, 3, { SeenBladeAwakening = true, GuardianAwakened = true })
+        assertEqual(after, before + 1, `{id} has one more question`)
+        local greeting = Dialogue.greetingFor(speaker, 3, { SeenBladeAwakening = true, GuardianAwakened = true })
+        assert(string.find(greeting, "awake") ~= nil or string.find(greeting, "felt") ~= nil, `{id}: {greeting}`)
+    end
+end)
+
 test("Ids are checked", function()
     assertEqual(Dialogue.isDialogueId("Tinker"), true, "Tinker")
     assertEqual(Dialogue.isDialogueId("Nobody"), false, "unknown")

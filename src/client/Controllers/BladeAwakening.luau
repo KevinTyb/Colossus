@@ -226,6 +226,18 @@ local function check()
     task.spawn(play, character, root)
 end
 
+-- Plays it again from the Restorer's Lodge, for a player who has seen it. Changes nothing.
+function BladeAwakening.replay()
+    if playing or Cinematic.isPlaying() then
+        return
+    end
+    local character = Players.LocalPlayer.Character
+    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+    if character ~= nil and root ~= nil and root:IsA("BasePart") then
+        task.spawn(play, character, root)
+    end
+end
+
 function BladeAwakening.start(remotes: Folder)
     markSeen = remotes:WaitForChild(Remotes.MarkSeen) :: RemoteEvent
     -- Checked now and then, so it waits for a quiet moment (no fight, no other cutscene).

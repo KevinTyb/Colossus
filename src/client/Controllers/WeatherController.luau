@@ -511,8 +511,10 @@ local function updateLights(night: number, lamps: number)
         else
             local lamp = entry.lamp
             if lamp ~= nil then
-                -- Lanterns light up as the sun goes down (DayCycle.lampsAt).
-                local lit = lamps
+                -- Lanterns light up as the sun goes down (DayCycle.lampsAt), or when a
+                -- scene lights them (the ForceLit attribute, 0 to 1: the Guardian's waking).
+                local forced = lamp:GetAttribute("ForceLit")
+                local lit = if type(forced) == "number" then math.max(lamps, forced) else lamps
                 light.Brightness = entry.brightness * lit * 1.6
                 light.Enabled = lit > 0.01
                 lamp.Material = if lit > 0.3 then Enum.Material.Neon else Enum.Material.Glass
@@ -708,6 +710,13 @@ function WeatherController.setUnderground(below: boolean)
     underground = below
 end
 
+-- Brings the world's lights up to date now, rather than at the next second's tick
+-- (a scene that sets ForceLit on lanterns calls it as it goes).
+function WeatherController.refreshLights()
+    local clock = DayCycle.clockAt(now())
+    updateLights(DayCycle.nightAt(clock), DayCycle.lampsAt(clock))
+end
+
 function WeatherController.start()
     day = captureDay()
     setUpSky()
@@ -729,8 +738,7 @@ function WeatherController.start()
     task.spawn(function()
         while true do
             chooseSwaying()
-            local clock = DayCycle.clockAt(now())
-            updateLights(DayCycle.nightAt(clock), DayCycle.lampsAt(clock))
+            WeatherController.refreshLights()
             task.wait(1)
         end
     end)

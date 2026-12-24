@@ -24,7 +24,6 @@ local REQUIRED = {
     "GD_Head",
     "GD_Eyes",
     "GD_ArmL",
-    "GD_ArmR",
     "GD_LegL",
     "GD_LegR",
     "GD_Core_Bezel",
@@ -45,12 +44,33 @@ local NO_COLLIDE: { [string]: boolean } = {
     GD_Core_Glass = true,
     GD_Core_Heart = true,
     GD_Conduits = true,
+    GD_ArmR_ForeConduit = true,
+    GD_ArmR_ForeMoss = true,
+    GD_HeadMoss = true,
+    GD_ArmR_ForePoint = true,
+    GD_ArmR_ForePointMoss = true,
+    GD_ArmR_ForePointConduit = true,
     GD_Waterfall = true,
     GD_WaterfallSplash = true,
 }
 
 -- How far the head is bowed in the art; the restored pose rotates it back by this much.
 GuardianMesh.HeadBowDegrees = 35
+-- The neck, in the art's space (feet centre, +Z front): the head lifts about this
+-- point (GD_Head's own origin in the 24 Dec 2026 export).
+GuardianMesh.Neck = Vector3.new(0, 90, 1.5)
+
+--[[
+    His right arm: one piece (GD_ArmR), or since 24 Dec 2026 split so the awakening can
+    raise it to point at the World Gate. The split art has GD_ArmR_Shoulder (stays
+    still: a tree, moss and the waterfall sit on it), GD_ArmR_Upper (origin at the
+    shoulder, (-25.5, 84.5, 0.5)), and GD_ArmR_Fore with GD_ArmR_ForeConduit and
+    GD_ArmR_ForeMoss (origin at the elbow, (-29, 62, 3)). GD_HeadMoss moves with the head.
+]]
+local ARM_PIECES = { "GD_ArmR_Upper", "GD_ArmR_Fore" }
+-- The pointing hand (Kevin: a closed fist, one finger out), an alternative forearm with
+-- the same elbow origin. Hidden: only the awakening scene shows it, as the arm rises.
+local POINT_PIECES = { "GD_ArmR_ForePoint", "GD_ArmR_ForePointMoss", "GD_ArmR_ForePointConduit" }
 
 -- The template, if the art has been imported into this place.
 function GuardianMesh.template(): Model?
@@ -69,11 +89,16 @@ local function collectParts(model: Model): { [string]: BasePart }?
             parts[descendant.Name] = descendant
         end
     end
+    local found = parts :: { [string]: BasePart? }
     for _, name in REQUIRED do
-        if (parts :: { [string]: BasePart? })[name] == nil then
+        if found[name] == nil then
             warn(`[GuardianMesh] The art model is missing {name}; using the greybox Guardian instead`)
             return nil
         end
+    end
+    if found.GD_ArmR == nil and (found[ARM_PIECES[1]] == nil or found[ARM_PIECES[2]] == nil) then
+        warn("[GuardianMesh] The art model is missing GD_ArmR; using the greybox Guardian instead")
+        return nil
     end
     return parts
 end
@@ -117,8 +142,41 @@ function GuardianMesh.build(template: Model, origin: CFrame, into: Model): boole
     look(parts.GD_Core_Glass, Palette.CaveMid, Enum.Material.Glass, 0.3)
     look(parts.GD_Core_Heart, Palette.CaveMid, Enum.Material.SmoothPlastic)
     look(parts.GD_Conduits, Palette.StoneShadow, Enum.Material.SmoothPlastic)
+    for _, name in POINT_PIECES do
+        local piece = (parts :: { [string]: BasePart? })[name]
+        if piece ~= nil then
+            piece:SetAttribute("PointShownTransparency", piece.Transparency)
+            piece.Transparency = 1
+        end
+    end
+    local foreConduit = (parts :: { [string]: BasePart? }).GD_ArmR_ForeConduit
+    if foreConduit ~= nil then
+        look(foreConduit, Palette.StoneShadow, Enum.Material.SmoothPlastic)
+        foreConduit:SetAttribute("AwakenedColor", Palette.CoreTeal)
+    end
     look(parts.GD_Waterfall, Palette.River, Enum.Material.Glass, 0.3)
     look(parts.GD_WaterfallSplash, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
+
+    -- What the client changes once he is awake (ColossusController): lit eyes, core and
+    -- conduits, the overgrowth gone, the head lifted. Collision never changes.
+    for _, name in { "GD_Eyes", "GD_Core_Heart", "GD_Conduits" } do
+        parts[name]:SetAttribute("AwakenedColor", Palette.CoreTeal)
+    end
+    local optional = parts :: { [string]: BasePart? }
+    for _, name in { "GD_Overgrowth", "GD_ArmR_ForeMoss", "GD_HeadMoss" } do
+        local part = optional[name]
+        if part ~= nil then
+            part:SetAttribute("AwakenedHidden", true)
+        end
+    end
+    local neck = (origin * CFrame.new(GuardianMesh.Neck)).Position
+    for _, name in { "GD_Head", "GD_Eyes", "GD_HeadMoss" } do
+        local part = optional[name]
+        if part ~= nil then
+            part:SetAttribute("AwakenedTurnX", -GuardianMesh.HeadBowDegrees)
+            part:SetAttribute("AwakenedPivot", neck)
+        end
+    end
 
     into.PrimaryPart = parts.GD_Pelvis
     into:SetAttribute("ArtVersion", "Mesh")

@@ -142,6 +142,11 @@ local function showAward(gui: ScreenGui, tier: number)
     }):Play()
 end
 
+-- For other awakening scenes (GuardianAwakening): the same untagged, non-colliding copy,
+-- and hiding the real model for this player while it plays.
+AwakeningCinematic.cloneFor = cinematicClone
+AwakeningCinematic.setHidden = setHidden
+
 -- Plays the cinematic for this Colossus and returns once it has finished or been skipped.
 function AwakeningCinematic.play(root: Model, options: Options)
     local bloomed = false

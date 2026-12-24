@@ -289,4 +289,15 @@ test("The Groundskeeper's awakening grants the Tier II gauntlet", function()
     assertEqual(Colossi.get("Groundskeeper").awakeningGauntletTier, 2, "Tier II")
 end)
 
+test("The Guardian wakes as his Core goes in, and only he does", function()
+    local guardian = Colossi.get("Guardian")
+    assertEqual(guardian.awakensOnLastRepair, true, "wakes on the Core")
+    assertEqual(Colossi.get("Groundskeeper").awakensOnLastRepair, nil, "the Keeper has his own prompt")
+    local last = guardian.components[#guardian.components]
+    assertEqual(last.last, true, "the Core goes in last")
+    local flag = guardian.awakenedFlag
+    assert(flag ~= nil and table.find(PlayerFlags.ids, flag) ~= nil, "his flag is a known flag")
+    assert(not PlayerFlags.isClientSettable(flag), "and only the server sets it")
+end)
+
 TestHelpers.finish("Config")

@@ -229,4 +229,32 @@ test("The last Guardian steps need the blueprint, then the core", function()
     assert(string.find(objective.title, "Guardian Core") ~= nil, `Title: {objective.title}`)
 end)
 
+local function guardianRepaired(awake: boolean): Objectives.ObjectiveState
+    local state = atGuardian()
+    local GUARDIAN: Colossi.ColossusId = "Guardian"
+    local progress: Restoration.ColossusProgress = { restored = {}, awakened = awake }
+    for _, component in Colossi.get(GUARDIAN).components do
+        progress.restored[component.id] = true
+    end
+    state.restoration[GUARDIAN] = progress
+    return state
+end
+
+test("A Guardian with every system in but asleep asks to be woken", function()
+    local objective = Objectives.next(guardianRepaired(false))
+    assertEqual(objective.id, "Awaken" :: Objectives.ObjectiveId, "awaken")
+end)
+
+test("Once the Guardian wakes, the tracker points to the Warden's Vault from level 8", function()
+    local state = guardianRepaired(true)
+    state.xp = 0
+    local objective = Objectives.next(state)
+    assertEqual(objective.id, "LevelUp" :: Objectives.ObjectiveId, "grow first")
+    assert(string.find(objective.title, "8") ~= nil, `Title: {objective.title}`)
+    state.xp = 1e6
+    objective = Objectives.next(state)
+    assertEqual(objective.id, "Explore" :: Objectives.ObjectiveId, "the Vault")
+    assert(string.find(objective.title, "Vault") ~= nil, `Title: {objective.title}`)
+end)
+
 TestHelpers.finish("Objectives")
