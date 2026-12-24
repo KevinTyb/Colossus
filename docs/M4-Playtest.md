@@ -317,3 +317,11 @@ To test without doing every repair: in Studio, tick the Workspace bool `TestGuar
 
 - [ ] The waterfall off the Guardian's shoulder is gone, in the world and in the awakening. As his arm rises, stone dust shakes off it instead of a splash.
 - [ ] The mossy stone spout with the brass pipe on the Basin's rim (on the Camp side) is gone. The stream still runs into its stone arch by the Camp and drops underground.
+
+## Step 7d: the stone wall round the Guardian's pool
+
+Import `~/Documents/BasinWall/BasinWall.fbx` to `ServerStorage.Art.BasinWall` (once it's exported). Without it the old dark slate rim stays.
+
+- [ ] The dark raised mound is gone. A low, broken, mossy stone wall of straight sections with corner piers holds the pool, and the grass runs right up to it.
+- [ ] The footbridge passes through the wall's opening on the Camp side without touching it, and you can walk on and off it.
+- [ ] Nothing floats, no water shows outside the wall, and the wall doesn't flicker where it meets the water.
