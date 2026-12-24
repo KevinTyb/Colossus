@@ -174,18 +174,94 @@ end
 
 -- The walkway: a pier from the Basin's south rim to a deck in front of his feet,
 -- and a side deck by each hand.
+--[[
+    The way out to him (Kevin, 24 Dec 2026: a small bridge, not a pier that ran into
+    the rim): a timber footbridge that arches over the water and the Basin's stone rim
+    (radius 100 to 112) and lands on the trail, with rails both sides.
+]]
+local BRIDGE_FROM = 32
+local BRIDGE_TO = 124
+local BRIDGE_LAND = 0.4
+local BRIDGE_ARCH = 4
+local BRIDGE_WIDTH = 8
+local BRIDGE_STEP = 3
+
+local function bridgeHeight(z: number): number
+    local u = math.clamp((z - BRIDGE_FROM) / (BRIDGE_TO - BRIDGE_FROM), 0, 1)
+    return DECK_TOP + (BRIDGE_LAND - DECK_TOP) * u + BRIDGE_ARCH * math.sin(math.pi * u)
+end
+
+local function buildBridge(origin: CFrame, parent: Instance)
+    local count = math.ceil((BRIDGE_TO - BRIDGE_FROM) / BRIDGE_STEP)
+    local step = (BRIDGE_TO - BRIDGE_FROM) / count
+    for i = 0, count - 1 do
+        local z0 = BRIDGE_FROM + step * i
+        local z1 = z0 + step
+        local a = Vector3.new(0, bridgeHeight(z0) - DECK_THICK / 2, z0)
+        local b = Vector3.new(0, bridgeHeight(z1) - DECK_THICK / 2, z1)
+        local length = (b - a).Magnitude
+        local frame = origin * CFrame.lookAt((a + b) / 2, b)
+        plank(
+            "VV_Bridge_Plank",
+            Vector3.new(BRIDGE_WIDTH, DECK_THICK, length + 0.1),
+            frame,
+            if i % 2 == 0 then 0.08 else 0.22,
+            parent
+        )
+    end
+    -- Rails: a post every few planks and a beam between post tops, both sides.
+    local posts: { number } = {}
+    for z = BRIDGE_FROM + 1, BRIDGE_TO - 1, 9 do
+        table.insert(posts, z)
+    end
+    table.insert(posts, BRIDGE_TO - 1)
+    for _, side in { -1, 1 } do
+        local x = side * (BRIDGE_WIDTH / 2 - 0.3)
+        for index, z in posts do
+            local top = bridgeHeight(z)
+            Build.part(
+                "VV_Bridge_Post",
+                Vector3.new(0.6, 3.2, 0.6),
+                origin * CFrame.new(x, top + 1.6, z),
+                Palette.Soil,
+                parent,
+                { material = Enum.Material.Wood }
+            )
+            local nextZ = posts[index + 1]
+            if nextZ ~= nil then
+                local a = Vector3.new(x, top + 3, z)
+                local b = Vector3.new(x, bridgeHeight(nextZ) + 3, nextZ)
+                Build.part(
+                    "VV_Bridge_Rail",
+                    Vector3.new(0.45, 0.45, (b - a).Magnitude),
+                    origin * CFrame.lookAt((a + b) / 2, b),
+                    Palette.BrassShadow,
+                    parent,
+                    { material = Enum.Material.Metal }
+                )
+            end
+        end
+    end
+    -- Two stone feet where it meets the deck and the trail.
+    for _, z in { BRIDGE_FROM + 1, BRIDGE_TO - 1.5 } do
+        Build.part(
+            "VV_Bridge_Foot",
+            Vector3.new(BRIDGE_WIDTH + 1.2, 2, 3),
+            origin * CFrame.new(0, bridgeHeight(z) - DECK_THICK - 1, z),
+            Palette.StoneMid,
+            parent,
+            { material = Enum.Material.Slate }
+        )
+    end
+end
+
 local function buildWalkway(origin: CFrame, parent: Instance)
     local folder = Build.folder("RepairWalkway", parent)
-    deck(origin, Vector2.new(-5, 32), Vector2.new(5, 114), false, folder)
+    buildBridge(origin, folder)
     -- The front deck starts at z 12, clear of the shoulder's waterfall.
     deck(origin, Vector2.new(-44, 12), Vector2.new(44, 32), true, folder)
     deck(origin, Vector2.new(-46, -22), Vector2.new(-34, 12), false, folder)
     deck(origin, Vector2.new(34, -22), Vector2.new(46, 12), false, folder)
-    -- Two steps down from the pier's end to the trail.
-    for i, top in { DECK_TOP - 1, DECK_TOP - 2 } do
-        local z = 114 + (i - 0.5) * 3
-        plank("VV_Walkway_Step", Vector3.new(10, top + 1, 3), origin * CFrame.new(0, (top - 1) / 2, z), 0.15, folder)
-    end
     -- A brass rail along the front edge, facing the Camp, with a gap for the pier.
     for _, side in { -1, 1 } do
         Build.part(
