@@ -45,8 +45,8 @@ export type Sound = {
     -- Its volume is set against the others by how loud each recording really is
     -- (Config/Recordings).
     even: boolean?,
-    -- Each recording starts where its loudest moment is this many seconds away (nil: from
-    -- its beginning).
+    -- Each recording starts where the moment it hits (Config/Recordings) is this many
+    -- seconds away (nil: from its beginning).
     lead: number?,
 }
 
@@ -390,38 +390,38 @@ Sfx.warden = table.freeze({
     door = scene(ROCK_IMPACT, 1.2, 0.4),
     -- Under his words: a breathy, monstrous whisper, and the rumble below it.
     voice = everywhere(WHISPER, 0.7, 0.9),
-    murmur = everywhere(HOLLOW_RUMBLE, 0.5, 0.7, nil, nil, 4),
+    murmur = everywhere(HOLLOW_RUMBLE, 0.5, 0.7, nil, nil, 3),
     -- Falling out of the sky, and landing.
-    fall = scene(FIREBALL, 1.3, 0.8, nil, 0.8),
-    slam = scene(EXPLOSION, 1.5, 0.9, nil, 0.3),
-    slamStone = scene(ROCK_SMASH, 1.1, 0.8, { ROCK_CRACK }, 0.2),
-    slamRocks = scene(AVALANCHE, 0.8, 0.9, nil, 1),
+    fall = scene(FIREBALL, 1.3, 0.8, nil, 0.65),
+    slam = scene(EXPLOSION, 1.5, 0.9),
+    slamStone = scene(ROCK_SMASH, 1.1, 0.8, { ROCK_CRACK }, 0.1),
+    slamRocks = scene(AVALANCHE, 0.8, 0.9, nil, 0.3),
     -- His head lifting (stone on stone), his eyes opening, and rising to his feet.
     grind = scene(ROCK_CRACK, 0.7, 0.35),
     -- The fingers over his face coming apart.
     fingers = scene(BONE_CRACKS, 0.8, 0.8, { asset(9113540369) }, 0.8),
-    eyes = scene(DEEP_IMPACT, 1.1, 0.55),
-    rise = scene(CHAINS, 0.8, 0.7),
+    eyes = scene(DEEP_IMPACT, 1.1, 0.55, nil, 0.08),
+    rise = scene(CHAINS, 0.8, 0.7, nil, 0.1),
     robe = scene(ROBE_PASS, 0.8, 0.85, nil, 1),
     -- Thunder: the crack, and the long roll after it.
-    thunder = everywhere(LIGHTNING, 1.5, 1, LIGHTNING_MORE, 0.25),
-    thunderRoll = everywhere(FAR_THUNDER, 0.9, 1, FAR_THUNDER_MORE, 0.5),
+    thunder = everywhere(LIGHTNING, 1.5, 1, LIGHTNING_MORE, 0.15),
+    thunderRoll = everywhere(FAR_THUNDER, 0.9, 1, FAR_THUNDER_MORE, 0.6),
     -- The fight. The scythe drawn back, scraping, and its cuts.
     draw = warden(ROBE_PASS, 0.5, 1.25, 1, nil, 0.5),
     scrape = warden(BLADE_SCRAPE, 0.35, 0.8, 1.3, nil, 0.6),
-    cut = warden(HEAVY_SWING, 1, 1, 1.4, { WHOOSH_THUD_2, CREAKING_SWING }, 0.35),
-    cleave = warden(BOOMING_SWING, 1.3, 0.95, 2.4, { CREAKING_SWING }, 0.35),
-    thrust = warden(WHOOSH_THUD, 0.8, 0.95, 0.8),
-    hook = warden(CHAIN_RUNNING, 0.9, 1.15, 1.6, { CHAIN_WINCH }, 0.2),
+    cut = warden(HEAVY_SWING, 1, 1, 1.4, { WHOOSH_THUD_2, CREAKING_SWING }, 0.18),
+    cleave = warden(BOOMING_SWING, 1.3, 0.95, 2.2, { CREAKING_SWING }, 0.2),
+    thrust = warden(WHOOSH_THUD, 0.8, 0.95, 0.8, nil, 0.15),
+    hook = warden(CHAIN_RUNNING, 0.9, 1.15, 1.6, { CHAIN_WINCH }, 0.1),
     -- Across the stone without a step.
-    glide = warden(GUST, 0.9, 1.4, 2, GUST_MORE, 0.4),
+    glide = warden(GUST, 0.9, 1.4, 2, GUST_MORE, 0.35),
     -- The scythe's foot on the stone; the chains stirring under it, then coming up.
-    plant = warden(DEEP_IMPACT, 1, 0.8, 1.6),
-    rattle = warden(HEAVY_CHAIN, 0.9, 0.75, 1.6, { CHAINS }, 0.6),
-    burst = warden(CHAINS, 1, 1.25, 1.8, { CHAIN_RUNNING }, 0.2),
-    burstStone = warden(ROCK_SMASH, 1, 0.9, 2.4, { ROCK_CRACK }, 0.15),
+    plant = warden(DEEP_IMPACT, 1, 0.8, 1.6, nil, 0.08),
+    rattle = warden(HEAVY_CHAIN, 0.9, 0.75, 1.6, { CHAINS }, 1),
+    burst = warden(CHAINS, 1, 1.25, 1.8, { CHAIN_RUNNING }, 0.1),
+    burstStone = warden(ROCK_SMASH, 1, 0.9, 2.4, { ROCK_CRACK }, 0.1),
     -- Gone, and back behind you.
-    vanish = warden(AIRY_WHIP, 1, 0.5, 1.4, { WIND_SUCK }, 0.5),
+    vanish = warden(AIRY_WHIP, 1, 0.5, 1.4, { WIND_SUCK }, 0.4),
     back = warden(BONE_CRACKS, 0.9, 1.15, 1.2, nil, 0.4),
     -- Your blade, stopped between two of his fingers.
     caught = warden(SHIELD_CLANG, 1.2, 0.65, 1.6),
@@ -429,43 +429,43 @@ Sfx.warden = table.freeze({
     struck = warden(STRUCK, 0.8, 0.9, 1.2, STRUCK_MORE),
     -- Phase 2. His wings: a slow beat while he hangs there, the great one before a blow, and
     -- the blast of it.
-    flap = warden(WING_BEAT, 0.35, 0.8, 1.5, WING_BEAT_MORE),
-    wings = warden(WING_BEAT, 1.1, 0.7, 2.4, WING_BEAT_MORE),
-    gust = warden(WIND_BLAST, 1.2, 0.9, 3, WIND_BLAST_MORE, 0.4),
+    flap = warden(WING_BEAT, 0.35, 0.8, 0.95, WING_BEAT_MORE),
+    wings = warden(WING_BEAT, 1.1, 0.7, 0.95, WING_BEAT_MORE, 0.1),
+    gust = warden(WIND_BLAST, 1.2, 0.9, 3, WIND_BLAST_MORE, 0.25),
     -- The stone lighting up before a bolt, and the bolt; a wave of stone running out over
     -- the floor.
-    spark = warden(ZAPS, 0.5, 1.2, 1, nil, 0.8),
-    bolt = warden(BOLT, 1.4, 1.05, 2.5, BOLT_MORE, 0.2),
-    wave = warden(LOOSE_ROCKS, 1.1, 0.7, 2.4, nil, 0.8),
+    spark = warden(ZAPS, 0.5, 1.2, 1, nil, 0.55),
+    bolt = warden(BOLT, 1.4, 1.05, 2.5, BOLT_MORE, 0.12),
+    wave = warden(LOOSE_ROCKS, 1.1, 0.7, 2.4, nil, 0.25),
     -- One of the fingers over his face coming open.
-    finger = warden(BONE_CRACKS, 0.8, 0.85, 1.4, nil, 0.5),
+    finger = warden(BONE_CRACKS, 0.8, 0.85, 1.4, nil, 0.45),
     -- Under and over those: steel ringing after a cut, a heavy blow, his greatswords and the
     -- lightning in them, the crash as they hit the floor, a breath, a laugh, and something
     -- that whispers when he goes.
-    edge = warden(SHING, 0.45, 0.8, 1.9, SHING_MORE),
-    impact = warden(DEEP_IMPACT, 1, 0.8, 2),
-    greatCut = warden(BOOMING_SWING, 1.3, 0.85, 2.4, { CREAKING_SWING, LANDING_SWING }, 0.35),
-    arc = warden(SPARKS, 0.7, 0.9, 1.5, { BOLT }, 0.2),
-    crash = warden(METAL_CRASH, 0.9, 0.8, 2.6, nil, 0.3),
+    edge = warden(SHING, 0.45, 0.8, 1.9, SHING_MORE, 0.2),
+    impact = warden(DEEP_IMPACT, 1, 0.8, 2, nil, 0.08),
+    greatCut = warden(BOOMING_SWING, 1.3, 0.85, 2.2, { CREAKING_SWING, LANDING_SWING }, 0.18),
+    arc = warden(SPARKS, 0.7, 0.9, 1.5, { BOLT }, 0.15),
+    crash = warden(METAL_CRASH, 0.9, 0.8, 2.6, nil, 0.12),
     breath = warden(EXHALE, 0.7, 0.8, 1.8, { GROWL }),
-    laugh = warden(LAUGH, 0.9, 0.8, 5, nil, 1.5),
-    pained = scene(SCREAM, 0.9, 0.55, nil, 0.6),
-    whisper = warden(WHISPER, 0.7, 1.1, 3),
+    laugh = warden(LAUGH, 0.9, 0.8, 5, nil, 0.9),
+    pained = scene(SCREAM, 0.9, 0.55, nil, 0.1),
+    whisper = warden(WHISPER, 0.7, 1.1, 3, nil, 0.6),
     -- His change: chains pulled tight, his back tearing, black glass growing and breaking, the
     -- blow it all climbs to, and the hand stirring.
-    strain = scene(METAL_GROAN, 0.9, 0.9, nil, 0.8),
+    strain = scene(METAL_GROAN, 0.9, 0.9, nil, 0.85),
     rip = scene(CLOTH_TEAR, 1, 0.5),
-    grow = scene(ICE_GROWING, 0.9, 0.75, nil, 0.5),
-    shatter = scene(GLASS_CRASH, 1, 0.8, nil, 0.3, 3.5),
-    doom = everywhere(CINEMATIC_HIT, 1.5, 0.85, CINEMATIC_HIT_MORE, 0.15),
-    towers = everywhere(SUB_BOOM, 0.8, 0.8, nil, 0.2),
-    quake = everywhere(EARTH_CRACKING, 0.9, 0.7, nil, 1.5),
-    landing = scene(FIRE_LANDING, 1, 0.9, nil, 0.4),
+    grow = scene(ICE_GROWING, 0.9, 0.75, nil, 0.3),
+    shatter = scene(GLASS_CRASH, 1, 0.8, nil, 0.1, 3.5),
+    doom = everywhere(CINEMATIC_HIT, 1.5, 0.85, CINEMATIC_HIT_MORE, 0.1),
+    towers = everywhere(SUB_BOOM, 0.8, 0.8, nil, 0.12),
+    quake = everywhere(EARTH_CRACKING, 0.9, 0.7, nil, 2),
+    landing = scene(FIRE_LANDING, 1, 0.9, nil, 0.12),
 })
 
 -- What climbs to the strike that shows the hand, and is cut off just before it: how long it
--- climbs for (seconds, as played). It is loudest just before its end.
-Sfx.wardenRiser = table.freeze({ sound = everywhere(THUNDER_REVERSED, 1.2, 1), seconds = 8.1 })
+-- climbs for (seconds, as played). It is loudest just before that, and then it stops.
+Sfx.wardenRiser = table.freeze({ sound = everywhere(THUNDER_REVERSED, 1.2, 1), seconds = 8.45 })
 
 -- A recording that plays round and round. Its volume is set against the others' by how loud
 -- it really is, and so are `least` and `most` below.

@@ -152,10 +152,13 @@ local HUSH_SECONDS = 1.5
 -- As its fingers show one after another: how solid each is (before the light has its say),
 -- and how much light there is once they all do.
 local WAKE_SHOWN, WAKE_LIGHT = 0.36, 0.34
--- How loud his second song starts, under the scene, and just before the strike; and how
--- long it holds its breath for that.
-local SONG_QUIET, SONG_RISING = 0.12, 0.45
+-- How loud his second song starts, under the scene, just before the strike, and with it (it
+-- sinks back to 1 for the fight); and how long it holds its breath before that.
+local SONG_QUIET, SONG_RISING, SONG_FULL = 0.3, 0.5, 1.5
 local SONG_HOLDS = 0.7
+-- The strings before it get far louder by themselves, so they are held back to this share of
+-- themselves over their last so many seconds.
+local STRINGS_HELD, STRINGS_HOLD_SECONDS = 0.4, 9
 -- How loud the voice at his end is while he still begs.
 local VOICE_QUIET = 0.35
 -- The strike that shows the whole arena.
@@ -555,19 +558,29 @@ local function updateChange(body: WardenBody.Body, model: Model, spot: CFrame, f
     end
     -- Nothing at first; strings, until his wings are out; nothing; then his song, so quiet
     -- that you may not be sure of it, climbing, cut off, and there with the hand.
-    if t >= marks.reveal then
+    if t >= marks.dive then
         sing("WardenNightmare")
-        MusicController.level(1, 0.25)
+        MusicController.level(1, 6)
+    elseif t >= marks.reveal then
+        sing("WardenNightmare", SONG_FULL)
+        MusicController.level(SONG_FULL, 0.15)
     elseif t >= marks.reveal - SONG_HOLDS then
         MusicController.level(0, 0.2)
-    elseif t >= marks.face then
+    elseif t >= marks.eyes then
         sing("WardenNightmare", SONG_QUIET)
-        MusicController.level(SONG_RISING, marks.reveal - SONG_HOLDS - marks.face)
+        MusicController.level(SONG_RISING, marks.reveal - SONG_HOLDS - marks.eyes)
+    elseif t >= marks.reveal - WardenScenes.song.lifts then
+        sing("WardenNightmare", SONG_QUIET)
     elseif t < marks.seen then
         -- The fight's own music dies with your blow.
         MusicController.level(0, 0.5)
+    elseif t >= marks.press and t < marks.spread then
+        sing("WardenRising")
+        if t >= marks.spread - STRINGS_HOLD_SECONDS then
+            MusicController.level(STRINGS_HELD, STRINGS_HOLD_SECONDS)
+        end
     else
-        sing(if t >= marks.press and t < marks.spread then "WardenRising" else "WardenHush")
+        sing("WardenHush")
     end
     dark = 0
     local acting = actor
@@ -707,6 +720,8 @@ local function updateWarden(box: BasePart, dt: number)
             WardenFall.takeHood(place.folder)
         end
         sing(if model:GetAttribute("Phase") == 2 then "WardenNightmare" else "WardenDuel")
+        -- As loud as it should be, wherever the scene was skipped.
+        MusicController.level(1, 2)
         if acting ~= nil then
             WardenActor.update(acting, dt)
             dark = acting.dark

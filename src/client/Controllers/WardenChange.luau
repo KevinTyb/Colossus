@@ -110,7 +110,8 @@ export type Act = {
     -- The low note under it all, your heart, and what climbs to the strike.
     dread: Sound,
     heart: Sound,
-    riser: Sound?,
+    -- What climbs to the strike, and stops dead just before it.
+    climbing: { Sound },
     done: { [string]: boolean },
     last: number,
 }
@@ -189,7 +190,7 @@ function WardenChange.new(body: WardenBody.Body, spot: CFrame, parent: Instance,
         rift = WardenIntro.lightAt(spot.Position, LIGHTNING, 60, 0, folder),
         dread = SoundPlayer.loop(Sfx.wardenDread.id, Sfx.wardenDread.pitch, folder),
         heart = SoundPlayer.loop(Sfx.wardenHeart.id, Sfx.wardenHeart.pitch, folder),
-        riser = nil,
+        climbing = {},
         done = {},
         last = 0,
     }
@@ -599,23 +600,28 @@ local function sounds(act: Act, ground: CFrame, t: number)
     end
 
     -- Behold: everything climbs, stops dead, and then it is there.
+    local function climb(s: Sfx.Sound, share: number, pitch: number?)
+        local sound = SoundPlayer.play(s, chest, share, pitch)
+        if sound ~= nil then
+            table.insert(act.climbing, sound)
+        end
+    end
     local riser = Sfx.wardenRiser
     once("rise", marks.reveal - SILENCE - riser.seconds, function()
-        act.riser = SoundPlayer.play(riser.sound, chest)
+        climb(riser.sound, 1)
     end)
     once("silence", marks.reveal - SILENCE, function()
-        local sound = act.riser
-        if sound ~= nil then
+        for _, sound in act.climbing do
             TweenService:Create(sound, TweenInfo.new(0.1), { Volume = 0 }):Play()
         end
     end)
     once("quake", marks.wake, function()
-        SoundPlayer.play(Sfx.warden.quake, chest, 0.8)
+        climb(Sfx.warden.quake, 0.8)
     end)
     for i = 1, WardenHand.Fingers do
         local each = (marks.reveal - 0.8 - marks.wake) / WardenHand.Fingers
         once(`wake{i}`, marks.wake + (i - 1) * each, function()
-            SoundPlayer.play(Sfx.warden.towers, chest, 0.5 + 0.06 * i, 1.15 - 0.05 * i)
+            climb(Sfx.warden.towers, 0.5 + 0.06 * i, 1.15 - 0.05 * i)
         end)
     end
     once("reveal", marks.reveal, function()

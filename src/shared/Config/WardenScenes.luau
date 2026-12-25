@@ -89,10 +89,10 @@ local CHANGE: Bosses.Scene = {
         face = 35.2,
         hood = 38.6,
         ripped = 42.8,
-        eyes = 44,
+        eyes = 45.2,
         -- The scythe comes apart in his hands, and black glass grows out of its halves.
-        split = 47.4,
-        grown = 50.2,
+        split = 48.4,
+        grown = 51,
         -- One finger of the hand after another shows behind him, all the way round.
         wake = 51.6,
         -- All of it at once, and the music with it.
@@ -188,4 +188,17 @@ local FADE = table.freeze({ out = 1.4, hold = 1.5, back = 2 })
 -- The cut into the phase change: as fast as a blink.
 local CUT = table.freeze({ out = 0.25, back = 0.5 })
 
-return table.freeze({ intro = INTRO, change = CHANGE, fall = FALL, places = PLACES, fade = FADE, cut = CUT })
+-- "Mephisto" (measured): silence, then it comes in, softly; it holds back, and at `lifts` it
+-- rises to where it stays. It starts so that it lifts with the reveal, which is why his
+-- eyes open where they do: with its first notes.
+local SONG = table.freeze({ enters = 3, lifts = 14 })
+
+return table.freeze({
+    song = SONG,
+    intro = INTRO,
+    change = CHANGE,
+    fall = FALL,
+    places = PLACES,
+    fade = FADE,
+    cut = CUT,
+})

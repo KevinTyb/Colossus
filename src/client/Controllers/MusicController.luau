@@ -113,7 +113,8 @@ local function run(playlistId: Music.PlaylistId, mine: number)
             sound.Volume = 0
             sound:Play()
             sound.TimePosition = from
-            TweenService:Create(sound, TweenInfo.new(Music.FadeInSeconds), { Volume = playlist.volume * level }):Play()
+            local fade = playlist.fadeIn or Music.FadeInSeconds
+            TweenService:Create(sound, TweenInfo.new(fade), { Volume = playlist.volume * level }):Play()
             -- Fade out just before the end, so tracks never stop abruptly.
             if not waitWhile(math.max(0, sound.TimeLength - from - Music.FadeOutSeconds), mine) then
                 return

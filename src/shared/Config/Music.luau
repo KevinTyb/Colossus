@@ -49,13 +49,20 @@ export type Playlist = {
     tracks: { Track },
     -- Boss music: starts at once and plays track after track with no silence between.
     continuous: boolean,
+    -- How long each track takes to fade in (nil: FadeInSeconds).
+    fadeIn: number?,
 }
 
-local function playlist(volume: number, tracks: { Track }, continuous: boolean?): Playlist
+local function playlist(volume: number, tracks: { Track }, continuous: boolean?, fadeIn: number?): Playlist
     for _, track in tracks do
         table.freeze(track)
     end
-    return table.freeze({ volume = volume, tracks = table.freeze(tracks), continuous = continuous == true })
+    return table.freeze({
+        volume = volume,
+        tracks = table.freeze(tracks),
+        continuous = continuous == true,
+        fadeIn = fadeIn,
+    })
 end
 
 local playlists: { [PlaylistId]: Playlist } = {
@@ -141,19 +148,19 @@ local playlists: { [PlaylistId]: Playlist } = {
     -- His phase 1 fight, from the moment you can move: warlike and tense, a full orchestra
     -- with a choir, from an album called Requiem (APMOfficial, unheard; Kevin to pick).
     -- Other good fits: "Dies Irae" from Mozart's Requiem 1847105234, "Last Man Standing"
-    -- 9045953483, "Cry Part 1" 1837435761.
+    -- 9045953483 (twice as loud: a volume of 0.35), "Cry Part 1" 1837435761.
     WardenDuel = playlist(0.6, {
         { id = "rbxassetid://1837460255", name = "Here Comes the Fire Part 1" },
         { id = "rbxassetid://1837460292", name = "Here Comes the Fire Part 2" },
-    }, true),
-    -- His change: no music at all; then strings that grate against each other and build
-    -- until his wings are out (they open 25.4 s after it starts, 29 s into its 32).
+    }, true, 0.5),
+    -- His change: no music at all; then strings that grate against each other and climb from
+    -- almost nothing for 29.25 s, then stop dead: just as his wings open (`from` is set so).
     WardenHush = playlist(1, {}, true),
-    WardenRising = playlist(0.75, {
-        { id = "rbxassetid://9040286670", name = "Day of Reckoning", from = 3.6 },
+    WardenRising = playlist(1, {
+        { id = "rbxassetid://9040286670", name = "Day of Reckoning", from = 3.85 },
     }, true),
-    -- His phase 2 (Kevin's pick, 25 Dec 2026): it starts almost silent once he has turned
-    -- to face you, and swells as the arena is revealed.
+    -- His phase 2 (Kevin's pick, 25 Dec 2026): it starts almost silent as he opens his hood,
+    -- and swells as the arena is revealed. Its own rises are in WardenScenes.song.
     WardenNightmare = playlist(0.6, {
         { id = "rbxassetid://1844640488", name = "Mephisto" },
     }, true),
