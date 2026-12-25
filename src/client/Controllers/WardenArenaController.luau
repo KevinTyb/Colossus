@@ -2,8 +2,8 @@
 
 --[[
     The Warden's field on this screen (M4, docs 15-Warden.md): its own night instead of
-    the valley's sky, and what happens in it. The weather itself (fog, smoke, clouds,
-    ash) and the bolts are drawn by WardenSky.
+    the valley's sky, and what happens in it. The weather itself (fog, clouds, ash) and
+    the bolts are drawn by WardenSky, and the tornado round the field by WardenWind.
 
     Phase 1 is close to black, with only faint sheet lightning in the clouds as his
     health falls. In phase 2 (the WardenArena part's Phase) the dark lifts to a deep
@@ -27,11 +27,14 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
+local WardenScenes = require(Shared:WaitForChild("Config"):WaitForChild("WardenScenes"))
 local WardenArena = require(Shared:WaitForChild("World"):WaitForChild("WardenArena"))
 
+local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local WardenIntro = require(script.Parent.WardenIntro)
 local WardenSky = require(script.Parent.WardenSky)
+local WardenWind = require(script.Parent.WardenWind)
 local WeatherController = require(script.Parent.WeatherController)
 
 local hex = Color3.fromHex
@@ -87,7 +90,10 @@ local SOFT_FLASH = 0.35
 -- Thunder follows its strike by this long, and a flash in the clouds by longer.
 local THUNDER_DELAY = 0.7
 local FAR_THUNDER_DELAY = 1.7
-local FADE_SECONDS = 0.8
+-- How fast the wind's strength follows the fight (its whole range in this long).
+local FURY_SECONDS = 4
+-- How hard it draws the ash along (studs a second, per second), at its least and most.
+local GUST_LEAST, GUST_MOST = 0.3, 1.6
 -- How long to wait for the field to be there before the intro.
 local ARRIVE_SECONDS = 6
 
@@ -107,6 +113,8 @@ local currentAt = 0
 -- Flashes told of but not yet come.
 local coming: { Coming } = {}
 local sky: WardenSky.Sky? = nil
+local wind: WardenWind.Wind? = nil
+local fury = 0
 local lamp: PointLight? = nil
 
 local function lerp(a: number, b: number, k: number): number
@@ -186,7 +194,10 @@ local function enterField(box: BasePart)
     inside = true
     stormBlend = 0
     forgetFlashes()
-    sky = WardenSky.build(fieldCentre(box))
+    fury = 0
+    local made = WardenSky.build(fieldCentre(box))
+    sky = made
+    wind = WardenWind.build(made.centre, made.folder)
     WeatherController.setRealm(look)
 end
 
@@ -197,7 +208,7 @@ local function leaveField()
     showPieces()
     if sky ~= nil then
         WardenSky.destroy(sky)
-        sky = nil
+        sky, wind = nil, nil
     end
     if lamp ~= nil then
         lamp:Destroy()
@@ -284,15 +295,21 @@ local function update(dt: number)
     showPieces()
     carryLamp(root)
     local camera = workspace.CurrentCamera
-    if sky ~= nil and camera ~= nil then
-        WardenSky.follow(sky, camera.CFrame.Position)
+    if sky ~= nil and wind ~= nil and camera ~= nil then
+        local target = box:GetAttribute("Fury")
+        local step = dt / FURY_SECONDS
+        fury += math.clamp((if type(target) == "number" then target else 0) - fury, -step, step)
+        WardenWind.update(wind, dt, fury, GuiService.ReducedMotionEnabled)
+        local eye = camera.CFrame.Position
+        WardenSky.follow(sky, eye, WardenWind.directionAt(wind, eye) * lerp(GUST_LEAST, GUST_MOST, fury))
     end
 end
 
 local function fade(toBlack: boolean)
     local frame = black
     if frame ~= nil then
-        TweenService:Create(frame, TweenInfo.new(FADE_SECONDS), {
+        local seconds = if toBlack then WardenScenes.fade.out else WardenScenes.fade.back
+        TweenService:Create(frame, TweenInfo.new(seconds, Enum.EasingStyle.Sine), {
             BackgroundTransparency = if toBlack then 0 else 1,
         }):Play()
     end
@@ -315,9 +332,9 @@ local function arrive()
         fade(false)
         return
     end
+    -- The door shuts behind you in full dark, before anything can be seen.
     SoundPlayer.play(Sfx.warden.door, entry.Position)
-    -- A breath in the dark before anything can be seen.
-    task.wait(0.8)
+    task.wait(WardenScenes.fade.hold)
     WardenIntro.play(character, entry.CFrame, spot.CFrame, place.folder, function()
         fade(false)
     end)
@@ -354,13 +371,17 @@ function WardenArenaController.start(remotes: Folder)
     local event = remotes:WaitForChild(Remotes.WardenVault) :: RemoteEvent
     event.OnClientEvent:Connect(function(kind: unknown)
         if kind == "Enter" or kind == "Leave" then
+            -- You stop at the door as the dark comes down.
+            PlayerControls.setEnabled(false)
             fade(true)
         elseif kind == "Arrived" then
             arrive()
+            PlayerControls.setEnabled(true)
         elseif kind == "Left" then
             -- A moment for the valley's sky to be back.
             task.wait(0.4)
             fade(false)
+            PlayerControls.setEnabled(true)
         end
     end)
     local storm = remotes:WaitForChild(Remotes.WardenFlash) :: RemoteEvent

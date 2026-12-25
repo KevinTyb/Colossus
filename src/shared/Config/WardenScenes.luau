@@ -44,4 +44,8 @@ local INTRO: Bosses.Scene = {
 }
 table.freeze(INTRO)
 
-return table.freeze({ intro = INTRO })
+-- Going through the Vault door: the screen fades to black, stays black while the door
+-- shuts behind you, then the field comes up out of the dark as the scene begins.
+local FADE = table.freeze({ out = 1.4, hold = 1.5, back = 2 })
+
+return table.freeze({ intro = INTRO, fade = FADE })

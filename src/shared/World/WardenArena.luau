@@ -150,6 +150,13 @@ function WardenArena.flashFor(phase: number, health: number, index: number): Fla
     }
 end
 
+-- How hard the tornado round the field blows, 0 to 1: it picks up as phase 1 goes on,
+-- leaps up with phase 2, and is at its worst as he falls.
+function WardenArena.fury(phase: number, health: number): number
+    local gone = 1 - math.clamp(health, 0, 1)
+    return if phase < 2 then 0.35 * gone else lerp(0.65, 1, gone)
+end
+
 -- How bright a flash is `since` seconds after it starts: 0 to 1, one climb and one long
 -- fade.
 function WardenArena.brightness(since: number): number

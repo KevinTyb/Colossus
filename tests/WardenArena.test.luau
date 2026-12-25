@@ -96,6 +96,21 @@ test("The fingers keep their secret until the fifth strike", function()
     end
 end)
 
+test("The wind only ever grows, and leaps up with phase 2", function()
+    local last = -1
+    for phase = 1, 2 do
+        for i = 0, 10 do
+            local now = WardenArena.fury(phase, 1 - i / 10)
+            assert(now > last or (phase == 1 and i == 0), `phase {phase}, step {i}`)
+            assert(now >= 0 and now <= 1, "0 to 1")
+            last = now
+        end
+    end
+    assert(WardenArena.fury(2, 1) - WardenArena.fury(1, 0) > 0.2, "the leap")
+    assertEqual(WardenArena.fury(1, 1), 0, "still at first")
+    assertEqual(WardenArena.fury(2, 0), 1, "its worst at the end")
+end)
+
 test("He lands on the field, well clear of where you come in", function()
     local half = WardenArena.HalfSize
     assert(math.abs(WardenArena.EntryZ) < half and math.abs(WardenArena.WardenZ) < half, "both inside the walls")

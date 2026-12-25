@@ -29,12 +29,13 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Remotes = require(Shared.Net.Remotes)
 local WardenArena = require(Shared.World.WardenArena)
+local WardenScenes = require(Shared.Config.WardenScenes)
 
 local Net = require(script.Parent.Net)
 local Proximity = require(script.Parent.Proximity)
 
 -- The screen is black by now, so the move is never seen.
-local FADE_SECONDS = 0.9
+local FADE_SECONDS = WardenScenes.fade.out + 0.15
 -- How long to wait for the ground at the other end to be sent (with streaming on).
 local STREAM_SECONDS = 4
 local EXIT_DISTANCE = 14
@@ -207,6 +208,7 @@ function WardenService.setFight(newPhase: number, healthLeft: number)
     local box = tagged("WardenArena")
     if box ~= nil then
         box:SetAttribute("Phase", phase)
+        box:SetAttribute("Fury", WardenArena.fury(phase, health))
     end
 end
 
