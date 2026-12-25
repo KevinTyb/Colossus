@@ -3,6 +3,7 @@
 local Bosses = require("../src/shared/Config/Bosses")
 local TestHelpers = require("./TestHelpers")
 local Voices = require("../src/shared/Config/Voices")
+local WardenScenes = require("../src/shared/Config/WardenScenes")
 
 local test = TestHelpers.test
 
@@ -16,6 +17,7 @@ local scenes: { { name: string, scene: Bosses.Scene, by: number } } = {
     { name = "yielded", scene = definition.yielded, by = definition.yielded.marks.prompt },
     { name = "execute", scene = definition.execute, by = definition.execute.marks.swing },
     { name = "spare", scene = definition.spare, by = definition.spare.marks.banner },
+    { name = "the Warden's intro", scene = WardenScenes.intro, by = WardenScenes.intro.marks.rise },
 }
 
 test("Every line is given time to be said in full before the next one", function()
@@ -39,6 +41,18 @@ test("Every line is given time to be said in full before the next one", function
         end
         assert(entry.by <= entry.scene.seconds, `{entry.name}: the scene ends before its last mark`)
     end
+end)
+
+test("The Warden's intro runs in order", function()
+    local marks = WardenScenes.intro.marks
+    local order = { "glide", "stop", "fall", "slam", "close", "lift", "eyes", "rise" }
+    for i = 2, #order do
+        assert(marks[order[i - 1]] < marks[order[i]], `{order[i - 1]} comes before {order[i]}`)
+    end
+    assert(marks.rise + 2 <= WardenScenes.intro.seconds, "time to stand up")
+    -- The first question is asked and answered by silence before he falls.
+    local first = WardenScenes.intro.lines[1]
+    assert(first.at + Voices.spokenSeconds(first.text, first.speaker) + 2 <= marks.fall, "a pause before he falls")
 end)
 
 test("The fight waits for its cutscenes", function()

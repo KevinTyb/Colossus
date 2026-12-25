@@ -342,3 +342,45 @@ Import `~/Documents/RepairPost/RepairPost.fbx` to `ServerStorage.Art.RepairPost`
 - [ ] Each of the Guardian's seven repair posts is a stone block with a brass hand wheel and a small diamond light, all facing the Camp. The light is dark until that system is repaired, then a small teal glow.
 - [ ] When you repair a system, its post's wheel turns twice as the repair scene starts.
 - [ ] The repair and awaken prompts still appear at the posts as before.
+
+## Step 8: the Warden's arena and his entrance
+
+**To import (the arena's art):**
+
+1. Import `~/Documents/WardenArena/WardenArena.fbx` to ServerStorage.Art, and make sure the folder is called `WardenArena`. Without it, everything is stand-in blocks.
+2. Run this once in the command bar, so the far fingers keep their shape and nothing has a costly collision:
+
+```lua
+for _, p in game.ServerStorage.Art.WardenArena:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
+**To import (the Warden):**
+
+3. Import `~/Documents/Warden/Warden.fbx` to **ReplicatedStorage**.Art (not ServerStorage), and make sure the folder is called `Warden`. Without it, he is a block stand-in.
+4. Run this once in the command bar:
+
+```lua
+for _, p in game.ReplicatedStorage.Art.Warden:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
+There is no fight yet: he only stands there.
+
+**Quick way in (Studio):** press Play, select Workspace in the Explorer, and tick `TestWardenArena` under Attributes. `TestWardenProgress` is how far the fight has gone, from 0 to 1: at 0 the sky is still, up to 0.5 is phase 1 with the clouds beginning to flash, 0.5 starts phase 2's storm, and 1 is its height. **The real way in:** beat the Gate Lion, reach level 8, climb the spiral stair and use "Enter the Vault" at the door.
+
+- [ ] You stop at the door as the screen fades slowly to black. It stays black while the door booms shut, then the field comes up out of the dark and you're walking slowly onto it, looking left, up at the voice, then right. "So is it death that you seek?" appears and stays long enough to read.
+- [ ] You stop. The camera goes past you to the empty field. A point of light falls out of the sky, and the Warden slams down on one knee with his head bowed. The ground cracks and glows.
+- [ ] He lifts his head slowly ("Or is it justice you seek?"), the fingers over his face open one after another, his eyes light up behind them, and the camera is pulled in. He gets up, carrying the scythe across in front of him as the fingers close, and you can move again.
+- [ ] Nothing on him comes apart, sticks out or turns the wrong way: kneeling, looking up, getting up and standing.
+- [ ] Standing, he is never quite still: he breathes, his robe and chains move, and the fingers twitch.
+- [ ] Setting `TestWardenProgress` to 0.5 or more opens him: the fingers spread like a crown, all six arms come out, and lightning runs in his blade. Below 0.5 he closes again.
+- [ ] Skip works at any point: you can move at once, no subtitle is left behind, and he is standing there.
+- [ ] Phase 1 dark (progress 0): you can see the ground around you and him, banks of fog at the field's edge with the wind circling behind them, a thin mist over the stone, and nothing past them. No stars, northern lights, sun or rain. Ash drifts upwards.
+- [ ] The tornado: dark cloud, pale streaks of wind and broken stone all circle the field the same way, and the storm cloud overhead turns round an open eye. It's slow at progress 0, picks up towards 0.5, leaps up as phase 2 starts and is fastest at 1. Looking at it doesn't make you queasy.
+- [ ] The sky stirs (progress 0.1 to 0.49): faint light inside the clouds far overhead, rare at first, then brighter and closer together, with distant thunder. Nothing round the field is shown yet.
+- [ ] The storm (progress 0.5 and up): the first four strikes show the kneeling giant, the columns, the statues behind the door, then four "towers". The fifth shows the whole hand over you, chained finger to finger. After that, strikes and flashes in the clouds take turns, faster towards 1.
+- [ ] Each flash is one flash that fades, never a flicker, with thunder just after.
+- [ ] The field feels vast, and the fingers don't look human.
+- [ ] With the art in: the fingers are behind him and the columns to your right as you walk in, the dead giant to your left. Nothing floats, flickers or is missing (the Output window names any missing piece).
+- [ ] You can't fall off or walk past the field's edge.
+- [ ] "Leave the Vault" at the door puts you back at the top of the spiral stair, and the valley's own sky is back. Dying in there also brings the normal sky back at the Camp.
+- [ ] On the phone: the dark isn't too dark to play in, and it runs smoothly.

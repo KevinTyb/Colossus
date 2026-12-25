@@ -112,6 +112,13 @@ local Remotes = {
     -- Client -> server: the player skipped the boss's intro or phase change cutscene.
     -- Once every fighter has, the fight goes on at once.
     SkipBossScene = "SkipBossScene",
+    -- Server -> client: going through the Vault door (kind: string). Kinds: "Enter" and
+    -- "Leave" (the screen fades to black, then the server moves them), "Arrived" (they
+    -- stand in the Warden's field: the intro plays) and "Left" (the screen comes back).
+    WardenVault = "WardenVault",
+    -- Server -> clients on the Warden's field: a flash of the storm is about to come
+    -- (flash: WardenArena.Flash, at: number, the server time it starts).
+    WardenFlash = "WardenFlash",
 }
 
 return table.freeze(Remotes)

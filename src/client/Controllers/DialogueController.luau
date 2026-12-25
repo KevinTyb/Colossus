@@ -22,6 +22,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 
 local Cinematic = require(script.Parent.Cinematic)
+local PlayerControls = require(script.Parent.PlayerControls)
 local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
 
@@ -61,23 +62,6 @@ local function framing(root: BasePart, face: Vector3): CFrame
     local eye = root.Position + Vector3.new(0, 3 + rise * 0.18, 0) - toward * back + right * 3
     local aim = face - Vector3.new(0, rise * 0.3, 0)
     return CFrame.lookAt(eye, aim)
-end
-
-local function setControlsEnabled(enabled: boolean)
-    local scripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
-    local module = if scripts ~= nil then scripts:FindFirstChild("PlayerModule") else nil
-    if module == nil or not module:IsA("ModuleScript") then
-        return
-    end
-    local ok, playerModule = pcall(require :: any, module)
-    if ok and playerModule ~= nil then
-        local controls = playerModule:GetControls()
-        if enabled then
-            controls:Enable()
-        else
-            controls:Disable()
-        end
-    end
 end
 
 type Panel = {
@@ -248,7 +232,7 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
     talking = true
     local speaker = Dialogue.get(id)
     local home = shot.camera.CFrame
-    setControlsEnabled(false)
+    PlayerControls.setEnabled(false)
     local prompt = prompts[part]
     if prompt ~= nil then
         prompt.Enabled = false
@@ -323,7 +307,7 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
         shot:wait(0.7)
     end
     shot:finish()
-    setControlsEnabled(true)
+    PlayerControls.setEnabled(true)
     if prompt ~= nil then
         prompt.Enabled = true
     end
