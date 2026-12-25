@@ -21,6 +21,9 @@ local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
 local SoundPlayer = {}
 
+-- A sound that is cut short fades over its last fifth, within these (seconds).
+local FADE_LEAST, FADE_MOST = 0.12, 0.7
+
 local group: SoundGroup? = nil
 local rng = Random.new()
 -- Which recording of each sound was played last.
@@ -82,9 +85,10 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
     local cut = s.cut
     if cut ~= nil then
         local fadeAt = cut / sound.PlaybackSpeed
-        task.delay(math.max(fadeAt - 0.12, 0), function()
+        local fade = math.clamp(fadeAt * 0.2, FADE_LEAST, FADE_MOST)
+        task.delay(math.max(fadeAt - fade, 0), function()
             if sound.Parent ~= nil then
-                TweenService:Create(sound, TweenInfo.new(0.12), { Volume = 0 }):Play()
+                TweenService:Create(sound, TweenInfo.new(fade), { Volume = 0 }):Play()
             end
         end)
         Debris:AddItem(holder, fadeAt + 0.2)

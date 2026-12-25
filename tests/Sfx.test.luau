@@ -103,4 +103,25 @@ test("A sound with several recordings never plays the same one twice running", f
     assertEqual(Sfx.recordingFor(Sfx.punch, 1, 0.9), Sfx.punch.id, "a single recording is simply played")
 end)
 
+test("Everything heard in the Warden's field is valid", function()
+    local all: { [string]: Sfx.Sound } = Sfx.warden :: any
+    for name, s in all do
+        check(s, name)
+        local others: { string } = s.others or {}
+        for i, id in others do
+            assert(string.match(id, "^rbxassetid://%d+$") ~= nil, `{name}: bad id {id}`)
+            assert(id ~= s.id and table.find(others, id) == i, `{name}: {id} is in it twice`)
+        end
+    end
+    check(Sfx.wardenRiser.sound, "riser")
+    for i, passing in Sfx.wardenField do
+        check(passing.sound, `passing {i}`)
+        assert(passing.fast > 0 and passing.fast <= passing.slow, `passing {i} comes more often as he weakens`)
+    end
+    for i, wind in Sfx.wardenWind do
+        assert(string.match(wind.id, "^rbxassetid://%d+$") ~= nil, `wind {i}: bad id`)
+        assert(wind.least >= 0 and wind.most >= 0 and wind.least + wind.most > 0, `wind {i} is heard`)
+    end
+end)
+
 TestHelpers.finish("Sfx")

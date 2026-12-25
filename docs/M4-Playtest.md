@@ -375,7 +375,8 @@ The scene below plays once for each player: after that only its end does, before
 - [ ] Skip works at any point: you can move at once, no subtitle is left behind, and he is standing there.
 - [ ] Phase 1 dark (progress 0): you can see the ground around you and him, banks of fog at the field's edge with the wind circling behind them, a thin mist over the stone, and nothing past them. No stars, northern lights, sun or rain. Ash drifts upwards.
 - [ ] The tornado: dark cloud, pale streaks of wind and broken stone all circle the field the same way, and the storm cloud overhead turns round an open eye. It's slow at progress 0, picks up towards 0.5, leaps up as phase 2 starts and is fastest at 1. Looking at it doesn't make you queasy.
-- [ ] The sound (all ProSoundEffects, picked from descriptions, not yet heard; ids in `src/shared/Config/Sfx.luau`): a steady eerie wind that grows with the storm and has no gap or jump in it, a sharp crack and a deep roll for the thunder, dry cracks as his fingers open, and a slow sweep of cloth as he gets up. The wind stops when you leave.
+- [ ] The sound of the field (all ProSoundEffects, picked from descriptions, not yet heard; `Sfx.wardenWind` and `Sfx.wardenField` in `src/shared/Config/Sfx.luau`): the wind never stops and never blows evenly. It swells and sinks, gusts go past you, and by phase 2 it roars. Now and then there is thunder far off, metal groaning from where the hand is, and in phase 1 something whispering close by. When you beat him it all dies away.
+- [ ] Lightning: every strike you see has a loud crack and a long roll just after it, and you hear it just as well wherever you stand.
 - [ ] The sky stirs (progress 0.1 to 0.49): faint light inside the clouds far overhead, rare at first, then brighter and closer together, with distant thunder. Nothing round the field is shown yet.
 - [ ] The storm (progress 0.5 and up): the first four strikes show the kneeling giant, the columns, the statues behind the door, then four "towers". The fifth shows the whole hand over you, chained finger to finger. After that, strikes and flashes in the clouds take turns, faster towards 1.
 - [ ] Each flash is one flash that fades, never a flicker, with thunder just after.
@@ -405,7 +406,8 @@ Nothing to import. Go in as in Step 8: the fight starts as soon as his scene end
 - [ ] His bar runs out: the scene of Step 10 plays, then phase 2 (Step 11).
 - [ ] Falling in the fight wakes you at the Camp, and the next time you go in he has all his health again. That time only the end of his scene plays: on his knee, his head lifting, his eyes, "Kneel.".
 - [ ] With a friend: he goes for whoever is nearest, his bar grows as they join, and one of you falling doesn't end it for the other.
-- [ ] The sounds (ProSoundEffects, picked from descriptions, not heard yet; `Sfx.warden` in `src/shared/Config/Sfx.luau`): cloth as he draws back, a deep whoosh for each cut, chains rattling then bursting up, a dull thud as he plants the scythe.
+- [ ] The sounds (ProSoundEffects, picked from descriptions, not heard yet; `Sfx.warden` in `src/shared/Config/Sfx.luau`): his blade scrapes as he draws back, and sometimes he breathes in. Each cut is a heavy swing with steel ringing after it, and no two in a row are the same recording. The chains groan before they burst up, the cleave crashes into the stone, and he whispers when he vanishes. Your own blade thuds when it lands on him.
+- [ ] The music: "Angels" as you walk in and for his entrance, then "Here Comes the Fire" (orchestra and choir) from the moment the fight begins. Tell me if you would rather have one of the others on the list.
 - [ ] How hard is it? Tell me what felt unfair, too slow or too easy. The numbers are all in `src/shared/Config/WardenFight.luau`.
 
 ## Step 10: the Warden's change (the scene between his two phases)
@@ -434,7 +436,8 @@ About 64 seconds, twice as long as the first version, and slow on purpose until 
 - [ ] He holds the scythe level, strains, and breaks it. Black glass grows out of the halves in three surges, into two greatswords.
 - [ ] "Behold! My nightmare!" He spreads his arms, and behind him the fingers of the hand show faintly, one after another, from one side to the other. Everything goes dark and silent for a breath.
 - [ ] Then the storm strikes and the whole hand is there over both of you, while the camera is drawn all the way back to the door. It's one flash that fades, not a flicker. A moment later the fingers stir.
-- [ ] "Mephisto" can only just be heard as the scene starts, grows as he rises, and is at full volume when the hand is shown.
+- [ ] The sound of it: the fight's music and the wind die as he stops your blade. Your heartbeat starts when you are pushed down, and gets faster. Under it a string orchestra slowly builds until all six wings open, then it is quiet again and he laughs, very low. Your heart is slow in front of his face, and stops just before his eyes open.
+- [ ] "Mephisto" can only just be heard once he has turned round, climbs while the fingers wake, is cut off for a breath, and is there at full volume with the strike.
 - [ ] His bar fills up again at that moment.
 - [ ] The camera comes back behind you, you are standing with your sword ready, and you can move. The fight goes straight on from there: he is still up in the air, "Mephisto" keeps playing, and nothing blinks to black.
 - [ ] Skip works at any point: no subtitle, chain or pose is left behind. With a friend, it goes on until you have both skipped.
@@ -459,7 +462,7 @@ His wings, torn hood and swords come with the import in Step 10. Without it he f
 - [ ] From 0.88 he hardly rests between attacks.
 - [ ] You can lock on to him in the air. The lock lets go while he is gone.
 - [ ] "Mephisto" plays all the way through, and stops when he is beaten or you leave.
-- [ ] Every sword cut, wave, bolt and gust has a sound (`Sfx.warden`, not heard yet).
+- [ ] Every sword cut, wave, bolt and gust has its own sound (`Sfx.warden`, not heard yet): booming swings with steel and sparks in them, wings you can hear beat, bolts that crack, a burning roar as he falls, and a laugh as he forces you down.
 - [ ] His second bar runs out: the scene of Step 12 plays.
 - [ ] Dying in phase 2 wakes you at the Camp, and next time he starts from phase 1 again.
 - [ ] On the phone: the waves, the bolts and the wind run smoothly.

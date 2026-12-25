@@ -77,6 +77,8 @@ local TURNING = 2.6
 -- From the moment the scythe breaks to the glass coming out of its halves. It grows in
 -- this many surges.
 local SWORDS, SURGES = 0.6, 3
+-- Nothing at all is heard for this long before the strike.
+local SILENCE = 0.7
 
 local WardenChange = {}
 
@@ -104,6 +106,10 @@ export type Act = {
     chains: WardenGreatChains.Chains,
     key: PointLight,
     rift: PointLight,
+    -- The low note under it all, your heart, and what climbs to the strike.
+    dread: Sound,
+    heart: Sound,
+    riser: Sound?,
     done: { [string]: boolean },
     last: number,
 }
@@ -180,6 +186,9 @@ function WardenChange.new(body: WardenBody.Body, spot: CFrame, parent: Instance,
         chains = WardenGreatChains.build(from, CHAIN_REACH, folder),
         key = WardenIntro.lightAt(spot.Position, MOON, 60, 0, folder),
         rift = WardenIntro.lightAt(spot.Position, LIGHTNING, 60, 0, folder),
+        dread = SoundPlayer.loop(Sfx.wardenDread.id, Sfx.wardenDread.pitch, folder),
+        heart = SoundPlayer.loop(Sfx.wardenHeart.id, Sfx.wardenHeart.pitch, folder),
+        riser = nil,
         done = {},
         last = 0,
     }
@@ -419,6 +428,38 @@ local function strain(t: number): number
     )
 end
 
+-- How much of the field's wind is heard `t` seconds in, 0 to 1: it dies as he stops your
+-- blade, creeps back while he is pulled apart, holds its breath for his face, and stops
+-- dead just before the strike.
+function WardenChange.wind(t: number): number
+    local lost = 1 - 0.95 * smooth(0, 1.2, t)
+    local back = 0.2 * smooth(marks.chains, marks.hooked, t) + 0.3 * smooth(marks.tear, marks.spread, t)
+    local open = 0.45 * smooth(marks.spread, marks.spread + 0.5, t)
+    local held = 0.75 * hold(marks.face, marks.hood, marks.split, marks.wake, t)
+    local out = hold(marks.reveal - 1, marks.reveal - 0.6, marks.reveal, marks.reveal + 0.1, t)
+    return math.clamp((lost + back + open - held) * (1 - out), 0, 1)
+end
+
+-- How loud the low note under it all is: from nothing, up to the wings, and again to the
+-- strike.
+local function dread(t: number): number
+    return math.max(
+        0.55 * smooth(marks.turn, marks.chains, t) * (1 - smooth(marks.chains, marks.spread, t))
+            + hold(marks.chains, marks.spread - 0.3, marks.spread - 0.2, marks.spread, t),
+        0.6 * hold(marks.face + 1, marks.hood + 1, marks.ripped, marks.ripped + 0.4, t),
+        hold(marks.eyes, marks.reveal - 1.2, marks.reveal - 0.9, marks.reveal - 0.7, t)
+    )
+end
+
+-- Your heart, from when you are pushed down until his eyes open: how loud, and how fast.
+-- It quickens until his wings are out, and is slow again in front of his face.
+local function heartbeat(t: number): (number, number)
+    local first = hold(marks.press + 0.6, marks.turn, marks.spread - 0.3, marks.spread, t)
+    local second = hold(marks.face + 1, marks.hood, marks.eyes - 0.8, marks.eyes - 0.3, t)
+    return math.max(first * (0.7 + 0.3 * smooth(marks.chains, marks.spread, t)), 0.8 * second),
+        if t < marks.spread then 1 + 0.7 * smooth(marks.chains, marks.spread, t) else 0.85
+end
+
 local function sounds(act: Act, ground: CFrame, t: number)
     local function once(name: string, at: number, fn: () -> ())
         if t >= at and not act.done[name] then
@@ -430,6 +471,19 @@ local function sounds(act: Act, ground: CFrame, t: number)
         end
     end
     local chest = ground.Position + Vector3.new(0, 14, 0)
+
+    act.dread.Volume = Sfx.wardenDread.volume * dread(t)
+    local loud, fast = heartbeat(t)
+    act.heart.Volume = Sfx.wardenHeart.volume * loud
+    act.heart.PlaybackSpeed = Sfx.wardenHeart.pitch * fast
+    -- From its slowest, both times.
+    once("heart", marks.press, function()
+        act.heart.TimePosition = 0
+    end)
+    once("heartAgain", marks.spread + 0.5, function()
+        act.heart.TimePosition = 0
+    end)
+
     once("flick", marks.flick, function()
         SoundPlayer.play(Sfx.warden.thrust, chest)
         SoundPlayer.play(Sfx.warden.finger, chest, 0.7, 1.3)
@@ -447,47 +501,131 @@ local function sounds(act: Act, ground: CFrame, t: number)
             slab(act, act.spot * CFrame.new(rung(i)) * CFrame.new(-out * 0.95, -0.2, 0), i)
         end)
     end
+    once("whisper", marks.aloft, function()
+        SoundPlayer.play(Sfx.warden.whisper, chest)
+    end)
+
+    -- The chains: heard coming, and each of them taking hold.
     once("chains", marks.chains, function()
-        SoundPlayer.play(Sfx.warden.hook, chest, 1, 0.6)
         SoundPlayer.play(Sfx.warden.rattle, chest, 1, 0.6)
     end)
-    once("hooked", marks.hooked, function()
-        SoundPlayer.play(Sfx.warden.burst, chest, 1, 0.7)
-        SoundPlayer.play(Sfx.warden.slamStone, chest, 0.6)
-        EnemyFxController.shake(0.6, 0.5)
+    for i in CHAINS_FROM do
+        once(`hook{i}`, marks.hooked + (i - 1) * HOOK_EVERY, function()
+            SoundPlayer.play(Sfx.warden.burst, chest, 1, 0.7 + 0.05 * i)
+            SoundPlayer.play(Sfx.warden.impact, chest, 0.6, 0.9 + 0.06 * i)
+            EnemyFxController.shake(0.35 + 0.08 * i, 0.4)
+        end)
+    end
+    once("strain", marks.hooked + 3, function()
+        SoundPlayer.play(Sfx.warden.strain, chest)
+        SoundPlayer.play(Sfx.warden.fingers, chest, 0.5, 0.6)
     end)
-    once("tear", marks.tear, function()
-        SoundPlayer.play(Sfx.warden.fingers, chest, 1, 0.6)
+
+    -- His wings: bone, cloth and a hard note under each one, and then all of them.
+    for i, at in TEARS do
+        once(`feather{i}`, marks.tear + at, function()
+            SoundPlayer.play(Sfx.warden.rip, chest, 0.8 + 0.05 * i, 0.85 + 0.05 * i)
+            SoundPlayer.play(Sfx.warden.fingers, chest, 0.9, 0.55 + 0.05 * i)
+            SoundPlayer.play(Sfx.warden.impact, chest, 0.5 + 0.08 * i, 0.7)
+            EnemyFxController.shake(0.5 + 0.08 * i, 0.5)
+        end)
+    end
+    once("strainMore", marks.tear + 2.2, function()
+        SoundPlayer.play(Sfx.warden.strain, chest, 1, 1.2)
+    end)
+    once("spread", marks.spread, function()
+        SoundPlayer.play(Sfx.warden.doom, chest)
+        SoundPlayer.play(Sfx.warden.wings, chest)
+        SoundPlayer.play(Sfx.warden.gust, chest)
         SoundPlayer.play(Sfx.warden.thunder, chest)
-        SoundPlayer.play(Sfx.warden.slam, chest)
-        EnemyFxController.shake(1.2, 1.2)
+        SoundPlayer.play(Sfx.warden.burst, chest, 1, 0.8)
+        EnemyFxController.shake(1.3, 1.2)
         act.field.kindle(ground.Position + Vector3.new(0, 420, 0))
     end)
-    once("snap", LET_GO, function()
-        SoundPlayer.play(Sfx.warden.burst, chest, 1, 0.8)
+    once("slack", marks.spread + 0.6, function()
+        SoundPlayer.play(Sfx.warden.rattle, chest, 0.9, 0.8)
+    end)
+
+    -- His face.
+    once("face", marks.face, function()
+        SoundPlayer.play(Sfx.warden.robe, chest, 1, 0.6)
+    end)
+    -- His head still hanging, he laughs, very low.
+    once("laugh", marks.spread + 1.6, function()
+        SoundPlayer.play(Sfx.warden.laugh, chest)
+    end)
+    once("breath", marks.hood - 0.6, function()
+        SoundPlayer.play(Sfx.warden.breath, chest, 1, 0.8)
+    end)
+    for i, since in { 0, 1.7, 2.9 } do
+        once(`dig{i}`, marks.hood + since, function()
+            SoundPlayer.play(Sfx.warden.finger, chest, 0.7 + 0.1 * i, 0.9 - 0.08 * i)
+        end)
+    end
+    once("ripped", marks.ripped, function()
+        SoundPlayer.play(Sfx.warden.rip, chest, 1, 0.9)
+        SoundPlayer.play(Sfx.warden.fingers, chest)
         EnemyFxController.shake(0.5, 0.4)
     end)
-    once("face", marks.face, function()
-        SoundPlayer.play(Sfx.warden.robe, chest, 1, 0.7)
+    once("nothing", marks.ripped + 0.3, function()
+        SoundPlayer.play(Sfx.warden.whisper, chest, 1.2, 0.85)
     end)
-    once("hood", marks.hood, function()
-        SoundPlayer.play(Sfx.warden.fingers, chest)
+    once("eyes", marks.eyes, function()
         SoundPlayer.play(Sfx.warden.eyes, chest)
+        SoundPlayer.play(Sfx.warden.arc, chest)
+        EnemyFxController.shake(0.4, 0.5)
+    end)
+
+    -- The scythe, and what grows out of it.
+    once("bend", marks.split - 1.2, function()
+        SoundPlayer.play(Sfx.warden.strain, chest, 0.9, 1.5)
     end)
     once("split", marks.split, function()
-        SoundPlayer.play(Sfx.warden.hook, chest, 1, 0.8)
-        SoundPlayer.play(Sfx.warden.cleave, chest)
+        SoundPlayer.play(Sfx.warden.shatter, chest)
+        SoundPlayer.play(Sfx.warden.edge, chest, 1, 0.7)
         EnemyFxController.shake(0.7, 0.5)
     end)
-    once("swords", marks.split + SWORDS, function()
-        SoundPlayer.play(Sfx.warden.slamStone, chest, 0.8, 1.4)
-        SoundPlayer.play(Sfx.warden.thunder, chest, 0.6, 1.2)
-        EnemyFxController.shake(0.8, 0.6)
+    for i = 1, SURGES do
+        once(`surge{i}`, marks.split + SWORDS + (i - 1) / SURGES * (marks.grown - marks.split - SWORDS), function()
+            SoundPlayer.play(Sfx.warden.arc, chest, 0.8, 0.85 + 0.1 * i)
+            SoundPlayer.play(Sfx.warden.grow, chest, 0.8 + 0.1 * i, 0.9 + 0.1 * i)
+            EnemyFxController.shake(0.35 + 0.1 * i, 0.4)
+        end)
+    end
+
+    -- Behold: everything climbs, stops dead, and then it is there.
+    local riser = Sfx.wardenRiser
+    once("rise", marks.reveal - SILENCE - riser.seconds, function()
+        act.riser = SoundPlayer.play(riser.sound, chest)
     end)
+    once("silence", marks.reveal - SILENCE, function()
+        local sound = act.riser
+        if sound ~= nil then
+            TweenService:Create(sound, TweenInfo.new(0.1), { Volume = 0 }):Play()
+        end
+    end)
+    once("quake", marks.wake, function()
+        SoundPlayer.play(Sfx.warden.quake, chest, 0.8)
+    end)
+    for i = 1, WardenHand.Fingers do
+        local each = (marks.reveal - 0.8 - marks.wake) / WardenHand.Fingers
+        once(`wake{i}`, marks.wake + (i - 1) * each, function()
+            SoundPlayer.play(Sfx.warden.towers, chest, 0.5 + 0.06 * i, 1.15 - 0.05 * i)
+        end)
+    end
     once("reveal", marks.reveal, function()
-        SoundPlayer.play(Sfx.warden.slam, chest)
+        SoundPlayer.play(Sfx.warden.doom, chest, 1.3, 0.9)
+        SoundPlayer.play(Sfx.warden.thunder, chest, 1.2)
+        SoundPlayer.play(Sfx.warden.slamRocks, chest)
+        SoundPlayer.play(Sfx.warden.wings, chest)
         act.field.strike()
         EnemyFxController.shake(1.6, 1.8)
+    end)
+    once("stirs", marks.reveal + 1, function()
+        SoundPlayer.play(Sfx.warden.quake, chest, 1.2)
+    end)
+    once("dive", marks.dive, function()
+        SoundPlayer.play(Sfx.warden.gust, chest)
     end)
 end
 

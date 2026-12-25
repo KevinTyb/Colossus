@@ -312,6 +312,8 @@ local function fall(field: Field, at: Vector3)
     EnemyFxController.shake(1.5 * near(at, 200), 0.8)
     SoundPlayer.play(Sfx.warden.slam, at)
     SoundPlayer.play(Sfx.warden.slamStone, at)
+    SoundPlayer.play(Sfx.warden.crash, at)
+    SoundPlayer.play(Sfx.warden.landing, at)
 end
 
 -- What runs out over the floor ---------------------------------------------------------
@@ -407,6 +409,7 @@ local function gale(field: Field, from: Vector3, extra: GaleExtra)
         end
     end
     SoundPlayer.play(Sfx.warden.gust, field.root)
+    SoundPlayer.play(Sfx.warden.wings, field.root)
     EnemyFxController.dust(from, 34, 40, 4)
     EnemyFxController.shake(0.7 * near(from, SHAKE_RANGE), 0.5)
     every(field.folder, function(t: number): boolean
@@ -455,13 +458,15 @@ local function scraps(at: Vector3, folder: Instance)
 end
 
 local DRAWN: { [string]: Sfx.Sound? } = { Gale = Sfx.warden.wings, Judge = Sfx.warden.wings, Rise = Sfx.warden.wings }
-local BLOWS: { [string]: Sfx.Sound? } = {
-    Reap = Sfx.warden.cut,
-    Scissor = Sfx.warden.cut,
-    Cross = Sfx.warden.cleave,
-    Rise = Sfx.warden.gust,
-    Slam = Sfx.warden.thrust,
+-- All of them at once, the first the loudest.
+local BLOWS: { [string]: { Sfx.Sound }? } = {
+    Reap = { Sfx.warden.greatCut, Sfx.warden.arc },
+    Scissor = { Sfx.warden.greatCut, Sfx.warden.edge },
+    Cross = { Sfx.warden.greatCut, Sfx.warden.edge, Sfx.warden.arc },
+    Rise = { Sfx.warden.wings, Sfx.warden.gust },
+    Slam = { Sfx.warden.thrust, Sfx.warden.gust },
 }
+local LAYER = 0.55
 
 -- What the server says he has done. True if it was one of phase 2's.
 function WardenStormFx.play(field: Field, kind: unknown, at: Vector3, seconds: number, extra: unknown): boolean
@@ -469,10 +474,13 @@ function WardenStormFx.play(field: Field, kind: unknown, at: Vector3, seconds: n
         dive(field, at, seconds)
     elseif kind == "Draw" and type(extra) == "string" then
         SoundPlayer.play(DRAWN[extra] or Sfx.warden.draw, field.root, math.clamp(seconds, 0.4, 1))
+        if DRAWN[extra] == nil then
+            SoundPlayer.play(Sfx.warden.arc, field.root, 0.4, 0.8)
+        end
     elseif kind == "Blow" and type(extra) == "string" then
-        local sound = BLOWS[extra]
-        if sound ~= nil then
-            SoundPlayer.play(sound, field.root)
+        local blow: { Sfx.Sound } = BLOWS[extra] or {}
+        for i, sound in blow do
+            SoundPlayer.play(sound, field.root, if i == 1 then 1 else LAYER)
         end
     elseif kind == "Bolt" and type(extra) == "number" then
         bolt(field, at, seconds, extra)
@@ -488,18 +496,23 @@ function WardenStormFx.play(field: Field, kind: unknown, at: Vector3, seconds: n
         gale(field, at, extra :: any)
     elseif kind == "Blink" then
         SoundPlayer.play(Sfx.warden.vanish, at + Vector3.new(0, 10, 0))
+        SoundPlayer.play(Sfx.warden.whisper, at + Vector3.new(0, 10, 0))
         scraps(at, field.folder)
     elseif kind == "Slam" then
         SoundPlayer.play(Sfx.warden.burstStone, at)
+        SoundPlayer.play(Sfx.warden.crash, at)
         EnemyFxController.dust(at, 22, 18, 3)
         EnemyFxController.shake(0.8 * near(at, SHAKE_RANGE), 0.4)
     elseif kind == "Press" then
         SoundPlayer.play(Sfx.warden.slam, at, 0.8)
+        SoundPlayer.play(Sfx.warden.doom, at, 0.7, 1.15)
+        SoundPlayer.play(Sfx.warden.laugh, at)
         EnemyFxController.dust(at, 26, 34, 3)
         EnemyFxController.shake(0.5 * near(at, SHAKE_RANGE), 0.4)
     elseif kind == "Beaten" then
         dropMark(0.2)
         SoundPlayer.play(Sfx.warden.slam, at)
+        SoundPlayer.play(Sfx.warden.doom, at)
         SoundPlayer.play(Sfx.warden.fingers, at, 1, 0.6)
         EnemyFxController.shake(1.2 * near(at, 200), 1)
     else

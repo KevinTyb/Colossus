@@ -10,6 +10,21 @@
 
 local Enemies = require("./Enemies")
 
+-- One of the things heard out in the Warden's field now and then.
+export type Passing = {
+    sound: Sound,
+    -- Seconds between one and the next: when the fight begins, and at its worst.
+    slow: number,
+    fast: number,
+    -- How far from you, and whether it comes from the giant hand (or from anywhere).
+    away: number,
+    hand: boolean?,
+    -- The wind swells with it.
+    gust: boolean?,
+    -- Only in this phase of the fight.
+    phase: number?,
+}
+
 export type Sound = {
     id: string,
     -- Other recordings of the same thing: each play picks one, never the one just heard.
@@ -126,7 +141,13 @@ Sfx.punch = sound(WHOOSH, 0.45, 1.6, { pitchJitter = 0.1, maxDistance = 60, cut 
 Sfx.punchHit = sound(ROCK_IMPACT, 0.5, 1.3, { pitchJitter = 0.1, maxDistance = 80 })
 -- The Restorer's Blade: a quick whoosh per swing, a deep heavy one for the charged
 -- sweep, and a low bell when a charge is full.
-Sfx.swordSwing = sound(WHOOSH, 0.5, 1.3, { pitchJitter = 0.12, maxDistance = 60, cut = 0.4 })
+-- (The swings: "Swish Med High End Sharp Swords" twice, and "Sword Swishes 9".)
+Sfx.swordSwing = sound("rbxassetid://9126013644", 0.5, 1, {
+    others = { "rbxassetid://9126012986", "rbxassetid://9119750447" },
+    pitchJitter = 0.1,
+    maxDistance = 60,
+    cut = 0.7,
+})
 Sfx.swordCharged = sound(WHOOSH, 0.9, 0.75, { pitchJitter = 0.05, maxDistance = 90, cut = 0.8 })
 -- The pick striking rock while mining.
 Sfx.pickHit = sound(ROCK_IMPACT, 0.45, 1.45, { pitchJitter = 0.12, maxDistance = 70, cut = 0.5 })
@@ -242,85 +263,228 @@ Sfx.guardian = table.freeze({
     line = sound(XP_BELL, 0.45, 0.6, { pitchJitter = 0, minDistance = 80, maxDistance = 900, cut = 0.9 }),
 })
 
-local THUNDER_CRACK = "rbxassetid://9126068434" -- "Synth Lightning Crack Sharp Some Rolling Tails 2", 4.6 s
-local THUNDER_ROLL = "rbxassetid://9120017350" -- "Thunder Distant Boom Thud Rapid Hits 6", about 10 s
-local BONE_CRACKS = "rbxassetid://9113540148" -- "Bone Cracks 26", 4.7 s: dry, uneven cracks
-local ROBE_PASS = "rbxassetid://9113842873" -- "Cloth Whooshes Pass Bys 3", 6.3 s: slow, low rumble
-local EERIE_WIND = "rbxassetid://9114228774" -- "Eerie Wind Constant 1", 36 s: steady, a ghostly groan
-local ARCTIC_WIND = "rbxassetid://9118747853" -- "Rumble Ambience Interior Wind Turbo Shaft 5", 40 s: a distant howl
+-- (Everywhere, so its distances don't matter.)
+local EVERYWHERE = { pitchJitter = 0, minDistance = 80, maxDistance = 900, everywhere = true }
+local function asset(id: number): string
+    return `rbxassetid://{id}`
+end
+local BONE_CRACKS = asset(9113540148) -- "Bone Cracks 26", 4.7 s: dry, uneven cracks
+local ROBE_PASS = asset(9113842873) -- "Cloth Whooshes Pass Bys 3", 6.3 s: slow, low rumble
+-- Lightning close by: a crack and a long roll. "Lightning Strike Sharp Hissing Crack 4", 9.5 s,
+-- "Thunder Lightning 1", 8.3 s, and "Thunder Cracks Big Rumbling Blasts Booming 3", 7.4 s.
+local LIGHTNING = asset(9116282791)
+local LIGHTNING_MORE = { asset(9120020146), asset(9120016256) }
+-- His own bolts: "Lightning Storm Zaps Sharp Hissing Bursts 4", 3.9 s, and "Synth Lightning
+-- Crack Sharp Some Rolling Tails 2", 4.6 s.
+local BOLT = asset(9116281103)
+local BOLT_MORE = { asset(9126068434) }
+-- Far off: "Thunder Distant Boom Thud Rapid Hits 23", 4 and 6, and "Thunder Airy Whomps 5".
+local FAR_THUNDER = asset(9120018313)
+local FAR_THUNDER_MORE = { asset(9120016483), asset(9120017350), asset(9120012454) }
+local ZAPS = asset(9114469342) -- "Flashes Short Bouncy Clusters 14", 6.7 s: frantic, hissing
+local SPARKS = asset(9116276946) -- "Lightning Flashes Quick Electrical Bursts 21", 1.5 s
+-- "Whoosh By Howling Wind Light Rumbling" 1, 12 and 5, about 6 s each.
+local GUST = asset(9120697823)
+local GUST_MORE = { asset(9120698415), asset(9120697982) }
+-- "Lung Wind Whoosh Breathy Blasts Arctic Chill", 5.5 s, "Wind Burst Alien Vortex Blasts 12".
+local WIND_BLAST = asset(9125632814)
+local WIND_BLAST_MORE = { asset(9120749622) }
+local WIND_SUCK = asset(9126236071) -- "Wind Suck Slow Backwards Swooshing Build Up", 4.3 s
+-- "Whoosh Vocal Flying Swooshy Heavy 2", 3 s, "Whoosh Creak Deep Rumbling Pass Bys Rattling",
+-- 3.2 s, "Whoosh Deep Booming Blast Reversed At Tail 1", 3.1 s, and "Air Whoosh Heavy Bys
+-- And Impacts 1", 3.3 s.
+local HEAVY_SWING = asset(9120746010)
+local CREAKING_SWING = asset(9126232192)
+local BOOMING_SWING = asset(9120704346)
+local LANDING_SWING = asset(9113077334)
+-- "Shing Ringy 2", 1.9 s, and "Sword Whip 903", 2.7 s; "Blade Scrape 8", 6.4 s, on stone.
+local SHING = asset(9119076600)
+local SHING_MORE = { asset(9119752907) }
+local BLADE_SCRAPE = asset(9113454278)
+-- Giant wings: "Wing Flaps" 14 (one hard beat, 1.5 s), 19 and 6.
+local WING_BEAT = asset(9120773999)
+local WING_BEAT_MORE = { asset(9120771267), asset(9120777676) }
+local EXPLOSION = asset(9114224354) -- "Earthquake Explosion 1", 8 s: hard rock, long decay
+local ROCK_SMASH = asset(9118614998) -- "Rock Impact 3", 4.8 s: crunchy, debris rolling down
+local METAL_CRASH = asset(9116546968) -- "Metal Crash 8", 4.1 s: huge, hollow
+local AVALANCHE = asset(9113220485) -- "Avalanche Rocky Destruction 1", 12.4 s
+local EARTH_CRACKING = asset(9114220520) -- "Earthquake Cracking 1", 17.8 s: slow waves of it
+local FIREBALL = asset(9114428740) -- "Fireball Pass By 1", 4 s
+local FIRE_LANDING = asset(9114429740) -- "Fire Burst 5", 8.8 s: a wave of flame, long tail
+-- "Whisper Bursts Eerie Unintelligible Phrases", 3 s; "Eerie Whispering Constant 2", 38.9 s.
+local WHISPER = asset(9126213744)
+local WHISPERS = asset(9114228311)
+-- "Goliath Vocal Deep Growling Voice 20", 2.5 s, and "Robot Vocals 2" (a low exhale), 1.8 s.
+local GROWL = asset(9114628598)
+local EXHALE = asset(9118484986)
+local LAUGH = asset(9114037486) -- "Demonic Laugh 1", 6.4 s
+local SCREAM = asset(9116454961) -- "Male Screams In Pain Injury Yells Agony 3", 3.1 s
+-- "Power Explosions Big Heavy Searing Boom 2", 6.1 s, "Deep Hits Big Reverberant Booms", 7.2 s.
+local CINEMATIC_HIT = asset(9117876706)
+local CINEMATIC_HIT_MORE = { asset(9125484743) }
+local SUB_BOOM = asset(9119661511) -- "Sub Boom Slapback Element 1", 4.7 s
+local THUNDER_REVERSED = asset(9120020849) -- "Thunder Reverse 1", 9.1 s: building suction
+local CLOTH_TEAR = asset(9125441795) -- "Cloth Rips Tears Scissor Slashes", 1 s
+local ICE_GROWING = asset(9125611419) -- "Ice Freeze Large Piece Crackles", 2.5 s
+local GLASS_CRASH = asset(9114600644) -- "Glass Crash 1", 10.9 s
+local METAL_GROAN = asset(9116637795) -- "Metal Groans 9", 7.2 s: very low, under load
+local CHAIN_RUNNING = asset(9113762317) -- "Chain Pull From Rafters 3", 4.8 s
+local HEAVY_CHAIN = asset(9114792550) -- "Heavy Chain 7", 2.5 s
+-- Something heavy hit: "Body Hits 6" (thick leather), 1.2 s, and "Rock Impacts 11" (bone on
+-- rock), 0.8 s.
+local STRUCK = asset(9113506634)
+local STRUCK_MORE = { asset(9118627630) }
+local SHIELD_CLANG = asset(9119072660) -- "Shield Clang As Hit Metal Sword Hubcap 1", 0.8 s
 
 --[[
-    The Warden (client WardenIntro and WardenArenaController). Roblox-licensed
-    ProSoundEffects, picked from their descriptions, unheard so far.
+    The Warden (client WardenIntro, WardenFx, WardenStormFx, WardenChange, WardenFall and
+    WardenArenaController). Roblox-licensed ProSoundEffects, picked from their descriptions
+    and unheard so far. What repeats has more than one recording, and most of what he does
+    is two or three of these at once.
 ]]
 local WARDEN = { pitchJitter = 0.05, minDistance = 40, maxDistance = 420 }
-local function warden(id: string, volume: number, pitch: number, cut: number): Sound
+local function warden(id: string, volume: number, pitch: number, cut: number, others: { string }?): Sound
     return sound(id, volume, pitch, {
+        others = others,
         pitchJitter = WARDEN.pitchJitter,
         minDistance = WARDEN.minDistance,
         maxDistance = WARDEN.maxDistance,
         cut = cut,
     })
 end
+-- One of his scenes', heard from the far side of the field.
+local function scene(id: string, volume: number, pitch: number, others: { string }?, cut: number?): Sound
+    return sound(
+        id,
+        volume,
+        pitch,
+        { pitchJitter = 0, minDistance = 80, maxDistance = 900, others = others, cut = cut }
+    )
+end
+local function everywhere(id: string, volume: number, pitch: number, others: { string }?, cut: number?): Sound
+    return sound(id, volume, pitch, {
+        pitchJitter = 0,
+        minDistance = EVERYWHERE.minDistance,
+        maxDistance = EVERYWHERE.maxDistance,
+        everywhere = true,
+        others = others,
+        cut = cut,
+    })
+end
 
 Sfx.warden = table.freeze({
     -- The Vault door shutting behind you.
-    door = sound(ROCK_IMPACT, 0.9, 0.4, SCENE),
-    -- The low rumble under his words.
-    voice = sound(HOLLOW_RUMBLE, 0.8, 0.7, { pitchJitter = 0, minDistance = 80, maxDistance = 900, cut = 4 }),
+    door = scene(ROCK_IMPACT, 0.9, 0.4),
+    -- Under his words: a breathy, monstrous whisper, and the rumble below it.
+    voice = everywhere(WHISPER, 1, 0.9),
+    murmur = everywhere(HOLLOW_RUMBLE, 0.7, 0.7, nil, 4),
     -- Falling out of the sky, and landing.
-    fall = sound(WHOOSH_THUD_2, 1, 0.35, SCENE),
-    slam = sound(DEEP_BOOM, 1, 0.7, SCENE),
-    slamStone = sound(ROCK_CRACK, 1, 0.7, SCENE),
-    slamRocks = sound(LOOSE_ROCKS, 0.8, 0.8, SCENE),
+    fall = scene(FIREBALL, 1.2, 0.8),
+    slam = scene(EXPLOSION, 1.2, 0.9),
+    slamStone = scene(ROCK_SMASH, 1, 0.8, { ROCK_CRACK }),
+    slamRocks = scene(AVALANCHE, 0.8, 0.9),
     -- His head lifting (stone on stone), his eyes opening, and rising to his feet.
-    grind = sound(ROCK_CRACK, 0.6, 0.35, SCENE),
+    grind = scene(ROCK_CRACK, 0.6, 0.35),
     -- The fingers over his face coming apart.
-    fingers = sound(BONE_CRACKS, 0.9, 0.8, SCENE),
-    eyes = sound(DEEP_IMPACT, 1, 0.55, SCENE),
-    rise = sound(CHAINS, 0.6, 0.7, SCENE),
-    robe = sound(ROBE_PASS, 0.8, 0.85, SCENE),
+    fingers = scene(BONE_CRACKS, 0.9, 0.8, { asset(9113540369) }),
+    eyes = scene(DEEP_IMPACT, 1, 0.55),
+    rise = scene(CHAINS, 0.6, 0.7),
+    robe = scene(ROBE_PASS, 0.8, 0.85),
     -- Thunder: the crack, and the long roll after it.
-    thunder = sound(THUNDER_CRACK, 0.9, 0.85, SCENE),
-    thunderRoll = sound(THUNDER_ROLL, 0.9, 1, SCENE),
-    -- The fight. The scythe drawn back, and its cuts.
+    thunder = everywhere(LIGHTNING, 1, 1, LIGHTNING_MORE),
+    thunderRoll = everywhere(FAR_THUNDER, 1.2, 1, FAR_THUNDER_MORE),
+    -- The fight. The scythe drawn back, scraping, and its cuts.
     draw = warden(ROBE_PASS, 0.7, 1.25, 1),
-    cut = warden(WHOOSH_THUD_2, 1, 0.75, 1.2),
-    cleave = warden(WHOOSH_THUD, 1, 0.6, 1.3),
+    scrape = warden(BLADE_SCRAPE, 0.4, 0.8, 1.3),
+    cut = warden(HEAVY_SWING, 1, 1, 2, { WHOOSH_THUD_2, CREAKING_SWING }),
+    cleave = warden(BOOMING_SWING, 1.1, 0.95, 2.6, { CREAKING_SWING }),
     thrust = warden(WHOOSH_THUD, 0.9, 0.95, 0.8),
-    hook = warden(CHAIN_WINCH, 0.9, 1.1, 1.1),
+    hook = warden(CHAIN_RUNNING, 1, 1.15, 1.6, { CHAIN_WINCH }),
     -- Across the stone without a step.
-    glide = warden(ROBE_PASS, 1, 1.5, 1.4),
+    glide = warden(GUST, 1, 1.4, 2, GUST_MORE),
     -- The scythe's foot on the stone; the chains stirring under it, then coming up.
     plant = warden(DEEP_IMPACT, 1, 0.8, 1.6),
-    rattle = warden(CHAINS, 0.9, 0.75, 1.6),
-    burst = warden(CHAINS, 1, 1.25, 1.8),
-    burstStone = warden(ROCK_CRACK, 0.9, 0.8, 1.8),
+    rattle = warden(HEAVY_CHAIN, 1, 0.75, 2.2, { CHAINS }),
+    burst = warden(CHAINS, 1, 1.25, 1.8, { CHAIN_RUNNING }),
+    burstStone = warden(ROCK_SMASH, 1, 0.9, 2.4, { ROCK_CRACK }),
     -- Gone, and back behind you.
-    vanish = warden(AIRY_WHIP, 1, 0.5, 1.4),
+    vanish = warden(AIRY_WHIP, 1, 0.5, 1.4, { WIND_SUCK }),
     back = sound(BONE_CRACKS, 1, 1.15, { pitchJitter = 0.05, minDistance = 60, maxDistance = 420, cut = 0.9 }),
     -- Your blade, stopped between two of his fingers.
-    caught = warden(METAL_CLANG, 0.9, 0.65, 1.6),
-    -- Phase 2. His wings lifting, and the gust of them; the stone lighting up before a bolt,
-    -- and the bolt; a wave of stone running out over the floor.
-    wings = warden(ROBE_PASS, 1, 0.65, 1.6),
-    gust = warden(AIRY_WHIP, 1, 0.55, 1.6),
-    spark = warden(METAL_CLANG, 0.35, 1.9, 0.6),
-    bolt = warden(THUNDER_CRACK, 0.75, 1.25, 1.2),
-    wave = warden(LOOSE_ROCKS, 0.9, 0.7, 1.6),
+    caught = warden(SHIELD_CLANG, 1, 0.65, 1.6),
+    -- Your blade landing on him.
+    struck = warden(STRUCK, 0.8, 0.9, 1.2, STRUCK_MORE),
+    -- Phase 2. His wings: a slow beat while he hangs there, the great one before a blow, and
+    -- the blast of it.
+    flap = warden(WING_BEAT, 0.35, 0.8, 1.5, WING_BEAT_MORE),
+    wings = warden(WING_BEAT, 1.2, 0.7, 2.4, WING_BEAT_MORE),
+    gust = warden(WIND_BLAST, 1.2, 0.9, 3, WIND_BLAST_MORE),
+    -- The stone lighting up before a bolt, and the bolt; a wave of stone running out over
+    -- the floor.
+    spark = warden(ZAPS, 0.6, 1.2, 1),
+    bolt = warden(BOLT, 1, 1.05, 2.5, BOLT_MORE),
+    wave = warden(LOOSE_ROCKS, 1.1, 0.7, 2.4),
     -- One of the fingers over his face coming open.
     finger = warden(BONE_CRACKS, 1, 0.85, 1.4),
+    -- Under and over those: steel ringing after a cut, a heavy blow, his greatswords and the
+    -- lightning in them, the crash as they hit the floor, a breath drawn in, a growl, a laugh,
+    -- and something that whispers when he goes.
+    edge = warden(SHING, 0.5, 0.8, 1.9, SHING_MORE),
+    impact = warden(DEEP_IMPACT, 1, 0.8, 2),
+    greatCut = warden(BOOMING_SWING, 1.1, 0.85, 2.6, { CREAKING_SWING, LANDING_SWING }),
+    arc = warden(SPARKS, 0.8, 0.9, 1.5, { BOLT }),
+    crash = warden(METAL_CRASH, 0.9, 0.8, 2.6),
+    breath = warden(EXHALE, 0.8, 0.8, 1.8, { GROWL }),
+    laugh = warden(LAUGH, 0.9, 0.8, 6),
+    pained = scene(SCREAM, 0.8, 0.55),
+    whisper = warden(WHISPER, 0.9, 1.1, 3),
+    -- His change: chains pulled tight, his back tearing, black glass growing and breaking, the
+    -- blow it all climbs to, and the hand stirring.
+    strain = scene(METAL_GROAN, 1, 0.9),
+    rip = scene(CLOTH_TEAR, 1, 0.5),
+    grow = scene(ICE_GROWING, 1, 0.75),
+    shatter = scene(GLASS_CRASH, 1, 0.8, nil, 3.5),
+    doom = everywhere(CINEMATIC_HIT, 1.1, 0.85, CINEMATIC_HIT_MORE),
+    towers = everywhere(SUB_BOOM, 0.8, 0.8),
+    quake = everywhere(EARTH_CRACKING, 1, 0.7),
+    landing = scene(FIRE_LANDING, 1, 0.9),
 })
 
+-- What climbs to the strike that shows the hand, and is cut off just before it: how long it
+-- climbs for (seconds, as played).
+Sfx.wardenRiser = table.freeze({ sound = everywhere(THUNDER_REVERSED, 1.1, 1), seconds = 8.8 })
+
+-- Loops under his change (WardenChange says how loud, 0 to 1): a deep steady note, and your
+-- own heart (APMOfficial's "Heartbeat", slow and then faster).
+Sfx.wardenDread = table.freeze({ id = asset(9112795583), volume = 1.1, pitch = 0.8 }) -- "Hollow Rumble 3"
+Sfx.wardenHeart = table.freeze({ id = asset(1839998022), volume = 1.3, pitch = 1 })
+
 --[[
-    The wind circling his field, heard everywhere on it for as long as you are there. Two
-    loops of different lengths play together, so the join in either one is covered by the
-    other. Each goes from its `least` volume to its `most` as the storm grows.
+    The wind circling his field, heard everywhere on it for as long as you are there. Loops
+    of different lengths play together, so the join in any one is covered by the others.
+    Each goes from its `least` volume to its `most` as the storm grows (client
+    WardenSoundscape makes them swell and sink). There was no recording of a real tornado,
+    so it is built up: a deep ghostly wind that never stops, a high whistle, a rushing,
+    groaning one that takes over with the storm, and airy blasts at its height. Under them,
+    until the storm drowns it, there are voices.
 ]]
 Sfx.wardenWind = table.freeze({
-    { id = EERIE_WIND, least = 0.35, most = 0.7, pitch = 0.9 },
-    { id = ARCTIC_WIND, least = 0.2, most = 0.8, pitch = 1 },
+    { id = asset(9114625552), least = 0.8, most = 1, pitch = 0.85 }, -- "Gods Wind Spooky Eerie 3", 68 s
+    { id = asset(9113203961), least = 0.35, most = 0.7, pitch = 0.95 }, -- "Attic Wind Whistley Cold Hollow 2"
+    { id = asset(9114226611), least = 0.25, most = 1.3, pitch = 0.9 }, -- "Eerie Glowing Constant 2", 33 s
+    { id = asset(9125742111), least = 0, most = 1.1, pitch = 0.8 }, -- "Plasma Trails Constant Airy", 18 s
+    { id = WHISPERS, least = 0.12, most = 0, pitch = 0.9 },
 })
+
+-- What comes out of the dark out there now and then (client WardenSoundscape): a gust going
+-- past, thunder far off, the hand's chains under load, and a voice close behind you.
+local field: { Passing } = {
+    { sound = scene(GUST, 1.6, 0.9, GUST_MORE), slow = 10, fast = 4.5, away = 45, gust = true },
+    { sound = everywhere(FAR_THUNDER, 0.9, 0.85, FAR_THUNDER_MORE), slow = 20, fast = 9, away = 0 },
+    { sound = scene(METAL_GROAN, 1, 0.75, { CHAIN_RUNNING }), slow = 19, fast = 12, away = 90, hand = true },
+    { sound = scene(WHISPER, 0.7, 0.95), slow = 27, fast = 20, away = 14, phase = 1 },
+}
+Sfx.wardenField = field
 
 --[[
     Experience: a chime for each XP orb you pick up (climbing in pitch through a quick run

@@ -22,11 +22,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+local Sfx = require(Config:WaitForChild("Sfx"))
 local WardenFight = require(Config:WaitForChild("WardenFight"))
 local WardenMoves = require(Config:WaitForChild("WardenMoves"))
 local WardenStorm = require(Config:WaitForChild("WardenStorm"))
 
 local SkyParts = require(script.Parent.SkyParts)
+local SoundPlayer = require(script.Parent.SoundPlayer)
 local WardenBody = require(script.Parent.WardenBody)
 local WardenFightPose = require(script.Parent.WardenFightPose)
 local WardenStormLook = require(script.Parent.WardenStormLook)
@@ -147,6 +149,7 @@ local function showHurt(actor: Actor)
         return
     end
     actor.hurtAt = now
+    SoundPlayer.play(Sfx.warden.struck, actor.aim)
     local highlight = Instance.new("Highlight")
     highlight.FillColor = Color3.fromHex("#F4EBD8")
     highlight.FillTransparency = if GuiService.ReducedMotionEnabled then 0.8 else 0.45
@@ -181,12 +184,16 @@ local function updateStorm(actor: Actor, dt: number)
     local now = workspace:GetServerTimeNow()
     local since = now - numberOf(model, "MoveAt", 0)
     local attack, stage = model:GetAttribute("Move"), model:GetAttribute("MoveStage")
+    local beats = WardenStormLook.beats(look)
     WardenStormLook.draw(look, actor.body, actor.ground, actor.velocity, {
         move = if type(attack) == "string" then attack else "",
         step = numberOf(model, "MoveStep", 0),
         stage = if type(stage) == "string" then stage else "",
         through = math.clamp(since / math.max(numberOf(model, "MoveSeconds", 1), 0.01), 0, 1),
     }, actor.gone, actor.fingers, dt)
+    if WardenStormLook.beats(look) > beats and actor.gone < 0.5 then
+        SoundPlayer.play(Sfx.warden.flap, actor.aim, 1 + 2 * look.effort)
+    end
     actor.dark = 0
 end
 

@@ -30,10 +30,18 @@ export type PlaylistId =
     | "GateLionIntro"
     | "GuardianAwakening"
     | "WardenVault"
+    | "WardenDuel"
+    | "WardenHush"
+    | "WardenRising"
     | "WardenNightmare"
     | "WardenGone"
 
-export type Track = { id: string, name: string }
+export type Track = {
+    id: string,
+    name: string,
+    -- Its first play starts this many seconds in, so that it peaks when a scene does.
+    from: number?,
+}
 
 export type Playlist = {
     -- 0 to 1, before the player's own volume.
@@ -129,8 +137,22 @@ local playlists: { [PlaylistId]: Playlist } = {
     WardenVault = playlist(0.45, {
         { id = "rbxassetid://9046458196", name = "Angels" },
     }, true),
-    -- His phase 2, from the moment he catches your blade (Kevin's pick, 25 Dec 2026): it
-    -- starts almost silent, and swells as the arena is revealed.
+    -- His phase 1 fight, from the moment you can move: warlike and tense, a full orchestra
+    -- with a choir, from an album called Requiem (APMOfficial, unheard; Kevin to pick).
+    -- Other good fits: "Dies Irae" from Mozart's Requiem 1847105234, "Last Man Standing"
+    -- 9045953483, "Cry Part 1" 1837435761.
+    WardenDuel = playlist(0.6, {
+        { id = "rbxassetid://1837460255", name = "Here Comes the Fire Part 1" },
+        { id = "rbxassetid://1837460292", name = "Here Comes the Fire Part 2" },
+    }, true),
+    -- His change: no music at all; then strings that grate against each other and build
+    -- until his wings are out (they open 25.4 s after it starts, 29 s into its 32).
+    WardenHush = playlist(1, {}, true),
+    WardenRising = playlist(0.75, {
+        { id = "rbxassetid://9040286670", name = "Day of Reckoning", from = 3.6 },
+    }, true),
+    -- His phase 2 (Kevin's pick, 25 Dec 2026): it starts almost silent once he has turned
+    -- to face you, and swells as the arena is revealed.
     WardenNightmare = playlist(0.6, {
         { id = "rbxassetid://1844640488", name = "Mephisto" },
     }, true),

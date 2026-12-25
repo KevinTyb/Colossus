@@ -293,6 +293,7 @@ function WardenIntro.play(
         for i, line in scene.lines do
             once(`line{i}`, t, line.at, function()
                 SoundPlayer.play(Sfx.warden.voice, root)
+                SoundPlayer.play(Sfx.warden.murmur, root)
                 BossController.say(line.text, line.speaker, line.seconds, line.style)
             end)
         end
