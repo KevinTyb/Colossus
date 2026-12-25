@@ -20,6 +20,13 @@ function Health.regen(health: number, max: number, lastHitAt: number?, now: numb
     return math.min(max, health + CombatConfig.RegenPerSecond * dt)
 end
 
+-- Health after a blow for someone who can't be knocked out: the blow that would have done it
+-- fills them up again instead.
+function Health.neverOut(health: number, max: number, damage: number): number
+    local left = health - damage
+    return if left > 0 then left else max
+end
+
 -- Health after `dt` seconds standing in a healing pool: no waiting for the fight to end.
 function Health.poolHeal(health: number, max: number, dt: number): number
     if health <= 0 or health >= max then

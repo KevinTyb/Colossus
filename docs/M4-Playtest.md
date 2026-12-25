@@ -389,7 +389,7 @@ The scene below plays once for each player: after that only its end does, before
 
 Nothing to import. Go in as in Step 8: the fight starts as soon as his scene ends, or you skip it.
 
-**Studio aids (Workspace attributes):** he has 15% of his health in Studio; tick `WardenFullHealth` before going in for all of it (5,000). `TestWardenProgress` sets his health too: 0.13 opens the second finger (the chains start), 0.25 is half (the lights go out), 0.5 empties his bar. Past 0.5 it is his health in phase 2 (Step 11).
+**Studio aids (Workspace attributes):** tick `InfiniteHealth` to test the whole fight without falling: blows still hurt, but the one that would knock you out fills your health up again. Add it before you press Play (select Workspace, then Properties > Attributes > +, a boolean called `InfiniteHealth`, ticked), and it stays on. It works against every enemy and does nothing in the live game. He has 15% of his health in Studio; tick `WardenFullHealth` before going in for all of it (5,000). `TestWardenProgress` sets his health too: 0.13 opens the second finger (the chains start), 0.25 is half (the lights go out), 0.5 empties his bar. Past 0.5 it is his health in phase 2 (Step 11).
 
 - [ ] After "Kneel." his bar appears ("The Warden, First of the Lost") with seven notches. The door out has no prompt while he fights.
 - [ ] He goes from standing into a low stance with the scythe held across him, and then never takes a step: he drifts just over the stone, round you or towards you, with his robe trailing the way he came from. It looks smooth, not jerky, also when he rushes.
@@ -421,13 +421,19 @@ for _, p in game.ReplicatedStorage.Art.WardenPhase2:GetDescendants() do if p:IsA
 
 **Quick way in (Studio):** start the fight, then set `TestWardenProgress` on Workspace to 0.5. It empties his bar.
 
+About 64 seconds, twice as long as the first version, and slow on purpose until the very end.
+
 - [ ] The screen blinks to black and opens on your blade, caught overhead between two of his fingers. You push and it doesn't move. "Is that all... a light can do?"
 - [ ] He flicks you away, and you land on your feet. Then his weight comes down on you: you drop to one knee, try to get up, and are pushed down again. "I told you... to kneel." He never kneels himself.
-- [ ] He turns his back on you and walks up into the air as if there were stairs. Behind your bowed head, you see him get smaller.
-- [ ] Chains fly in out of the dark, take hold of him and pull tight. His back comes open into six wings of storm stone. The chains hold him by his hood and his back, and none of them hang loose in the air.
-- [ ] He turns round. The hood splits down the middle and is held open by the fingers that covered his face: there is no face, only lightning and two burning eyes.
-- [ ] He holds the scythe level and pulls it in two, and each half grows into a black glass greatsword.
-- [ ] "Behold! My nightmare!" He spreads his arms, and the camera is thrown all the way back to the door as the whole hand lights up over you both. It's one flash that fades, not a flicker.
+- [ ] The wind has died. He turns his back on you and walks up into the air as if there were stairs, slowly. Behind your bowed head, you see him get smaller. Then he only hangs there, and nothing happens.
+- [ ] Chains fly in out of the dark one after another, four of them. Each one jolts him as it takes hold, and they slowly pull tight. The chains hold him by his hood and his back, and none of them hang loose in the air.
+- [ ] Close to his head: it is pulled back, he shakes, and the fingers over his face twitch.
+- [ ] From behind: a wing tears out of his back, then another on the other side, then faster and faster until all six are out. Then they all open at once, and the chains break and fall.
+- [ ] He turns round to you, slowly, with his head hanging, and lifts it.
+- [ ] His own fingers dig into his hood, pull, pull again, and rip it open. There is nothing in there: only black, for a moment. Then lightning, and two burning eyes.
+- [ ] He holds the scythe level, strains, and breaks it. Black glass grows out of the halves in three surges, into two greatswords.
+- [ ] "Behold! My nightmare!" He spreads his arms, and behind him the fingers of the hand show faintly, one after another, from one side to the other. Everything goes dark and silent for a breath.
+- [ ] Then the storm strikes and the whole hand is there over both of you, while the camera is drawn all the way back to the door. It's one flash that fades, not a flicker. A moment later the fingers stir.
 - [ ] "Mephisto" can only just be heard as the scene starts, grows as he rises, and is at full volume when the hand is shown.
 - [ ] His bar fills up again at that moment.
 - [ ] The camera comes back behind you, you are standing with your sword ready, and you can move. The fight goes straight on from there: he is still up in the air, "Mephisto" keeps playing, and nothing blinks to black.

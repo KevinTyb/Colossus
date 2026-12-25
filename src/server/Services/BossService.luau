@@ -48,6 +48,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local GauntletService = require(script.Parent.GauntletService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PlayerHealth = require(script.Parent.PlayerHealth)
 local XpOrbService = require(script.Parent.XpOrbService)
 
 local BOSS_ID: Bosses.BossId = "GateLion"
@@ -245,7 +246,7 @@ local function hitPlayer(player: Player, damage: number, push: Vector3?)
     if type(guard) == "number" and os.clock() < guard then
         return
     end
-    humanoid:TakeDamage(damage)
+    PlayerHealth.hurt(humanoid, damage)
     character:SetAttribute("LastHitAt", os.clock())
     if push ~= nil then
         tell(player, "Knock", push)

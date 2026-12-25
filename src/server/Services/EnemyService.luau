@@ -32,6 +32,7 @@ local CollisionGroups = require(script.Parent.Parent.World.CollisionGroups)
 local EnemyModels = require(script.Parent.Parent.World.EnemyModels)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PlayerHealth = require(script.Parent.PlayerHealth)
 local XpOrbService = require(script.Parent.XpOrbService)
 
 local SPAWN_TAG = "EnemySpawn"
@@ -131,7 +132,7 @@ local function hitPlayer(enemy: Enemy, player: Player, damage: number?)
     if type(guard) == "number" and os.clock() < guard then
         return
     end
-    humanoid:TakeDamage(damage or enemy.definition.damage)
+    PlayerHealth.hurt(humanoid, damage or enemy.definition.damage)
     -- CombatService reads this to hold off health regen while the player is in a fight.
     character:SetAttribute("LastHitAt", os.clock())
 end
