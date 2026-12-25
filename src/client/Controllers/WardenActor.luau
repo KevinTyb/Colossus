@@ -21,6 +21,7 @@ local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local WardenFight = require(Config:WaitForChild("WardenFight"))
 local WardenMoves = require(Config:WaitForChild("WardenMoves"))
 
+local SkyParts = require(script.Parent.SkyParts)
 local WardenBody = require(script.Parent.WardenBody)
 
 -- Which finger over his face opens first, second and so on: no two neighbours in a row.
@@ -28,8 +29,10 @@ local FINGER_ORDER: { number } = { 5, 3, 8, 1, 6, 4, 2, 7 }
 -- How far open the next one works itself before it goes.
 local LOOSE = 0.22
 local FINGER_RATE = 2.8
--- How fast the screen's Warden catches up with the server's (a share a second).
-local FOLLOW_RATE, TURN_RATE, KEY_RATE = 16, 12, 24
+-- How fast the screen's Warden catches up with the server's (a share a second). The
+-- server's block moves in small steps: he follows a point that follows it, so his speed
+-- never jumps.
+local FOLLOW_RATE, TURN_RATE, KEY_RATE = 26, 20, 24
 -- Further off than this he is simply put there.
 local SNAP_DISTANCE = 14
 -- Seconds to go from standing to his fighting stance, and to open for phase 2.
@@ -45,7 +48,11 @@ export type Actor = {
     model: Model,
     -- Where he stands on this screen, and how he is moving (world, smoothed).
     ground: CFrame,
+    -- The point between him and the server's block.
+    lead: CFrame,
     velocity: Vector3,
+    -- Where he is on this screen, for the lock-on to look at.
+    aim: Part,
     key: WardenMoves.Key,
     float: number,
     -- How far he has gone over to his fighting stance, and to his open form.
@@ -58,6 +65,9 @@ export type Actor = {
     health: number,
     hurtAt: number,
 }
+
+local AIM = "Aim"
+local ROOT_SIZE = Vector3.new(5, 14, 5)
 
 local CUTS: { [WardenFight.Kind]: boolean } = { Reap = true, Rise = true, Hook = true, Butt = true, Cleave = true }
 
@@ -82,11 +92,18 @@ end
 
 -- Takes over `body`, standing at `ground`.
 function WardenActor.new(body: WardenBody.Body, model: Model, ground: CFrame): Actor
+    local old = model:FindFirstChild(AIM)
+    if old ~= nil then
+        old:Destroy()
+    end
+    local aim = SkyParts.quiet(AIM, ROOT_SIZE, ground, model)
     return {
         body = body,
         model = model,
         ground = ground,
+        lead = ground,
         velocity = Vector3.zero,
+        aim = aim,
         key = WardenMoves.Ready,
         float = 0,
         stance = 0,
@@ -128,6 +145,11 @@ local function updateFingers(actor: Actor, dt: number, fraction: number, all: bo
     end
 end
 
+local function follow(from: CFrame, to: CFrame, dt: number): CFrame
+    local at = from.Position:Lerp(to.Position, 1 - math.exp(-dt * FOLLOW_RATE))
+    return from.Rotation:Lerp(to.Rotation, 1 - math.exp(-dt * TURN_RATE)) + at
+end
+
 -- One frame. Where he is, and how he looks, from what the server says.
 function WardenActor.update(actor: Actor, dt: number)
     local model, body = actor.model, actor.body
@@ -140,16 +162,18 @@ function WardenActor.update(actor: Actor, dt: number)
     local before = actor.ground.Position
     if goal ~= nil and not isGone then
         if (goal.Position - before).Magnitude > SNAP_DISTANCE then
-            actor.ground = goal
+            actor.ground, actor.lead = goal, goal
             actor.velocity = Vector3.zero
             before = goal.Position
         else
-            local at = before:Lerp(goal.Position, 1 - math.exp(-dt * FOLLOW_RATE))
-            actor.ground = actor.ground.Rotation:Lerp(goal.Rotation, 1 - math.exp(-dt * TURN_RATE)) + at
+            actor.lead = follow(actor.lead, goal, dt)
+            actor.ground = follow(actor.ground, actor.lead, dt)
         end
     end
     local moved = (actor.ground.Position - before) / math.max(dt, 1 / 240)
     actor.velocity = actor.velocity:Lerp(moved, 1 - math.exp(-dt * 8))
+
+    actor.aim.CFrame = actor.ground * CFrame.new(0, numberOf(model, "RootHeight", 8), 0)
 
     -- The moment of the move he is in.
     local move, stage = model:GetAttribute("Move"), model:GetAttribute("MoveStage")

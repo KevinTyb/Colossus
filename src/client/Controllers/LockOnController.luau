@@ -69,6 +69,13 @@ local function alive(model: Model?): boolean
         and model:GetAttribute("Gone") ~= true
 end
 
+-- What to look at on a target: its root, or the part this screen moves smoothly for a
+-- boss whose root is moved in steps by the server (WardenActor's Aim).
+local function aimPart(model: Model): BasePart?
+    local aim = model:FindFirstChild("Aim")
+    return if aim ~= nil and aim:IsA("BasePart") then aim else model.PrimaryPart
+end
+
 -- Distance from the player to the enemy's edge (big enemies reach past their root).
 local function edgeDistance(root: BasePart, enemyRoot: BasePart): number
     local offset = enemyRoot.Position - root.Position
@@ -119,7 +126,7 @@ local function showReticle(target: Model?)
     gui.AlwaysOnTop = true
     gui.LightInfluence = 0
     gui.Size = UDim2.fromOffset(30, 30)
-    gui.Adornee = target.PrimaryPart
+    gui.Adornee = aimPart(target) :: BasePart
     local diamond = Instance.new("Frame")
     diamond.AnchorPoint = Vector2.new(0.5, 0.5)
     diamond.Position = UDim2.fromScale(0.5, 0.5)
@@ -205,7 +212,7 @@ function LockOnController.face(target: Model?, dt: number?)
     if root == nil or humanoid == nil or humanoid.PlatformStand or target == nil or target.PrimaryPart == nil then
         return
     end
-    local aim = target.PrimaryPart.Position
+    local aim = (aimPart(target) or target.PrimaryPart).Position
     local flat = Vector3.new(aim.X - root.Position.X, 0, aim.Z - root.Position.Z)
     if flat.Magnitude < 0.1 then
         return
@@ -234,7 +241,7 @@ local function step(dt: number)
         setLocked(best(root, root.CFrame.LookVector, LockOn.RetargetRange, target))
         return
     end
-    local enemyRoot = target.PrimaryPart :: BasePart
+    local enemyRoot = aimPart(target) :: BasePart
     if edgeDistance(root, enemyRoot) > LockOn.BreakRange then
         setLocked(nil)
         return
