@@ -345,7 +345,16 @@ Import `~/Documents/RepairPost/RepairPost.fbx` to `ServerStorage.Art.RepairPost`
 
 ## Step 8: the Warden's arena and his entrance
 
-No art to import: everything here is stand-in blocks, and so is the Warden. There is no fight yet.
+**To import (the arena's art):**
+
+1. Import `~/Documents/WardenArena/WardenArena.fbx` to ServerStorage.Art, and make sure the folder is called `WardenArena`. Without it, everything is stand-in blocks.
+2. Run this once in the command bar, so the far fingers keep their shape and nothing has a costly collision:
+
+```lua
+for _, p in game.ServerStorage.Art.WardenArena:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
+The Warden is still a block stand-in, and there is no fight yet.
 
 **Quick way in (Studio):** press Play, select Workspace in the Explorer, and tick `TestWardenArena` under Attributes. `TestWardenProgress` is how far the fight has gone, from 0 to 1: at 0 the sky is still, up to 0.5 is phase 1 with the clouds beginning to flash, 0.5 starts phase 2's storm, and 1 is its height. **The real way in:** beat the Gate Lion, reach level 8, climb the spiral stair and use "Enter the Vault" at the door.
 
@@ -359,6 +368,7 @@ No art to import: everything here is stand-in blocks, and so is the Warden. Ther
 - [ ] The storm (progress 0.5 and up): the first four strikes show the kneeling giant, the columns, the statues behind the door, then four "towers". The fifth shows the whole hand over you, chained finger to finger. After that, strikes and flashes in the clouds take turns, faster towards 1.
 - [ ] Each flash is one flash that fades, never a flicker, with thunder just after.
 - [ ] The field feels vast, and the fingers don't look human.
+- [ ] With the art in: the fingers are behind him and the columns to your right as you walk in, the dead giant to your left. Nothing floats, flickers or is missing (the Output window names any missing piece).
 - [ ] You can't fall off or walk past the field's edge.
 - [ ] "Leave the Vault" at the door puts you back at the top of the spiral stair, and the valley's own sky is back. Dying in there also brings the normal sky back at the Camp.
 - [ ] On the phone: the dark isn't too dark to play in, and it runs smoothly.
