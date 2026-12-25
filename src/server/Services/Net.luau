@@ -13,39 +13,18 @@ local Net = {}
 local folder: Folder? = nil
 local events: { [string]: RemoteEvent } = {}
 
-local EVENT_NAMES = {
-    Remotes.StateChanged,
-    Remotes.Notice,
-    Remotes.Awakened,
-    Remotes.LevelUp,
-    Remotes.ClientReady,
-    Remotes.CraftRequest,
-    Remotes.Scan,
-    Remotes.MarkSeen,
-    Remotes.DialogueAsked,
-    Remotes.SwapTool,
-    Remotes.NodeCooldown,
-    Remotes.Strike,
-    Remotes.PlayerStruck,
-    Remotes.Charge,
-    Remotes.PlayerCharging,
-    Remotes.XpOrbsDropped,
-    Remotes.CollectXpOrb,
-    Remotes.Dash,
-    Remotes.Discovered,
-    Remotes.EnemyFx,
-    Remotes.BossEvent,
-    Remotes.BossFx,
-    Remotes.SkipBossScene,
-}
-
 function Net.start()
     if folder ~= nil then
         return
     end
     local created = Instance.new("Folder")
     created.Name = Remotes.FolderName
-    for _, name in EVENT_NAMES do
+    -- Every name in the list, so a new one can't be forgotten here: a client waiting for a
+    -- missing event never finishes starting, and never gets its data.
+    for key, name in pairs(Remotes) do
+        if key == "FolderName" then
+            continue
+        end
         local event = Instance.new("RemoteEvent")
         event.Name = name
         event.Parent = created
