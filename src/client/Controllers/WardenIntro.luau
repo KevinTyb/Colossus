@@ -77,16 +77,17 @@ local function lookAt(t: number): (number, number)
     return yaw, pitch
 end
 
--- Glowing cracks thrown out from where he landed: jagged runs, no ring.
-local function crackGround(ground: CFrame, folder: Instance)
+-- Glowing cracks thrown out from where he landed: jagged runs, no ring. `size` is how big
+-- they are next to those (1).
+function WardenIntro.crackGround(ground: CFrame, folder: Instance, size: number)
     local rng = Random.new(77)
     for i = 1, 9 do
         local angle = (i / 9) * math.pi * 2 + rng:NextNumber(-0.25, 0.25)
         local at = Vector3.zero
-        local width = rng:NextNumber(0.5, 0.9)
+        local width = rng:NextNumber(0.5, 0.9) * size
         for _ = 1, rng:NextInteger(3, 4) do
             angle += rng:NextNumber(-0.45, 0.45)
-            local length = rng:NextNumber(3.5, 7.5)
+            local length = rng:NextNumber(3.5, 7.5) * size
             local ahead = Vector3.new(math.sin(angle), 0, math.cos(angle))
             local middle = at + ahead * length / 2
             local crack = Instance.new("Part")
@@ -111,7 +112,7 @@ local function crackGround(ground: CFrame, folder: Instance)
     end
 end
 
-local function lightAt(
+function WardenIntro.lightAt(
     position: Vector3,
     color: Color3,
     range: number,
@@ -243,8 +244,8 @@ function WardenIntro.play(
     local MIDDLE = Vector3.new(0, 7, 0)
     WardenBody.pose(body, falling(0), shape("Kneel", "Kneel", 0, 0), 0)
     WardenBody.glow(body, { core = 0, eyes = 0, blade = 0 })
-    local key = lightAt((spot * CFrame.new(7, 22, 9)).Position, MOON, 46, 0, folder)
-    local blast = lightAt((spot * CFrame.new(0, 5, -7)).Position, MAGENTA, 60, 0, folder)
+    local key = WardenIntro.lightAt((spot * CFrame.new(7, 22, 9)).Position, MOON, 46, 0, folder)
+    local blast = WardenIntro.lightAt((spot * CFrame.new(0, 5, -7)).Position, MAGENTA, 60, 0, folder)
 
     -- The scene holds players still by anchoring them; this one walks them itself.
     root.Anchored = false
@@ -279,7 +280,7 @@ function WardenIntro.play(
         end
     end
     if from > marks.slam then
-        crackGround(spot, folder)
+        WardenIntro.crackGround(spot, folder, 1)
         key.Brightness = 1.6
     end
 
@@ -326,7 +327,7 @@ function WardenIntro.play(
             for _, burst in { { 46, 70, 7 }, { 40, 40, 10 }, { 26, 22, 12 } } do
                 EnemyFxController.dust(spot.Position, burst[1], burst[2], burst[3])
             end
-            crackGround(spot, folder)
+            WardenIntro.crackGround(spot, folder, 1)
             blast.Brightness = 7
             TweenService:Create(blast, TweenInfo.new(1.6, Enum.EasingStyle.Quad), { Brightness = 0 }):Play()
             TweenService:Create(key, TweenInfo.new(2.5), { Brightness = 1.6 }):Play()

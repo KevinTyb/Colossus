@@ -30,6 +30,7 @@ export type PlaylistId =
     | "GateLionIntro"
     | "GuardianAwakening"
     | "WardenVault"
+    | "WardenNightmare"
 
 export type Track = { id: string, name: string }
 
@@ -126,6 +127,11 @@ local playlists: { [PlaylistId]: Playlist } = {
     -- or "Kyrie" 1844309356.
     WardenVault = playlist(0.45, {
         { id = "rbxassetid://9046458196", name = "Angels" },
+    }, true),
+    -- His phase 2, from the moment he catches your blade (Kevin's pick, 25 Dec 2026): it
+    -- starts almost silent, and swells as the arena is revealed.
+    WardenNightmare = playlist(0.6, {
+        { id = "rbxassetid://1844640488", name = "Mephisto" },
     }, true),
 }
 table.freeze(playlists)

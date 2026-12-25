@@ -79,6 +79,8 @@ local function limb(
     return upper, upper * CFrame.Angles(bend * forward, 0, 0)
 end
 
+WardenFightPose.limb = limb
+
 -- The scythe: where its foot is and how it is turned, its blade on its own +Y end.
 function WardenFightPose.scythe(key: WardenMoves.Key): CFrame
     local yaw, pitch, roll = math.rad(key.yaw), math.rad(key.pitch), math.rad(key.roll)

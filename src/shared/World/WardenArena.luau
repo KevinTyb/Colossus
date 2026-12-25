@@ -91,6 +91,9 @@ end
 -- the thumb, the statues behind the door, the "towers", then everything.
 local OPENING = { 4, 2, 3, 1, 0 }
 
+-- How many strikes it takes until everything has been shown once.
+WardenArena.Opening = #OPENING
+
 --[[
     The `index`th flash of a phase, with this fraction of his health in it left (1 to 0),
     or nil while the sky is still.

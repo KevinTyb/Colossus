@@ -117,6 +117,13 @@ function WardenActor.new(body: WardenBody.Body, model: Model, ground: CFrame): A
     }
 end
 
+-- Puts him somewhere at once (a cutscene has him, or has just let him go).
+function WardenActor.put(actor: Actor, ground: CFrame)
+    actor.ground, actor.lead = ground, ground
+    actor.velocity = Vector3.zero
+    actor.aim.CFrame = ground * CFrame.new(0, numberOf(actor.model, "RootHeight", 8), 0)
+end
+
 -- A hit shows on him for a moment.
 local function showHurt(actor: Actor)
     local now = os.clock()

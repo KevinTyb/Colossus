@@ -289,6 +289,8 @@ Sfx.warden = table.freeze({
     -- Gone, and back behind you.
     vanish = warden(AIRY_WHIP, 1, 0.5, 1.4),
     back = sound(BONE_CRACKS, 1, 1.15, { pitchJitter = 0.05, minDistance = 60, maxDistance = 420, cut = 0.9 }),
+    -- Your blade, stopped between two of his fingers.
+    caught = warden(METAL_CLANG, 0.9, 0.65, 1.6),
     -- One of the fingers over his face coming open.
     finger = warden(BONE_CRACKS, 1, 0.85, 1.4),
 })

@@ -118,4 +118,10 @@ test("He lands on the field, well clear of where you come in", function()
     assert(WardenArena.DoorZ > WardenArena.EntryZ and WardenArena.DoorZ < half, "the door stands out in the field")
 end)
 
+test("The strikes carry on past the opening, once the change has shown everything", function()
+    for index = WardenArena.Opening + 1, WardenArena.Opening + 20 do
+        assert(WardenArena.flashFor(2, 1, index) ~= nil, `flash {index}`)
+    end
+end)
+
 TestHelpers.finish("WardenArena")

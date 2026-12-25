@@ -210,18 +210,32 @@ end
 local phase = 1
 local health = 1
 local flashIndex = 0
+-- No flash comes while a cutscene has the sky.
+local still = false
 
--- Called as the fight goes on. A new phase starts its own run of flashes at once.
-function WardenService.setFight(newPhase: number, healthLeft: number)
+-- Called as the fight goes on. A new phase starts its own run of flashes at once: from
+-- the first glimpses, or past them if everything has been `seen` already.
+function WardenService.setFight(newPhase: number, healthLeft: number, seen: boolean?)
     if newPhase ~= phase then
         phase = newPhase
-        flashIndex = 0
+        flashIndex = if seen then WardenArena.Opening else 0
     end
     health = healthLeft
     local box = tagged("WardenArena")
     if box ~= nil then
         box:SetAttribute("Phase", phase)
         box:SetAttribute("Fury", WardenArena.fury(phase, health))
+    end
+end
+
+-- The storm holds its breath: no wind and no flashes (his phase change), until it's told
+-- to go on.
+function WardenService.setStill(quiet: boolean)
+    still = quiet
+    local box = tagged("WardenArena")
+    if quiet and box ~= nil then
+        WardenService.setFight(1, 0)
+        box:SetAttribute("Fury", 0)
     end
 end
 
@@ -245,7 +259,7 @@ local function runStorm()
             -- An empty field: the storm shows itself from the start next time.
             flashIndex = 0
         end
-        local flash = if #watching > 0 then WardenArena.flashFor(phase, health, flashIndex + 1) else nil
+        local flash = if #watching > 0 and not still then WardenArena.flashFor(phase, health, flashIndex + 1) else nil
         -- However the fight jumps about, two flashes never come close together.
         local since = os.clock() - lastAt
         if flash == nil or since < WardenArena.GapLeast then
@@ -289,6 +303,9 @@ local function watchStudioAids()
         end
     end)
     local function follow()
+        if still then
+            return
+        end
         local value = workspace:GetAttribute(PROGRESS)
         local progress = if type(value) == "number" then math.clamp(value, 0, 1) else 0
         if progress < 0.5 then

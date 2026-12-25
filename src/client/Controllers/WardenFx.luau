@@ -20,10 +20,10 @@ local Sfx = require(Config:WaitForChild("Sfx"))
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local SkyParts = require(script.Parent.SkyParts)
 local SoundPlayer = require(script.Parent.SoundPlayer)
+local WardenLinks = require(script.Parent.WardenLinks)
 
 local MAGENTA = Color3.fromHex("#E8345F")
 local HOT = Color3.fromHex("#FFD9E4")
-local IRON = Color3.fromHex("#1B181F")
 local SMOKE = Color3.fromHex("#0A080D")
 
 local SHAKE_RANGE = 90
@@ -82,47 +82,19 @@ local function warnLine(from: Vector3, way: Vector3, lines: Lines, seconds: numb
     end
 end
 
--- The chain art (from his reach in the Lion's ending), if this place has it.
-local function chainTemplate(): (BasePart?, CFrame)
-    local art = ReplicatedStorage:FindFirstChild("Art")
-    local reach = if art ~= nil then art:FindFirstChild("WardenReach") else nil
-    local link = if reach ~= nil then reach:FindFirstChild("VV_GL_ChainSegment", true) else nil
-    if link ~= nil and link:IsA("BasePart") then
-        return link, link.CFrame.Rotation
-    end
-    return nil, CFrame.identity
-end
-
 -- One length of chain shooting up out of the stone, and dragged back down.
 local function throwChain(at: Vector3, lean: CFrame, height: number, folder: Instance)
-    local template, turn = chainTemplate()
-    local parts: { { part: BasePart, up: number } } = {}
-    local piece = if template ~= nil then math.max(template.Size.X, template.Size.Y, template.Size.Z) else 1.5
-    local count = math.max(1, math.ceil(height / piece))
-    for i = 1, count do
-        local part: BasePart
-        if template ~= nil then
-            part = template:Clone()
-            part.PivotOffset = CFrame.identity
-            part.Anchored = true
-            part.CanCollide = false
-            part.CanQuery = false
-            part.CanTouch = false
-            part.Parent = folder
-        else
-            local made = SkyParts.quiet("WardenChain", Vector3.new(0.9, piece * 1.05, 0.4), CFrame.identity, folder)
-            made.Transparency = 0
-            made.Material = Enum.Material.Metal
-            made.Color = IRON
-            part = made
-        end
-        table.insert(parts, { part = part, up = (i - 0.5) * piece })
+    local piece = WardenLinks.length()
+    local links: { { link: WardenLinks.Link, up: number } } = {}
+    for i = 1, math.max(1, math.ceil(height / piece)) do
+        table.insert(links, { link = WardenLinks.make(piece, folder), up = (i - 0.5) * piece })
     end
     local base = CFrame.new(at) * lean
     local function place(raised: number)
-        for i, link in parts do
+        for i, entry in links do
             local twist = CFrame.Angles(0, if i % 2 == 0 then math.pi / 2 else 0, 0)
-            link.part.CFrame = base * CFrame.new(0, link.up - height * (1 - raised), 0) * twist * turn
+            local link = entry.link
+            link.part.CFrame = base * CFrame.new(0, entry.up - height * (1 - raised), 0) * twist * link.turn
         end
     end
     local started = os.clock()
@@ -137,8 +109,8 @@ local function throwChain(at: Vector3, lean: CFrame, height: number, folder: Ins
         place(raised)
         task.wait()
     end
-    for _, link in parts do
-        link.part:Destroy()
+    for _, entry in links do
+        entry.link.part:Destroy()
     end
 end
 
@@ -246,12 +218,6 @@ function WardenFx.play(field: Field, kind: unknown, position: unknown, seconds: 
     elseif kind == "Finger" then
         SoundPlayer.play(Sfx.warden.finger, root)
         EnemyFxController.shake(0.25 * near(floor, SHAKE_RANGE), 0.3)
-    elseif kind == "Open" then
-        SoundPlayer.play(Sfx.warden.fingers, floor)
-        SoundPlayer.play(Sfx.warden.slam, floor)
-        SoundPlayer.play(Sfx.warden.robe, floor)
-        EnemyFxController.dust(floor, 40, 40, 8)
-        EnemyFxController.shake(1.1 * near(floor, 160), 1)
     elseif kind == "Close" then
         SoundPlayer.play(Sfx.warden.grind, floor)
     end

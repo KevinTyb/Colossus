@@ -402,8 +402,35 @@ Nothing to import. Go in as in Step 8: the fight starts as soon as his scene end
 - [ ] After every attack he sinks to the ground for a moment: that is when to hit him. A hit flashes on him and shows its number.
 - [ ] One of the fingers over his face opens for each eighth of his health, with a crack of bone, and the next one works itself loose before it goes. His eyes show more each time.
 - [ ] The clouds flash more as he weakens (Step 8), and the wind picks up.
-- [ ] His bar runs out: he opens with a boom, all the fingers spread, the storm breaks and shows the hand, and the door out works. **This stands in for phase 2:** after 14 seconds he closes and the fight starts again.
+- [ ] His bar runs out: the scene of Step 10 plays. **Phase 2's fight isn't built yet:** when the scene ends he hangs in the air and the door out works, and after 14 seconds he starts phase 1 again.
 - [ ] Falling in the fight wakes you at the Camp, and the next time you go in he has all his health again. That time only the end of his scene plays: on his knee, his head lifting, his eyes, "Kneel.".
 - [ ] With a friend: he goes for whoever is nearest, his bar grows as they join, and one of you falling doesn't end it for the other.
 - [ ] The sounds (ProSoundEffects, picked from descriptions, not heard yet; `Sfx.warden` in `src/shared/Config/Sfx.luau`): cloth as he draws back, a deep whoosh for each cut, chains rattling then bursting up, a dull thud as he plants the scythe.
 - [ ] How hard is it? Tell me what felt unfair, too slow or too easy. The numbers are all in `src/shared/Config/WardenFight.luau`.
+
+## Step 10: the Warden's change (the scene between his two phases)
+
+**To import (his second form; it isn't ready yet, so the scene also works without it):**
+
+1. Import `~/Documents/WardenPhase2/WardenPhase2.fbx` to **ReplicatedStorage**.Art, next to `Warden`, and make sure the folder is called `WardenPhase2`. Without it he has no wings, his hood stays whole and his scythe doesn't break.
+2. Run this once in the command bar:
+
+```lua
+for _, p in game.ReplicatedStorage.Art.WardenPhase2:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
+**Quick way in (Studio):** start the fight, then set `TestWardenProgress` on Workspace to 0.5. It empties his bar.
+
+- [ ] The screen blinks to black and opens on your blade, caught overhead between two of his fingers. You push and it doesn't move. "Is that all... a light can do?"
+- [ ] He flicks you away, and you land on your feet. Then his weight comes down on you: you drop to one knee, try to get up, and are pushed down again. "I told you... to kneel." He never kneels himself.
+- [ ] He turns his back on you and walks up into the air as if there were stairs. Behind your bowed head, you see him get smaller.
+- [ ] Chains fly in out of the dark, take hold of him and pull tight. His back comes open into six wings of storm stone. The chains hold him by his hood and his back, and none of them hang loose in the air.
+- [ ] He turns round. The hood splits down the middle and is held open by the fingers that covered his face: there is no face, only lightning and two burning eyes.
+- [ ] He holds the scythe level and pulls it in two, and each half grows into a black glass greatsword.
+- [ ] "Behold! My nightmare!" He spreads his arms, and the camera is thrown all the way back to the door as the whole hand lights up over you both. It's one flash that fades, not a flicker.
+- [ ] "Mephisto" can only just be heard as the scene starts, grows as he rises, and is at full volume when the hand is shown.
+- [ ] His bar fills up again at that moment.
+- [ ] The camera comes back behind you, you are standing with your sword ready, and you can move.
+- [ ] Skip works at any point: no subtitle, chain or pose is left behind. With a friend, it goes on until you have both skipped.
+- [ ] Nobody can be hurt during the scene. Dying or leaving just before it doesn't leave him stuck.
+- [ ] With reduced motion on, the shakes and the flash are softer.

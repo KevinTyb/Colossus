@@ -19,6 +19,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -157,10 +158,14 @@ local function disc(name: string, centre: Vector3, diameter: number, color: Colo
     return part
 end
 
-local function shake(strength: number, seconds: number)
-    if strength <= 0 then
+-- How much of a shake is left for a player who asks for reduced motion.
+local SOFT_SHAKE = 0.35
+
+local function shake(wanted: number, seconds: number)
+    if wanted <= 0 then
         return
     end
+    local strength = if GuiService.ReducedMotionEnabled then wanted * SOFT_SHAKE else wanted
     local now = os.clock()
     -- A new shake only takes over if it is stronger than what's left of the current one.
     local left = if now < shakeUntil then shakeStrength * (shakeUntil - now) / shakeLength else 0

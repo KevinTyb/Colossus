@@ -15,12 +15,16 @@
       draws him from the model's attributes: State, Phase, Health, Move, MoveStep,
       MoveStage, MoveAt, MoveSeconds and Gone.
 
-    Phase 1 only, so far. When his bar runs out he opens, the storm breaks and shows the
-    hand, and after a while he closes and the fight starts again, with the door open
-    meanwhile. His second form takes the place of that.
+    When his first bar runs out the phase change plays (Config/WardenScenes.change; each
+    screen draws it from PhaseAt), and everyone in the fight is put in their places for
+    it. It ends early once all of them have skipped it.
+
+    Phase 2 itself isn't here yet: he hangs in the air in his second form for a while, the
+    door open, and then the fight starts again from phase 1.
 
     Studio aids (Workspace attributes):
-    - TestWardenProgress (WardenService) sets his health too: 0.25 is half of phase 1.
+    - TestWardenProgress (WardenService) sets his health too: 0.25 is half of phase 1,
+      and 0.5 is the end of it: the phase change.
     - WardenFullHealth: his real health; without it he has 15% in Studio.
 ]]
 
@@ -37,6 +41,7 @@ local Remotes = require(Shared.Net.Remotes)
 local WardenArena = require(Shared.World.WardenArena)
 local WardenFight = require(Shared.Config.WardenFight)
 local WardenMoves = require(Shared.Config.WardenMoves)
+local WardenScenes = require(Shared.Config.WardenScenes)
 
 local BossArena = require(script.Parent.Parent.Boss.BossArena)
 local BossGlide = require(script.Parent.Parent.Boss.BossGlide)
@@ -46,6 +51,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local WardenService = require(script.Parent.WardenService)
 
 local definition = WardenFight.brain
+local change = WardenScenes.change
 local MET_FLAG: PlayerFlags.FlagId = "WardenMet"
 
 -- The block that stands for him: a player's reach is measured to it.
@@ -91,6 +97,9 @@ local gait: Gait = "Still"
 local gaitUntil = 0
 local side = 1
 local fightersCheckAt = 0
+-- Which moments of the phase change have come, and who has skipped it.
+local changeDone: { [string]: boolean } = {}
+local skipped: { [Player]: boolean } = {}
 local random = Random.new()
 
 local function flat(v: Vector3): Vector3
@@ -348,6 +357,7 @@ local function reset()
     focus, gone = nil, false
     BossBrain.reset(brain, os.clock())
     clearMoves()
+    WardenService.setStill(false)
     maxHealth = fullHealth(1)
     health = maxHealth
     set({ State = brain.mode, Phase = 1, Gone = false })
@@ -360,6 +370,7 @@ local function begin()
     BossBrain.reset(brain, os.clock())
     BossBrain.awaken(brain, os.clock())
     clearMoves()
+    WardenService.setStill(false)
     maxHealth = fullHealth(countedPlayers())
     health = maxHealth
     gone = false
@@ -425,20 +436,82 @@ end
 
 -- Being hurt -----------------------------------------------------------------------
 
--- His bar has run out: for now he only opens, and the storm breaks (see the top).
+-- His bar has run out, and he is anything but beaten: the phase change begins.
 local function openUp()
     local g = glide
     BossBrain.changePhase(brain, os.clock())
     clearMoves()
+    table.clear(changeDone)
+    table.clear(skipped)
     gone = false
     if g ~= nil then
         g.rush = nil
         BossGlide.stop(g, STOP_ACCEL)
     end
     set({ State = brain.mode, Phase = 2, Gone = false, PhaseAt = serverNow() })
-    WardenService.setFight(2, 1)
-    WardenService.setExitOpen(true)
-    fx("Open", nil, nil, nil)
+    WardenService.setStill(true)
+end
+
+-- Him where he first stood, and everyone in the fight side by side in front of him. Their
+-- screens are black.
+local function takePlaces()
+    returnToSpot()
+    local count = 0
+    for _ in fighters do
+        count += 1
+    end
+    local places = WardenScenes.places
+    local index = 0
+    for player in fighters do
+        index += 1
+        local character, root = player.Character, rootOf(player)
+        if character ~= nil and root ~= nil then
+            local across = (index - (count + 1) / 2) * places.apart
+            root.AssemblyLinearVelocity = Vector3.zero
+            character:PivotTo(spot * CFrame.new(across, 3, -places.back) * CFrame.Angles(0, math.pi, 0))
+        end
+    end
+end
+
+-- The moments of the phase change that are the server's.
+local function updateChange()
+    local t = os.clock() - brain.modeSince
+    local function once(name: string, at: number, fn: () -> ())
+        if t >= at and not changeDone[name] then
+            changeDone[name] = true
+            fn()
+        end
+    end
+    once("set", change.marks.set, takePlaces)
+    once("reveal", change.marks.reveal, function()
+        -- A second bar, as long as the first, and the storm with it.
+        health = maxHealth
+        set({ Health = health })
+        WardenService.setFight(2, 1, true)
+    end)
+    once("over", change.seconds, function()
+        WardenService.setStill(false)
+        WardenService.setExitOpen(true)
+    end)
+    once("again", change.seconds + WardenFight.StandInSeconds, function()
+        begin()
+        fx("Close", nil, nil, nil)
+    end)
+end
+
+-- Once everybody has skipped it, every screen goes to its end.
+local function onSkip(player: Player)
+    if brain.mode ~= "PhaseChange" or not fighters[player] or changeDone.over then
+        return
+    end
+    skipped[player] = true
+    for fighter in fighters do
+        if not skipped[fighter] then
+            return
+        end
+    end
+    brain.modeSince = math.min(brain.modeSince, os.clock() - change.seconds)
+    set({ PhaseAt = serverNow() - change.seconds })
 end
 
 local function onDamaged(player: Player, amount: number)
@@ -597,10 +670,7 @@ local function update(dt: number)
         return
     end
     if brain.mode == "PhaseChange" then
-        if now - brain.modeSince >= WardenFight.StandInSeconds then
-            begin()
-            fx("Close", nil, nil, nil)
-        end
+        updateChange()
         BossGlide.update(g, dt, a)
         return
     end
@@ -750,8 +820,10 @@ function WardenFightService.start()
             ready[player] = true
         end
     end)
+    Net.event(Remotes.SkipBossScene).OnServerEvent:Connect(onSkip)
     Players.PlayerRemoving:Connect(function(player: Player)
         fighters[player] = nil
+        skipped[player] = nil
         ready[player] = nil
         onFieldSince[player] = nil
         if focus == player then
