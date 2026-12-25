@@ -119,6 +119,9 @@ local Remotes = {
     -- Server -> clients on the Warden's field: a flash of the storm is about to come
     -- (flash: WardenArena.Flash, at: number, the server time it starts).
     WardenFlash = "WardenFlash",
+    -- Client -> server: this player has seen (or skipped) the Warden's arrival and can
+    -- move again, so he may fight them.
+    WardenReady = "WardenReady",
 }
 
 return table.freeze(Remotes)

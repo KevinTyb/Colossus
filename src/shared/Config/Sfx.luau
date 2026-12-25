@@ -243,6 +243,16 @@ local ARCTIC_WIND = "rbxassetid://9118747853" -- "Rumble Ambience Interior Wind 
     The Warden (client WardenIntro and WardenArenaController). Roblox-licensed
     ProSoundEffects, picked from their descriptions, unheard so far.
 ]]
+local WARDEN = { pitchJitter = 0.05, minDistance = 40, maxDistance = 420 }
+local function warden(id: string, volume: number, pitch: number, cut: number): Sound
+    return sound(id, volume, pitch, {
+        pitchJitter = WARDEN.pitchJitter,
+        minDistance = WARDEN.minDistance,
+        maxDistance = WARDEN.maxDistance,
+        cut = cut,
+    })
+end
+
 Sfx.warden = table.freeze({
     -- The Vault door shutting behind you.
     door = sound(ROCK_IMPACT, 0.9, 0.4, SCENE),
@@ -263,6 +273,33 @@ Sfx.warden = table.freeze({
     -- Thunder: the crack, and the long roll after it.
     thunder = sound(THUNDER_CRACK, 0.9, 0.85, SCENE),
     thunderRoll = sound(THUNDER_ROLL, 0.9, 1, SCENE),
+    -- The fight. The scythe drawn back, and its cuts.
+    draw = warden(ROBE_PASS, 0.7, 1.25, 1),
+    cut = warden(WHOOSH_THUD_2, 1, 0.75, 1.2),
+    cleave = warden(WHOOSH_THUD, 1, 0.6, 1.3),
+    thrust = warden(WHOOSH_THUD, 0.9, 0.95, 0.8),
+    hook = warden(CHAIN_WINCH, 0.9, 1.1, 1.1),
+    -- Across the stone without a step.
+    glide = warden(ROBE_PASS, 1, 1.5, 1.4),
+    -- The scythe's foot on the stone; the chains stirring under it, then coming up.
+    plant = warden(DEEP_IMPACT, 1, 0.8, 1.6),
+    rattle = warden(CHAINS, 0.9, 0.75, 1.6),
+    burst = warden(CHAINS, 1, 1.25, 1.8),
+    burstStone = warden(ROCK_CRACK, 0.9, 0.8, 1.8),
+    -- Gone, and back behind you.
+    vanish = warden(AIRY_WHIP, 1, 0.5, 1.4),
+    back = sound(BONE_CRACKS, 1, 1.15, { pitchJitter = 0.05, minDistance = 60, maxDistance = 420, cut = 0.9 }),
+    -- Your blade, stopped between two of his fingers.
+    caught = warden(METAL_CLANG, 0.9, 0.65, 1.6),
+    -- Phase 2. His wings lifting, and the gust of them; the stone lighting up before a bolt,
+    -- and the bolt; a wave of stone running out over the floor.
+    wings = warden(ROBE_PASS, 1, 0.65, 1.6),
+    gust = warden(AIRY_WHIP, 1, 0.55, 1.6),
+    spark = warden(METAL_CLANG, 0.35, 1.9, 0.6),
+    bolt = warden(THUNDER_CRACK, 0.75, 1.25, 1.2),
+    wave = warden(LOOSE_ROCKS, 0.9, 0.7, 1.6),
+    -- One of the fingers over his face coming open.
+    finger = warden(BONE_CRACKS, 1, 0.85, 1.4),
 })
 
 --[[

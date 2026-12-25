@@ -13,7 +13,7 @@
     (Shared/World/WardenArena works them out from the phase and his health) and tells
     everyone on the field about each a moment before it comes (Remotes.WardenFlash).
 
-    The fight itself is the next step; for now the door out is always open.
+    The fight itself is WardenFightService, which shuts the door out while he fights.
 
     Studio aids (Workspace attributes):
     - TestWardenArena: tick it to go straight in; it unticks itself.
@@ -50,6 +50,9 @@ local STILL_SECONDS = 0.5
 local WardenService = {}
 
 local travelling: { [Player]: boolean } = {}
+-- The door out, and whether it may be used now.
+local exits: { ProximityPrompt } = {}
+local exitOpen = true
 -- Who the whole field has been sent to.
 local fieldSentTo: { [Player]: boolean } = {}
 
@@ -152,11 +155,21 @@ local function setUpExit(instance: Instance)
     end
     local prompt = Proximity.createPrompt(instance, "Leave the Vault", "The Vault door", 0, EXIT_DISTANCE)
     prompt.Name = "WardenExitPrompt"
+    prompt.Enabled = exitOpen
+    table.insert(exits, prompt)
     prompt.Triggered:Connect(function(player: Player)
-        if Proximity.distanceTo(player, instance) <= EXIT_DISTANCE then
+        if exitOpen and Proximity.distanceTo(player, instance) <= EXIT_DISTANCE then
             WardenService.leave(player)
         end
     end)
+end
+
+-- The door out is shut while he fights.
+function WardenService.setExitOpen(open: boolean)
+    exitOpen = open
+    for _, prompt in exits do
+        prompt.Enabled = open
+    end
 end
 
 -- Anyone on the field who has slipped past its walls or under its floor is put back at
@@ -197,18 +210,34 @@ end
 local phase = 1
 local health = 1
 local flashIndex = 0
+-- No flash comes while a cutscene has the sky.
+local still = false
 
--- Called as the fight goes on. A new phase starts its own run of flashes at once.
-function WardenService.setFight(newPhase: number, healthLeft: number)
+-- Called as the fight goes on. A new phase starts its own run of flashes at once: from
+-- the first glimpses, or past them if everything has been `seen` already.
+function WardenService.setFight(newPhase: number, healthLeft: number, seen: boolean?)
     if newPhase ~= phase then
         phase = newPhase
-        flashIndex = 0
+        flashIndex = if seen then WardenArena.Opening else 0
     end
     health = healthLeft
     local box = tagged("WardenArena")
     if box ~= nil then
         box:SetAttribute("Phase", phase)
         box:SetAttribute("Fury", WardenArena.fury(phase, health))
+    end
+end
+
+-- The storm holds its breath while a scene has the field: no wind and no flashes, until
+-- it's told to go on. With `raging` only the flashes stop, and the dark stays phase 2's.
+function WardenService.setStill(quiet: boolean, raging: boolean?)
+    still = quiet
+    local box = tagged("WardenArena")
+    if quiet and box ~= nil then
+        WardenService.setFight(if raging then 2 else 1, 0)
+        if not raging then
+            box:SetAttribute("Fury", 0)
+        end
     end
 end
 
@@ -232,7 +261,7 @@ local function runStorm()
             -- An empty field: the storm shows itself from the start next time.
             flashIndex = 0
         end
-        local flash = if #watching > 0 then WardenArena.flashFor(phase, health, flashIndex + 1) else nil
+        local flash = if #watching > 0 and not still then WardenArena.flashFor(phase, health, flashIndex + 1) else nil
         -- However the fight jumps about, two flashes never come close together.
         local since = os.clock() - lastAt
         if flash == nil or since < WardenArena.GapLeast then
@@ -276,6 +305,9 @@ local function watchStudioAids()
         end
     end)
     local function follow()
+        if still then
+            return
+        end
         local value = workspace:GetAttribute(PROGRESS)
         local progress = if type(value) == "number" then math.clamp(value, 0, 1) else 0
         if progress < 0.5 then

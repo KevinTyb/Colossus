@@ -36,6 +36,8 @@ export type AttackKind =
     | "Whirlwind"
     | "EmberRain"
     | "LeapSlam"
+    -- One of the Warden's: Config/WardenFight says what each step does.
+    | "Warden"
 
 export type AttackStep = {
     -- The telegraph before it hits.
@@ -79,6 +81,8 @@ export type Attack = {
     -- bursts. Its `width` is the radius of each burst.
     count: number?,
     delay: number?,
+    -- Only used once this little of its health is left (nil: from the start).
+    below: number?,
 }
 
 export type Phase = {
@@ -101,6 +105,9 @@ export type Phase = {
     -- The share of damage that gets through from the front while it prowls (its
     -- shield takes the rest). 1 for no guard.
     guard: number,
+    -- With this little of its health left, the gaps between its attacks shrink to
+    -- `share` of what they were (nil: never).
+    hurry: { below: number, share: number }?,
 }
 
 -- A line spoken in a cutscene, `at` seconds in.
@@ -112,6 +119,15 @@ export type Line = { at: number, text: string, speaker: string, seconds: number,
 -- A cutscene's length, its lines, and the moments that matter (seconds in), which the
 -- server and every screen share so they stay in step.
 export type Scene = { seconds: number, lines: { Line }, marks: { [string]: number } }
+
+-- What the boss brain needs to know of a boss.
+export type BrainDefinition = {
+    phases: { Phase },
+    awakenSeconds: number,
+    phaseChangeSeconds: number,
+    pleaAt: number?,
+    pleaSeconds: number,
+}
 
 export type BossDefinition = {
     id: BossId,
@@ -452,7 +468,7 @@ end
 
 -- The phase number for this fraction of health left: the last phase whose `from` it
 -- has fallen to.
-function Bosses.phaseFor(definition: BossDefinition, fraction: number): number
+function Bosses.phaseFor(definition: BrainDefinition, fraction: number): number
     local found = 1
     for index, phase in definition.phases do
         if fraction <= phase.from then

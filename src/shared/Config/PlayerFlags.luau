@@ -42,6 +42,11 @@ export type FlagId =
     -- The Guardian woke for this player (set by the server when the Core goes in), so
     -- dialogue and the World Gate can follow on from it.
     | "GuardianAwakened"
+    -- They have stood in the Warden's fight, so his full arrival isn't played again: only
+    -- the end of it.
+    | "WardenMet"
+    -- They have beaten the Warden: he is gone for them, and the storm with him.
+    | "WardenDefeated"
 
 export type Flags = { [FlagId]: boolean }
 
@@ -66,6 +71,8 @@ local ids: { FlagId } = {
     "GateLionExecuted",
     "GateLionSpared",
     "GuardianAwakened",
+    "WardenMet",
+    "WardenDefeated",
 }
 table.freeze(ids)
 

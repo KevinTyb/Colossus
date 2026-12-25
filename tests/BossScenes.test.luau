@@ -1,6 +1,7 @@
 --!strict
 
 local Bosses = require("../src/shared/Config/Bosses")
+local SwordPoses = require("../src/shared/Combat/SwordPoses")
 local TestHelpers = require("./TestHelpers")
 local Voices = require("../src/shared/Config/Voices")
 local WardenScenes = require("../src/shared/Config/WardenScenes")
@@ -18,6 +19,8 @@ local scenes: { { name: string, scene: Bosses.Scene, by: number } } = {
     { name = "execute", scene = definition.execute, by = definition.execute.marks.swing },
     { name = "spare", scene = definition.spare, by = definition.spare.marks.banner },
     { name = "the Warden's intro", scene = WardenScenes.intro, by = WardenScenes.intro.seconds },
+    { name = "the Warden's change", scene = WardenScenes.change, by = WardenScenes.change.seconds },
+    { name = "the Warden's end", scene = WardenScenes.fall, by = WardenScenes.fall.marks.drag },
 }
 
 test("Every line is given time to be said in full before the next one", function()
@@ -56,6 +59,89 @@ test("The Warden's intro runs in order", function()
     -- His first words are left hanging before he falls.
     local first = WardenScenes.intro.lines[1]
     assert(first.at + Voices.spokenSeconds(first.text, first.speaker) + 2 <= marks.kindle, "a pause before he falls")
+end)
+
+test("The Warden's change runs in order", function()
+    local change = WardenScenes.change
+    local marks = change.marks
+    local order = {
+        "set",
+        "seen",
+        "flick",
+        "press",
+        "turn",
+        "climb",
+        "chains",
+        "aloft",
+        "hooked",
+        "tear",
+        "face",
+        "hood",
+        "split",
+        "reveal",
+        "dive",
+    }
+    for i = 2, #order do
+        assert(marks[order[i - 1]] < marks[order[i]], `{order[i - 1]} comes before {order[i]}`)
+    end
+    assert(marks.dive < change.seconds, "it ends after he dives")
+    local function ends(i: number): number
+        local line = change.lines[i]
+        return line.at + Voices.spokenSeconds(line.text, line.speaker, line.style)
+    end
+    -- Each line belongs to its moment: your blade in his fingers, his weight on you, the hand.
+    assert(change.lines[1].at > marks.seen and ends(1) <= marks.flick, "said with your blade held")
+    assert(change.lines[2].at > marks.press and ends(2) <= marks.turn, "said while you kneel")
+    assert(change.lines[3].at > marks.split and ends(3) <= marks.reveal, "said before the hand is shown")
+    -- Everyone is moved while the screen is black.
+    assert(marks.set >= WardenScenes.cut.out, "black before anyone is moved")
+end)
+
+test("The Warden's end runs in order", function()
+    local fall = WardenScenes.fall
+    local marks = fall.marks
+    local order = {
+        "set",
+        "seen",
+        "burst",
+        "land",
+        "crumble",
+        "crumbled",
+        "still",
+        "chains",
+        "hooked",
+        "fingers",
+        "look",
+        "turn",
+        "reach",
+        "drag",
+        "close",
+        "black",
+        "dawn",
+        "hood",
+        "lands",
+        "light",
+    }
+    for i = 2, #order do
+        assert(marks[order[i - 1]] < marks[order[i]], `{order[i - 1]} comes before {order[i]}`)
+    end
+    assert(marks.light + 3 < fall.seconds, "time for the light to go by")
+    local function ends(i: number): number
+        local line = fall.lines[i]
+        return line.at + Voices.spokenSeconds(line.text, line.speaker, line.style)
+    end
+    -- He won't have it until his wings go, and begs with his hand held out.
+    assert(fall.lines[1].at > marks.land and ends(1) <= marks.crumble, "said before his wings go")
+    assert(fall.lines[2].at > marks.reach and ends(2) <= marks.drag, "said with his hand held out")
+    assert(marks.set >= WardenScenes.cut.out, "black before anyone is moved")
+end)
+
+test("Your part in the Warden's change lasts as long as the scene needs", function()
+    local change = WardenScenes.change
+    local marks = change.marks
+    assert(SwordPoses.Caught.duration > marks.flick, "held until he throws you")
+    assert(marks.flick + SwordPoses.Flung.duration >= marks.press, "no gap before you are pressed down")
+    assert(math.abs(marks.press + SwordPoses.Forced.duration - change.seconds) < 0.01, "down until the fight goes on")
 end)
 
 test("The fight waits for its cutscenes", function()
@@ -106,3 +192,5 @@ test("Longer lines take longer to say, and pauses add time", function()
     assert(long > short + 1, "longer")
     assert(Voices.spokenSeconds("a... b", "Lion") > Voices.spokenSeconds("a b", "Lion"), "a pause")
 end)
+
+TestHelpers.finish("BossScenes")

@@ -325,6 +325,158 @@ SwordPoses.Dive = track("Dive", DIVE, LEAP * 0.7, DIVE + 0.05, {
     key(DIVE + 1, "Smooth", SwordPoses.Carry),
 })
 
+--[[
+    The Warden's phase change (Config/WardenScenes.change). Your blow is stopped dead over
+    your head, and you push against it; you are thrown back; then a weight you can't see
+    puts you on one knee, and holds you there when you try to get up.
+]]
+local caught = {
+    armPitch = 142,
+    armYaw = 4,
+    elbow = 4,
+    wrist = -84,
+    waistBend = 4,
+    neckBow = -22,
+    rootLean = 4,
+    lArmPitch = 118,
+    lArmOut = 6,
+    lHip = 32,
+    lKnee = 38,
+    rHip = -24,
+    rKnee = 10,
+}
+-- Leaning into it with everything: it doesn't move.
+local pushing = {
+    armPitch = 156,
+    armYaw = 4,
+    elbow = 8,
+    wrist = -84,
+    waistBend = 12,
+    neckBow = -14,
+    rootLean = 10,
+    lArmPitch = 134,
+    lArmOut = 3,
+    lHip = 40,
+    lKnee = 48,
+    rHip = -30,
+    rKnee = 8,
+}
+SwordPoses.Caught = track("Caught", math.huge, -1, -1, {
+    key(0.02, "Snap", caught),
+    key(1.1, "Smooth", pushing),
+    key(1.9, "Smooth", caught),
+    key(3.1, "Smooth", pushing),
+    key(4.6, "Smooth", pushing),
+    key(5.6, "Smooth", caught),
+    key(8, "Smooth", caught),
+})
+
+SwordPoses.Flung = track("Flung", math.huge, -1, -1, {
+    key(0.1, "Snap", {
+        armPitch = 70,
+        armOut = 55,
+        elbow = 20,
+        wrist = -40,
+        waistBend = -26,
+        neckBow = 22,
+        rootLean = -16,
+        lArmPitch = 60,
+        lArmOut = 50,
+        lHip = 45,
+        lKnee = 35,
+        rHip = 28,
+        rKnee = 50,
+    }),
+    -- Down on both feet, sliding, bent double.
+    key(0.6, "Smooth", {
+        armPitch = -20,
+        armOut = 40,
+        elbow = 15,
+        wrist = -50,
+        waistBend = 34,
+        neckBow = -12,
+        rootLean = 14,
+        lArmPitch = 20,
+        lArmOut = 38,
+        lHip = 62,
+        lKnee = 78,
+        rHip = -18,
+        rKnee = 42,
+    }),
+    key(1.4, "Smooth", {
+        armOut = 24,
+        elbow = 25,
+        wrist = -50,
+        waistBend = 20,
+        neckBow = -8,
+        rootLean = 6,
+        lArmOut = 20,
+        lHip = 40,
+        lKnee = 50,
+        rHip = -14,
+        rKnee = 24,
+    }),
+})
+
+-- On the right knee, the sword's tip on the stone, the head pushed down.
+local forced = {
+    armPitch = 14,
+    armOut = 14,
+    elbow = 12,
+    wrist = -42,
+    waistBend = 30,
+    neckBow = 38,
+    rootDrop = -0.15,
+    lArmPitch = 42,
+    lArmOut = 8,
+    lHip = 86,
+    lKnee = 92,
+    rHip = -4,
+    rKnee = 96,
+}
+local rising = {
+    armPitch = 18,
+    armOut = 18,
+    elbow = 8,
+    wrist = -40,
+    waistBend = 20,
+    neckBow = 6,
+    rootDrop = -0.1,
+    lArmPitch = 40,
+    lArmOut = 12,
+    lHip = 74,
+    lKnee = 84,
+    rHip = -10,
+    rKnee = 66,
+}
+-- Still on the knee, but looking up at him.
+local watching = {
+    armPitch = 12,
+    armOut = 14,
+    elbow = 12,
+    wrist = -40,
+    waistBend = 6,
+    neckBow = -26,
+    rootDrop = -0.15,
+    lArmPitch = 36,
+    lArmOut = 8,
+    lHip = 86,
+    lKnee = 92,
+    rHip = -4,
+    rKnee = 96,
+}
+SwordPoses.Forced = track("Forced", math.huge, -1, -1, {
+    key(0.24, "Snap", forced),
+    key(1.5, "Smooth", forced),
+    key(2.5, "Smooth", rising),
+    key(2.9, "Smooth", rising),
+    key(3.15, "Snap", forced),
+    key(5, "Smooth", forced),
+    key(6.4, "Smooth", watching),
+    key(24.4, "Smooth", watching),
+    key(25.9, "Smooth", SwordPoses.Carry),
+})
+
 SwordPoses.Combo = table.freeze({ swipeLeft, swipeRight, overhead }) :: { Track }
 
 local function ease(alpha: number, kind: Ease): number

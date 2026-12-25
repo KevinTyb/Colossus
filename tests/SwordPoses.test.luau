@@ -21,7 +21,17 @@ test("The combo has three moves that each end back in the carry pose", function(
 end)
 
 test("Keys run forward in time", function()
-    for _, move in { SwordPoses.Combo[1], SwordPoses.Combo[2], SwordPoses.Combo[3], SwordPoses.ChargedRelease } do
+    for _, move in
+        {
+            SwordPoses.Combo[1],
+            SwordPoses.Combo[2],
+            SwordPoses.Combo[3],
+            SwordPoses.ChargedRelease,
+            SwordPoses.Caught,
+            SwordPoses.Flung,
+            SwordPoses.Forced,
+        }
+    do
         local last = 0
         for _, k in move.keys do
             assertEqual(k.t > last, true, `{move.name} key at {k.t}`)

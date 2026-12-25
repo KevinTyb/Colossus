@@ -1,11 +1,13 @@
 --!strict
 
 --[[
-    The boss fight on this screen (M4, the Gate Lion).
+    The boss fight on this screen (M4, the Gate Lion; and the Warden's bar and knocks,
+    the rest of him being WardenArenaController).
 
     - The boss bar along the bottom of the screen, as for a true boss: the name and
-      title, a deep red bar with a pale trail that shows each hit's damage, and notches
-      at 50% and 25% (the phase change and the plea).
+      title, a deep red bar with a pale trail that shows each hit's damage, and notches:
+      the Lion's at 50% and 25% (the phase change and the plea), the Warden's at each
+      eighth (a finger of his opens).
     - The portcullis behind you slams down when the fight starts and grinds back up when
       it's over (on this screen only: others can still walk in and join).
     - Knockback from his hits, the notice when you try to slip out, and his lines as
@@ -29,6 +31,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
 local Voices = require(Shared:WaitForChild("Config"):WaitForChild("Voices"))
+local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFight"))
+local SwordPoses = require(Shared:WaitForChild("Combat"):WaitForChild("SwordPoses"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
@@ -36,7 +40,9 @@ local BossScenes = require(script.Parent.BossScenes)
 local BossVoice = require(script.Parent.BossVoice)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local MusicController = require(script.Parent.MusicController)
+local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
+local SwordAnimation = require(script.Parent.SwordAnimation)
 local UiScale = require(script.Parent.UiScale)
 
 local PARCHMENT = Color3.fromHex("#F4EBD8")
@@ -58,6 +64,7 @@ local HOLD = 0.8
 local TRAIL_HOLD = 0.7
 local TRAIL_CATCH = 0.45
 local NOTCHES = { 0.5, 0.25 }
+local WARDEN_NOTCHES = { 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875 }
 local GATE_DROP = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local GATE_LIFT = TweenInfo.new(2.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 -- Shakes and rumbles only reach players this close.
@@ -68,6 +75,7 @@ local BossController = {}
 type Bar = {
     gui: ScreenGui,
     group: CanvasGroup,
+    track: Frame,
     name: TextLabel,
     title: TextLabel,
     fill: Frame,
@@ -118,6 +126,29 @@ local function textLabel(name: string, parent: Instance, size: number, color: Co
     label.Text = ""
     label.Parent = parent
     return label
+end
+
+local function setNotches(track: Frame, places: { number })
+    for _, child in track:GetChildren() do
+        if child.Name == "Notch" then
+            child:Destroy()
+        end
+    end
+    for _, at in places do
+        local notch = Instance.new("Frame")
+        notch.Name = "Notch"
+        notch.AnchorPoint = Vector2.new(0.5, 0.5)
+        notch.Position = UDim2.fromScale(at, 0.5)
+        notch.Size = UDim2.new(0, 2, 1, 6)
+        notch.BackgroundColor3 = FRAME
+        notch.BorderSizePixel = 0
+        notch.ZIndex = 4
+        notch.Parent = track
+    end
+end
+
+local function isWarden(model: Model): boolean
+    return model:GetAttribute("BossId") == WardenFight.Id
 end
 
 local function build(): Bar
@@ -186,17 +217,6 @@ local function build(): Bar
     sheen.Rotation = 90
     sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150))
     sheen.Parent = fill
-    for _, at in NOTCHES do
-        local notch = Instance.new("Frame")
-        notch.Name = "Notch"
-        notch.AnchorPoint = Vector2.new(0.5, 0.5)
-        notch.Position = UDim2.fromScale(at, 0.5)
-        notch.Size = UDim2.new(0, 2, 1, 6)
-        notch.BackgroundColor3 = FRAME
-        notch.BorderSizePixel = 0
-        notch.ZIndex = 4
-        notch.Parent = track
-    end
 
     -- Spoken lines, low in the middle of the screen. The echo sits just behind the
     -- knight's lines, so his voice looks doubled, as if it comes from far inside.
@@ -247,6 +267,7 @@ local function build(): Bar
     return {
         gui = gui,
         group = group,
+        track = track,
         name = name,
         title = title,
         fill = fill,
@@ -334,6 +355,7 @@ local function showBar(model: Model)
     disconnectAll()
     local display = model:GetAttribute("DisplayName")
     local title = model:GetAttribute("Title")
+    setNotches(ui.track, if isWarden(model) then WARDEN_NOTCHES else NOTCHES)
     ui.name.Text = if type(display) == "string" then display else model.Name
     ui.title.Text = if type(title) == "string" then title else ""
     setFill(ui, fraction(model), true)
@@ -607,7 +629,7 @@ local function showBanner(model: Model)
     end
     local display = model:GetAttribute("DisplayName")
     local name = if type(display) == "string" then display else "The foe"
-    ui.banner.Text = `{string.upper(name)} IS AT REST`
+    ui.banner.Text = `{string.upper(name)} IS {if isWarden(model) then "NO MORE" else "AT REST"}`
     ui.banner.TextSize = 52
     fadeText(ui.banner, 0, 1.2)
     TweenService:Create(ui.bannerBand, TweenInfo.new(1.2), { BackgroundTransparency = 0 }):Play()
@@ -677,10 +699,28 @@ local function watchFight(model: Model)
     )
 end
 
+-- The Warden's weight on you: down on one knee for as long as it lasts.
+local function pressDown(seconds: number)
+    local character = Players.LocalPlayer.Character
+    if character == nil then
+        return
+    end
+    PlayerControls.hold(seconds)
+    SwordAnimation.perform(character, SwordPoses.Forced)
+    EnemyFxController.shake(0.8, 0.4)
+    task.delay(seconds, function()
+        SwordAnimation.stop(character)
+    end)
+end
+
 local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
     if kind == "Start" and typeof(a) == "Instance" and a:IsA("Model") then
         current = a
         showBar(a)
+        if isWarden(a) then
+            -- No gate and no scenes of the Lion's; the field plays his music.
+            return
+        end
         watchFight(a)
         dropGate()
         if a:GetAttribute("State") == "Awaken" then
@@ -691,7 +731,13 @@ local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d:
     elseif kind == "End" and typeof(a) == "Instance" and a:IsA("Model") then
         local won = b == true
         current = nil
-        if won then
+        if isWarden(a) then
+            -- (The field has its own music, and its own way out.)
+            hideBar(0)
+            if won then
+                showBanner(a)
+            end
+        elseif won then
             -- Sent once his story has ended (the choice and its scene): the banner now.
             hideBar(0)
             showBanner(a)
@@ -712,6 +758,8 @@ local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d:
         BossScenes.ending(a, b, chooser, startedAt, showLine)
     elseif kind == "Knock" and typeof(a) == "Vector3" then
         knock(a)
+    elseif kind == "Press" and type(a) == "number" then
+        pressDown(a)
     elseif kind == "Pulled" then
         showNotice("The gate is sealed. The only way out is through him.", 3)
     elseif kind == "Voice" and type(a) == "string" then
@@ -764,7 +812,7 @@ local function onBossFx(model: unknown, kind: unknown, position: unknown, second
     end
     local boss = model :: Model
     local root = boss.PrimaryPart
-    if root == nil then
+    if root == nil or isWarden(boss) then
         return
     end
     local at: Vector3 = if typeof(position) == "Vector3" then position else root.Position

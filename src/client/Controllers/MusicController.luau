@@ -27,6 +27,8 @@ local group: SoundGroup? = nil
 local sounds: { [string]: Sound } = {}
 local current: Music.PlaylistId? = nil
 local playing: Sound? = nil
+-- How much of its playlist's volume the music plays at now (see MusicController.level).
+local level = 1
 local generation = 0
 local rng = Random.new()
 
@@ -91,7 +93,7 @@ local function run(playlistId: Music.PlaylistId, mine: number)
             sound.TimePosition = 0
             sound.Volume = 0
             sound:Play()
-            TweenService:Create(sound, TweenInfo.new(Music.FadeInSeconds), { Volume = playlist.volume }):Play()
+            TweenService:Create(sound, TweenInfo.new(Music.FadeInSeconds), { Volume = playlist.volume * level }):Play()
             -- Fade out just before the end, so tracks never stop abruptly.
             if not waitWhile(math.max(0, sound.TimeLength - Music.FadeOutSeconds), mine) then
                 return
@@ -134,13 +136,35 @@ local function refresh()
 end
 
 -- Plays `playlistId` instead of the area's music (a boss fight), or goes back to the
--- area's music when nil.
-function MusicController.override(playlistId: Music.PlaylistId?)
+-- area's music when nil. With `startLevel` (0 to 1) it starts at only that much of its
+-- volume (see MusicController.level).
+function MusicController.override(playlistId: Music.PlaylistId?, startLevel: number?)
     if playlistId == override then
         return
     end
     override = playlistId
+    level = startLevel or 1
     refresh()
+end
+
+-- Swells or sinks the overriding music to `share` (0 to 1) of its volume over `seconds`.
+function MusicController.level(share: number, seconds: number)
+    if share == level or override == nil then
+        return
+    end
+    level = share
+    local sound = playing
+    if sound ~= nil then
+        local volume = Music.playlists[override].volume * share
+        TweenService:Create(sound, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { Volume = volume }):Play()
+    end
+end
+
+-- Loads a playlist's tracks ahead of time, so that a scene's music starts on the moment.
+function MusicController.prepare(playlistId: Music.PlaylistId)
+    for _, track in Music.playlists[playlistId].tracks do
+        soundFor(track)
+    end
 end
 
 function MusicController.start()

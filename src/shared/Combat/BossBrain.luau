@@ -100,10 +100,9 @@ function BossBrain.awaken(brain: Brain, now: number)
     end
 end
 
--- Back to kneeling, as new (nobody is fighting any more).
 -- Ends the intro or the phase change now (everyone skipped it): the next step goes on
 -- with the fight. True if there was a scene to end.
-function BossBrain.skipScene(brain: Brain, definition: Bosses.BossDefinition, now: number): boolean
+function BossBrain.skipScene(brain: Brain, definition: Bosses.BrainDefinition, now: number): boolean
     if brain.mode == "Awaken" then
         brain.modeSince = now - definition.awakenSeconds
         return true
@@ -114,6 +113,7 @@ function BossBrain.skipScene(brain: Brain, definition: Bosses.BossDefinition, no
     return false
 end
 
+-- Back to kneeling, as new (nobody is fighting any more).
 function BossBrain.reset(brain: Brain, now: number)
     brain.phase = 1
     brain.attack = nil
@@ -129,6 +129,21 @@ function BossBrain.defeat(brain: Brain, now: number)
     enter(brain, "Defeated", now)
 end
 
+-- Breaks off whatever it is doing for its phase change (its bar has run out).
+function BossBrain.changePhase(brain: Brain, now: number)
+    brain.attack = nil
+    brain.stepIndex = 0
+    enter(brain, "PhaseChange", now)
+end
+
+-- Starts `attack` now, whatever it was doing (the first blow of a new phase).
+function BossBrain.begin(brain: Brain, attack: Bosses.Attack, now: number)
+    brain.attack = attack
+    brain.stepIndex = 1
+    brain.lastUsed[attack.id] = now
+    enter(brain, "Tell", now)
+end
+
 -- True while hits on it count.
 function BossBrain.canBeHurt(brain: Brain): boolean
     return brain.mode ~= "Dormant"
@@ -140,16 +155,19 @@ end
 -- The attacks it could start now, at this distance, with their cooldowns done.
 function BossBrain.choices(
     brain: Brain,
-    definition: Bosses.BossDefinition,
+    definition: Bosses.BrainDefinition,
     distance: number,
-    now: number
+    now: number,
+    healthFraction: number?
 ): { Bosses.Attack }
     local phase = definition.phases[brain.phase]
     local found: { Bosses.Attack } = {}
     for _, attack in phase.attacks do
         local last = brain.lastUsed[attack.id]
         local ready = last == nil or now - last >= attack.cooldown
-        if ready and distance >= attack.minRange and distance <= attack.maxRange then
+        local below = attack.below
+        local unlocked = below == nil or (healthFraction or 1) <= below
+        if ready and unlocked and distance >= attack.minRange and distance <= attack.maxRange then
             table.insert(found, attack)
         end
     end
@@ -175,12 +193,14 @@ function BossBrain.pick(choices: { Bosses.Attack }, roll: number): Bosses.Attack
     return choices[#choices]
 end
 
-local function gap(phase: Bosses.Phase, roll: number): number
-    return phase.gapMin + (phase.gapMax - phase.gapMin) * roll
+local function gap(phase: Bosses.Phase, input: Input): number
+    local seconds = phase.gapMin + (phase.gapMax - phase.gapMin) * input.roll()
+    local hurry = phase.hurry
+    return if hurry ~= nil and input.healthFraction <= hurry.below then seconds * hurry.share else seconds
 end
 
 -- Between attacks: a phase change or the plea comes first, then the next attack.
-local function between(brain: Brain, definition: Bosses.BossDefinition, input: Input): Output?
+local function between(brain: Brain, definition: Bosses.BrainDefinition, input: Input): Output?
     local now = input.now
     local wanted = Bosses.phaseFor(definition, input.healthFraction)
     if wanted > brain.phase then
@@ -199,7 +219,7 @@ local function between(brain: Brain, definition: Bosses.BossDefinition, input: I
     return nil
 end
 
-function BossBrain.step(brain: Brain, definition: Bosses.BossDefinition, input: Input): Output
+function BossBrain.step(brain: Brain, definition: Bosses.BrainDefinition, input: Input): Output
     local now = input.now
     local elapsed = now - brain.modeSince
     local mode = brain.mode
@@ -211,7 +231,7 @@ function BossBrain.step(brain: Brain, definition: Bosses.BossDefinition, input: 
             return NONE
         end
         enter(brain, "Stalk", now)
-        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input.roll())
+        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input)
         return out("Ready", brain)
     elseif mode == "Stalk" then
         local changed = between(brain, definition, input)
@@ -222,7 +242,8 @@ function BossBrain.step(brain: Brain, definition: Bosses.BossDefinition, input: 
         if distance == nil or now < brain.nextAttackAt then
             return NONE
         end
-        local chosen = BossBrain.pick(BossBrain.choices(brain, definition, distance, now), input.roll())
+        local choices = BossBrain.choices(brain, definition, distance, now, input.healthFraction)
+        local chosen = BossBrain.pick(choices, input.roll())
         if chosen == nil then
             return NONE
         end
@@ -270,14 +291,14 @@ function BossBrain.step(brain: Brain, definition: Bosses.BossDefinition, input: 
             return changed
         end
         enter(brain, "Stalk", now)
-        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input.roll())
+        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input)
         return out("Ready", brain)
     elseif mode == "PhaseChange" then
         if elapsed < definition.phaseChangeSeconds then
             return NONE
         end
         enter(brain, "Stalk", now)
-        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input.roll())
+        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input)
         return out("PhaseResume", brain)
     else
         -- Plea
@@ -285,7 +306,7 @@ function BossBrain.step(brain: Brain, definition: Bosses.BossDefinition, input: 
             return NONE
         end
         enter(brain, "Stalk", now)
-        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input.roll())
+        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input)
         return out("PleaEnd", brain)
     end
 end

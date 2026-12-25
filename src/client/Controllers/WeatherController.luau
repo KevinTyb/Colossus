@@ -198,6 +198,9 @@ export type Look = {
     decay: Color3,
     density: number,
     haze: number,
+    -- The time of day (Lighting.ClockTime), with the sun in the sky (nil: midnight, and
+    -- an empty sky).
+    clock: number?,
 }
 
 type Tree = { part: BasePart, origin: CFrame, base: Vector3, phase: number, speed: number }
@@ -639,7 +642,12 @@ end
 
 -- A place with its own sky: its light and air, always deep night, nothing of the valley's.
 local function applyRealm(look: Look, t: number, dt: number)
-    Lighting.ClockTime = 0
+    local clock = look.clock
+    Lighting.ClockTime = clock or 0
+    local sky = Lighting:FindFirstChildOfClass("Sky")
+    if sky ~= nil and sky.CelestialBodiesShown ~= (clock ~= nil) then
+        sky.CelestialBodiesShown = clock ~= nil
+    end
     Lighting.Brightness = look.brightness
     Lighting.ExposureCompensation = dayExposure + look.exposure
     Lighting.Ambient = look.ambient
