@@ -232,9 +232,16 @@ Sfx.guardian = table.freeze({
     line = sound(XP_BELL, 0.45, 0.6, { pitchJitter = 0, minDistance = 80, maxDistance = 900, cut = 0.9 }),
 })
 
+local THUNDER_CRACK = "rbxassetid://9126068434" -- "Synth Lightning Crack Sharp Some Rolling Tails 2", 4.6 s
+local THUNDER_ROLL = "rbxassetid://9120017350" -- "Thunder Distant Boom Thud Rapid Hits 6", about 10 s
+local BONE_CRACKS = "rbxassetid://9113540148" -- "Bone Cracks 26", 4.7 s: dry, uneven cracks
+local ROBE_PASS = "rbxassetid://9113842873" -- "Cloth Whooshes Pass Bys 3", 6.3 s: slow, low rumble
+local EERIE_WIND = "rbxassetid://9114228774" -- "Eerie Wind Constant 1", 36 s: steady, a ghostly groan
+local ARCTIC_WIND = "rbxassetid://9118747853" -- "Rumble Ambience Interior Wind Turbo Shaft 5", 40 s: a distant howl
+
 --[[
-    The Warden (client WardenIntro and WardenArenaController). Stand-ins from the sounds
-    above, Roblox-licensed ProSoundEffects, unheard so far.
+    The Warden (client WardenIntro and WardenArenaController). Roblox-licensed
+    ProSoundEffects, picked from their descriptions, unheard so far.
 ]]
 Sfx.warden = table.freeze({
     -- The Vault door shutting behind you.
@@ -249,12 +256,23 @@ Sfx.warden = table.freeze({
     -- His head lifting (stone on stone), his eyes opening, and rising to his feet.
     grind = sound(ROCK_CRACK, 0.6, 0.35, SCENE),
     -- The fingers over his face coming apart.
-    fingers = sound(ROCK_CRACK, 0.5, 1.5, SCENE),
+    fingers = sound(BONE_CRACKS, 0.9, 0.8, SCENE),
     eyes = sound(DEEP_IMPACT, 1, 0.55, SCENE),
     rise = sound(CHAINS, 0.6, 0.7, SCENE),
+    robe = sound(ROBE_PASS, 0.8, 0.85, SCENE),
     -- Thunder: the crack, and the long roll after it.
-    thunder = sound(DEEP_BOOM, 0.9, 0.55, SCENE),
-    thunderRoll = sound(HOLLOW_RUMBLE, 0.9, 0.6, SCENE),
+    thunder = sound(THUNDER_CRACK, 0.9, 0.85, SCENE),
+    thunderRoll = sound(THUNDER_ROLL, 0.9, 1, SCENE),
+})
+
+--[[
+    The wind circling his field, heard everywhere on it for as long as you are there. Two
+    loops of different lengths play together, so the join in either one is covered by the
+    other. Each goes from its `least` volume to its `most` as the storm grows.
+]]
+Sfx.wardenWind = table.freeze({
+    { id = EERIE_WIND, least = 0.35, most = 0.7, pitch = 0.9 },
+    { id = ARCTIC_WIND, least = 0.2, most = 0.8, pitch = 1 },
 })
 
 --[[

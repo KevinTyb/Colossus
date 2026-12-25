@@ -102,6 +102,9 @@ local ARRIVE_SECONDS = 6
 
 local WardenArenaController = {}
 
+-- How long the wind takes to be heard in full after you arrive.
+local WIND_FADE_SECONDS = 3
+
 type Piece = { side: number, from: number, shown: number }
 type Coming = { flash: WardenArena.Flash, at: number }
 
@@ -118,6 +121,9 @@ local coming: { Coming } = {}
 local sky: WardenSky.Sky? = nil
 local wind: WardenWind.Wind? = nil
 local fury = 0
+-- The sound of the wind (Sfx.wardenWind, in the same order), and how far it has faded in.
+local gusts: { Sound } = {}
+local heard = 0
 -- Him, once the intro has left him standing there, and how far he has opened (0 closed, in
 -- phase 1; 1 for phase 2).
 local warden: WardenBody.Body? = nil
@@ -205,6 +211,11 @@ local function enterField(box: BasePart)
     local made = WardenSky.build(fieldCentre(box))
     sky = made
     wind = WardenWind.build(made.centre, made.folder)
+    heard = 0
+    for _, gust in Sfx.wardenWind do
+        -- In the sky's folder, so they stop with it.
+        table.insert(gusts, SoundPlayer.loop(gust.id, gust.pitch, made.folder))
+    end
     WeatherController.setRealm(look)
 end
 
@@ -217,6 +228,7 @@ local function leaveField()
         WardenSky.destroy(sky)
         -- He was in the sky's folder.
         sky, wind, warden = nil, nil, nil
+        table.clear(gusts)
     end
     if lamp ~= nil then
         lamp:Destroy()
@@ -324,6 +336,10 @@ local function update(dt: number)
         local step = dt / FURY_SECONDS
         fury += math.clamp((if type(target) == "number" then target else 0) - fury, -step, step)
         WardenWind.update(wind, dt, fury, GuiService.ReducedMotionEnabled)
+        heard = math.min(heard + dt / WIND_FADE_SECONDS, 1)
+        for i, gust in Sfx.wardenWind do
+            gusts[i].Volume = lerp(gust.least, gust.most, fury) * heard
+        end
         local eye = camera.CFrame.Position
         WardenSky.follow(sky, eye, WardenWind.directionAt(wind, eye) * lerp(GUST_LEAST, GUST_MOST, fury))
     end
