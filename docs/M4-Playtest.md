@@ -354,13 +354,25 @@ Import `~/Documents/RepairPost/RepairPost.fbx` to `ServerStorage.Art.RepairPost`
 for _, p in game.ServerStorage.Art.WardenArena:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
 ```
 
-The Warden is still a block stand-in, and there is no fight yet.
+**To import (the Warden):**
+
+3. Import `~/Documents/Warden/Warden.fbx` to **ReplicatedStorage**.Art (not ServerStorage), and make sure the folder is called `Warden`. Without it, he is a block stand-in.
+4. Run this once in the command bar:
+
+```lua
+for _, p in game.ReplicatedStorage.Art.Warden:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
+There is no fight yet: he only stands there.
 
 **Quick way in (Studio):** press Play, select Workspace in the Explorer, and tick `TestWardenArena` under Attributes. `TestWardenProgress` is how far the fight has gone, from 0 to 1: at 0 the sky is still, up to 0.5 is phase 1 with the clouds beginning to flash, 0.5 starts phase 2's storm, and 1 is its height. **The real way in:** beat the Gate Lion, reach level 8, climb the spiral stair and use "Enter the Vault" at the door.
 
 - [ ] You stop at the door as the screen fades slowly to black. It stays black while the door booms shut, then the field comes up out of the dark and you're walking slowly onto it, looking left, up at the voice, then right. "So is it death that you seek?" appears and stays long enough to read.
 - [ ] You stop. The camera goes past you to the empty field. A point of light falls out of the sky, and the Warden slams down on one knee with his head bowed. The ground cracks and glows.
-- [ ] He lifts his head slowly ("Or is it justice you seek?"), his eyes light up, and the camera is pulled into them. He stands, and you can move again.
+- [ ] He lifts his head slowly ("Or is it justice you seek?"), the fingers over his face open one after another, his eyes light up behind them, and the camera is pulled in. He gets up, carrying the scythe across in front of him as the fingers close, and you can move again.
+- [ ] Nothing on him comes apart, sticks out or turns the wrong way: kneeling, looking up, getting up and standing.
+- [ ] Standing, he is never quite still: he breathes, his robe and chains move, and the fingers twitch.
+- [ ] Setting `TestWardenProgress` to 0.5 or more opens him: the fingers spread like a crown, all six arms come out, and lightning runs in his blade. Below 0.5 he closes again.
 - [ ] Skip works at any point: you can move at once, no subtitle is left behind, and he is standing there.
 - [ ] Phase 1 dark (progress 0): you can see the ground around you and him, banks of fog at the field's edge with the wind circling behind them, a thin mist over the stone, and nothing past them. No stars, northern lights, sun or rain. Ash drifts upwards.
 - [ ] The tornado: dark cloud, pale streaks of wind and broken stone all circle the field the same way, and the storm cloud overhead turns round an open eye. It's slow at progress 0, picks up towards 0.5, leaps up as phase 2 starts and is fastest at 1. Looking at it doesn't make you queasy.

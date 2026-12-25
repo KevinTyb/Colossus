@@ -5,7 +5,8 @@
     in slowly, looking around, while a voice asks "So is it death that you seek?"; the
     camera leaves you for the empty field; a point of light falls out of the sky and the
     Warden slams down on one knee, his head bowed; he lifts it, slowly ("Or is it justice
-    you seek?"), and his eyes open and pull you in. Then he stands.
+    you seek?"), the fingers folded over his face open, and his eyes pull you in. Then he
+    stands, and they close again.
 
     It is each player's own scene, played when they arrive. Skipping it, or its end,
     leaves him standing in the field.
@@ -133,18 +134,23 @@ local function lightAt(
     return light
 end
 
--- He stands in the field, eyes lit: how the scene leaves him.
-local function settle(body: WardenBody.Body, spot: CFrame)
-    WardenBody.pose(body, spot, WardenBody.Stand, WardenBody.Stand, 0)
-    WardenBody.glow(body, 1, 1)
+local function shape(from: WardenBody.PoseName, to: WardenBody.PoseName, k: number, face: number): WardenBody.Shape
+    return { from = from, to = to, k = k, face = face }
 end
 
 --[[
     Plays the scene. `entry` is where they came in (facing the field), `spot` where he
     lands (facing them); `folder` holds what the scene makes, and `reveal` lifts the
-    black screen. Yields until it ends or is skipped; he is left standing.
+    black screen. Yields until it ends or is skipped, and returns him, for whoever moves
+    him from then on (WardenArenaController).
 ]]
-function WardenIntro.play(character: Model, entry: CFrame, spot: CFrame, folder: Instance, reveal: () -> ())
+function WardenIntro.play(
+    character: Model,
+    entry: CFrame,
+    spot: CFrame,
+    folder: Instance,
+    reveal: () -> ()
+): WardenBody.Body
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     local root = character:FindFirstChild("HumanoidRootPart")
     local body = WardenBody.build(folder)
@@ -153,14 +159,13 @@ function WardenIntro.play(character: Model, entry: CFrame, spot: CFrame, folder:
         if shot ~= nil then
             shot:finish()
         end
-        settle(body, spot)
         reveal()
-        return
+        return body
     end
 
     -- Out of sight until he falls.
-    WardenBody.pose(body, spot + Vector3.new(0, FALL_HEIGHT, 0), WardenBody.Kneel, WardenBody.Kneel, 0)
-    WardenBody.glow(body, 0, 0)
+    WardenBody.pose(body, spot + Vector3.new(0, FALL_HEIGHT, 0), shape("Kneel", "Kneel", 0, 0), 0)
+    WardenBody.glow(body, { core = 0, eyes = 0, blade = 0 })
     local key = lightAt((spot * CFrame.new(7, 22, 9)).Position, MOON, 46, 0, folder)
     local blast = lightAt((spot * CFrame.new(0, 5, -7)).Position, MAGENTA, 60, 0, folder)
 
@@ -213,8 +218,8 @@ function WardenIntro.play(character: Model, entry: CFrame, spot: CFrame, folder:
             -- Faster and faster: only his core shows, a falling point of light.
             local k = (t - marks.fall) / (marks.slam - marks.fall)
             local up = FALL_HEIGHT * (1 - k * k)
-            WardenBody.pose(body, spot + Vector3.new(0, up, 0), WardenBody.Kneel, WardenBody.Kneel, 0)
-            WardenBody.glow(body, 1, 0)
+            WardenBody.pose(body, spot + Vector3.new(0, up, 0), shape("Kneel", "Kneel", 0, 0), t)
+            WardenBody.glow(body, { core = 1, eyes = 0, blade = 0 })
             return
         end
         once("slam", t, marks.slam, function()
@@ -233,6 +238,9 @@ function WardenIntro.play(character: Model, entry: CFrame, spot: CFrame, folder:
         once("lift", t, marks.lift, function()
             SoundPlayer.play(Sfx.warden.grind, spot.Position)
         end)
+        once("fingers", t, marks.fingers, function()
+            SoundPlayer.play(Sfx.warden.fingers, spot.Position)
+        end)
         once("eyes", t, marks.eyes, function()
             SoundPlayer.play(Sfx.warden.eyes, spot.Position)
         end)
@@ -242,14 +250,15 @@ function WardenIntro.play(character: Model, entry: CFrame, spot: CFrame, folder:
         end)
         local lift = smooth(marks.lift, marks.lift + 3.2, t)
         local rise = smooth(marks.rise, scene.seconds - 0.5, t)
+        local face = smooth(marks.fingers, marks.eyes + 0.9, t) * (1 - smooth(marks.rise + 0.4, marks.rise + 2.2, t))
         if rise > 0 then
-            WardenBody.pose(body, spot, WardenBody.Look, WardenBody.Stand, rise)
+            WardenBody.pose(body, spot, WardenBody.rising(rise, face), t)
         else
-            WardenBody.pose(body, spot, WardenBody.Kneel, WardenBody.Look, lift)
+            WardenBody.pose(body, spot, shape("Kneel", "Look", lift, face), t)
         end
         -- The core sinks low once he lands, then his eyes open.
         local core = 1 - 0.65 * smooth(marks.slam, marks.slam + 1.5, t) + 0.65 * smooth(marks.eyes, marks.eyes + 0.6, t)
-        WardenBody.glow(body, core, smooth(marks.eyes, marks.eyes + 0.35, t))
+        WardenBody.glow(body, { core = core, eyes = smooth(marks.eyes, marks.eyes + 0.35, t), blade = 0 })
     end)
 
     -- The camera, shot by shot. Offsets are from the player (facing the field) or from
@@ -318,7 +327,7 @@ function WardenIntro.play(character: Model, entry: CFrame, spot: CFrame, folder:
     end
     shot:finish()
     key.Brightness = 1.6
-    settle(body, spot)
+    return body
 end
 
 return WardenIntro

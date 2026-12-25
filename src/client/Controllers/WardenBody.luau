@@ -1,229 +1,352 @@
 --!strict
 
 --[[
-    A stand-in for the Warden (M4) until his body is modelled: a gaunt giant of dark
-    blocks about 24 studs tall, with a magenta core and eyes. Only this screen sees it.
+    The Warden's body on this screen (M4, docs 15-Warden.md): ReplicatedStorage.Art.Warden
+    moved by the joints and poses in Config/WardenRig, or blocks (WardenBlocks) while the
+    art isn't in the place. Only looked at: nothing here collides.
 
-    He is posed from a few joints, each turned from its parent. His front is -Z and his
-    base is the ground under his hips.
+    He is always between two poses, with the fingers over his face opened by their own
+    amount, and never quite still: he breathes, his robe and chains move in the wind, and
+    the fingers twitch. His front is -Z and his base is the ground under his hips.
 ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local WardenRig = require(Shared:WaitForChild("Config"):WaitForChild("WardenRig"))
+
+local WardenBlocks = require(script.Parent.WardenBlocks)
+
+local ART_NAME = "Warden"
+local PREFIX = WardenRig.Prefix
+
+local MAGENTA = Color3.fromHex("#E8345F")
+local EYE = Color3.fromHex("#FF6F92")
+-- What runs along his blade in phase 2.
+local LIGHTNING = Color3.fromHex("#C9CEFF")
 
 local WardenBody = {}
 
-local STONE = Color3.fromHex("#1A151B")
-local ROT = Color3.fromHex("#2A1F27")
-local IRON = Color3.fromHex("#3B3437")
-local MAGENTA = Color3.fromHex("#E8345F")
-local EYE = Color3.fromHex("#FF6F92")
+export type PoseName = WardenRig.PoseName
 
-type JointName =
-    "Hips"
-    | "Torso"
-    | "Head"
-    | "ShoulderL"
-    | "ElbowL"
-    | "ShoulderR"
-    | "ElbowR"
-    | "HipL"
-    | "KneeL"
-    | "HipR"
-    | "KneeR"
-
--- Turns in degrees about X (positive swings a limb forward, or tips the body back).
-export type Pose = { height: number, turns: { [string]: number } }
-
-type JointSpec = { name: JointName, parent: JointName?, at: Vector3 }
-
--- Parents first.
-local JOINTS: { JointSpec } = {
-    { name = "Hips", parent = nil, at = Vector3.zero },
-    { name = "Torso", parent = "Hips", at = Vector3.new(0, 1, 0) },
-    { name = "Head", parent = "Torso", at = Vector3.new(0, 8.2, -0.5) },
-    { name = "ShoulderL", parent = "Torso", at = Vector3.new(-4.6, 7, 0) },
-    { name = "ElbowL", parent = "ShoulderL", at = Vector3.new(0, -6, 0) },
-    { name = "ShoulderR", parent = "Torso", at = Vector3.new(4.6, 7, 0) },
-    { name = "ElbowR", parent = "ShoulderR", at = Vector3.new(0, -6, 0) },
-    { name = "HipL", parent = "Hips", at = Vector3.new(-2, 0, 0) },
-    { name = "KneeL", parent = "HipL", at = Vector3.new(0, -5.6, 0) },
-    { name = "HipR", parent = "Hips", at = Vector3.new(2, 0, 0) },
-    { name = "KneeR", parent = "HipR", at = Vector3.new(0, -5.6, 0) },
+export type Shape = {
+    from: PoseName,
+    to: PoseName,
+    -- How far from one to the other, 0 to 1.
+    k: number,
+    -- How open the fingers over his face are: 0 closed, 1 spread wide.
+    face: number,
 }
 
-type PieceSpec = { joint: JointName, size: Vector3, at: CFrame, color: Color3, glow: boolean }
-
-local function piece(joint: JointName, size: Vector3, at: CFrame, color: Color3, glow: boolean?): PieceSpec
-    return { joint = joint, size = size, at = at, color = color, glow = glow == true }
-end
-
-local PIECES: { PieceSpec } = {
-    piece("Hips", Vector3.new(5.2, 2.6, 3.2), CFrame.new(0, 0, 0), IRON),
-    piece("Torso", Vector3.new(4.6, 4, 3), CFrame.new(0, 1.8, 0), ROT),
-    piece("Torso", Vector3.new(8.4, 5.4, 4.4), CFrame.new(0, 5.4, 0), STONE),
-    piece("Torso", Vector3.new(3.6, 2.4, 4.8), CFrame.new(-4.8, 7.6, 0) * CFrame.Angles(0, 0, 0.35), IRON),
-    piece("Torso", Vector3.new(3.6, 2.4, 4.8), CFrame.new(4.8, 7.6, 0) * CFrame.Angles(0, 0, -0.35), IRON),
-    -- His core, behind a split in the chest.
-    piece("Torso", Vector3.new(0.7, 3.4, 0.4), CFrame.new(0, 5.4, -2.15) * CFrame.Angles(0, 0, 0.3), MAGENTA, true),
-    -- What's left of a cloak.
-    piece("Torso", Vector3.new(3, 9, 0.4), CFrame.new(-2.4, 3.4, 2.7) * CFrame.Angles(0.14, 0, 0.05), ROT),
-    piece("Torso", Vector3.new(3.2, 7.4, 0.4), CFrame.new(1.8, 4.2, 2.8) * CFrame.Angles(0.18, 0, -0.06), ROT),
-    piece("Head", Vector3.new(2.5, 3.2, 2.8), CFrame.new(0, 1.6, 0), STONE),
-    -- A broken crown of horns.
-    piece("Head", Vector3.new(0.7, 3, 0.8), CFrame.new(-1.2, 3.8, 0.3) * CFrame.Angles(0.2, 0, 0.35), IRON),
-    piece("Head", Vector3.new(0.7, 1.7, 0.8), CFrame.new(1.2, 3.2, 0.3) * CFrame.Angles(0.2, 0, -0.35), IRON),
-    piece("Head", Vector3.new(0.75, 0.16, 0.1), CFrame.new(-0.62, 1.7, -1.42) * CFrame.Angles(0, 0, -0.22), EYE, true),
-    piece("Head", Vector3.new(0.75, 0.16, 0.1), CFrame.new(0.62, 1.7, -1.42) * CFrame.Angles(0, 0, 0.22), EYE, true),
-    piece("ShoulderL", Vector3.new(2, 6, 2), CFrame.new(0, -3, 0), ROT),
-    piece("ElbowL", Vector3.new(2.5, 5.4, 2.5), CFrame.new(0, -2.7, 0), STONE),
-    piece("ElbowL", Vector3.new(2.2, 2, 2.4), CFrame.new(0, -6, 0), ROT),
-    piece("ShoulderR", Vector3.new(2, 6, 2), CFrame.new(0, -3, 0), ROT),
-    piece("ElbowR", Vector3.new(2.5, 5.4, 2.5), CFrame.new(0, -2.7, 0), STONE),
-    piece("ElbowR", Vector3.new(2.2, 2, 2.4), CFrame.new(0, -6, 0), ROT),
-    piece("HipL", Vector3.new(2.8, 6, 2.8), CFrame.new(0, -2.8, 0), STONE),
-    piece("KneeL", Vector3.new(2.5, 5.4, 2.5), CFrame.new(0, -2.7, 0), IRON),
-    piece("KneeL", Vector3.new(2.8, 1, 4.4), CFrame.new(0, -5.4, -0.7), STONE),
-    piece("HipR", Vector3.new(2.8, 6, 2.8), CFrame.new(0, -2.8, 0), STONE),
-    piece("KneeR", Vector3.new(2.5, 5.4, 2.5), CFrame.new(0, -2.7, 0), IRON),
-    piece("KneeR", Vector3.new(2.8, 1, 4.4), CFrame.new(0, -5.4, -0.7), STONE),
+export type Glow = {
+    core: number,
+    eyes: number,
+    -- How much lightning there is in his blade.
+    blade: number,
 }
-local EYE_INDEXES = { 12, 13 }
-local CORE_INDEX = 6
 
--- On his right knee, his right fist in the ground, his head bowed.
-WardenBody.Kneel = {
-    height = 6.85,
-    turns = {
-        Torso = -42,
-        Head = -20,
-        ShoulderR = 42,
-        ElbowR = 0,
-        ShoulderL = 70,
-        ElbowL = 34,
-        HipL = 80,
-        KneeL = -80,
-        HipR = 0,
-        KneeR = -90,
-    },
-} :: Pose
+-- One piece of the art: which joint (its place in WardenRig.Joints) carries it, and
+-- where it sits from there.
+type Piece = { part: BasePart, joint: number, rest: CFrame }
 
--- The same, with his head lifted to look at you.
-WardenBody.Look = {
-    height = 6.85,
-    turns = {
-        Torso = -36,
-        Head = 28,
-        ShoulderR = 37,
-        ElbowR = 0,
-        ShoulderL = 64,
-        ElbowL = 34,
-        HipL = 80,
-        KneeL = -80,
-        HipR = 0,
-        KneeR = -90,
-    },
-} :: Pose
-
-WardenBody.Stand = {
-    height = 11.4,
-    turns = {
-        Torso = -9,
-        Head = 3,
-        ShoulderR = 14,
-        ElbowR = 16,
-        ShoulderL = 10,
-        ElbowL = 20,
-        HipL = 8,
-        KneeL = -8,
-        HipR = -4,
-        KneeR = 0,
-    },
-} :: Pose
+type Rig = {
+    parts: { BasePart },
+    pieces: { Piece },
+    core: BasePart?,
+    eyes: BasePart?,
+    veins: BasePart?,
+    -- What the light in his chest and behind the fingers falls on.
+    coreLight: PointLight,
+    eyeLight: PointLight,
+}
 
 export type Body = {
     model: Model,
-    parts: { BasePart },
-    core: BasePart,
-    eyes: { BasePart },
-    coreLight: PointLight,
-    eyeLight: PointLight,
+    rig: Rig?,
+    blocks: WardenBlocks.Body?,
     -- Where the point between his eyes is now.
     face: Vector3,
 }
 
-function WardenBody.build(parent: Instance): Body
-    local model = Instance.new("Model")
-    model.Name = "WardenStandIn"
+local INDEX: { [string]: number } = {}
+for i, joint in WardenRig.Joints do
+    INDEX[joint.name] = i
+end
+
+local function vector(at: { number }): Vector3
+    return Vector3.new(at[1], at[2], at[3])
+end
+
+-- Each pose worked out once: every joint's place and turn in its parent, in the order
+-- of WardenRig.Joints.
+local LOCALS: { [PoseName]: { CFrame } } = {}
+for name, pose in WardenRig.Poses do
+    local locals: { CFrame } = {}
+    for i, joint in WardenRig.Joints do
+        local offset = vector(joint.at)
+        if joint.parent == nil then
+            offset = vector(pose.hips)
+        elseif joint.name == "Scythe_Haft" then
+            offset = vector(pose.scythe)
+        else
+            offset -= vector(WardenRig.Joints[INDEX[joint.parent]].at)
+        end
+        local turn: { number }? = pose.turns[joint.name]
+        local x, y, z = 0, 0, 0
+        if turn ~= nil then
+            x, y, z = math.rad(turn[1]), math.rad(turn[2]), math.rad(turn[3])
+        end
+        locals[i] = CFrame.new(offset) * CFrame.Angles(x, y, z)
+    end
+    LOCALS[name :: PoseName] = locals
+end
+
+-- How far onto his feet he is in a pose (nil: not at all): his robe hangs free only then.
+local STANDING: { [PoseName]: number } = { Rise2 = 0.3, Rise3 = 0.7, Stand = 1, Open = 1 }
+
+-- How a joint moves when he is only standing there. `axis` is the way it swings, by up to
+-- `swing` (radians), at `rate` (radians a second).
+type Life = { axis: Vector3, swing: number, rate: number, phase: number, hangs: boolean }
+
+-- Which way each robe panel faces (degrees round from his back, +Z).
+local PANELS: { [string]: number } =
+    { RobeF_R = 152, RobeS_R = 92, RobeB_R = 31, RobeF_L = -152, RobeS_L = -92, RobeB_L = -31 }
+
+-- How far each part of a panel swings, from the waist down (degrees).
+local PANEL_SWING: { number } = { 1.6, 2.8, 3.6 }
+
+local LIFE: { [number]: Life } = {}
+
+local function lives(name: string, axis: Vector3, degrees: number, rate: number, phase: number, hangs: boolean)
+    LIFE[INDEX[name]] = { axis = axis, swing = math.rad(degrees), rate = rate, phase = phase, hangs = hangs }
+end
+
+lives("Torso", Vector3.xAxis, 0.6, 1.3, 0, false)
+lives("Cowl", Vector3.xAxis, 0.9, 1.3, 0.9, false)
+for name, yaw in PANELS do
+    local facing = math.rad(yaw)
+    -- Swinging about this lifts the panel's hem the way it faces.
+    local axis = Vector3.new(-math.cos(facing), 0, math.sin(facing))
+    for part, degrees in PANEL_SWING do
+        if INDEX[`{name}_{part}`] ~= nil then
+            -- Each part follows the one above it a little late.
+            lives(`{name}_{part}`, axis, degrees, 1.7, facing * 1.5 - part * 0.8, true)
+        end
+    end
+end
+for i, name in { "Chain_WaistL", "Chain_WaistR", "Chain_WristL", "Chain_WristR" } do
+    lives(name, Vector3.new(1, 0, 0.6).Unit, 3.5, 1.9 + i * 0.13, i * 1.7, false)
+end
+for finger = 1, 8 do
+    for part = 2, 3 do
+        lives(`Fold{finger}_{part}`, Vector3.xAxis, 1.4, 0.7 + finger * 0.11, finger * 2.3 + part, false)
+    end
+end
+
+local function art(): Instance?
+    local folder = ReplicatedStorage:FindFirstChild("Art")
+    local found = if folder ~= nil then folder:FindFirstChild(ART_NAME) else nil
+    if found == nil or found:FindFirstChild(PREFIX .. "Hips", true) == nil then
+        return nil
+    end
+    return found
+end
+
+local function lightOn(part: Instance, color: Color3, range: number): PointLight
+    local made = Instance.new("PointLight")
+    made.Color = color
+    made.Range = range
+    made.Brightness = 0
+    made.Shadows = false
+    made.Parent = part
+    return made
+end
+
+local function glowing(part: BasePart, color: Color3)
+    part.Material = Enum.Material.Neon
+    part.Color = color
+    part.CastShadow = false
+    for _, child in part:GetChildren() do
+        if child:IsA("SurfaceAppearance") then
+            child:Destroy()
+        end
+    end
+end
+
+local function pivotOf(part: BasePart): Vector3
+    -- The importer can bake a tilt into pivots: only where they are matters.
+    return (part.CFrame * CFrame.new(part.PivotOffset.Position)).Position
+end
+
+local function buildRig(source: Instance, model: Model): Rig?
+    local found: { [string]: BasePart? } = {}
+    for _, descendant in source:GetDescendants() do
+        if descendant:IsA("BasePart") and string.sub(descendant.Name, 1, #PREFIX) == PREFIX then
+            found[string.sub(descendant.Name, #PREFIX + 1)] = descendant
+        end
+    end
+    -- His shoulders give the size he was imported at and the way he faces.
+    local right, left = found.ArmR_Upper, found.ArmL_Upper
+    if right == nil or left == nil then
+        return nil
+    end
+    local across = pivotOf(right) - pivotOf(left)
+    local joints = WardenRig.Joints
+    local scale = (joints[INDEX.ArmR_Upper].at[1] - joints[INDEX.ArmL_Upper].at[1]) / math.max(across.Magnitude, 0.01)
+    if math.abs(scale - 1) < 0.02 then
+        scale = 1
+    end
+    local facing = if across.X < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity
+
     local parts: { BasePart } = {}
-    for _, spec in PIECES do
-        local part = Instance.new("Part")
-        part.Name = `Warden_{spec.joint}`
+    local pieces: { Piece } = {}
+    local made: { [string]: BasePart } = {}
+    for i, joint in joints do
+        local original: BasePart? = found[joint.name]
+        if original == nil then
+            warn(`The {ART_NAME} art has no {PREFIX}{joint.name}: import it again.`)
+            continue
+        end
+        local rest = (CFrame.new(pivotOf(original)) * facing):ToObjectSpace(original.CFrame)
+        local part = original:Clone()
+        part.Size *= scale
         part.Anchored = true
         part.CanCollide = false
         part.CanQuery = false
         part.CanTouch = false
-        part.Size = spec.size
-        part.Color = spec.color
-        part.Material = if spec.glow then Enum.Material.Neon else Enum.Material.Slate
-        part.CastShadow = not spec.glow
-        part.TopSurface = Enum.SurfaceType.Smooth
-        part.BottomSurface = Enum.SurfaceType.Smooth
         part.Parent = model
+        made[joint.name] = part
         table.insert(parts, part)
+        table.insert(pieces, { part = part, joint = i, rest = CFrame.new(rest.Position * scale) * rest.Rotation })
     end
-    local function light(on: BasePart, range: number): PointLight
-        local made = Instance.new("PointLight")
-        made.Color = MAGENTA
-        made.Range = range
-        made.Brightness = 0
-        made.Shadows = false
-        made.Parent = on
-        return made
+    local core: BasePart?, eyes: BasePart?, veins: BasePart? = made.Core_Glow, made.Eyes_Glow, made.Scythe_Veins_Glow
+    if core ~= nil then
+        glowing(core, MAGENTA)
     end
-    local core = parts[CORE_INDEX]
-    local eyes: { BasePart } = {}
-    for _, index in EYE_INDEXES do
-        parts[index].Transparency = 1
-        table.insert(eyes, parts[index])
+    if eyes ~= nil then
+        glowing(eyes, EYE)
     end
-    model.Parent = parent
+    if veins ~= nil then
+        glowing(veins, MAGENTA)
+    end
     return {
-        model = model,
         parts = parts,
+        pieces = pieces,
         core = core,
         eyes = eyes,
-        coreLight = light(core, 30),
-        eyeLight = light(eyes[1], 16),
-        face = Vector3.zero,
+        veins = veins,
+        coreLight = lightOn(core or left, MAGENTA, 30),
+        eyeLight = lightOn(eyes or left, MAGENTA, 16),
     }
 end
 
--- Puts him at `ground` (front -Z), between pose `a` and pose `b` by `k` (0 to 1).
-function WardenBody.pose(body: Body, ground: CFrame, a: Pose, b: Pose, k: number)
-    local frames: { [string]: CFrame } = {}
-    local height = a.height + (b.height - a.height) * k
-    for _, joint in JOINTS do
-        local from: number? = (a.turns :: { [string]: number? })[joint.name]
-        local to: number? = (b.turns :: { [string]: number? })[joint.name]
-        local turn = (from or 0) + ((to or 0) - (from or 0)) * k
-        local base = if joint.parent ~= nil
-            then frames[joint.parent] * CFrame.new(joint.at)
-            else ground * CFrame.new(0, height, 0)
-        frames[joint.name] = base * CFrame.Angles(math.rad(turn), 0, 0)
+function WardenBody.build(parent: Instance): Body
+    local source = art()
+    if source ~= nil then
+        local model = Instance.new("Model")
+        model.Name = "Warden"
+        local rig = buildRig(source, model)
+        if rig ~= nil then
+            model.Parent = parent
+            return { model = model, rig = rig, blocks = nil, face = Vector3.zero }
+        end
     end
-    for i, spec in PIECES do
-        body.parts[i].CFrame = frames[spec.joint] * spec.at
-    end
-    body.face = (frames.Head * CFrame.new(0, 1.7, -1.4)).Position
+    local blocks = WardenBlocks.build(parent)
+    return { model = blocks.model, rig = nil, blocks = blocks, face = Vector3.zero }
 end
 
--- How lit his core and his eyes are, 0 to 1.
-function WardenBody.glow(body: Body, core: number, eyes: number)
-    body.core.Color = STONE:Lerp(MAGENTA, core)
-    body.core.Material = if core > 0.15 then Enum.Material.Neon else Enum.Material.Slate
-    body.coreLight.Brightness = core * 2.2
-    for _, eye in body.eyes do
-        eye.Transparency = 1 - eyes
+local CLOSED = LOCALS["Look" :: PoseName]
+local HALF_OPEN = LOCALS["LookHalf" :: PoseName]
+local SPREAD = LOCALS["LookOpen" :: PoseName]
+
+-- The fingers go from closed to spread by way of a pose in which no two are alike.
+local function faceLocal(i: number, open: number): CFrame
+    if open < 0.5 then
+        return CLOSED[i]:Lerp(HALF_OPEN[i], open * 2)
     end
-    body.eyeLight.Brightness = eyes * 2.4
+    return HALF_OPEN[i]:Lerp(SPREAD[i], open * 2 - 1)
+end
+
+local function poseRig(rig: Rig, ground: CFrame, shape: Shape, clock: number)
+    local from, to = LOCALS[shape.from], LOCALS[shape.to]
+    local up = STANDING :: { [PoseName]: number? }
+    local standing = (up[shape.from] or 0) * (1 - shape.k) + (up[shape.to] or 0) * shape.k
+    local frames: { CFrame } = table.create(#WardenRig.Joints)
+    for i, joint in WardenRig.Joints do
+        local here = if string.sub(joint.name, 1, 4) == "Fold"
+            then faceLocal(i, shape.face)
+            else from[i]:Lerp(to[i], shape.k)
+        local life = LIFE[i]
+        if life ~= nil then
+            local much = if life.hangs then standing else 1
+            here *= CFrame.fromAxisAngle(life.axis, life.swing * much * math.sin(clock * life.rate + life.phase))
+        end
+        frames[i] = (if joint.parent == nil then ground else frames[INDEX[joint.parent]]) * here
+    end
+    local places: { CFrame } = table.create(#rig.pieces)
+    for i, piece in rig.pieces do
+        places[i] = frames[piece.joint] * piece.rest
+    end
+    workspace:BulkMoveTo(rig.parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+    return frames[INDEX.Cowl]
+end
+
+local BLOCK_POSES: { [PoseName]: WardenBlocks.Pose } = {
+    Stand = WardenBlocks.Stand,
+    Kneel = WardenBlocks.Kneel,
+    Look = WardenBlocks.Look,
+    LookHalf = WardenBlocks.Look,
+    LookOpen = WardenBlocks.Look,
+    Rise1 = WardenBlocks.Look,
+    Rise2 = WardenBlocks.Look,
+    Rise3 = WardenBlocks.Stand,
+    Open = WardenBlocks.Stand,
+}
+
+-- Getting up off his knee: each pose on the way.
+local RISING: { PoseName } = { "Look", "Rise1", "Rise2", "Rise3", "Stand" }
+
+-- His shape `k` (0 to 1) of the way from kneeling, his head up, to standing.
+function WardenBody.rising(k: number, face: number): Shape
+    local at = math.clamp(k, 0, 1) * (#RISING - 1)
+    local i = math.min(math.floor(at), #RISING - 2)
+    return { from = RISING[i + 1], to = RISING[i + 2], k = at - i, face = face }
+end
+
+-- Puts him at `ground` in `shape`. `clock` (seconds, any start) is what he breathes by.
+function WardenBody.pose(body: Body, ground: CFrame, shape: Shape, clock: number)
+    local rig, blocks = body.rig, body.blocks
+    if rig ~= nil then
+        local cowl = poseRig(rig, ground, shape, clock)
+        body.face = if rig.eyes ~= nil then rig.eyes.Position else (cowl * CFrame.new(0, 1.5, -0.8)).Position
+    elseif blocks ~= nil then
+        WardenBlocks.pose(blocks, ground, BLOCK_POSES[shape.from], BLOCK_POSES[shape.to], shape.k)
+        body.face = blocks.face
+    end
+end
+
+-- How lit he is, each 0 to 1.
+function WardenBody.glow(body: Body, glow: Glow)
+    local rig, blocks = body.rig, body.blocks
+    if blocks ~= nil then
+        WardenBlocks.glow(blocks, glow.core, glow.eyes)
+        return
+    elseif rig == nil then
+        return
+    end
+    if rig.core ~= nil then
+        rig.core.Transparency = 1 - glow.core
+    end
+    if rig.eyes ~= nil then
+        rig.eyes.Transparency = 1 - glow.eyes
+    end
+    if rig.veins ~= nil then
+        -- A dull ember until the lightning is in it.
+        rig.veins.Color = MAGENTA:Lerp(LIGHTNING, glow.blade)
+        rig.veins.Transparency = 1 - math.max(glow.blade, glow.core * 0.4)
+    end
+    rig.coreLight.Brightness = glow.core * 2.2
+    rig.eyeLight.Brightness = glow.eyes * 2.4
 end
 
 return WardenBody

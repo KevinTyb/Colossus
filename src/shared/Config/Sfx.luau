@@ -248,6 +248,8 @@ Sfx.warden = table.freeze({
     slamRocks = sound(LOOSE_ROCKS, 0.8, 0.8, SCENE),
     -- His head lifting (stone on stone), his eyes opening, and rising to his feet.
     grind = sound(ROCK_CRACK, 0.6, 0.35, SCENE),
+    -- The fingers over his face coming apart.
+    fingers = sound(ROCK_CRACK, 0.5, 1.5, SCENE),
     eyes = sound(DEEP_IMPACT, 1, 0.55, SCENE),
     rise = sound(CHAINS, 0.6, 0.7, SCENE),
     -- Thunder: the crack, and the long roll after it.

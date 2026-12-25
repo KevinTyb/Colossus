@@ -23,6 +23,8 @@ local INTRO: Bosses.Scene = {
         -- In front of him as the dust thins, and his head lifts.
         close = 15,
         lift = 17.6,
+        -- The fingers folded over his face open, no two at once.
+        fingers = 20.3,
         -- His eyes open and the camera is pulled into them, then out as he stands.
         eyes = 21.4,
         rise = 23.4,

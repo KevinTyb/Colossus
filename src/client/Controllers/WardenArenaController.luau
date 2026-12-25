@@ -32,6 +32,7 @@ local WardenArena = require(Shared:WaitForChild("World"):WaitForChild("WardenAre
 
 local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
+local WardenBody = require(script.Parent.WardenBody)
 local WardenIntro = require(script.Parent.WardenIntro)
 local WardenSky = require(script.Parent.WardenSky)
 local WardenWind = require(script.Parent.WardenWind)
@@ -90,6 +91,8 @@ local SOFT_FLASH = 0.35
 -- Thunder follows its strike by this long, and a flash in the clouds by longer.
 local THUNDER_DELAY = 0.7
 local FAR_THUNDER_DELAY = 1.7
+-- How long he takes to open as phase 2 begins.
+local OPEN_SECONDS = 1.8
 -- How fast the wind's strength follows the fight (its whole range in this long).
 local FURY_SECONDS = 4
 -- How hard it draws the ash along (studs a second, per second), at its least and most.
@@ -115,6 +118,10 @@ local coming: { Coming } = {}
 local sky: WardenSky.Sky? = nil
 local wind: WardenWind.Wind? = nil
 local fury = 0
+-- Him, once the intro has left him standing there, and how far he has opened (0 closed, in
+-- phase 1; 1 for phase 2).
+local warden: WardenBody.Body? = nil
+local opened = 0
 local lamp: PointLight? = nil
 
 local function lerp(a: number, b: number, k: number): number
@@ -208,7 +215,8 @@ local function leaveField()
     showPieces()
     if sky ~= nil then
         WardenSky.destroy(sky)
-        sky, wind = nil, nil
+        -- He was in the sky's folder.
+        sky, wind, warden = nil, nil, nil
     end
     if lamp ~= nil then
         lamp:Destroy()
@@ -273,6 +281,21 @@ local function updateStorm(box: BasePart, dt: number)
     end
 end
 
+-- Standing in the field, breathing: closed in phase 1, open in phase 2.
+local function updateWarden(box: BasePart, dt: number)
+    local body, spot = warden, tagged("WardenSpot")
+    if body == nil or spot == nil then
+        return
+    end
+    local step = dt / OPEN_SECONDS
+    opened = math.clamp(opened + (if box:GetAttribute("Phase") == 2 then step else -step), 0, 1)
+    local k = opened * opened * (3 - 2 * opened)
+    local clock = os.clock()
+    WardenBody.pose(body, spot.CFrame, { from = "Stand", to = "Open", k = k, face = k }, clock)
+    -- The lightning in his blade swells and sinks, slowly.
+    WardenBody.glow(body, { core = 1, eyes = 1, blade = k * (0.8 + 0.2 * math.sin(clock * 2.1)) })
+end
+
 local function update(dt: number)
     local character = Players.LocalPlayer.Character
     local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
@@ -292,6 +315,7 @@ local function update(dt: number)
         enterField(box)
     end
     updateStorm(box, dt)
+    updateWarden(box, dt)
     showPieces()
     carryLamp(root)
     local camera = workspace.CurrentCamera
@@ -335,9 +359,14 @@ local function arrive()
     -- The door shuts behind you in full dark, before anything can be seen.
     SoundPlayer.play(Sfx.warden.door, entry.Position)
     task.wait(WardenScenes.fade.hold)
-    WardenIntro.play(character, entry.CFrame, spot.CFrame, place.folder, function()
+    local body = WardenIntro.play(character, entry.CFrame, spot.CFrame, place.folder, function()
         fade(false)
     end)
+    -- Unless they left, or fell, in the middle of it.
+    if sky == place then
+        opened = 0
+        warden = body
+    end
 end
 
 local function buildBlack()
