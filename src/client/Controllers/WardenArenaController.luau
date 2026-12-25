@@ -35,8 +35,10 @@ local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFl
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFight"))
 local WardenScenes = require(Shared:WaitForChild("Config"):WaitForChild("WardenScenes"))
+local Temple = require(Shared:WaitForChild("World"):WaitForChild("Temple"))
 local WardenArena = require(Shared:WaitForChild("World"):WaitForChild("WardenArena"))
 
+local AreaController = require(script.Parent.AreaController)
 local MusicController = require(script.Parent.MusicController)
 local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -315,6 +317,16 @@ local function forgetFlashes()
     table.clear(coming)
 end
 
+-- All that is heard here, loaded before it is needed: some of it takes several seconds.
+local function loadSounds()
+    MusicController.prepare("WardenVault")
+    MusicController.prepare("WardenDuel")
+    MusicController.prepare("WardenRising")
+    MusicController.prepare("WardenNightmare")
+    MusicController.prepare("WardenGone")
+    SoundPlayer.prepare(Sfx.wardenRecordings())
+end
+
 local function enterField(box: BasePart)
     inside = true
     stormBlend, falling = 0, 0
@@ -324,9 +336,7 @@ local function enterField(box: BasePart)
     sky = made
     wind = WardenWind.build(made.centre, made.folder)
     heard, hush = 0, 1
-    MusicController.prepare("WardenDuel")
-    MusicController.prepare("WardenRising")
-    MusicController.prepare("WardenNightmare")
+    loadSounds()
     -- In the sky's folder, so it stops with it.
     scape = WardenSoundscape.build(made.folder)
     -- Quiet from the first moment, for whoever has beaten him.
@@ -851,6 +861,12 @@ end
 
 function WardenArenaController.start(remotes: Folder)
     buildBlack()
+    AreaController.onChanged(function(area)
+        local state = StateController.get()
+        if area == "Complex" and state ~= nil and Temple.vaultDoorOpens(state.flags) then
+            loadSounds()
+        end
+    end)
     for _, instance in CollectionService:GetTagged("WardenScenery") do
         trackPiece(instance)
     end

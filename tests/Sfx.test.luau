@@ -1,6 +1,7 @@
 --!strict
 
 local Enemies = require("../src/shared/Config/Enemies")
+local Recordings = require("../src/shared/Config/Recordings")
 local Sfx = require("../src/shared/Config/Sfx")
 local TestHelpers = require("./TestHelpers")
 
@@ -122,6 +123,40 @@ test("Everything heard in the Warden's field is valid", function()
         assert(string.match(wind.id, "^rbxassetid://%d+$") ~= nil, `wind {i}: bad id`)
         assert(wind.least >= 0 and wind.most >= 0 and wind.least + wind.most > 0, `wind {i} is heard`)
     end
+end)
+
+test("The Warden's recordings are set against each other by how loud they really are", function()
+    local ids = Sfx.wardenRecordings()
+    assert(#ids > 50, "all of them are there")
+    for i, id in ids do
+        assert(table.find(ids, id) == i, `{id} is in the list twice`)
+        local number = Sfx.numberOf(id)
+        assert(Recordings.of(number) ~= nil, `{number} was measured`)
+        local gain = Recordings.gain(number)
+        assert(gain > 0 and gain <= 10, `{number}: a gain of {gain}`)
+    end
+    assertEqual(Recordings.gain(1), 1, "one that wasn't measured is left alone")
+    assertEqual(Recordings.startFor(1, 0.5), 0, "and starts at its beginning")
+end)
+
+test("A quiet recording is turned up, and one that peaks late starts late", function()
+    local loud, quiet = 9126229409, 9120017350
+    assert(Recordings.gain(quiet) > 2 and Recordings.gain(loud) < 1, "far thunder against a swing")
+    for name, s in Sfx.warden :: { [string]: Sfx.Sound } do
+        local ids = table.clone(s.others or {})
+        table.insert(ids, s.id)
+        for _, id in ids do
+            local volume, from = Sfx.playing(s, id)
+            assert(volume > 0 and volume <= 10, `{name}: a volume of {volume}`)
+            local recording = Recordings.of(Sfx.numberOf(id))
+            assert(recording ~= nil and from >= 0 and from < recording.seconds, `{name} starts inside it`)
+            local left = recording.seconds - from
+            assert(left > 0.35, `{name}: only {left} s of {id} are left`)
+        end
+    end
+    local volume, from = Sfx.playing(Sfx.punch, Sfx.punch.id)
+    assertEqual(volume, Sfx.punch.volume, "other sounds keep the volumes they were given")
+    assertEqual(from, 0, "and their beginnings")
 end)
 
 TestHelpers.finish("Sfx")

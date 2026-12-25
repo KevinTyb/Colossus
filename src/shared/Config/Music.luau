@@ -131,10 +131,11 @@ local playlists: { [PlaylistId]: Playlist } = {
     GuardianAwakening = playlist(0.55, {
         { id = "rbxassetid://9040208531", name = "Majestic Power (e)" },
     }, true),
+    -- His music's volumes are from how loud each track was measured to be (25 Dec 2026).
     -- The Warden's field: his phase 1 music, mysterious and sad, choir and harp
     -- (APMOfficial, unheard). Other good fits: Mozart's Requiem, "Lacrimosa" 1844309470
     -- or "Kyrie" 1844309356.
-    WardenVault = playlist(0.45, {
+    WardenVault = playlist(0.7, {
         { id = "rbxassetid://9046458196", name = "Angels" },
     }, true),
     -- His phase 1 fight, from the moment you can move: warlike and tense, a full orchestra

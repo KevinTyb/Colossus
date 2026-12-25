@@ -12,7 +12,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Sfx"))
+local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+local Recordings = require(Config:WaitForChild("Recordings"))
+local Sfx = require(Config:WaitForChild("Sfx"))
 
 local SoundPlayer = require(script.Parent.SoundPlayer)
 
@@ -27,6 +29,8 @@ local HELD = 0.5
 
 export type Scape = {
     loops: { Sound },
+    -- What makes a volume of 1 as loud for one as for another.
+    gains: { number },
     -- When each of Sfx.wardenField is next heard (by `clock`).
     due: { number },
     clock: number,
@@ -49,15 +53,16 @@ end
 -- Starts it, silent. It ends with `parent`.
 function WardenSoundscape.build(parent: Instance): Scape
     local rng = Random.new()
-    local loops: { Sound } = {}
+    local loops: { Sound }, gains: { number } = {}, {}
     for i, wind in Sfx.wardenWind do
         loops[i] = SoundPlayer.loop(wind.id, wind.pitch, parent)
+        gains[i] = Recordings.gain(Sfx.numberOf(wind.id))
     end
     local due: { number } = {}
     for i, passing in Sfx.wardenField do
         due[i] = wait(rng, passing, 0) * rng:NextNumber(0.3, 1)
     end
-    return { loops = loops, due = due, clock = 0, gustAt = -100, rng = rng }
+    return { loops = loops, gains = gains, due = due, clock = 0, gustAt = -100, rng = rng }
 end
 
 -- How much of a gust is going past now, 0 to 1.
@@ -89,7 +94,7 @@ function WardenSoundscape.update(
     local swell = 1 + SWELL * math.clamp(breath, -1, 1) + GUST_SWELL * gust
     for i, wind in Sfx.wardenWind do
         local loop = scape.loops[i]
-        loop.Volume = lerp(wind.least, wind.most, fury) * swell * loud
+        loop.Volume = lerp(wind.least, wind.most, fury) * scape.gains[i] * swell * loud
         loop.PlaybackSpeed = wind.pitch * (1 + PITCH_SWELL * (swell - 1))
     end
     if loud < HELD then

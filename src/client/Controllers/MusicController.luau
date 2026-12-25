@@ -20,6 +20,8 @@ local AreaController = require(script.Parent.AreaController)
 
 -- How long to wait for a track to load before skipping it.
 local LOAD_TIMEOUT = 10
+-- How long to wait for it before playing another of the playlist that has loaded.
+local LOAD_PATIENCE = 1.5
 
 local MusicController = {}
 
@@ -58,6 +60,17 @@ local function fadeOut(sound: Sound)
     tween:Play()
 end
 
+-- Any track of a playlist that can be played now.
+local function loadedOf(playlist: Music.Playlist): Sound?
+    for _, track in playlist.tracks do
+        local sound: Sound? = sounds[track.id]
+        if sound ~= nil and sound.IsLoaded and sound.TimeLength > 0 then
+            return sound
+        end
+    end
+    return nil
+end
+
 -- Waits `seconds`, returning false early if the playlist changed meanwhile.
 local function waitWhile(seconds: number, mine: number): boolean
     local deadline = os.clock() + seconds
@@ -86,6 +99,10 @@ local function run(playlistId: Music.PlaylistId, mine: number)
         local loadStart = os.clock()
         while not sound.IsLoaded and os.clock() - loadStart < LOAD_TIMEOUT and generation == mine do
             task.wait(0.25)
+            local ready = if os.clock() - loadStart > LOAD_PATIENCE then loadedOf(playlist) else nil
+            if ready ~= nil then
+                sound, from = ready, 0
+            end
         end
         if generation ~= mine then
             return

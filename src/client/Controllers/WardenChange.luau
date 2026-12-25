@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+local Recordings = require(Config:WaitForChild("Recordings"))
 local Sfx = require(Config:WaitForChild("Sfx"))
 local WardenScenes = require(Config:WaitForChild("WardenScenes"))
 local WardenStormRig = require(Config:WaitForChild("WardenStormRig"))
@@ -460,6 +461,10 @@ local function heartbeat(t: number): (number, number)
         if t < marks.spread then 1 + 0.7 * smooth(marks.chains, marks.spread, t) else 0.85
 end
 
+local function loudness(loop: Sfx.Loop): number
+    return loop.volume * Recordings.gain(Sfx.numberOf(loop.id))
+end
+
 local function sounds(act: Act, ground: CFrame, t: number)
     local function once(name: string, at: number, fn: () -> ())
         if t >= at and not act.done[name] then
@@ -472,9 +477,9 @@ local function sounds(act: Act, ground: CFrame, t: number)
     end
     local chest = ground.Position + Vector3.new(0, 14, 0)
 
-    act.dread.Volume = Sfx.wardenDread.volume * dread(t)
+    act.dread.Volume = loudness(Sfx.wardenDread) * dread(t)
     local loud, fast = heartbeat(t)
-    act.heart.Volume = Sfx.wardenHeart.volume * loud
+    act.heart.Volume = loudness(Sfx.wardenHeart) * loud
     act.heart.PlaybackSpeed = Sfx.wardenHeart.pitch * fast
     -- From its slowest, both times.
     once("heart", marks.press, function()

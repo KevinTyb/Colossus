@@ -58,7 +58,9 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
     lastPlayed[s] = which
     local sound = Instance.new("Sound")
     sound.SoundId = id
-    sound.Volume = s.volume * (volumeScale or 1)
+    local volume, from = Sfx.playing(s, id)
+    sound.Volume = volume * (volumeScale or 1)
+    sound.TimePosition = from
     sound.PlaybackSpeed = Sfx.pitchFor(s, rng:NextNumber()) * (pitchScale or 1)
     sound.RollOffMode = Enum.RollOffMode.InverseTapered
     sound.RollOffMinDistance = s.minDistance
@@ -100,6 +102,22 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
         Debris:AddItem(holder, 20)
     end
     return sound
+end
+
+-- Loads recordings ahead of time, so that the first play of each comes on the moment.
+function SoundPlayer.prepare(ids: { string })
+    local held = SoundService:FindFirstChild("Prepared") or Instance.new("Folder")
+    held.Name = "Prepared"
+    held.Parent = SoundService
+    for _, id in ids do
+        local number = tostring(Sfx.numberOf(id))
+        if held:FindFirstChild(number) == nil then
+            local sound = Instance.new("Sound")
+            sound.Name = number
+            sound.SoundId = id
+            sound.Parent = held
+        end
+    end
 end
 
 -- A loop heard at the same volume everywhere, silent until its Volume is raised. The caller
