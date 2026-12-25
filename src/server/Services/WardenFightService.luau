@@ -22,9 +22,9 @@
     Phase 2 has its own mind and numbers (Config/WardenStorm): Boss/WardenStormFight says
     where he goes and Boss/WardenStormBlows lands his hits. When that bar is empty too he
     is beaten: everyone in the fight gets the WardenDefeated flag, and he doesn't come
-    back for them. The field stays quiet unless somebody who hasn't beaten him walks in;
-    then whoever is there is in that fight too. (His defeat scene isn't here yet: he goes
-    down where he is.)
+    back for them. His end plays like the phase change (Config/WardenScenes.fall, from
+    PhaseAt), and then their XP comes and the door opens. The field stays quiet unless
+    somebody who hasn't beaten him walks in; then whoever is there is in that fight too.
 
     Studio aids (Workspace attributes):
     - TestWardenProgress (WardenService) sets his health too: 0.25 is half of phase 1,
@@ -59,7 +59,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local WardenService = require(script.Parent.WardenService)
 local XpOrbService = require(script.Parent.XpOrbService)
 
-local change = WardenScenes.change
+local change, ending = WardenScenes.change, WardenScenes.fall
 local MET_FLAG: PlayerFlags.FlagId = "WardenMet"
 local BEATEN_FLAG: PlayerFlags.FlagId = "WardenDefeated"
 
@@ -111,8 +111,9 @@ local gait: Gait = "Still"
 local gaitUntil = 0
 local side = 1
 local fightersCheckAt = 0
--- Which moments of the phase change have come, and who has skipped it.
-local changeDone: { [string]: boolean } = {}
+-- Which moments of the scene he is in (his phase change, or his end) have come, and who has
+-- skipped it.
+local sceneDone: { [string]: boolean } = {}
 local skipped: { [Player]: boolean } = {}
 local random = Random.new()
 
@@ -380,10 +381,42 @@ local function returnToSpot()
     end
 end
 
--- Nobody is fighting any more: he is as he was.
+-- What everyone who had a part in beating him is given.
+local function reward()
+    for player in helped do
+        if player.Parent == nil or PlayerDataService.getData(player) == nil then
+            continue
+        end
+        local root = rootOf(player)
+        if fighters[player] then
+            -- Out of what is left of him.
+            XpOrbService.drop(player, spot * Vector3.new(0, 3, -5), WardenFight.Xp)
+        elseif root ~= nil then
+            XpOrbService.drop(player, root.Position, WardenFight.Xp)
+        else
+            -- They fell just before the end: it waits for them where they wake.
+            player.CharacterAdded:Once(function(character: Model)
+                local woken = character:WaitForChild("HumanoidRootPart", 10)
+                task.wait(1)
+                if woken ~= nil and woken:IsA("BasePart") then
+                    XpOrbService.drop(player, woken.Position, WardenFight.Xp)
+                end
+            end)
+        end
+        if not fighters[player] then
+            PlayerDataService.notify(player, `{WardenFight.DisplayName} is no more.`, "Success")
+        end
+    end
+end
+
+-- Nobody is fighting any more: he is as he was (or he is beaten, and it is over).
 local function reset()
+    local beaten = brain.mode == "Defeated"
+    if beaten then
+        reward()
+    end
     for player in fighters do
-        tell(player, "End", model, false)
+        tell(player, "End", model, beaten)
     end
     table.clear(fighters)
     table.clear(counted)
@@ -484,62 +517,43 @@ end
 
 -- Being hurt -----------------------------------------------------------------------
 
--- What everyone who had a part in it is given.
-local function reward()
-    local g = glide
-    for player in fighters do
-        helped[player] = true
-    end
-    for player in helped do
-        local data = if player.Parent ~= nil then PlayerDataService.getData(player) else nil
-        if data == nil then
-            continue
-        end
-        data.Flags[BEATEN_FLAG] = true
-        local root = rootOf(player)
-        if fighters[player] and g ~= nil then
-            XpOrbService.drop(player, Vector3.new(g.root.Position.X, g.ground + 3, g.root.Position.Z), WardenFight.Xp)
-        elseif root ~= nil then
-            XpOrbService.drop(player, root.Position, WardenFight.Xp)
-        end
-        PlayerDataService.notify(player, `{WardenFight.DisplayName} is no more.`, "Success")
-        PlayerDataService.replicate(player)
-    end
-    table.clear(helped)
-end
-
--- His second bar has run out: he is beaten. Until his defeat has its scene he goes down
--- where he is, and the door opens.
-local function fall()
+-- One of his scenes begins: he stops where he is.
+local function beginScene()
     clearMoves()
-    BossBrain.defeat(brain, os.clock())
-    gone = false
-    local g, f = glide, storm
-    if g ~= nil and f ~= nil then
-        g.rush = nil
-        BossGlide.stop(g, STOP_ACCEL)
-        WardenStormFight.comeDown(f, 0.9)
-    end
-    set({ State = brain.mode, Gone = false, Move = "Fallen", MoveStage = "Recover", MoveAt = serverNow() })
-    fx("Beaten", nil, nil, nil)
-    reward()
-    WardenService.setFight(1, 1)
-    WardenService.setExitOpen(true)
-end
-
--- His bar has run out, and he is anything but beaten: the phase change begins.
-local function openUp()
-    local g = glide
-    BossBrain.changePhase(brain, os.clock())
-    clearMoves()
-    table.clear(changeDone)
+    table.clear(sceneDone)
     table.clear(skipped)
     gone = false
+    local g = glide
     if g ~= nil then
         g.rush = nil
         BossGlide.stop(g, STOP_ACCEL)
     end
     set({ State = brain.mode, Phase = 2, Gone = false, PhaseAt = serverNow() })
+end
+
+-- His second bar has run out: he is beaten, and stays so for everyone who had a part in
+-- it, whatever happens to them before his end has played.
+local function fall()
+    BossBrain.defeat(brain, os.clock())
+    beginScene()
+    fx("Beaten", nil, nil, nil)
+    for player in fighters do
+        helped[player] = true
+    end
+    for player in helped do
+        local data = if player.Parent ~= nil then PlayerDataService.getData(player) else nil
+        if data ~= nil then
+            data.Flags[BEATEN_FLAG] = true
+            PlayerDataService.replicate(player)
+        end
+    end
+    WardenService.setStill(true, true)
+end
+
+-- His bar has run out, and he is anything but beaten: the phase change begins.
+local function openUp()
+    BossBrain.changePhase(brain, os.clock())
+    beginScene()
     WardenService.setStill(true)
 end
 
@@ -572,15 +586,25 @@ local function takePlaces()
     end
 end
 
+-- Does something the first time the scene he is in gets that far (seconds).
+local function once(name: string, at: number, fn: () -> ())
+    if os.clock() - brain.modeSince >= at and not sceneDone[name] then
+        sceneDone[name] = true
+        fn()
+    end
+end
+
+-- The moments of his end that are the server's.
+local function updateFall()
+    once("set", ending.marks.set, takePlaces)
+    once("still", ending.marks.still, function()
+        WardenService.setStill(true)
+    end)
+    once("over", ending.seconds, reset)
+end
+
 -- The moments of the phase change that are the server's.
 local function updateChange()
-    local t = os.clock() - brain.modeSince
-    local function once(name: string, at: number, fn: () -> ())
-        if t >= at and not changeDone[name] then
-            changeDone[name] = true
-            fn()
-        end
-    end
     once("set", change.marks.set, takePlaces)
     once("reveal", change.marks.reveal, function()
         -- A second full bar, and the storm with it.
@@ -604,9 +628,10 @@ local function updateChange()
     end)
 end
 
--- Once everybody has skipped it, every screen goes to its end.
+-- Once everybody has skipped the scene he is in, every screen goes to its end.
 local function onSkip(player: Player)
-    if brain.mode ~= "PhaseChange" or not fighters[player] or changeDone.over then
+    local scene = if brain.mode == "PhaseChange" then change elseif brain.mode == "Defeated" then ending else nil
+    if scene == nil or not fighters[player] or sceneDone.over then
         return
     end
     skipped[player] = true
@@ -615,8 +640,8 @@ local function onSkip(player: Player)
             return
         end
     end
-    brain.modeSince = math.min(brain.modeSince, os.clock() - change.seconds)
-    set({ PhaseAt = serverNow() - change.seconds })
+    brain.modeSince = math.min(brain.modeSince, os.clock() - scene.seconds)
+    set({ PhaseAt = serverNow() - scene.seconds })
 end
 
 local function onDamaged(player: Player, amount: number)
@@ -777,10 +802,8 @@ local function update(dt: number)
         return
     end
     if brain.mode == "Defeated" then
+        updateFall()
         BossGlide.update(g, dt, a)
-        if now - brain.modeSince > WardenFight.StandInSeconds then
-            reset()
-        end
         return
     end
     if brain.mode == "PhaseChange" then

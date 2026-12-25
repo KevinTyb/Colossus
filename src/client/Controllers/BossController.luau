@@ -629,7 +629,7 @@ local function showBanner(model: Model)
     end
     local display = model:GetAttribute("DisplayName")
     local name = if type(display) == "string" then display else "The foe"
-    ui.banner.Text = `{string.upper(name)} IS AT REST`
+    ui.banner.Text = `{string.upper(name)} IS {if isWarden(model) then "NO MORE" else "AT REST"}`
     ui.banner.TextSize = 52
     fadeText(ui.banner, 0, 1.2)
     TweenService:Create(ui.bannerBand, TweenInfo.new(1.2), { BackgroundTransparency = 0 }):Play()
@@ -731,7 +731,13 @@ local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d:
     elseif kind == "End" and typeof(a) == "Instance" and a:IsA("Model") then
         local won = b == true
         current = nil
-        if won then
+        if isWarden(a) then
+            -- (The field has its own music, and its own way out.)
+            hideBar(0)
+            if won then
+                showBanner(a)
+            end
+        elseif won then
             -- Sent once his story has ended (the choice and its scene): the banner now.
             hideBar(0)
             showBanner(a)

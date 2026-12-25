@@ -112,7 +112,61 @@ local CHANGE: Bosses.Scene = {
 }
 table.freeze(CHANGE)
 
--- Where the players are put for it: this far in front of him, side by side, this far apart.
+-- His second bar is empty (docs 17-Warden-Defeat.md, "The hand closes"). His swords burst
+-- and he lands on his feet: he doesn't kneel now either. His wings fall off him, the chains
+-- he called come for him by themselves, and the fingers begin to move. He begs, as he said
+-- you would. Then the hand has him, and it is morning.
+local FALL: Bosses.Scene = {
+    seconds = 35.5,
+    marks = table.freeze({
+        -- As in his change: everyone is put in their places behind a blink of black.
+        set = 0.45,
+        seen = 0.9,
+        -- His swords crack, and burst; he drops out of the air.
+        burst = 2.3,
+        land = 3,
+        -- One wing feather after another, over this long.
+        crumble = 7.6,
+        crumbled = 10.2,
+        -- The storm stops.
+        still = 10.4,
+        -- The chains, and the hand.
+        chains = 11,
+        hooked = 12.4,
+        fingers = 13.2,
+        -- He looks up at it, turns back to you, and holds out his hand.
+        look = 13.9,
+        turn = 16,
+        reach = 17,
+        drag = 20.2,
+        -- They have him: black.
+        close = 23.4,
+        black = 23.9,
+        -- The clouds open on the morning, and his empty hood comes down.
+        dawn = 25,
+        hood = 26,
+        lands = 30.2,
+        -- The light that was in it.
+        light = 31,
+    }),
+    lines = table.freeze({
+        table.freeze({
+            at = 4.1,
+            text = "No. [1] I do not end.",
+            speaker = "Warden",
+            seconds = 3.6,
+        }),
+        table.freeze({
+            at = 17.7,
+            text = "Please...",
+            speaker = "Warden",
+            seconds = 2.4,
+        }),
+    }),
+}
+table.freeze(FALL)
+
+-- Where the players are put for them: this far in front of him, side by side, this far apart.
 -- And where it leaves him: hanging this high in the air, this far behind where he stood.
 local PLACES = table.freeze({ back = 19, apart = 8, aloft = table.freeze({ up = 20, back = 24 }) })
 
@@ -123,4 +177,4 @@ local FADE = table.freeze({ out = 1.4, hold = 1.5, back = 2 })
 -- The cut into the phase change: as fast as a blink.
 local CUT = table.freeze({ out = 0.25, back = 0.5 })
 
-return table.freeze({ intro = INTRO, change = CHANGE, places = PLACES, fade = FADE, cut = CUT })
+return table.freeze({ intro = INTRO, change = CHANGE, fall = FALL, places = PLACES, fade = FADE, cut = CUT })

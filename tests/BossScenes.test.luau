@@ -20,6 +20,7 @@ local scenes: { { name: string, scene: Bosses.Scene, by: number } } = {
     { name = "spare", scene = definition.spare, by = definition.spare.marks.banner },
     { name = "the Warden's intro", scene = WardenScenes.intro, by = WardenScenes.intro.seconds },
     { name = "the Warden's change", scene = WardenScenes.change, by = WardenScenes.change.seconds },
+    { name = "the Warden's end", scene = WardenScenes.fall, by = WardenScenes.fall.marks.drag },
 }
 
 test("Every line is given time to be said in full before the next one", function()
@@ -93,6 +94,45 @@ test("The Warden's change runs in order", function()
     assert(change.lines[2].at > marks.press and ends(2) <= marks.turn, "said while you kneel")
     assert(change.lines[3].at > marks.split and ends(3) <= marks.reveal, "said before the hand is shown")
     -- Everyone is moved while the screen is black.
+    assert(marks.set >= WardenScenes.cut.out, "black before anyone is moved")
+end)
+
+test("The Warden's end runs in order", function()
+    local fall = WardenScenes.fall
+    local marks = fall.marks
+    local order = {
+        "set",
+        "seen",
+        "burst",
+        "land",
+        "crumble",
+        "crumbled",
+        "still",
+        "chains",
+        "hooked",
+        "fingers",
+        "look",
+        "turn",
+        "reach",
+        "drag",
+        "close",
+        "black",
+        "dawn",
+        "hood",
+        "lands",
+        "light",
+    }
+    for i = 2, #order do
+        assert(marks[order[i - 1]] < marks[order[i]], `{order[i - 1]} comes before {order[i]}`)
+    end
+    assert(marks.light + 3 < fall.seconds, "time for the light to go by")
+    local function ends(i: number): number
+        local line = fall.lines[i]
+        return line.at + Voices.spokenSeconds(line.text, line.speaker, line.style)
+    end
+    -- He won't have it until his wings go, and begs with his hand held out.
+    assert(fall.lines[1].at > marks.land and ends(1) <= marks.crumble, "said before his wings go")
+    assert(fall.lines[2].at > marks.reach and ends(2) <= marks.drag, "said with his hand held out")
     assert(marks.set >= WardenScenes.cut.out, "black before anyone is moved")
 end)
 

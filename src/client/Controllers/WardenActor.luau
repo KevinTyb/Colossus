@@ -186,7 +186,6 @@ local function updateStorm(actor: Actor, dt: number)
         step = numberOf(model, "MoveStep", 0),
         stage = if type(stage) == "string" then stage else "",
         through = math.clamp(since / math.max(numberOf(model, "MoveSeconds", 1), 0.01), 0, 1),
-        fallen = if model:GetAttribute("State") == "Defeated" then math.max(since, 0) else nil,
     }, actor.gone, actor.fingers, dt)
     actor.dark = 0
 end

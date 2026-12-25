@@ -120,9 +120,9 @@ local function fly(f: Fight, to: Vector3, seconds: number, ease: WardenStorm.Eas
 end
 
 -- Down onto the stone, if he is off it.
-function WardenStormFight.comeDown(f: Fight, seconds: number?)
+local function comeDown(f: Fight)
     if f.glide.lift > 0.05 then
-        fly(f, floorAt(f, f.glide.root.Position), seconds or DOWN_SECONDS, "Smooth")
+        fly(f, floorAt(f, f.glide.root.Position), DOWN_SECONDS, "Smooth")
     end
 end
 
@@ -220,7 +220,7 @@ function WardenStormFight.onEvent(f: Fight, out: BossBrain.Output, target: BaseP
         table.clear(f.done)
         BossGlide.stop(g, STOP_ACCEL)
         lent.set({ MoveStage = "Recover", MoveAt = lent.serverNow(), MoveSeconds = attack.recover })
-        WardenStormFight.comeDown(f)
+        comeDown(f)
         return
     end
     local step = attack.steps[out.stepIndex]

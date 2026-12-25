@@ -177,10 +177,6 @@ WardenFight.brain = table.freeze({
     pleaSeconds = 0,
 }) :: Bosses.BrainDefinition
 
--- Until his defeat has its scene: how long he lies there. Then he is gone (and back, for
--- anyone on the field who hasn't beaten him).
-WardenFight.StandInSeconds = 14
-
 -- How many of his fingers are open with this fraction of his health left.
 function WardenFight.fingersOpen(fraction: number): number
     local gone = 1 - math.clamp(fraction, 0, 1)

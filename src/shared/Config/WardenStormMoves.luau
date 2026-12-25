@@ -484,26 +484,6 @@ local STUCK = key({
     wSpread = 0.4,
     wHalf = 0.6,
 })
--- Beaten.
-WardenStormMoves.Fallen = key({
-    lift = -5.4,
-    lean = 34,
-    bow = 40,
-    rYaw = 30,
-    rOut = 5.6,
-    rUp = 9.6,
-    rWay = 24,
-    rPitch = -36,
-    lYaw = -58,
-    lOut = 4.6,
-    lUp = 8.4,
-    lWay = -76,
-    lPitch = -18,
-    fly = 0,
-    wFold = 0.6,
-    wHalf = 0.4,
-})
-
 local function smooth(k: number): number
     local x = math.clamp(k, 0, 1)
     return x * x * (3 - 2 * x)

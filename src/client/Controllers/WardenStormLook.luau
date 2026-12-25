@@ -29,8 +29,6 @@ export type Moment = {
     stage: string,
     -- How far through the stage he is, 0 to 1.
     through: number,
-    -- Beaten, and for how long (seconds).
-    fallen: number?,
 }
 
 export type Look = {
@@ -54,8 +52,6 @@ local HANG = 1.7
 -- Falling out of the clouds he points down, further than his diving pose does: turned by
 -- this much more about his middle (radians).
 local PLUNGE, MIDDLE = -0.95, 13
--- Beaten: his light goes out over this long, then he does.
-local DIM_SECONDS, GOES_AT, GOES_SECONDS = 2.6, 4, 1.8
 
 local WORN: WardenBody.Wear = { wings = true, hood = true, weapon = "Swords", pinch = false }
 
@@ -168,20 +164,16 @@ function WardenStormLook.draw(
     dt: number
 )
     local clock = os.clock()
-    local fallen = moment.fallen
-    local goal = if fallen ~= nil
-        then WardenStormMoves.Fallen
-        else WardenStormMoves.at(moment.move, moment.step, moment.stage :: WardenStormMoves.Stage, moment.through)
-    local rate = if fallen ~= nil then 3 else KEY_RATE
+    local goal = WardenStormMoves.at(moment.move, moment.step, moment.stage :: WardenStormMoves.Stage, moment.through)
     -- Unseen, he may as well already be in it.
-    look.key = if gone >= 1 then goal else WardenStormMoves.mix(look.key, goal, 1 - math.exp(-dt * rate))
+    look.key = if gone >= 1 then goal else WardenStormMoves.mix(look.key, goal, 1 - math.exp(-dt * KEY_RATE))
     local key = look.key
 
     -- His wings beat harder as he climbs, and hold still for a blow.
     local climbing = math.clamp(velocity.Y / 30, 0, 1)
     look.effort = towards(look.effort, climbing, dt * 3)
     look.beat += dt * (BEAT_REST + (BEAT_HARD - BEAT_REST) * look.effort)
-    local free = if fallen ~= nil or moment.stage == "Strike" then 0 else 1
+    local free = if moment.stage == "Strike" then 0 else 1
     local beat = (0.12 + 0.6 * look.effort) * (0.5 + 0.5 * math.sin(look.beat)) * free
     local shares: { WardenBody.WingShare } = {}
     for i, wing in WardenStormMoves.Wings do
@@ -192,7 +184,7 @@ function WardenStormLook.draw(
         shares[i] = { pose = wing.pose, much = much }
     end
 
-    local float = if fallen ~= nil then 0 else HANG * key.fly + 0.25 * math.sin(clock * 1.2) * key.fly
+    local float = HANG * key.fly + 0.25 * math.sin(clock * 1.2) * key.fly
     local drift = { velocity = ground:VectorToObjectSpace(velocity), float = float }
     local torn = WardenBody.hasStorm(body)
     WardenBody.wear(body, WORN)
@@ -218,10 +210,8 @@ function WardenStormLook.draw(
     local drawn = moment.stage == "Tell" and kindOf(moment) ~= nil
     local heat = if sword ~= nil then 1 elseif drawn then moment.through else 0
     look.heat = towards(look.heat, heat, dt * (if heat > look.heat then 5 else 2.5))
-    local dim = if fallen ~= nil then 1 - smooth(fallen / DIM_SECONDS) else 1
-    local leaving = if fallen ~= nil then smooth((fallen - GOES_AT) / GOES_SECONDS) else 0
-    WardenBody.fade(body, math.max(gone, leaving))
-    local lit = (1 - gone) * dim
+    WardenBody.fade(body, gone)
+    local lit = 1 - gone
     WardenBody.glow(body, {
         core = lit,
         eyes = lit,

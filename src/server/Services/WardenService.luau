@@ -228,14 +228,16 @@ function WardenService.setFight(newPhase: number, healthLeft: number, seen: bool
     end
 end
 
--- The storm holds its breath: no wind and no flashes (his phase change), until it's told
--- to go on.
-function WardenService.setStill(quiet: boolean)
+-- The storm holds its breath while a scene has the field: no wind and no flashes, until
+-- it's told to go on. With `raging` only the flashes stop, and the dark stays phase 2's.
+function WardenService.setStill(quiet: boolean, raging: boolean?)
     still = quiet
     local box = tagged("WardenArena")
     if quiet and box ~= nil then
-        WardenService.setFight(1, 0)
-        box:SetAttribute("Fury", 0)
+        WardenService.setFight(if raging then 2 else 1, 0)
+        if not raging then
+            box:SetAttribute("Fury", 0)
+        end
     end
 end
 

@@ -439,7 +439,7 @@ for _, p in game.ReplicatedStorage.Art.WardenPhase2:GetDescendants() do if p:IsA
 
 His wings, torn hood and swords come with the import in Step 10. Without it he fights the same way, with the scythe in his right hand and nothing to see in his left.
 
-**Studio aids (Workspace attributes):** `TestWardenProgress` from 0.5 to 1 is his health in phase 2: 0.63 starts the lightning and the judgement, 0.75 his free hands and his weight, 0.88 is where he hurries, and 1 beats him. His full health is 7,500 (`WardenFullHealth`), and 15% of that in Studio.
+**Studio aids (Workspace attributes):** `TestWardenProgress` from 0.5 to 1 is his health in phase 2: 0.63 starts the lightning and the judgement, 0.75 his free hands and his weight, 0.88 is where he hurries, and 1 beats him (Step 12). His full health is 7,500 (`WardenFullHealth`), and 15% of that in Studio.
 
 - [ ] **He opens with the falling star.** He goes up into the clouds and is gone. Jagged cracks of light follow you over the floor, then stop and burn white: get out of them. He comes down on that spot head first, burning, with both swords down, and a wave of broken stone runs out from it. Jump over the wave. Then he is stuck for a moment: your best chance to hit him.
 - [ ] Between attacks he hangs just over the stone with his swords trailing and his wings beating slowly. He turns with you, and never steps or jerks.
@@ -454,10 +454,31 @@ His wings, torn hood and swords come with the import in Step 10. Without it he f
 - [ ] You can lock on to him in the air. The lock lets go while he is gone.
 - [ ] "Mephisto" plays all the way through, and stops when he is beaten or you leave.
 - [ ] Every sword cut, wave, bolt and gust has a sound (`Sfx.warden`, not heard yet).
-- [ ] **Beating him (stand-in):** he goes down on the stone, his light dies, the way out opens, and "The Warden is no more." appears with 800 XP in orbs. His real end, a scene of its own, comes next.
-- [ ] A few seconds later the storm dies away. The clouds open, the sun comes up low and warm, and for the first time you see everything round the field in daylight. The wind stops, and one woman sings on her own.
-- [ ] He stays beaten: leave and come back, and the field is quiet from the first moment, with no scene, no Warden and no storm. (With `ReplayWardenIntro` ticked he fights you again.)
-- [ ] With a friend who hasn't beaten him: when they come in he is back, the storm gathers again, and you can fight him together.
+- [ ] His second bar runs out: the scene of Step 12 plays.
 - [ ] Dying in phase 2 wakes you at the Camp, and next time he starts from phase 1 again.
 - [ ] On the phone: the waves, the bolts and the wind run smoothly.
 - [ ] How hard is it? Tell me what felt unfair, too slow or too easy. The numbers are all in `src/shared/Config/WardenStorm.luau`.
+
+## Step 12: the Warden's end
+
+"The hand closes", about 35 seconds. Nothing to import: it uses the arena's fingers (Step 8) and his second form (Step 10). Without his second form it's his scythe that bursts and he has no wings to lose; the rest plays the same. Without the arena's art the fingers don't move.
+
+**Quick way in (Studio):** get to phase 2, then set `TestWardenProgress` on Workspace to 1. To see it again, tick `ReplayWardenIntro`, leave the field and go back in.
+
+- [ ] "Mephisto" stops dead with your last blow. The screen blinks to black and opens on him in the air with his swords crossed. Light runs through them, and both burst into black glass.
+- [ ] He drops onto the stone on his feet, bent over. He never kneels. He straightens up and looks down at you: "No. I do not end."
+- [ ] From behind him: his six wings fall off one after another, the lightning in each one going out. Each piece lands flat with a thud, lies there, then goes to dust.
+- [ ] The wind drops until it is silent. One woman begins to sing, softly.
+- [ ] The great chains come out of the dark by themselves and take hold of him. This time none of them came because he called.
+- [ ] The whole hand can be seen, and its fingers begin to move, each in its own time. He turns his back on you to look up at it, then turns round to you fast.
+- [ ] He leans down and holds his open hand out to you: "Please..."
+- [ ] The chains drag him off his feet, slowly at first and then very fast, up to where the fingers meet over him. Black.
+- [ ] Morning: the clouds are open and the light is low and warm. The hand has gone with him, and only the ruins stand round the field. His empty hood drifts down like a leaf and comes to lie on the stone.
+- [ ] A small warm light rises out of it, floats past you and on towards the door. The camera comes back behind you and you can move.
+- [ ] "THE WARDEN IS NO MORE" shows across the screen, 800 XP in orbs comes out of the hood, and the way out opens.
+- [ ] Skip works at any point: no subtitle, chain or black screen is left behind. If everybody skips, it goes straight to the morning.
+- [ ] He stays beaten: leave and come back, and the field is quiet from the first moment, with the morning light, his hood on the stone, no scene and no storm. (With `ReplayWardenIntro` ticked he fights you again.)
+- [ ] With a friend who hasn't beaten him: when they come in he is back, the storm gathers again, his hood is gone from the stone, and you can fight him together.
+- [ ] A friend who fell just before the end gets the 800 XP too, where they wake.
+- [ ] With reduced motion on, the shakes and flashes are softer.
+- [ ] The voice (`WardenGone`) and the sounds haven't been heard yet: tell me what doesn't fit.

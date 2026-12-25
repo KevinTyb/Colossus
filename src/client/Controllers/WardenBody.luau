@@ -65,7 +65,7 @@ export type Wear = {
     wings: boolean,
     -- The torn hood in place of his cowl.
     hood: boolean,
-    weapon: "Scythe" | "Halves" | "Swords",
+    weapon: "Scythe" | "Halves" | "Swords" | "None",
     -- The hand that holds a blade between two fingers.
     pinch: boolean,
     -- How far his swords have grown out of their grips (nil: all the way).
@@ -515,6 +515,7 @@ local function buildRig(source: Instance, model: Model): Rig?
 end
 
 local FIRST_FORM: Wear = { wings = false, hood = false, weapon = "Scythe", pinch = false }
+local EMPTY_HANDED: Wear = { wings = false, hood = false, weapon = "None", pinch = false }
 WardenBody.FirstForm = FIRST_FORM
 
 function WardenBody.build(parent: Instance): Body
@@ -748,7 +749,7 @@ local function shows(name: string, wear: Wear): boolean?
     elseif name == "Scythe_Haft" then
         return wear.weapon == "Scythe"
     elseif name == "Scythe_Blade" or name == "Scythe_Veins_Glow" then
-        return wear.weapon ~= "Swords"
+        return wear.weapon == "Scythe" or wear.weapon == "Halves"
     elseif group == "Scyt" then
         return wear.weapon == "Halves"
     elseif name == "Arm3R_Hand" then
@@ -759,12 +760,16 @@ local function shows(name: string, wear: Wear): boolean?
     return nil
 end
 
--- Puts on (or takes off) what belongs to his second form. Nothing changes without its art.
-function WardenBody.wear(body: Body, wear: Wear)
+-- Puts on (or takes off) what belongs to his second form. Without its art he keeps his
+-- first, and his scythe for as long as he has anything in his hands.
+function WardenBody.wear(body: Body, wanted: Wear)
     local rig, before = body.rig, body.wearing
+    local wear = wanted
+    if rig ~= nil and not rig.storm then
+        wear = if wanted.weapon == "None" then EMPTY_HANDED else FIRST_FORM
+    end
     if
         rig == nil
-        or not rig.storm
         or (
             before ~= nil
             and before.wings == wear.wings
@@ -792,6 +797,33 @@ function WardenBody.wear(body: Body, wear: Wear)
             piece.grown = grown
         end
     end
+end
+
+-- Takes every piece of him whose name begins with `prefix` off him, for good: returns
+-- copies of them, just where they were, for whoever lets them fall. None without the art.
+function WardenBody.shed(body: Body, prefix: string, parent: Instance): { BasePart }
+    local fallen: { BasePart } = {}
+    local rig = body.rig
+    if rig == nil then
+        return fallen
+    end
+    for _, piece in rig.pieces do
+        if string.sub(piece.name, 1, #prefix) ~= prefix or piece.part.Transparency >= 1 then
+            continue
+        end
+        local copy = piece.part:Clone()
+        for _, child in copy:GetChildren() do
+            if not child:IsA("SurfaceAppearance") then
+                child:Destroy()
+            end
+        end
+        copy.Anchored = true
+        copy.LocalTransparencyModifier = 0
+        copy.Parent = parent
+        piece.part.Transparency = 1
+        table.insert(fallen, copy)
+    end
+    return fallen
 end
 
 -- Fades him from sight (1 is gone altogether).
@@ -870,7 +902,7 @@ function WardenBody.glow(body: Body, glow: Glow)
     if rig.eyes ~= nil and not wear.hood then
         rig.eyes.Transparency = 1 - glow.eyes
     end
-    if rig.veins ~= nil and wear.weapon ~= "Swords" then
+    if rig.veins ~= nil and (wear.weapon == "Scythe" or wear.weapon == "Halves") then
         -- A dull ember until the lightning is in it.
         rig.veins.Color = MAGENTA:Lerp(LIGHTNING, glow.blade)
         rig.veins.Transparency = 1 - math.max(glow.blade, glow.heat or 0, glow.core * 0.4)
