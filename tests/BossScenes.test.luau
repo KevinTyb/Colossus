@@ -17,7 +17,7 @@ local scenes: { { name: string, scene: Bosses.Scene, by: number } } = {
     { name = "yielded", scene = definition.yielded, by = definition.yielded.marks.prompt },
     { name = "execute", scene = definition.execute, by = definition.execute.marks.swing },
     { name = "spare", scene = definition.spare, by = definition.spare.marks.banner },
-    { name = "the Warden's intro", scene = WardenScenes.intro, by = WardenScenes.intro.marks.rise },
+    { name = "the Warden's intro", scene = WardenScenes.intro, by = WardenScenes.intro.seconds },
 }
 
 test("Every line is given time to be said in full before the next one", function()
@@ -45,14 +45,17 @@ end)
 
 test("The Warden's intro runs in order", function()
     local marks = WardenScenes.intro.marks
-    local order = { "glide", "stop", "fall", "slam", "close", "lift", "eyes", "rise" }
+    local order = { "glide", "stop", "kindle", "fall", "slam", "close", "lift", "eyes", "rise" }
     for i = 2, #order do
         assert(marks[order[i - 1]] < marks[order[i]], `{order[i - 1]} comes before {order[i]}`)
     end
     assert(marks.rise + 2 <= WardenScenes.intro.seconds, "time to stand up")
-    -- The first question is asked and answered by silence before he falls.
+    -- He tells them to kneel once he is standing over them.
+    local last = WardenScenes.intro.lines[#WardenScenes.intro.lines]
+    assert(last.at >= marks.rise + 2, "on his feet first")
+    -- His first words are left hanging before he falls.
     local first = WardenScenes.intro.lines[1]
-    assert(first.at + Voices.spokenSeconds(first.text, first.speaker) + 2 <= marks.fall, "a pause before he falls")
+    assert(first.at + Voices.spokenSeconds(first.text, first.speaker) + 2 <= marks.kindle, "a pause before he falls")
 end)
 
 test("The fight waits for its cutscenes", function()

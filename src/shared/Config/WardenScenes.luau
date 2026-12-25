@@ -2,45 +2,53 @@
 
 --[[
     The Warden's cutscenes (M4, docs 15-Warden.md): their length, the moments that
-    matter (seconds in) and the lines. Kevin's scene and his words (25 Dec 2026): we
-    walk in slowly, looking around, while a voice asks the first question; the camera
-    goes to the open space; the Warden slams down out of the sky onto one knee with his
-    head bowed, lifts it slowly, and asks the second, his eyes piercing us.
+    matter (seconds in) and the lines. Kevin's scene (25 Dec 2026) and the lines he
+    picked for it: we walk in slowly, looking around, while a voice speaks; the camera
+    goes to the open space; the clouds light up and the Warden comes down through them
+    like a falling star, onto one knee, his head bowed; he lifts it slowly, his eyes
+    piercing us, then stands over us and tells us to kneel.
 ]]
 
 local Bosses = require("./Bosses")
 
 local INTRO: Bosses.Scene = {
-    seconds = 26.5,
+    seconds = 29.5,
     marks = table.freeze({
         -- The camera leaves the player for the empty field.
         glide = 9.4,
         -- They stop walking.
         stop = 9.8,
-        -- A point of light, high up, falling; then he lands.
-        fall = 12.6,
-        slam = 13.6,
+        -- The clouds light from inside; he breaks through them; he lands.
+        kindle = 12,
+        fall = 12.7,
+        slam = 14.5,
         -- In front of him as the dust thins, and his head lifts.
-        close = 15,
-        lift = 17.6,
+        close = 15.9,
+        lift = 18.5,
         -- The fingers folded over his face open, no two at once.
-        fingers = 20.3,
+        fingers = 21.2,
         -- His eyes open and the camera is pulled into them, then out as he stands.
-        eyes = 21.4,
-        rise = 23.4,
+        eyes = 22.4,
+        rise = 24.6,
     }),
     lines = table.freeze({
         table.freeze({
             at = 4,
-            text = "So is it death [0.6] that you seek?",
+            text = "Another light... [0.8] come to be put out.",
             speaker = "Warden",
             seconds = 5,
         }),
         table.freeze({
-            at = 17.8,
-            text = "Or is it justice [0.6] you seek?",
+            at = 18.7,
+            text = "I was the first. [0.8] I begged, as you will.",
             speaker = "Warden",
-            seconds = 4.6,
+            seconds = 5.6,
+        }),
+        table.freeze({
+            at = 26.8,
+            text = "Kneel.",
+            speaker = "Warden",
+            seconds = 2.4,
         }),
     }),
 }

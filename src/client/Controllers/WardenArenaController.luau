@@ -84,6 +84,18 @@ local SKY: WeatherController.Look = {
     density = 0.4,
     haze = 2,
 }
+-- As he falls: the air clears and a cold light comes down with him, so you see him
+-- all the way from the clouds to the ground.
+local FALLING: WeatherController.Look = {
+    brightness = 1.5,
+    exposure = 0.25,
+    ambient = hex("#3A3650"),
+    outdoor = hex("#5A5478"),
+    atmosphereColor = hex("#4A4470"),
+    decay = hex("#231E38"),
+    density = 0.24,
+    haze = 1.1,
+}
 -- Seconds the dark takes to lift as the storm begins (and to close in again after).
 local STORM_BLEND_SECONDS = 1.6
 -- How much of a flash is left for a player who asks for reduced motion.
@@ -112,6 +124,8 @@ local pieces: { [BasePart]: Piece } = {}
 local black: Frame? = nil
 local inside = false
 local stormBlend = 0
+-- How far the field is lit by his fall, in the intro.
+local falling = 0
 -- How bright the flash is now, which one it is, and when (server time) it began.
 local bright = 0
 local current: WardenArena.Flash? = nil
@@ -149,7 +163,7 @@ end
 
 local function look(): WeatherController.Look
     local top = if current ~= nil and current.kind == "Sky" then SKY else STRIKE
-    return blend(blend(DARK, STORM, stormBlend), top, bright)
+    return blend(blend(blend(DARK, STORM, stormBlend), FALLING, falling), top, bright)
 end
 
 local function softness(): number
@@ -205,7 +219,7 @@ end
 
 local function enterField(box: BasePart)
     inside = true
-    stormBlend = 0
+    stormBlend, falling = 0, 0
     forgetFlashes()
     fury = 0
     local made = WardenSky.build(fieldCentre(box))
@@ -375,9 +389,17 @@ local function arrive()
     -- The door shuts behind you in full dark, before anything can be seen.
     SoundPlayer.play(Sfx.warden.door, entry.Position)
     task.wait(WardenScenes.fade.hold)
-    local body = WardenIntro.play(character, entry.CFrame, spot.CFrame, place.folder, function()
-        fade(false)
-    end)
+    local body = WardenIntro.play(character, entry.CFrame, spot.CFrame, place.folder, {
+        reveal = function()
+            fade(false)
+        end,
+        kindle = function(at: Vector3)
+            WardenSky.kindle(place, place.centre:PointToObjectSpace(at), softness())
+        end,
+        light = function(k: number)
+            falling = k * (if GuiService.ReducedMotionEnabled then 0.7 else 1)
+        end,
+    })
     -- Unless they left, or fell, in the middle of it.
     if sky == place then
         opened = 0
