@@ -235,41 +235,65 @@ function WardenChangeFilm.play(
                 you(0, 2.7 - 0.5 * smooth(marks.press, marks.press + 0.3, t), 0)
             )
             fov = 54
-        elseif t < marks.chains + 0.9 then
-            -- Behind your bowed head: he stands over you, turns away, and goes up.
+        elseif t < marks.chains + 0.5 then
+            -- Behind your bowed head: he stands over you, turns away, and goes up. Then he
+            -- only hangs there, and nothing happens.
             local k = smooth(marks.turn, marks.aloft, t)
             local from = you(3 + k * 2, 2.6 + k * 1, -6.5 - k * 6)
             at = CFrame.lookAt(from, him(t, 0, 13.5, 0):Lerp(you(0, 4, 0), 0.12 * (1 - k)))
-            fov = FIELD_OF_VIEW - 14 * k
-        elseif t < marks.face + 0.5 then
-            -- Out in the air behind him, as the chains take hold and his back comes open.
-            local k = smooth(marks.chains + 0.9, marks.face + 0.5, t)
-            local wide = smooth(marks.tear, marks.tear + 0.9, t)
-            at = CFrame.lookAt(him(t, -17 + k * 21, 9 + k * 5, -27 - wide * 18), him(t, 0, 14 + wide * 2, 0))
-        elseif t < marks.hood - 0.2 then
-            at = CFrame.lookAt(him(t, 9, 12, -30), him(t, 0, 15, 0))
-        elseif t < marks.split - 0.25 then
-            -- Into the dark of his hood.
-            local k = smooth(marks.hood - 0.2, marks.split - 0.25, t)
-            local near = head() + spot:VectorToWorldSpace(Vector3.new(-2.6 + k * 2.2, -0.6 + k * 0.4, -9.5 + k * 3.2))
+            fov = FIELD_OF_VIEW - 14 * k - 5 * smooth(marks.aloft, marks.chains, t)
+        elseif t < marks.tear - 2.6 then
+            -- Out in the air behind him, as one chain after another takes hold of his back.
+            local k = smooth(marks.chains + 0.5, marks.tear - 2.6, t)
+            at = CFrame.lookAt(him(t, -17 + k * 9, 9 + k * 6, -29 + k * 5), him(t, 0, 14.5, 0))
+        elseif t < marks.tear - 0.35 then
+            -- Close by his head from the side: it goes back as they pull, and his fingers
+            -- twitch.
+            local k = smooth(marks.tear - 2.6, marks.tear - 0.35, t)
+            local by = head() + spot:VectorToWorldSpace(Vector3.new(11 - k * 2.2, -1.6, 5 + k * 1.5))
+            at = CFrame.lookAt(by, head() + Vector3.new(0, 0.2, 0))
+            fov = 48 - 6 * k
+        elseif t < marks.spread - 0.9 then
+            -- His back again, near: the feathers come out of it one at a time.
+            local k = smooth(marks.tear - 0.35, marks.spread - 0.9, t)
+            at = CFrame.lookAt(him(t, 9 - k * 14, 20 - k * 5, -23 - k * 17), him(t, 0, 16, 0))
+            fov = 60
+        elseif t < marks.face + 0.2 then
+            -- Low and far off: all of them open at once.
+            local k = smooth(marks.spread - 0.9, marks.face + 0.2, t)
+            at = CFrame.lookAt(him(t, 5, 3 - k * 2, -46 - k * 5), him(t, 0, 16, 0))
+        elseif t < marks.hood - 0.3 then
+            -- He turns round to you, slowly, and comes nearer.
+            local k = smooth(marks.face + 0.2, marks.hood - 0.3, t)
+            at = CFrame.lookAt(him(t, 6 - k * 4, 11 + k * 3, -47 + k * 19), him(t, 0, 16.5, 0))
+            fov = 60 - 6 * k
+        elseif t < marks.split - 1.9 then
+            -- Into the dark of his hood, nearer and nearer, until something opens its eyes.
+            local k = smooth(marks.hood - 0.3, marks.eyes - 0.1, t)
+            local back = smooth(marks.eyes, marks.eyes + 0.25, t)
+            local near = head()
+                + spot:VectorToWorldSpace(Vector3.new(-3 + k * 2.8, -0.8 + k * 0.7, -11 + k * 4.6 - back * 1.6))
             at = CFrame.lookAt(near, head())
-            fov = 56
-        elseif t < scene.lines[3].at - 0.1 then
-            -- The scythe held level, and broken.
-            local k = smooth(marks.split - 0.25, scene.lines[3].at, t)
-            at = CFrame.lookAt(him(t, 5 - k * 4, 10, -21 - k * 12), him(t, 0, 13.5, 0))
+            fov = 56 - 8 * k
+        elseif t < marks.wake - 0.7 then
+            -- The scythe held level, and broken; the glass grows out of its halves.
+            local k = smooth(marks.split - 1.9, marks.wake - 0.7, t)
+            local wide = smooth(marks.split, marks.grown, t)
+            at = CFrame.lookAt(him(t, 6 - k * 5, 10, -27 - wide * 12), him(t, 0, 14.5, 0))
         elseif t < marks.reveal then
-            -- From under him, as he spreads his arms.
-            local k = smooth(scene.lines[3].at, marks.reveal, t)
-            at = CFrame.lookAt(him(t, -2, -5 + k * 3, -30 + k * 7), him(t, 0, 20 + k * 3, 0))
+            -- From under him as he spreads his arms, and behind him, one finger after
+            -- another.
+            local k = smooth(marks.wake - 0.7, marks.reveal, t)
+            at = CFrame.lookAt(him(t, -2, -5, -30 - k * 14), him(t, 0, 22 + k * 6, 0))
+            fov = FIELD_OF_VIEW + 4 * k
         else
             -- All the way back past you to the door, and all of the hand.
-            local out = 1 - (1 - math.clamp((t - marks.reveal) / 1.5, 0, 1)) ^ 3
-            local drift = smooth(marks.reveal + 1, marks.dive + 0.5, t)
-            local from = him(marks.reveal, -2, -2, -23):Lerp(spot * (FAR + Vector3.new(drift * 5, 0, -drift * 6)), out)
-            local aim = him(marks.reveal, 0, 23, 0):Lerp(field(0, 96, 80), out)
+            local out = 1 - (1 - math.clamp((t - marks.reveal) / 2.6, 0, 1)) ^ 3
+            local drift = smooth(marks.reveal + 1.2, marks.dive + 0.5, t)
+            local from = him(marks.reveal, -2, -5, -44):Lerp(spot * (FAR + Vector3.new(drift * 5, 0, -drift * 6)), out)
+            local aim = him(marks.reveal, 0, 28, 0):Lerp(field(0, 96, 80), out)
             at = CFrame.lookAt(from, aim)
-            fov = FIELD_OF_VIEW + 8 * out
+            fov = FIELD_OF_VIEW + 4 + 4 * out
             -- And in again behind you for the fight.
             local back = smooth(marks.dive, scene.seconds - 0.1, t)
             if back > 0 then

@@ -47,15 +47,16 @@ function WardenGreatChains.build(from: { Vector3 }, reach: number, parent: Insta
 end
 
 --[[
-    Draws them: each runs to its hook (world), `out` (0 to 1) of the way there so far,
-    pulled `tight` (0 to 1). `loose` is how many seconds ago they let go of him (0 while
-    they hold).
+    Draws them: each runs to its hook (world), so much (`outs`, 0 to 1) of the way there so
+    far, and pulled so tight (`tights`, 0 to 1). `loose` is how many seconds ago they let go
+    of him (0 while they hold).
 ]]
-function WardenGreatChains.draw(chains: Chains, hooks: { Vector3 }, out: number, tight: number, loose: number)
+function WardenGreatChains.draw(chains: Chains, hooks: { Vector3 }, outs: { number }, tights: { number }, loose: number)
     table.clear(chains.places)
     local drop = Vector3.new(0, -0.5 * FALL * loose * loose, 0)
-    local sag = SAG_LOOSE + (SAG_TIGHT - SAG_LOOSE) * tight
     for index, chain in chains.list do
+        local out, tight = outs[index], tights[index]
+        local sag = SAG_LOOSE + (SAG_TIGHT - SAG_LOOSE) * tight
         local from, to = chain.from, hooks[index]
         local span = (to - from).Magnitude
         local side = (to - from):Cross(Vector3.yAxis)

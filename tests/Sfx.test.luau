@@ -84,4 +84,23 @@ test("A quick run of orbs climbs in pitch, then starts again after a pause", fun
     assert(Sfx.xpOrb.pitch * top <= 3, "the highest orb stays a sane pitch")
 end)
 
+test("A sound with several recordings never plays the same one twice running", function()
+    local s: Sfx.Sound = table.clone(Sfx.punch)
+    s.others = { "rbxassetid://2", "rbxassetid://3" }
+    for last = 1, 3 do
+        for step = 0, 10 do
+            local id, index = Sfx.recordingFor(s, last, step / 10)
+            assert(index ~= last and index >= 1 and index <= 3, `{last} is not played again`)
+            assertEqual(id, if index == 1 then s.id else `rbxassetid://{index}`, "its own id")
+        end
+    end
+    local heard: { [number]: boolean } = {}
+    for step = 0, 10 do
+        local _, index = Sfx.recordingFor(s, nil, step / 10)
+        heard[index] = true
+    end
+    assert(heard[1] and heard[2] and heard[3], "any of them can come first")
+    assertEqual(Sfx.recordingFor(Sfx.punch, 1, 0.9), Sfx.punch.id, "a single recording is simply played")
+end)
+
 TestHelpers.finish("Sfx")

@@ -55,6 +55,9 @@ export type Shape = {
     -- by those same fingers (then `face` is left aside).
     wings: Between?,
     wingMix: { WingShare }?,
+    -- How far each feather by name ("WingR1") has gone from the first of `wings` to the
+    -- second, if they don't go as one.
+    wingEach: { [string]: number }?,
     hood: number?,
 }
 
@@ -63,6 +66,8 @@ export type WingShare = { pose: PoseName, much: number }
 -- What he has on him.
 export type Wear = {
     wings: boolean,
+    -- How many of his feathers are out, in the order of WardenBody.Feathers (nil: all).
+    feathers: number?,
     -- The torn hood in place of his cowl.
     hood: boolean,
     weapon: "Scythe" | "Halves" | "Swords" | "None",
@@ -618,7 +623,8 @@ local function poseRig(rig: Rig, ground: CFrame, shape: Shape, clock: number, fi
             here = hoodLocal(i, torn or 0)
         elseif WING[i] then
             local shares = shape.wingMix
-            here = if shares ~= nil then mixedWing(i, shares) else wingsFrom[i]:Lerp(wingsTo[i], wings.k)
+            local own: number? = if shape.wingEach ~= nil then shape.wingEach[string.sub(joint.name, 1, 6)] else nil
+            here = if shares ~= nil then mixedWing(i, shares) else wingsFrom[i]:Lerp(wingsTo[i], own or wings.k)
         elseif HOOD[i] == 2 then
             local finger = tonumber(string.sub(joint.name, 5, 5)) or 1
             here = faceLocal(i, if fight ~= nil then fight.fingers[finger] else shape.face)
@@ -735,11 +741,16 @@ function WardenBody.hasStorm(body: Body): boolean
     return body.rig ~= nil and body.rig.storm
 end
 
+-- The order his feathers tear out in: from one side of him to the other, the highest first.
+local FEATHERS = table.freeze({ "WingR1", "WingL2", "WingR3", "WingL1", "WingR2", "WingL3" })
+WardenBody.Feathers = FEATHERS
+
 -- Which pieces show for what he wears; the rest always do.
 local function shows(name: string, wear: Wear): boolean?
     local group = string.sub(name, 1, 4)
     if group == "Wing" then
-        return wear.wings
+        local rank = table.find(FEATHERS, string.sub(name, 1, 6))
+        return wear.wings and (rank == nil or rank <= (wear.feathers or #FEATHERS))
     elseif name == "Cowl" or name == "Face" or name == "Eyes_Glow" then
         return not wear.hood
     elseif name == "CowlBase" or name == "Hollow" or group == "Hood" or group == "Stor" then
@@ -773,6 +784,7 @@ function WardenBody.wear(body: Body, wanted: Wear)
         or (
             before ~= nil
             and before.wings == wear.wings
+            and before.feathers == wear.feathers
             and before.hood == wear.hood
             and before.weapon == wear.weapon
             and before.pinch == wear.pinch

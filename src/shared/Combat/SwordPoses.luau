@@ -473,8 +473,8 @@ SwordPoses.Forced = track("Forced", math.huge, -1, -1, {
     key(3.15, "Snap", forced),
     key(5, "Smooth", forced),
     key(6.4, "Smooth", watching),
-    key(24.4, "Smooth", watching),
-    key(25.9, "Smooth", SwordPoses.Carry),
+    key(54.7, "Smooth", watching),
+    key(56.4, "Smooth", SwordPoses.Carry),
 })
 
 SwordPoses.Combo = table.freeze({ swipeLeft, swipeRight, overhead }) :: { Track }

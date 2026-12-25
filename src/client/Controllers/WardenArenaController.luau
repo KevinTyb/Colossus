@@ -147,6 +147,9 @@ local GUST_LEAST, GUST_MOST = 0.3, 1.6
 -- How much of the wind is left while the world holds its breath (his phase change), and
 -- how fast it goes (all of it in this long).
 local HUSH, HUSH_SECONDS = 0.1, 1.5
+-- As its fingers show one after another: how solid each is (before the light has its say),
+-- and how much light there is once they all do.
+local WAKE_SHOWN, WAKE_LIGHT = 0.36, 0.34
 -- How loud his second song starts, under the scene, and by the time he is in the air.
 local SONG_QUIET, SONG_RISING = 0.15, 0.45
 -- How loud the voice at his end is while he still begs.
@@ -168,7 +171,7 @@ local WardenArenaController = {}
 -- How long the wind takes to be heard in full after you arrive.
 local WIND_FADE_SECONDS = 3
 
-type Piece = { side: number, from: number, shown: number, hand: boolean, hangs: boolean }
+type Piece = { side: number, from: number, shown: number, hand: boolean, hangs: boolean, rank: number? }
 type Coming = { flash: WardenArena.Flash, at: number }
 
 local pieces: { [BasePart]: Piece } = {}
@@ -214,6 +217,8 @@ local singing: Song? = nil
 local calm = 0
 local beatenHere: () -> boolean
 local shownAll = 0
+-- And how many of the hand's fingers it has shown so far, one after another.
+local woken = 0
 local hush = 1
 local skip: RemoteEvent? = nil
 
@@ -240,7 +245,8 @@ end
 
 local function look(): WeatherController.Look
     local top = if current ~= nil and current.kind == "Sky" then SKY else STRIKE
-    local lit = math.max(bright, shownAll * 0.75 * softness())
+    local waking = WAKE_LIGHT * math.clamp(woken / WardenHand.Fingers, 0, 1)
+    local lit = math.max(bright, shownAll * 0.75 * softness(), waking)
     local night = blend(blend(blend(DARK, STORM, stormBlend), FALLING, falling), top, lit)
     if calm <= 0 then
         return night
@@ -272,6 +278,7 @@ local function trackPiece(instance: Instance)
         shown = 0,
         hand = WardenHand.owns(instance),
         hangs = WardenHand.hangs(instance),
+        rank = WardenHand.rank(instance),
     }
     instance.LocalTransparencyModifier = 1
 end
@@ -284,6 +291,7 @@ local function showPieces()
         -- The hand isn't there in the morning, and its chains leave it for him.
         local always = if piece.hangs and fallen ~= nil
             then 0
+            elseif piece.rank ~= nil then math.max(shownAll, WAKE_SHOWN * math.clamp(woken - piece.rank + 1, 0, 1))
             elseif piece.hand then shownAll
             else math.max(shownAll, calm)
         local light = math.max(if struck then bright else 0, always) * (if piece.hand then 1 - calm else 1)
@@ -346,7 +354,7 @@ local function leaveField()
         WardenSky.destroy(sky)
         -- He was in the sky's folder.
         sky, wind, warden, actor = nil, nil, nil, nil
-        dark, shownAll = 0, 0
+        dark, shownAll, woken = 0, 0, 0
         if cut then
             change, cut = nil, false
             MusicController.override(nil)
@@ -494,6 +502,9 @@ local CHANGE_FIELD: WardenChange.Field = {
     end,
     light = lightField,
     show = showField,
+    wake = function(fingers: number)
+        woken = fingers
+    end,
     strike = function()
         table.insert(coming, { flash = REVEAL, at = workspace:GetServerTimeNow() })
     end,

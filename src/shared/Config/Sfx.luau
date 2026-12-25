@@ -12,6 +12,8 @@ local Enemies = require("./Enemies")
 
 export type Sound = {
     id: string,
+    -- Other recordings of the same thing: each play picks one, never the one just heard.
+    others: { string }?,
     volume: number,
     -- 1 is the sound as recorded; lower is deeper and slower.
     pitch: number,
@@ -22,6 +24,8 @@ export type Sound = {
     maxDistance: number,
     -- Stops after this many seconds (nil plays the whole sound), with a quick fade.
     cut: number?,
+    -- Heard just as loud wherever you are, from no direction (thunder, a heartbeat).
+    everywhere: boolean?,
 }
 
 -- What a creature sounds like. Every field is optional except `spot` and `attack`.
@@ -57,6 +61,8 @@ local XP_BELL = "rbxassetid://9048764475" -- "Magical Meetup - Hit2", 1 s
 local LEVEL_UP = "rbxassetid://9048764753" -- "Magical Meetup - Hit4", 4 s
 
 type Options = {
+    others: { string }?,
+    everywhere: boolean?,
     pitchJitter: number?,
     minDistance: number?,
     maxDistance: number?,
@@ -72,8 +78,12 @@ local function sound(id: string, volume: number, pitch: number, options: Options
         minDistance = 10,
         maxDistance = 120,
         cut = nil,
+        others = nil,
+        everywhere = nil,
     }
     if options ~= nil then
+        result.others = options.others
+        result.everywhere = options.everywhere
         result.pitchJitter = options.pitchJitter or result.pitchJitter
         result.minDistance = options.minDistance or result.minDistance
         result.maxDistance = options.maxDistance or result.maxDistance
@@ -347,6 +357,18 @@ end
 -- A pitch for one play: `roll` is a random number from 0 to 1.
 function Sfx.pitchFor(s: Sound, roll: number): number
     return s.pitch + (roll * 2 - 1) * s.pitchJitter
+end
+
+-- Which recording to play this time (1 is `id`, the rest are `others`), given the one that
+-- was played last: `roll` is a random number from 0 to 1.
+function Sfx.recordingFor(s: Sound, last: number?, roll: number): (string, number)
+    local others: { string } = s.others or {}
+    local count = #others + 1
+    local index = if count == 1
+        then 1
+        elseif last == nil then math.min(math.floor(roll * count) + 1, count)
+        else (last - 1 + math.min(math.floor(roll * (count - 1)) + 1, count - 1)) % count + 1
+    return if index == 1 then s.id else others[index - 1], index
 end
 
 -- Studs between footsteps for a creature of this size (bigger strides further apart).

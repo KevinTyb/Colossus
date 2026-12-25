@@ -588,13 +588,8 @@ function WardenFall.update(act: Act, t: number): CFrame
             hooks[i] = WardenBody.joint(body, hook.joint) * Vector3.new(hook.at[1], hook.at[2], hook.at[3])
         end
         local out = math.clamp((t - marks.chains) / (marks.hooked - marks.chains), 0, 1)
-        WardenGreatChains.draw(
-            act.chains,
-            hooks,
-            out * out * (0.4 + 0.6 * out),
-            smooth(marks.hooked, marks.hooked + 0.7, t),
-            0
-        )
+        local far, tight = out * out * (0.4 + 0.6 * out), smooth(marks.hooked, marks.hooked + 0.7, t)
+        WardenGreatChains.draw(act.chains, hooks, table.create(#hooks, far), table.create(#hooks, tight), 0)
     elseif gone then
         WardenGreatChains.destroy(act.chains)
     end
