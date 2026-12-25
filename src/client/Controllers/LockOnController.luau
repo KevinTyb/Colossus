@@ -65,6 +65,8 @@ local function alive(model: Model?): boolean
         and model.Parent ~= nil
         and model.PrimaryPart ~= nil
         and model:GetAttribute("State") ~= "Defeated"
+        -- The Warden, while he can't be seen.
+        and model:GetAttribute("Gone") ~= true
 end
 
 -- Distance from the player to the enemy's edge (big enemies reach past their root).

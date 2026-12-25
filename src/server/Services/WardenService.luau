@@ -13,7 +13,7 @@
     (Shared/World/WardenArena works them out from the phase and his health) and tells
     everyone on the field about each a moment before it comes (Remotes.WardenFlash).
 
-    The fight itself is the next step; for now the door out is always open.
+    The fight itself is WardenFightService, which shuts the door out while he fights.
 
     Studio aids (Workspace attributes):
     - TestWardenArena: tick it to go straight in; it unticks itself.
@@ -50,6 +50,9 @@ local STILL_SECONDS = 0.5
 local WardenService = {}
 
 local travelling: { [Player]: boolean } = {}
+-- The door out, and whether it may be used now.
+local exits: { ProximityPrompt } = {}
+local exitOpen = true
 -- Who the whole field has been sent to.
 local fieldSentTo: { [Player]: boolean } = {}
 
@@ -152,11 +155,21 @@ local function setUpExit(instance: Instance)
     end
     local prompt = Proximity.createPrompt(instance, "Leave the Vault", "The Vault door", 0, EXIT_DISTANCE)
     prompt.Name = "WardenExitPrompt"
+    prompt.Enabled = exitOpen
+    table.insert(exits, prompt)
     prompt.Triggered:Connect(function(player: Player)
-        if Proximity.distanceTo(player, instance) <= EXIT_DISTANCE then
+        if exitOpen and Proximity.distanceTo(player, instance) <= EXIT_DISTANCE then
             WardenService.leave(player)
         end
     end)
+end
+
+-- The door out is shut while he fights.
+function WardenService.setExitOpen(open: boolean)
+    exitOpen = open
+    for _, prompt in exits do
+        prompt.Enabled = open
+    end
 end
 
 -- Anyone on the field who has slipped past its walls or under its floor is put back at

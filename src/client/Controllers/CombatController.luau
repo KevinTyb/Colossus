@@ -36,6 +36,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local Strike = require(Shared:WaitForChild("Combat"):WaitForChild("Strike"))
 local SwordPoses = require(Shared:WaitForChild("Combat"):WaitForChild("SwordPoses"))
+local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFight"))
 
 local Cinematic = require(script.Parent.Cinematic)
 local LockOnController = require(script.Parent.LockOnController)
@@ -556,7 +557,10 @@ local function setUpEnemy(instance: Instance)
         end
         if type(last) == "number" and health < last then
             floatingNumber(root, last - health)
-            flash(model)
+            -- The Warden's model is an unseen block: WardenActor shows his hits.
+            if model:GetAttribute("BossId") ~= WardenFight.Id then
+                flash(model)
+            end
         end
         last = health
         track.Visible = health < maxHealth and health > 0

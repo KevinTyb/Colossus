@@ -1,0 +1,773 @@
+--!strict
+
+--[[
+    The Warden's fight (M4, docs 16-Warden-Fight.md): his mind, his body on the field and
+    his health. His numbers and attacks are in Config/WardenFight and their shapes in
+    Config/WardenMoves; which attack comes next is Combat/BossBrain. WardenService brings
+    players here and runs the storm over them.
+
+    - He waits, unseen by the game's combat, until the first player's intro is over
+      (Remotes.WardenReady). Whoever comes in later joins the fight, and he is tougher
+      for each of them.
+    - The door out is shut while he fights. Falling means waking at the Camp; when
+      nobody is left he is whole again.
+    - On the server he is only an unseen block that glides over the floor. Every screen
+      draws him from the model's attributes: State, Phase, Health, Move, MoveStep,
+      MoveStage, MoveAt, MoveSeconds and Gone.
+
+    Phase 1 only, so far. When his bar runs out he opens, the storm breaks and shows the
+    hand, and after a while he closes and the fight starts again, with the door open
+    meanwhile. His second form takes the place of that.
+
+    Studio aids (Workspace attributes):
+    - TestWardenProgress (WardenService) sets his health too: 0.25 is half of phase 1.
+    - WardenFullHealth: his real health; without it he has 15% in Studio.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.Shared
+local BossBrain = require(Shared.Combat.BossBrain)
+local Bosses = require(Shared.Config.Bosses)
+local PlayerFlags = require(Shared.Config.PlayerFlags)
+local Remotes = require(Shared.Net.Remotes)
+local WardenArena = require(Shared.World.WardenArena)
+local WardenFight = require(Shared.Config.WardenFight)
+local WardenMoves = require(Shared.Config.WardenMoves)
+
+local BossArena = require(script.Parent.Parent.Boss.BossArena)
+local BossGlide = require(script.Parent.Parent.Boss.BossGlide)
+local EnemyService = require(script.Parent.EnemyService)
+local Net = require(script.Parent.Net)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local WardenService = require(script.Parent.WardenService)
+
+local definition = WardenFight.brain
+local MET_FLAG: PlayerFlags.FlagId = "WardenMet"
+
+-- The block that stands for him: a player's reach is measured to it.
+local ROOT_SIZE = Vector3.new(5, 14, 5)
+local ROOT_HEIGHT = 8
+-- He keeps this far from the field's walls.
+local WALL_INSET = 24
+local TEST_HEALTH_SHARE = 0.15
+local FIGHTERS_SECONDS = 0.2
+-- Somebody whose intro never says it is over joins after this long on the field.
+local READY_SECONDS = 50
+-- Hits are measured to the player's middle; this is their own size.
+local PLAYER_RADIUS = 1.5
+-- A blow misses whoever is this far above the ground.
+local HIT_HEIGHT = 15
+local STOP_ACCEL = 60
+
+local WardenFightService = {}
+
+type Sweep = { step: number, damage: number, reach: number, width: number, from: number, hit: { [Player]: boolean } }
+type Blow = { kind: WardenFight.Kind, landed: boolean }
+type ChainLine = { from: Vector3, ways: { Vector3 }, length: number, width: number, damage: number, at: number }
+type Gait = "Circle" | "Near" | "Still"
+
+local model: Model? = nil
+local glide: BossGlide.Glide? = nil
+local arena: BossArena.Arena? = nil
+local spot = CFrame.identity
+local brain = BossBrain.new(os.clock())
+local health = WardenFight.Health
+local maxHealth = WardenFight.Health
+local fighters: { [Player]: boolean } = {}
+-- Everyone who has been in this fight, so coming back doesn't make him tougher again.
+local counted: { [number]: boolean } = {}
+local onFieldSince: { [Player]: number } = {}
+local ready: { [Player]: boolean } = {}
+local focus: Player? = nil
+local sweep: Sweep? = nil
+local blow: Blow? = nil
+local chains: { ChainLine } = {}
+local gone = false
+local gait: Gait = "Still"
+local gaitUntil = 0
+local side = 1
+local fightersCheckAt = 0
+local random = Random.new()
+
+local function flat(v: Vector3): Vector3
+    return Vector3.new(v.X, 0, v.Z)
+end
+
+local function rootOf(player: Player): BasePart?
+    local character = player.Character
+    local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+    if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+        return nil
+    end
+    return root
+end
+
+local function onField(root: BasePart): boolean
+    local at = root.Position
+    return WardenArena.contains(at.X, at.Y, at.Z)
+end
+
+local function set(values: { [string]: any })
+    local m = model
+    if m ~= nil then
+        for key, value in values do
+            m:SetAttribute(key, value)
+        end
+    end
+end
+
+local function serverNow(): number
+    return workspace:GetServerTimeNow()
+end
+
+local function tell(player: Player, kind: string, ...: any)
+    if player.Parent ~= nil then
+        Net.event(Remotes.BossEvent):FireClient(player, kind, ...)
+    end
+end
+
+-- What everyone on the field sees and hears of him.
+local function fx(kind: string, position: Vector3?, seconds: number?, extra: any)
+    local m = model
+    if m == nil then
+        return
+    end
+    for _, player in Players:GetPlayers() do
+        local root = rootOf(player)
+        if root ~= nil and onField(root) then
+            Net.event(Remotes.BossFx):FireClient(player, m, kind, position, seconds, extra)
+        end
+    end
+end
+
+local function fullHealth(players: number): number
+    local full = WardenFight.healthFor(players)
+    if RunService:IsStudio() and workspace:GetAttribute("WardenFullHealth") ~= true then
+        return math.round(full * TEST_HEALTH_SHARE)
+    end
+    return full
+end
+
+local function countedPlayers(): number
+    local count = 0
+    for _ in counted do
+        count += 1
+    end
+    return count
+end
+
+local function syncHealth()
+    set({ Health = health, MaxHealth = maxHealth })
+    WardenService.setFight(brain.phase, health / math.max(maxHealth, 1))
+end
+
+local function clearMoves()
+    sweep, blow = nil, nil
+    table.clear(chains)
+    set({ Move = "", MoveStep = 0, MoveStage = "", MoveAt = 0, MoveSeconds = 0 })
+end
+
+local function nearestFighter(from: Vector3): Player?
+    local best: Player? = nil
+    local bestDistance = math.huge
+    for player in fighters do
+        local root = rootOf(player)
+        if root ~= nil then
+            local distance = flat(root.Position - from).Magnitude
+            if distance < bestDistance then
+                best, bestDistance = player, distance
+            end
+        end
+    end
+    return best
+end
+
+-- Hurting players ------------------------------------------------------------------
+
+local function hitPlayer(player: Player, damage: number, push: Vector3?)
+    local character = player.Character
+    local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+    if character == nil or humanoid == nil or humanoid.Health <= 0 then
+        return
+    end
+    -- A dash at the right moment slips the hit.
+    local guard = character:GetAttribute("GuardUntil")
+    if type(guard) == "number" and os.clock() < guard then
+        return
+    end
+    humanoid:TakeDamage(damage)
+    character:SetAttribute("LastHitAt", os.clock())
+    if push ~= nil then
+        tell(player, "Knock", push)
+    end
+end
+
+type Near = { player: Player, root: BasePart, distance: number, angle: number, offset: Vector3 }
+
+-- Every fighter near the ground, with how far they are and which way from his front
+-- (degrees, right positive).
+local function around(g: BossGlide.Glide): { Near }
+    local found: { Near } = {}
+    for player in fighters do
+        local root = rootOf(player)
+        if root ~= nil and root.Position.Y - g.ground < HIT_HEIGHT then
+            local offset = flat(root.Position - g.root.Position)
+            local local_ = g.root.CFrame:VectorToObjectSpace(offset)
+            table.insert(found, {
+                player = player,
+                root = root,
+                distance = offset.Magnitude,
+                angle = math.deg(math.atan2(local_.X, -local_.Z)),
+                offset = offset,
+            })
+        end
+    end
+    return found
+end
+
+local function away(near: Near, g: BossGlide.Glide): Vector3
+    return if near.distance > 0.1 then near.offset.Unit else g.look
+end
+
+-- The sweeping blade: whoever it has passed over since the last look, up to `k` (0 to 1)
+-- through the swing.
+local function updateSweep(g: BossGlide.Glide, attack: Bosses.Attack, k: number)
+    local s = sweep
+    if s == nil then
+        return
+    end
+    local to = WardenMoves.blade(WardenMoves.at(attack.id, s.step, "Strike", k))
+    local rightwards = to > s.from
+    for _, near in around(g) do
+        if
+            not s.hit[near.player]
+            and near.distance <= s.reach + PLAYER_RADIUS
+            and math.abs(near.angle) <= s.width / 2
+            and WardenFight.passes(s.from, to, near.angle)
+        then
+            s.hit[near.player] = true
+            -- Thrown out, and along with the blade.
+            local out = away(near, g)
+            local along = Vector3.new(-out.Z, 0, out.X) * (if rightwards then 1 else -1)
+            local push = (out + along * 0.7).Unit * attack.knockback + Vector3.new(0, 26, 0)
+            hitPlayer(near.player, s.damage, push)
+        end
+    end
+    s.from = to
+end
+
+-- The blows that land all at once.
+local function land(g: BossGlide.Glide, attack: Bosses.Attack, step: Bosses.AttackStep, kind: WardenFight.Kind)
+    for _, near in around(g) do
+        local inCone = near.distance <= step.reach + PLAYER_RADIUS and math.abs(near.angle) <= step.width / 2
+        if kind == "Rise" and inCone then
+            hitPlayer(near.player, step.damage, away(near, g) * attack.knockback * 0.5 + Vector3.new(0, 62, 0))
+        elseif kind == "Butt" and inCone then
+            hitPlayer(near.player, step.damage, away(near, g) * attack.knockback + Vector3.new(0, 22, 0))
+        elseif kind == "Hook" and inCone and near.distance >= WardenFight.HookInside then
+            -- Up and in, to just in front of him.
+            local pull = g.root.Position + g.look * WardenFight.HookTo - near.root.Position
+            hitPlayer(near.player, step.damage, flat(pull) / 0.42 + Vector3.new(0, 40, 0))
+        elseif kind == "Cleave" then
+            local spread = math.abs(math.sin(math.rad(near.angle)) * near.distance)
+            local ahead = math.cos(math.rad(near.angle)) * near.distance
+            if ahead > 0 and ahead <= step.reach + PLAYER_RADIUS and spread <= step.width + PLAYER_RADIUS then
+                hitPlayer(near.player, step.damage, away(near, g) * attack.knockback + Vector3.new(0, 30, 0))
+            end
+        end
+    end
+    if kind == "Cleave" then
+        fx("Cleave", Vector3.new(g.root.Position.X, g.ground, g.root.Position.Z) + g.look * step.reach * 0.8, nil, nil)
+    end
+end
+
+local function startChains(g: BossGlide.Glide, attack: Bosses.Attack, step: Bosses.AttackStep)
+    local delay = attack.delay or 1
+    local count = attack.count or 5
+    local from = Vector3.new(g.root.Position.X, g.ground, g.root.Position.Z)
+    local ways: { Vector3 } = {}
+    for i = 1, count do
+        local turn = math.rad((i - (count + 1) / 2) * WardenFight.ChainSpread)
+        table.insert(ways, CFrame.Angles(0, turn, 0):VectorToWorldSpace(g.look))
+    end
+    table.insert(chains, {
+        from = from,
+        ways = ways,
+        length = step.reach,
+        width = step.width,
+        damage = step.damage,
+        at = os.clock() + delay,
+    })
+    fx("Chains", from, delay, { ways = ways, length = step.reach, width = step.width * 2 })
+end
+
+local function updateChains(g: BossGlide.Glide, now: number)
+    for index = #chains, 1, -1 do
+        local line = chains[index]
+        if now < line.at then
+            continue
+        end
+        table.remove(chains, index)
+        for _, near in around(g) do
+            local p = near.root.Position - line.from
+            -- They come up knee high: a jump clears them.
+            if near.root.Position.Y - g.ground > 7 then
+                continue
+            end
+            for _, way in line.ways do
+                if WardenFight.fromLine(p.X, p.Z, way.X, way.Z, line.length) <= line.width then
+                    hitPlayer(near.player, line.damage, Vector3.new(0, 48, 0))
+                    break
+                end
+            end
+        end
+    end
+end
+
+-- Joining and leaving --------------------------------------------------------------
+
+local function returnToSpot()
+    local g = glide
+    if g ~= nil then
+        BossGlide.snap(g, spot.Position, spot.LookVector)
+    end
+end
+
+-- Nobody is fighting any more: he is as he was.
+local function reset()
+    for player in fighters do
+        tell(player, "End", model, false)
+    end
+    table.clear(fighters)
+    table.clear(counted)
+    focus, gone = nil, false
+    BossBrain.reset(brain, os.clock())
+    clearMoves()
+    maxHealth = fullHealth(1)
+    health = maxHealth
+    set({ State = brain.mode, Phase = 1, Gone = false })
+    syncHealth()
+    returnToSpot()
+    WardenService.setExitOpen(true)
+end
+
+local function begin()
+    BossBrain.reset(brain, os.clock())
+    BossBrain.awaken(brain, os.clock())
+    clearMoves()
+    maxHealth = fullHealth(countedPlayers())
+    health = maxHealth
+    gone = false
+    set({ State = brain.mode, Phase = 1, Gone = false })
+    syncHealth()
+    WardenService.setExitOpen(false)
+end
+
+local function join(player: Player)
+    if fighters[player] then
+        return
+    end
+    fighters[player] = true
+    ready[player] = nil
+    local before = fullHealth(math.max(countedPlayers(), 1))
+    local newcomer = not counted[player.UserId]
+    counted[player.UserId] = true
+    if brain.mode == "Dormant" then
+        begin()
+    elseif newcomer then
+        -- As tough as if they'd been here from the start.
+        local extra = fullHealth(countedPlayers()) - before
+        maxHealth += extra
+        if brain.mode ~= "PhaseChange" then
+            health += extra
+        end
+        syncHealth()
+    end
+    local data = PlayerDataService.getData(player)
+    if data ~= nil and data.Flags[MET_FLAG] ~= true then
+        data.Flags[MET_FLAG] = true
+        PlayerDataService.replicate(player)
+    end
+    tell(player, "Start", model)
+end
+
+local function leave(player: Player)
+    if fighters[player] then
+        fighters[player] = nil
+        tell(player, "End", model, false)
+    end
+end
+
+local function updateFighters(now: number)
+    for _, player in Players:GetPlayers() do
+        local root = rootOf(player)
+        if root == nil or not onField(root) then
+            onFieldSince[player] = nil
+            ready[player] = nil
+            leave(player)
+            continue
+        end
+        local since = onFieldSince[player] or now
+        onFieldSince[player] = since
+        if not fighters[player] and (ready[player] or now - since > READY_SECONDS) then
+            join(player)
+        end
+    end
+    if next(fighters) == nil and brain.mode ~= "Dormant" then
+        reset()
+    end
+end
+
+-- Being hurt -----------------------------------------------------------------------
+
+-- His bar has run out: for now he only opens, and the storm breaks (see the top).
+local function openUp()
+    local g = glide
+    BossBrain.changePhase(brain, os.clock())
+    clearMoves()
+    gone = false
+    if g ~= nil then
+        g.rush = nil
+        BossGlide.stop(g, STOP_ACCEL)
+    end
+    set({ State = brain.mode, Phase = 2, Gone = false, PhaseAt = serverNow() })
+    WardenService.setFight(2, 1)
+    WardenService.setExitOpen(true)
+    fx("Open", nil, nil, nil)
+end
+
+local function onDamaged(player: Player, amount: number)
+    if not fighters[player] or gone or not BossBrain.canBeHurt(brain) then
+        return
+    end
+    health = math.max(0, health - amount)
+    local before = model ~= nil and model:GetAttribute("Health")
+    syncHealth()
+    if type(before) == "number" and model ~= nil then
+        local was = WardenFight.fingersOpen(before / math.max(maxHealth, 1))
+        if WardenFight.fingersOpen(health / math.max(maxHealth, 1)) > was then
+            fx("Finger", nil, nil, nil)
+        end
+    end
+    if health <= 0 then
+        openUp()
+    end
+end
+
+-- Moving ---------------------------------------------------------------------------
+
+-- Between attacks he drifts round you, comes nearer, or simply waits.
+local function drift(g: BossGlide.Glide, target: BasePart, now: number)
+    local phase = definition.phases[1]
+    local offset = flat(target.Position - g.root.Position)
+    local distance = offset.Magnitude
+    local toward = if distance > 0.1 then offset.Unit else g.look
+    if now >= gaitUntil then
+        local roll = random:NextNumber()
+        gait = if roll < 0.55 then "Circle" elseif roll < 0.8 then "Near" else "Still"
+        gaitUntil = now + (if gait == "Still" then random:NextNumber(0.6, 1.2) else random:NextNumber(1.4, 2.8))
+        if random:NextNumber() < 0.35 then
+            side = -side
+        end
+    end
+    local want = if gait == "Near" then phase.orbit * 0.65 else phase.orbit
+    local velocity: Vector3
+    if distance > phase.orbit + 14 then
+        velocity = toward * phase.burstSpeed
+    else
+        local radial = math.clamp((distance - want) * 1.4, -phase.walkSpeed, phase.walkSpeed)
+        local tangent = Vector3.new(-toward.Z, 0, toward.X) * side
+        local round = if gait == "Still" then 0 elseif gait == "Near" then 0.35 else 0.85
+        velocity = tangent * phase.walkSpeed * round + toward * radial
+    end
+    BossGlide.want(g, velocity, phase.accel)
+    BossGlide.face(g, target.Position, 3.2)
+end
+
+-- Where he comes back after the dark: behind them.
+local function comeBack(g: BossGlide.Glide, target: BasePart?)
+    gone = false
+    if target ~= nil then
+        local look = flat(target.CFrame.LookVector)
+        look = if look.Magnitude > 0.05 then look.Unit else g.look
+        local a = arena
+        local at = target.Position - look * WardenFight.VanishBehind
+        if a ~= nil then
+            at = BossArena.clamp(a, at, at.Y)
+        end
+        BossGlide.snap(g, at, target.Position - at)
+    end
+    set({ Gone = false })
+    fx("Return", Vector3.new(g.root.Position.X, g.ground, g.root.Position.Z), nil, nil)
+end
+
+-- The turning points of an attack ---------------------------------------------------
+
+local function finishStep(g: BossGlide.Glide, attack: Bosses.Attack)
+    if sweep ~= nil then
+        updateSweep(g, attack, 1)
+        sweep = nil
+    end
+    blow = nil
+end
+
+local function onEvent(g: BossGlide.Glide, out: BossBrain.Output, target: BasePart?)
+    local attack = out.attack
+    if out.event == "Ready" then
+        clearMoves()
+        return
+    elseif attack == nil then
+        return
+    end
+    if out.event == "AttackEnd" then
+        finishStep(g, attack)
+        BossGlide.stop(g, STOP_ACCEL)
+        set({ MoveStage = "Recover", MoveAt = serverNow(), MoveSeconds = attack.recover })
+        return
+    end
+    local step = attack.steps[out.stepIndex]
+    local kinds = WardenFight.kinds[attack.id]
+    local kind: WardenFight.Kind = kinds[out.stepIndex]
+    if out.event == "Tell" then
+        finishStep(g, attack)
+        BossGlide.stop(g, STOP_ACCEL)
+        if gone then
+            comeBack(g, target)
+        end
+        set({
+            Move = attack.id,
+            MoveStep = out.stepIndex,
+            MoveStage = "Tell",
+            MoveAt = serverNow(),
+            MoveSeconds = step.tell,
+        })
+        fx("Tell", nil, step.tell, nil)
+        return
+    elseif out.event ~= "Strike" then
+        return
+    end
+    set({ MoveStage = "Strike", MoveAt = serverNow(), MoveSeconds = step.active })
+    local distance = if target ~= nil then flat(target.Position - g.root.Position).Magnitude else 0
+    if kind == "Reap" then
+        -- He leans into it, over the ground he needs.
+        BossGlide.rush(g, g.look, math.clamp(distance - 15, 0, 9), step.active + 0.12)
+        sweep = {
+            step = out.stepIndex,
+            damage = step.damage,
+            reach = step.reach,
+            width = step.width,
+            from = (WardenMoves.blade(WardenMoves.at(attack.id, out.stepIndex, "Strike", 0))),
+            hit = {},
+        }
+    elseif kind == "Glide" then
+        local way = if target ~= nil then target.Position - g.root.Position else g.look
+        BossGlide.rush(g, way, math.clamp(distance - WardenFight.GlideStop, 6, step.reach), step.active)
+    elseif kind == "Chains" then
+        startChains(g, attack, step)
+    elseif kind == "Vanish" then
+        gone = true
+        set({ Gone = true })
+    else
+        if kind == "Butt" then
+            BossGlide.rush(g, g.look, math.clamp(distance - 10, 0, 4), step.active)
+        end
+        blow = { kind = kind, landed = false }
+    end
+    fx("Strike", nil, step.active, kind)
+end
+
+-- Every frame ----------------------------------------------------------------------
+
+local function update(dt: number)
+    local g, a = glide, arena
+    if g == nil or a == nil then
+        return
+    end
+    local now = os.clock()
+    if now >= fightersCheckAt then
+        fightersCheckAt = now + FIGHTERS_SECONDS
+        updateFighters(now)
+    end
+    if brain.mode == "Dormant" then
+        return
+    end
+    if brain.mode == "PhaseChange" then
+        if now - brain.modeSince >= WardenFight.StandInSeconds then
+            begin()
+            fx("Close", nil, nil, nil)
+        end
+        BossGlide.update(g, dt, a)
+        return
+    end
+
+    -- Whoever he picked when the attack began, for as long as they last.
+    local chosen = focus
+    if brain.attack == nil or chosen == nil or not fighters[chosen] or rootOf(chosen) == nil then
+        chosen = nearestFighter(g.root.Position)
+        focus = chosen
+    end
+    local target = if chosen ~= nil then rootOf(chosen) else nil
+    local out = BossBrain.step(brain, definition, {
+        now = now,
+        targetDistance = if target ~= nil then flat(target.Position - g.root.Position).Magnitude else nil,
+        healthFraction = health / math.max(maxHealth, 1),
+        roll = function()
+            return random:NextNumber()
+        end,
+    })
+    if out.event ~= "None" then
+        onEvent(g, out, target)
+    end
+
+    local attack = brain.attack
+    local step = if attack ~= nil and brain.stepIndex > 0 then attack.steps[brain.stepIndex] else nil
+    local since = now - brain.modeSince
+    if brain.mode == "Awaken" then
+        BossGlide.stop(g, STOP_ACCEL)
+    elseif brain.mode == "Stalk" and target ~= nil then
+        drift(g, target, now)
+    elseif brain.mode == "Tell" and step ~= nil and target ~= nil then
+        -- He turns with you while he draws back, then commits.
+        BossGlide.face(g, target.Position, if since < step.tell * 0.7 then 4.5 else 0.5)
+    elseif brain.mode == "Active" and attack ~= nil and step ~= nil then
+        BossGlide.hold(g)
+        updateSweep(g, attack, math.clamp(since / step.active, 0, 1))
+        local b = blow
+        if b ~= nil and not b.landed and since >= step.active * (WardenFight.lands[b.kind] or 0) then
+            b.landed = true
+            land(g, attack, step, b.kind)
+        end
+    elseif brain.mode == "Recover" and target ~= nil then
+        BossGlide.face(g, target.Position, 0.9)
+    end
+    updateChains(g, now)
+    BossGlide.update(g, dt, a)
+    set({ State = brain.mode })
+end
+
+-- Setting up -----------------------------------------------------------------------
+
+local function build(): Model
+    local made = Instance.new("Model")
+    made.Name = "Warden"
+    -- One unseen block, there for every screen from the start.
+    made.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+    local root = Instance.new("Part")
+    root.Name = "HumanoidRootPart"
+    root.Size = ROOT_SIZE
+    root.Transparency = 1
+    root.Anchored = true
+    root.CanCollide = false
+    root.CanQuery = false
+    root.CanTouch = false
+    root.CastShadow = false
+    root.CFrame = spot * CFrame.new(0, ROOT_HEIGHT, 0)
+    root.Parent = made
+    made.PrimaryPart = root
+    for key, value in
+        {
+            EnemyId = WardenFight.Id,
+            EnemyType = WardenFight.Id,
+            Boss = true,
+            BossId = WardenFight.Id,
+            DisplayName = WardenFight.DisplayName,
+            Title = WardenFight.Title,
+            Level = WardenFight.Level,
+            Health = health,
+            MaxHealth = maxHealth,
+            State = "Dormant",
+            Phase = 1,
+            Move = "",
+            MoveStep = 0,
+            MoveStage = "",
+            MoveAt = 0,
+            MoveSeconds = 0,
+            Gone = false,
+            RootHeight = ROOT_HEIGHT,
+        } :: { [string]: any }
+    do
+        made:SetAttribute(key, value)
+    end
+    CollectionService:AddTag(made, "Enemy")
+    CollectionService:AddTag(made, "Boss")
+    made.Parent = workspace
+    return made
+end
+
+local function taggedPart(tag: string): BasePart?
+    for _, instance in CollectionService:GetTagged(tag) do
+        if instance:IsA("BasePart") then
+            return instance
+        end
+    end
+    return nil
+end
+
+local function watchStudioAids()
+    if not RunService:IsStudio() then
+        return
+    end
+    if workspace:GetAttribute("WardenFullHealth") == nil then
+        workspace:SetAttribute("WardenFullHealth", false)
+    end
+    -- His health follows the storm's test dial.
+    workspace:GetAttributeChangedSignal("TestWardenProgress"):Connect(function()
+        local value = workspace:GetAttribute("TestWardenProgress")
+        if type(value) ~= "number" or not BossBrain.canBeHurt(brain) then
+            return
+        end
+        health = math.round(maxHealth * math.clamp(1 - value * 2, 0, 1))
+        syncHealth()
+        if health <= 0 then
+            openUp()
+        end
+    end)
+end
+
+function WardenFightService.start()
+    local spotPart, box = taggedPart("WardenSpot"), taggedPart("WardenArena")
+    if spotPart == nil or box == nil then
+        return
+    end
+    spot = spotPart.CFrame
+    arena = BossArena.new(box, {}, nil, WALL_INSET)
+    maxHealth = fullHealth(1)
+    health = maxHealth
+    local made = build()
+    local root = made.PrimaryPart :: BasePart
+    model = made
+    glide = BossGlide.new(root, ROOT_HEIGHT, spot.Position.Y)
+    EnemyService.addTarget({ id = WardenFight.Id, model = made, root = root, damage = onDamaged })
+
+    Net.event(Remotes.WardenReady).OnServerEvent:Connect(function(player: Player)
+        local at = rootOf(player)
+        if at ~= nil and onField(at) then
+            ready[player] = true
+        end
+    end)
+    Players.PlayerRemoving:Connect(function(player: Player)
+        fighters[player] = nil
+        ready[player] = nil
+        onFieldSince[player] = nil
+        if focus == player then
+            focus = nil
+        end
+    end)
+    watchStudioAids()
+    RunService.Heartbeat:Connect(function(dt: number)
+        local ok, err = pcall(function(): any
+            update(dt)
+            return nil
+        end)
+        if not ok then
+            warn(`[WardenFightService] {err}`)
+        end
+    end)
+end
+
+return WardenFightService

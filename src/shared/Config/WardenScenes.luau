@@ -16,6 +16,9 @@ local INTRO: Bosses.Scene = {
     marks = table.freeze({
         -- The camera leaves the player for the empty field.
         glide = 9.4,
+        -- Where it starts for somebody who has seen him arrive before: he is already there,
+        -- on his knee, lifting his head.
+        again = 20.2,
         -- They stop walking.
         stop = 9.8,
         -- The clouds light from inside; he breaks through them; he lands.

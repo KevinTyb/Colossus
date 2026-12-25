@@ -7,15 +7,20 @@
 
     He is always between two poses, with the fingers over his face opened by their own
     amount, and never quite still: he breathes, his robe and chains move in the wind, and
-    the fingers twitch. His front is -Z and his base is the ground under his hips.
+    the fingers twitch. In a fight a moment of one of his moves (WardenFightPose) takes
+    over his body, arms and scythe, and his robe trails behind the way he goes. His front
+    is -Z and his base is the ground under his hips.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local WardenMoves = require(Shared:WaitForChild("Config"):WaitForChild("WardenMoves"))
 local WardenRig = require(Shared:WaitForChild("Config"):WaitForChild("WardenRig"))
 
+local SkyParts = require(script.Parent.SkyParts)
 local WardenBlocks = require(script.Parent.WardenBlocks)
+local WardenFightPose = require(script.Parent.WardenFightPose)
 
 local ART_NAME = "Warden"
 local PREFIX = WardenRig.Prefix
@@ -43,6 +48,18 @@ export type Glow = {
     eyes: number,
     -- How much lightning there is in his blade.
     blade: number,
+    -- How hot its veins burn, as he draws it back (nil: an ember).
+    heat: number?,
+}
+
+-- How he is moving in a fight.
+export type Fight = {
+    key: WardenMoves.Key,
+    drift: WardenFightPose.Drift,
+    -- How far his body has gone over to it from the pose he stands in, 0 to 1.
+    much: number,
+    -- How open each of the eight fingers over his face is, 0 to 1.
+    fingers: { number },
 }
 
 -- One piece of the art: which joint (its place in WardenRig.Joints) carries it, and
@@ -58,6 +75,8 @@ type Rig = {
     -- What the light in his chest and behind the fingers falls on.
     coreLight: PointLight,
     eyeLight: PointLight,
+    -- What the blade leaves behind it in the air.
+    slash: Trail?,
 }
 
 export type Body = {
@@ -66,6 +85,8 @@ export type Body = {
     blocks: WardenBlocks.Body?,
     -- Where the point between his eyes is now.
     face: Vector3,
+    -- How far he has faded from sight: 0 is there, 1 is gone.
+    faded: number,
 }
 
 local INDEX: { [string]: number } = {}
@@ -117,6 +138,14 @@ local PANEL_SWING: { number } = { 1.6, 2.8, 3.6 }
 
 local LIFE: { [number]: Life } = {}
 
+-- For each part of a robe panel: which way it faces, and its share of being left behind.
+type Hem = { out: Vector3, share: number }
+local HEMS: { [number]: Hem } = {}
+local HEM_SHARE: { number } = { 0.45, 0.4, 0.35 }
+-- How far his robe is blown back for each stud a second he goes, at most, and how far it
+-- may be pressed in towards his legs (radians).
+local TRAIL_EACH, TRAIL_MOST, PRESS_MOST = 0.014, 0.7, 0.05
+
 local function lives(name: string, axis: Vector3, degrees: number, rate: number, phase: number, hangs: boolean)
     LIFE[INDEX[name]] = { axis = axis, swing = math.rad(degrees), rate = rate, phase = phase, hangs = hangs }
 end
@@ -131,6 +160,8 @@ for name, yaw in PANELS do
         if INDEX[`{name}_{part}`] ~= nil then
             -- Each part follows the one above it a little late.
             lives(`{name}_{part}`, axis, degrees, 1.7, facing * 1.5 - part * 0.8, true)
+            HEMS[INDEX[`{name}_{part}`]] =
+                { out = Vector3.new(math.sin(facing), 0, math.cos(facing)), share = HEM_SHARE[part] }
         end
     end
 end
@@ -178,6 +209,28 @@ local function pivotOf(part: BasePart): Vector3
     return (part.CFrame * CFrame.new(part.PivotOffset.Position)).Position
 end
 
+-- The air behind the blade's edge, from its root to its tip (where they are on the haft).
+local BLADE_ROOT, BLADE_TIP = Vector3.new(0, 15.5, -0.8), Vector3.new(0, 25.3, -5.2)
+
+local function slashOn(blade: BasePart, rest: CFrame): Trail
+    local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+    a.Position, b.Position = rest:PointToObjectSpace(BLADE_ROOT), rest:PointToObjectSpace(BLADE_TIP)
+    a.Parent, b.Parent = blade, blade
+    local trail = Instance.new("Trail")
+    trail.Attachment0, trail.Attachment1 = a, b
+    trail.Texture = SkyParts.Smoke
+    trail.TextureMode = Enum.TextureMode.Stretch
+    trail.Color = ColorSequence.new(Color3.fromHex("#F6D5E0"), MAGENTA)
+    trail.Transparency = NumberSequence.new(0.35, 1)
+    trail.LightEmission = 0.6
+    trail.LightInfluence = 0
+    trail.Lifetime = 0.22
+    trail.MinLength = 0.4
+    trail.Enabled = false
+    trail.Parent = blade
+    return trail
+end
+
 local function buildRig(source: Instance, model: Model): Rig?
     local found: { [string]: BasePart? } = {}
     for _, descendant in source:GetDescendants() do
@@ -219,6 +272,12 @@ local function buildRig(source: Instance, model: Model): Rig?
         table.insert(parts, part)
         table.insert(pieces, { part = part, joint = i, rest = CFrame.new(rest.Position * scale) * rest.Rotation })
     end
+    local slash: Trail? = nil
+    for _, piece in pieces do
+        if joints[piece.joint].name == "Scythe_Blade" then
+            slash = slashOn(piece.part, piece.rest)
+        end
+    end
     local core: BasePart?, eyes: BasePart?, veins: BasePart? = made.Core_Glow, made.Eyes_Glow, made.Scythe_Veins_Glow
     if core ~= nil then
         glowing(core, MAGENTA)
@@ -237,6 +296,7 @@ local function buildRig(source: Instance, model: Model): Rig?
         veins = veins,
         coreLight = lightOn(core or left, MAGENTA, 30),
         eyeLight = lightOn(eyes or left, MAGENTA, 16),
+        slash = slash,
     }
 end
 
@@ -248,11 +308,11 @@ function WardenBody.build(parent: Instance): Body
         local rig = buildRig(source, model)
         if rig ~= nil then
             model.Parent = parent
-            return { model = model, rig = rig, blocks = nil, face = Vector3.zero }
+            return { model = model, rig = rig, blocks = nil, face = Vector3.zero, faded = 0 }
         end
     end
     local blocks = WardenBlocks.build(parent)
-    return { model = blocks.model, rig = nil, blocks = blocks, face = Vector3.zero }
+    return { model = blocks.model, rig = nil, blocks = blocks, face = Vector3.zero, faded = 0 }
 end
 
 local CLOSED = LOCALS["Look" :: PoseName]
@@ -267,16 +327,48 @@ local function faceLocal(i: number, open: number): CFrame
     return HALF_OPEN[i]:Lerp(SPREAD[i], open * 2 - 1)
 end
 
-local function poseRig(rig: Rig, ground: CFrame, shape: Shape, clock: number)
+-- How far the hem of a robe panel is lifted by the way he goes.
+local function trailing(hem: Hem, drift: WardenFightPose.Drift): number
+    local push = Vector3.new(drift.velocity.X, 0, drift.velocity.Z) * -TRAIL_EACH
+    return math.clamp(hem.out:Dot(push), -PRESS_MOST, TRAIL_MOST) * hem.share
+end
+
+local function poseRig(rig: Rig, ground: CFrame, shape: Shape, clock: number, fight: Fight?)
     local from, to = LOCALS[shape.from], LOCALS[shape.to]
     local up = STANDING :: { [PoseName]: number? }
     local standing = (up[shape.from] or 0) * (1 - shape.k) + (up[shape.to] or 0) * shape.k
     local frames: { CFrame } = table.create(#WardenRig.Joints)
+    local solved: { [string]: CFrame? } = {}
+    if fight ~= nil and fight.much > 0 then
+        solved = WardenFightPose.solve(fight.key, fight.drift) :: { [string]: CFrame? }
+    end
     for i, joint in WardenRig.Joints do
-        local here = if string.sub(joint.name, 1, 4) == "Fold"
-            then faceLocal(i, shape.face)
-            else from[i]:Lerp(to[i], shape.k)
-        local life = LIFE[i]
+        local here: CFrame
+        if string.sub(joint.name, 1, 4) == "Fold" then
+            local finger = tonumber(string.sub(joint.name, 5, 5)) or 1
+            here = faceLocal(i, if fight ~= nil then fight.fingers[finger] else shape.face)
+        else
+            here = from[i]:Lerp(to[i], shape.k)
+        end
+        if fight ~= nil then
+            local goal = solved[joint.name]
+            if goal ~= nil then
+                local parent = joint.parent
+                local above = if parent ~= nil then solved[parent] else nil
+                here = here:Lerp(if above ~= nil then above:ToObjectSpace(goal) else goal, fight.much)
+            end
+            -- The front of his robe rides over his knees, and all of it trails.
+            local lift = solved[`Lift_{joint.name}`]
+            if lift ~= nil then
+                here = CFrame.new(here.Position) * CFrame.new():Lerp(lift, fight.much) * here.Rotation
+            end
+            local hem: Hem? = HEMS[i]
+            local life: Life? = LIFE[i]
+            if hem ~= nil and life ~= nil then
+                here *= CFrame.fromAxisAngle(life.axis, trailing(hem, fight.drift) * fight.much)
+            end
+        end
+        local life: Life? = LIFE[i]
         if life ~= nil then
             local much = if life.hangs then standing else 1
             here *= CFrame.fromAxisAngle(life.axis, life.swing * much * math.sin(clock * life.rate + life.phase))
@@ -314,14 +406,36 @@ function WardenBody.rising(k: number, face: number): Shape
 end
 
 -- Puts him at `ground` in `shape`. `clock` (seconds, any start) is what he breathes by.
-function WardenBody.pose(body: Body, ground: CFrame, shape: Shape, clock: number)
+-- With a `fight`, his body goes over to that by as much as it says.
+function WardenBody.pose(body: Body, ground: CFrame, shape: Shape, clock: number, fight: Fight?)
     local rig, blocks = body.rig, body.blocks
     if rig ~= nil then
-        local cowl = poseRig(rig, ground, shape, clock)
+        local cowl = poseRig(rig, ground, shape, clock, fight)
         body.face = if rig.eyes ~= nil then rig.eyes.Position else (cowl * CFrame.new(0, 1.5, -0.8)).Position
     elseif blocks ~= nil then
         WardenBlocks.pose(blocks, ground, BLOCK_POSES[shape.from], BLOCK_POSES[shape.to], shape.k)
         body.face = blocks.face
+    end
+end
+
+-- Fades him from sight (1 is gone altogether).
+function WardenBody.fade(body: Body, k: number)
+    if math.abs(body.faded - k) < 0.004 then
+        return
+    end
+    body.faded = k
+    for _, part in body.model:GetDescendants() do
+        if part:IsA("BasePart") then
+            part.LocalTransparencyModifier = k
+        end
+    end
+end
+
+-- The streak of his blade through the air, on while it cuts.
+function WardenBody.slash(body: Body, on: boolean)
+    local rig = body.rig
+    if rig ~= nil and rig.slash ~= nil then
+        rig.slash.Enabled = on
     end
 end
 
@@ -343,7 +457,7 @@ function WardenBody.glow(body: Body, glow: Glow)
     if rig.veins ~= nil then
         -- A dull ember until the lightning is in it.
         rig.veins.Color = MAGENTA:Lerp(LIGHTNING, glow.blade)
-        rig.veins.Transparency = 1 - math.max(glow.blade, glow.core * 0.4)
+        rig.veins.Transparency = 1 - math.max(glow.blade, glow.heat or 0, glow.core * 0.4)
     end
     rig.coreLight.Brightness = glow.core * 2.2
     rig.eyeLight.Brightness = glow.eyes * 2.4

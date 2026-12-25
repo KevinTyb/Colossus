@@ -209,15 +209,17 @@ end
 
 --[[
     Plays the scene. `entry` is where they came in (facing the field), `spot` where he
-    lands (facing them); `folder` holds what the scene makes. Yields until it ends or is skipped, and returns him, for whoever moves
-    him from then on (WardenArenaController).
+    lands (facing them); `folder` holds what the scene makes. With `from` (seconds in) it
+    starts there, everything before it already done. Yields until it ends or is skipped,
+    and returns him, for whoever moves him from then on (WardenArenaController).
 ]]
 function WardenIntro.play(
     character: Model,
     entry: CFrame,
     spot: CFrame,
     folder: Instance,
-    field: Field
+    field: Field,
+    from: number
 ): WardenBody.Body
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     local root = character:FindFirstChild("HumanoidRootPart")
@@ -249,7 +251,7 @@ function WardenIntro.play(
     PlayerControls.setEnabled(false)
     BossVoice.duckForScene()
     local forward = entry.LookVector
-    local started = os.clock()
+    local started = os.clock() - from
     local function clock(): number
         return os.clock() - started
     end
@@ -270,8 +272,15 @@ function WardenIntro.play(
     local function once(name: string, t: number, mark: number, fn: () -> ())
         if t >= mark and not done[name] then
             done[name] = true
-            fn()
+            -- What was over before the scene starts here stays over.
+            if mark >= from then
+                fn()
+            end
         end
+    end
+    if from > marks.slam then
+        crackGround(spot, folder)
+        key.Brightness = 1.6
     end
 
     -- He falls, lands, lifts his head and stands, all by the scene's clock.
@@ -357,7 +366,7 @@ function WardenIntro.play(
     local function before(offset: Vector3): Vector3
         return (spot * CFrame.new(offset)).Position
     end
-    local stoodAt = Vector3.zero
+    local stoodAt = root.Position
     shot:follow(function(): CFrame
         local t = clock()
         if t < marks.glide then
@@ -368,12 +377,12 @@ function WardenIntro.play(
             stoodAt = root.Position
             return CFrame.lookAt(at, aim)
         end
-        local from = CFrame.lookAt(beside(Vector3.new(5.4, 1.9, 5.6)), beside(Vector3.new(-2.5, 1.5, -12)))
+        local shoulder = CFrame.lookAt(beside(Vector3.new(5.4, 1.9, 5.6)), beside(Vector3.new(-2.5, 1.5, -12)))
         local open = before(Vector3.new(-3, 5.5, -36))
         if t < marks.fall then
             -- Past them, out to the empty field, then up as the clouds light.
             local k = smooth(marks.glide, marks.kindle, t)
-            local out = from:Lerp(CFrame.lookAt(open, before(Vector3.new(0, 15, 0))), k)
+            local out = shoulder:Lerp(CFrame.lookAt(open, before(Vector3.new(0, 15, 0))), k)
             local up = 0.62 * smooth(marks.kindle, marks.fall, t)
             return out:Lerp(CFrame.lookAt(open, falling(t).Position + MIDDLE), up)
         elseif t < marks.close then
@@ -406,7 +415,7 @@ function WardenIntro.play(
     end)
     field.reveal()
 
-    local finished = shot:wait(scene.seconds)
+    local finished = shot:wait(scene.seconds - from)
     acting:Disconnect()
     looking:Disconnect()
     RunService:UnbindFromRenderStep(WALK_STEP)
