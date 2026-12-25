@@ -22,3 +22,7 @@ sourcemap.json
 # Generated dependencies
 /Packages/
 /ServerPackages/
+
+# Blender art work kept inside this folder on the laptop: never committed, and out of
+# reach of "Discard changes" (which sent it to the Trash)
+/colossus-art/
