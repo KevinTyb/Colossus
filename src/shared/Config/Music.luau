@@ -31,6 +31,7 @@ export type PlaylistId =
     | "GuardianAwakening"
     | "WardenVault"
     | "WardenNightmare"
+    | "WardenGone"
 
 export type Track = { id: string, name: string }
 
@@ -132,6 +133,12 @@ local playlists: { [PlaylistId]: Playlist } = {
     -- starts almost silent, and swells as the arena is revealed.
     WardenNightmare = playlist(0.6, {
         { id = "rbxassetid://1844640488", name = "Mephisto" },
+    }, true),
+    -- The field once he is gone: one woman's voice, on its own (APMOfficial, unheard).
+    -- Other good fits: a solo cello, "Tiny Little Things D" 9043049318, or a piano,
+    -- "Remembering You (c)" 9043586747.
+    WardenGone = playlist(0.4, {
+        { id = "rbxassetid://9044559241", name = "In Commemoration of a Fallen Lover (a capella)" },
     }, true),
 }
 table.freeze(playlists)

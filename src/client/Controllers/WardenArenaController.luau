@@ -12,6 +12,10 @@
     climbs once and dies away, never a strobe, and it is far softer for a player whose
     device asks for reduced motion.
 
+    Once he is beaten the storm dies away: the clouds open on an early morning, and all of
+    what stands round the field shows in it. It stays so for whoever has beaten him, until
+    somebody who hasn't comes in and wakes him.
+
     Being on the field at all is what turns this on, so dying or leaving always brings
     the valley's sky back. The server (WardenService) moves the player behind the black
     screen drawn here.
@@ -48,6 +52,7 @@ local WeatherController = require(script.Parent.WeatherController)
 
 local hex = Color3.fromHex
 local MET_FLAG: PlayerFlags.FlagId = "WardenMet"
+local BEATEN_FLAG: PlayerFlags.FlagId = "WardenDefeated"
 
 -- Phase 1: only what is near you, and him.
 local DARK: WeatherController.Look = {
@@ -105,6 +110,22 @@ local FALLING: WeatherController.Look = {
     density = 0.24,
     haze = 1.1,
 }
+-- Once he is gone: the first morning there has been in here, low, pale and warm.
+local MORNING: WeatherController.Look = {
+    brightness = 2.1,
+    exposure = 0.1,
+    ambient = hex("#6E6876"),
+    outdoor = hex("#A89EA6"),
+    atmosphereColor = hex("#F0CDB0"),
+    decay = hex("#8E82A2"),
+    density = 0.3,
+    haze = 1.7,
+}
+-- The hour (Lighting.ClockTime): the sun comes up as the clouds open.
+local HOUR_FROM, HOUR_TO = 5.6, 6.9
+-- How long the storm takes to die away (and to gather again), and how long after he goes
+-- down it begins to.
+local CALM_SECONDS, CALM_AFTER = 7, 3
 -- Seconds the dark takes to lift as the storm begins (and to close in again after).
 local STORM_BLEND_SECONDS = 1.6
 -- How much of a flash is left for a player who asks for reduced motion.
@@ -173,8 +194,13 @@ local lamp: PointLight? = nil
 -- the arena it shows, all at once.
 local change: WardenChange.Act? = nil
 local cut = false
--- "Mephisto" is playing for the fight.
-local singing = false
+-- What is playing over the field's own music: "Mephisto" for the fight, or a voice alone
+-- once he is gone.
+type Song = "WardenNightmare" | "WardenGone"
+local singing: Song? = nil
+-- How far the storm has died away (0 to 1), for good.
+local calm = 0
+local beatenHere: () -> boolean
 local shownAll = 0
 local hush = 1
 local skip: RemoteEvent? = nil
@@ -203,7 +229,14 @@ end
 local function look(): WeatherController.Look
     local top = if current ~= nil and current.kind == "Sky" then SKY else STRIKE
     local lit = math.max(bright, shownAll * 0.75 * softness())
-    return blend(blend(blend(DARK, STORM, stormBlend), FALLING, falling), top, lit)
+    local night = blend(blend(blend(DARK, STORM, stormBlend), FALLING, falling), top, lit)
+    if calm <= 0 then
+        return night
+    end
+    local k = calm * calm * (3 - 2 * calm)
+    local morning = blend(night, MORNING, k)
+    morning.clock = lerp(HOUR_FROM, HOUR_TO, k)
+    return morning
 end
 
 local function tagged(tag: string): BasePart?
@@ -232,10 +265,11 @@ end
 local function showPieces()
     local now = current
     -- Solid while the flash is bright, then gone with the last of it.
-    local light = math.clamp(math.max(bright, shownAll) * 2.6, 0, 1)
+    local always = math.max(shownAll, calm)
+    local light = math.clamp(math.max(bright, always) * 2.6, 0, 1)
     for part, piece in pieces do
         local struck = now ~= nil and WardenArena.shows(now, piece.side, piece.from)
-        local lit = light > 0 and (struck or shownAll > 0)
+        local lit = light > 0 and (struck or always > 0)
         local shown = if lit then light else 0
         if math.abs(shown - piece.shown) > 0.004 or (shown == 0 and piece.shown ~= 0) then
             piece.shown = shown
@@ -268,18 +302,20 @@ local function enterField(box: BasePart)
         -- In the sky's folder, so they stop with it.
         table.insert(gusts, SoundPlayer.loop(gust.id, gust.pitch, made.folder))
     end
+    -- Quiet from the first moment, for whoever has beaten him.
+    if beatenHere() then
+        calm = 1
+        WardenSky.still(made, true, true)
+    end
     WeatherController.setRealm(look)
 end
 
--- "Mephisto" plays for as long as he fights in his second form.
-local function sing(on: boolean)
-    if on ~= singing then
-        singing = on
-        if on then
-            MusicController.override("WardenNightmare")
+local function sing(song: Song?)
+    if song ~= singing then
+        singing = song
+        MusicController.override(song)
+        if song ~= nil then
             MusicController.level(1, 1)
-        else
-            MusicController.override(nil)
         end
     end
 end
@@ -298,7 +334,8 @@ local function leaveField()
             change, cut = nil, false
             MusicController.override(nil)
         end
-        sing(false)
+        sing(nil)
+        calm = 0
         table.clear(gusts)
     end
     if lamp ~= nil then
@@ -325,7 +362,7 @@ local function carryLamp(root: BasePart)
         held = made
     end
     if held ~= nil then
-        held.Brightness = lerp(1.1, 0.5, stormBlend) * (1 - 0.75 * dark)
+        held.Brightness = lerp(1.1, 0.5, stormBlend) * (1 - 0.75 * dark) * (1 - calm)
     end
 end
 
@@ -376,6 +413,32 @@ end
 
 local function isFighting(model: Model?): boolean
     return model ~= nil and model.PrimaryPart ~= nil and model:GetAttribute("State") ~= "Dormant"
+end
+
+-- He is gone for this player (nobody has woken him since).
+beatenHere = function(): boolean
+    if RunService:IsStudio() and workspace:GetAttribute("ReplayWardenIntro") == true then
+        return false
+    end
+    local state = StateController.get()
+    return state ~= nil and state.flags[BEATEN_FLAG] == true and not isFighting(wardenModel())
+end
+
+-- The storm dies away once he is down, and stays away.
+local function updateCalm(dt: number)
+    local model = wardenModel()
+    local down = false
+    if model ~= nil and model:GetAttribute("State") == "Defeated" then
+        local at = model:GetAttribute("MoveAt")
+        down = type(at) == "number" and workspace:GetServerTimeNow() - at > CALM_AFTER
+    end
+    local before = calm
+    local quiet = down or beatenHere()
+    calm = math.clamp(calm + (if quiet then dt else -dt) / CALM_SECONDS, 0, 1)
+    local place = sky
+    if place ~= nil and (before > 0) ~= (calm > 0) then
+        WardenSky.still(place, calm > 0)
+    end
 end
 
 local function fade(toBlack: boolean, over: number?)
@@ -505,7 +568,13 @@ local function updateWarden(box: BasePart, dt: number)
         elseif cut then
             endChange(body, model:GetAttribute("Phase") == 2)
         end
-        sing(model:GetAttribute("Phase") == 2 and model:GetAttribute("State") ~= "Defeated")
+        local beaten = model:GetAttribute("State") == "Defeated"
+        sing(
+            if beaten
+                then (if calm > 0 then "WardenGone" else nil)
+                elseif model:GetAttribute("Phase") == 2 then "WardenNightmare"
+                else nil
+        )
         if acting ~= nil then
             WardenActor.update(acting, dt)
             dark = acting.dark
@@ -515,12 +584,16 @@ local function updateWarden(box: BasePart, dt: number)
     if cut then
         endChange(body, false)
     end
-    sing(false)
+    sing(if calm > 0 then "WardenGone" else nil)
     if actor ~= nil then
         WardenBody.wear(body, WardenBody.FirstForm)
     end
     actor, dark = nil, 0
-    WardenBody.fade(body, 0)
+    -- Beaten, he isn't there at all.
+    WardenBody.fade(body, if beatenHere() then 1 else 0)
+    if beatenHere() then
+        return
+    end
     local step = dt / OPEN_SECONDS
     opened = math.clamp(opened + (if box:GetAttribute("Phase") == 2 then step else -step), 0, 1)
     local k = opened * opened * (3 - 2 * opened)
@@ -549,6 +622,7 @@ local function update(dt: number)
         enterField(box)
     end
     updateStorm(box, dt)
+    updateCalm(dt)
     updateWarden(box, dt)
     showPieces()
     carryLamp(root)
@@ -557,13 +631,13 @@ local function update(dt: number)
         local target = box:GetAttribute("Fury")
         local step = dt / FURY_SECONDS
         fury += math.clamp((if type(target) == "number" then target else 0) - fury, -step, step)
-        WardenWind.update(wind, dt, fury, GuiService.ReducedMotionEnabled)
+        WardenWind.update(wind, dt, fury, GuiService.ReducedMotionEnabled, calm)
         heard = math.min(heard + dt / WIND_FADE_SECONDS, 1)
         -- The wind dies as he stops your blade, and comes back with the chains.
         local quiet = cut and (change == nil or change.last < WardenScenes.change.marks.chains)
         hush = math.clamp(hush + (if quiet then -1 else 1) * dt / HUSH_SECONDS, HUSH, 1)
         for i, gust in Sfx.wardenWind do
-            gusts[i].Volume = lerp(gust.least, gust.most, fury) * heard * hush
+            gusts[i].Volume = lerp(gust.least, gust.most, fury) * heard * hush * (1 - calm)
         end
         local eye = camera.CFrame.Position
         WardenSky.follow(sky, eye, WardenWind.directionAt(wind, eye) * lerp(GUST_LEAST, GUST_MOST, fury))
@@ -571,7 +645,8 @@ local function update(dt: number)
 end
 
 -- The full scene is only for whoever hasn't met him; the end of it for the rest. In
--- Studio, tick the Workspace attribute ReplayWardenIntro to see it all again.
+-- Studio, tick the Workspace attribute ReplayWardenIntro to see it all again (and to fight
+-- him again).
 local function introFrom(): number
     local state = StateController.get()
     local met = state ~= nil and state.flags[MET_FLAG] == true
@@ -600,8 +675,8 @@ local function arrive(ready: RemoteEvent)
     SoundPlayer.play(Sfx.warden.door, entry.Position)
     task.wait(WardenScenes.fade.hold)
     local body: WardenBody.Body
-    if isFighting(wardenModel()) then
-        -- Into the middle of somebody else's fight.
+    if isFighting(wardenModel()) or beatenHere() then
+        -- Into the middle of somebody else's fight, or where he used to be.
         body = WardenBody.build(place.folder)
         fade(false)
     else

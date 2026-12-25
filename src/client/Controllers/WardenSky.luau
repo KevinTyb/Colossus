@@ -29,6 +29,8 @@ export type Sky = {
     glowPart: BasePart,
     -- What drifts round the camera, and how far over the stone.
     drifting: { { part: BasePart, height: number } },
+    -- What goes when the storm does: the cloud, the fog and the ash.
+    storm: { ParticleEmitter },
     bolt: { BasePart },
 }
 
@@ -79,13 +81,13 @@ local function puffs(part: BasePart, look: Puffs): ParticleEmitter
 end
 
 -- Banks of pale fog all round the field, rolling in over its edges.
-local function buildFog(centre: CFrame, folder: Folder)
+local function buildFog(centre: CFrame, folder: Folder, storm: { ParticleEmitter })
     local edge = WardenArena.HalfSize
     for side = 0, 3 do
         local along = centre * CFrame.Angles(0, side * math.pi / 2, 0)
         for i = -2, 2 do
             local at = along * CFrame.new(i * 100, -2, edge + 26)
-            puffs(SkyParts.quiet("WardenFog", Vector3.new(100, 1, 40), at, folder), {
+            local bank = puffs(SkyParts.quiet("WardenFog", Vector3.new(100, 1, 40), at, folder), {
                 color = hex("#4A4458"),
                 colorEnd = hex("#2C2838"),
                 from = 36,
@@ -97,13 +99,14 @@ local function buildFog(centre: CFrame, folder: Folder)
                 rate = 0.5,
                 influence = 0.7,
             })
+            table.insert(storm, bank)
         end
     end
 end
 
 -- Storm cloud far overhead, black until a flash inside it, turning slowly round the
 -- open eye over the field.
-local function buildClouds(centre: CFrame, folder: Folder)
+local function buildClouds(centre: CFrame, folder: Folder, storm: { ParticleEmitter })
     for i = 0, 11 do
         local angle = i * 2.4
         local out = 250 + (i % 3) * 190
@@ -124,6 +127,7 @@ local function buildClouds(centre: CFrame, folder: Folder)
             rate = 0.25,
             influence = 1,
         })
+        table.insert(storm, emitter)
         emitter.EmissionDirection = Enum.NormalId.Front
         -- Pulled in just enough to follow the turn.
         emitter.Acceleration = centre:VectorToWorldSpace(away) * -(speed * speed / out)
@@ -147,7 +151,7 @@ local function buildGlow(centre: CFrame, folder: Folder): (ParticleEmitter, Base
 end
 
 -- Ash drifting up out of the stone, wherever you stand.
-local function buildAsh(folder: Folder): BasePart
+local function buildAsh(folder: Folder, storm: { ParticleEmitter }): BasePart
     local part = SkyParts.quiet("WardenAsh", Vector3.new(110, 1, 110), CFrame.identity, folder)
     local emitter = Instance.new("ParticleEmitter")
     emitter.Texture = SkyParts.Smoke
@@ -172,6 +176,7 @@ local function buildAsh(folder: Folder): BasePart
     emitter.EmissionDirection = Enum.NormalId.Top
     emitter.Rate = 34 * SkyParts.share()
     emitter.Parent = part
+    table.insert(storm, emitter)
     return part
 end
 
@@ -198,8 +203,9 @@ function WardenSky.build(centre: CFrame): Sky
     local folder = Instance.new("Folder")
     folder.Name = "WardenNight"
     folder.Parent = workspace
-    buildFog(centre, folder)
-    buildClouds(centre, folder)
+    local storm: { ParticleEmitter } = {}
+    buildFog(centre, folder, storm)
+    buildClouds(centre, folder, storm)
     local glow, glowPart = buildGlow(centre, folder)
     return {
         folder = folder,
@@ -207,11 +213,22 @@ function WardenSky.build(centre: CFrame): Sky
         glow = glow,
         glowPart = glowPart,
         drifting = {
-            { part = buildAsh(folder), height = 0.6 },
+            { part = buildAsh(folder, storm), height = 0.6 },
             { part = buildMist(folder), height = 1.5 },
         },
+        storm = storm,
         bolt = {},
     }
+end
+
+-- The storm thins out and is gone (or already is, `atOnce`), or gathers again.
+function WardenSky.still(sky: Sky, quiet: boolean, atOnce: boolean?)
+    for _, emitter in sky.storm do
+        emitter.Enabled = not quiet
+        if quiet and atOnce then
+            emitter:Clear()
+        end
+    end
 end
 
 function WardenSky.destroy(sky: Sky)

@@ -52,6 +52,8 @@ WardenFight.Level = 10
 -- One full bar for phase 1; each extra player adds this share of it.
 WardenFight.Health = 5000
 WardenFight.HealthPerExtraPlayer = 0.5
+-- What everyone in the fight is given when he is beaten.
+WardenFight.Xp = 800
 WardenFight.Fingers = 8
 
 -- What each step of each attack does.
@@ -175,7 +177,8 @@ WardenFight.brain = table.freeze({
     pleaSeconds = 0,
 }) :: Bosses.BrainDefinition
 
--- Until his defeat has its scene: how long after it he is back.
+-- Until his defeat has its scene: how long he lies there. Then he is gone (and back, for
+-- anyone on the field who hasn't beaten him).
 WardenFight.StandInSeconds = 14
 
 -- How many of his fingers are open with this fraction of his health left.

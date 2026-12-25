@@ -363,7 +363,7 @@ for _, p in game.ServerStorage.Art.WardenArena:GetDescendants() do if p:IsA("Mes
 for _, p in game.ReplicatedStorage.Art.Warden:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
 ```
 
-The scene below plays once for each player: after that only its end does, before the fight (Step 9). To see it all again, tick `ReplayWardenIntro` on Workspace.
+The scene below plays once for each player: after that only its end does, before the fight (Step 9). To see it all again, tick `ReplayWardenIntro` on Workspace. It also lets you fight him again once you have beaten him.
 
 **Quick way in (Studio):** press Play, select Workspace in the Explorer, and tick `TestWardenArena` under Attributes. `TestWardenProgress` is how far the fight has gone, from 0 to 1: at 0 the sky is still, up to 0.5 is phase 1 with the clouds beginning to flash, 0.5 starts phase 2's storm, and 1 is its height. **The real way in:** beat the Gate Lion, reach level 8, climb the spiral stair and use "Enter the Vault" at the door.
 
@@ -454,7 +454,10 @@ His wings, torn hood and swords come with the import in Step 10. Without it he f
 - [ ] You can lock on to him in the air. The lock lets go while he is gone.
 - [ ] "Mephisto" plays all the way through, and stops when he is beaten or you leave.
 - [ ] Every sword cut, wave, bolt and gust has a sound (`Sfx.warden`, not heard yet).
-- [ ] **Beating him (stand-in):** he goes down on the stone, his light dies and the way out opens. His real end, a scene of its own, comes next: until then he starts phase 1 again after 14 seconds.
+- [ ] **Beating him (stand-in):** he goes down on the stone, his light dies, the way out opens, and "The Warden is no more." appears with 800 XP in orbs. His real end, a scene of its own, comes next.
+- [ ] A few seconds later the storm dies away. The clouds open, the sun comes up low and warm, and for the first time you see everything round the field in daylight. The wind stops, and one woman sings on her own.
+- [ ] He stays beaten: leave and come back, and the field is quiet from the first moment, with no scene, no Warden and no storm. (With `ReplayWardenIntro` ticked he fights you again.)
+- [ ] With a friend who hasn't beaten him: when they come in he is back, the storm gathers again, and you can fight him together.
 - [ ] Dying in phase 2 wakes you at the Camp, and next time he starts from phase 1 again.
 - [ ] On the phone: the waves, the bolts and the wind run smoothly.
 - [ ] How hard is it? Tell me what felt unfair, too slow or too easy. The numbers are all in `src/shared/Config/WardenStorm.luau`.

@@ -58,6 +58,8 @@ export type Wind = {
     clock: number,
     -- The strength the trails were last drawn at.
     drawnAt: number,
+    -- Whether the cloud wall is being fed.
+    blowing: boolean,
 }
 
 local WardenWind = {}
@@ -176,6 +178,7 @@ function WardenWind.build(centre: CFrame, folder: Instance): Wind
         emitters = buildWall(centre, folder),
         clock = 0,
         drawnAt = -1,
+        blowing = true,
     }
     local streaks = math.round(STREAKS * share)
     for i = 1, streaks do
@@ -209,7 +212,11 @@ function WardenWind.build(centre: CFrame, folder: Instance): Wind
 end
 
 -- Moves it on by `dt`. `fury` (0 to 1) is how hard it blows; `reduced` slows and thins it.
-function WardenWind.update(wind: Wind, dt: number, fury: number, reduced: boolean)
+-- `calm` (0 to 1) is how far it has died down: at 1 there is none of it.
+function WardenWind.update(wind: Wind, dt: number, fury: number, reduced: boolean, calm: number)
+    if calm >= 1 and wind.drawnAt == 0 then
+        return
+    end
     local pace = lerp(PACE_LEAST, 1, fury) * (if reduced then PACE_REDUCED else 1)
     wind.clock += dt * pace
     local t = wind.clock
@@ -223,8 +230,15 @@ function WardenWind.update(wind: Wind, dt: number, fury: number, reduced: boolea
     end
     workspace:BulkMoveTo(wind.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 
-    local strength = lerp(0.35, 0.65, fury) * (if reduced then 0.5 else 1)
-    if math.abs(strength - wind.drawnAt) > 0.02 then
+    -- The cloud wall stops feeding itself as soon as the wind drops.
+    if wind.blowing ~= (calm == 0) then
+        wind.blowing = calm == 0
+        for _, emitter in wind.emitters do
+            emitter.Enabled = wind.blowing
+        end
+    end
+    local strength = lerp(0.35, 0.65, fury) * (if reduced then 0.5 else 1) * (1 - calm)
+    if math.abs(strength - wind.drawnAt) > 0.02 or (strength == 0 and wind.drawnAt ~= 0) then
         wind.drawnAt = strength
         local seen = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 1),
@@ -236,6 +250,11 @@ function WardenWind.update(wind: Wind, dt: number, fury: number, reduced: boolea
         end
         for _, emitter in wind.emitters do
             emitter.TimeScale = pace
+        end
+        for _, part in wind.parts do
+            if part.Name == "WardenRubble" then
+                part.Transparency = calm
+            end
         end
     end
 end

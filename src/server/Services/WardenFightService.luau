@@ -21,13 +21,16 @@
 
     Phase 2 has its own mind and numbers (Config/WardenStorm): Boss/WardenStormFight says
     where he goes and Boss/WardenStormBlows lands his hits. When that bar is empty too he
-    is beaten. His defeat scene isn't here yet: he goes down and is gone, the door opens,
-    and after a while he is back for whoever is still on the field.
+    is beaten: everyone in the fight gets the WardenDefeated flag, and he doesn't come
+    back for them. The field stays quiet unless somebody who hasn't beaten him walks in;
+    then whoever is there is in that fight too. (His defeat scene isn't here yet: he goes
+    down where he is.)
 
     Studio aids (Workspace attributes):
     - TestWardenProgress (WardenService) sets his health too: 0.25 is half of phase 1,
       0.5 the end of it (the phase change), 0.75 half of phase 2 and 1 the end of him.
     - WardenFullHealth: his real health; without it he has 15% in Studio.
+    - ReplayWardenIntro: he fights you again even if you have beaten him.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -54,9 +57,11 @@ local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local WardenService = require(script.Parent.WardenService)
+local XpOrbService = require(script.Parent.XpOrbService)
 
 local change = WardenScenes.change
 local MET_FLAG: PlayerFlags.FlagId = "WardenMet"
+local BEATEN_FLAG: PlayerFlags.FlagId = "WardenDefeated"
 
 -- The block that stands for him: a player's reach is measured to it.
 local ROOT_SIZE = Vector3.new(5, 14, 5)
@@ -93,6 +98,8 @@ local maxHealth = WardenFight.Health
 local fighters: { [Player]: boolean } = {}
 -- Everyone who has been in this fight, so coming back doesn't make him tougher again.
 local counted: { [number]: boolean } = {}
+-- Everyone who has hurt him in it: they have a share in his end, even if they fall first.
+local helped: { [Player]: boolean } = {}
 local onFieldSince: { [Player]: number } = {}
 local ready: { [Player]: boolean } = {}
 local focus: Player? = nil
@@ -380,6 +387,7 @@ local function reset()
     end
     table.clear(fighters)
     table.clear(counted)
+    table.clear(helped)
     phase = 1
     focus, gone = nil, false
     BossBrain.reset(brain, os.clock())
@@ -442,6 +450,15 @@ local function leave(player: Player)
     end
 end
 
+-- He is only there for somebody who hasn't beaten him.
+local function needsHim(player: Player): boolean
+    if RunService:IsStudio() and workspace:GetAttribute("ReplayWardenIntro") == true then
+        return true
+    end
+    local data = PlayerDataService.getData(player)
+    return data ~= nil and data.Flags[BEATEN_FLAG] ~= true
+end
+
 local function updateFighters(now: number)
     for _, player in Players:GetPlayers() do
         local root = rootOf(player)
@@ -453,7 +470,10 @@ local function updateFighters(now: number)
         end
         local since = onFieldSince[player] or now
         onFieldSince[player] = since
-        if not fighters[player] and (ready[player] or now - since > READY_SECONDS) then
+        local here = ready[player] or now - since > READY_SECONDS
+        -- (Nobody joins him once he is down.)
+        local wanted = brain.mode ~= "Defeated" and (brain.mode ~= "Dormant" or needsHim(player))
+        if here and wanted and not fighters[player] then
             join(player)
         end
     end
@@ -463,6 +483,30 @@ local function updateFighters(now: number)
 end
 
 -- Being hurt -----------------------------------------------------------------------
+
+-- What everyone who had a part in it is given.
+local function reward()
+    local g = glide
+    for player in fighters do
+        helped[player] = true
+    end
+    for player in helped do
+        local data = if player.Parent ~= nil then PlayerDataService.getData(player) else nil
+        if data == nil then
+            continue
+        end
+        data.Flags[BEATEN_FLAG] = true
+        local root = rootOf(player)
+        if fighters[player] and g ~= nil then
+            XpOrbService.drop(player, Vector3.new(g.root.Position.X, g.ground + 3, g.root.Position.Z), WardenFight.Xp)
+        elseif root ~= nil then
+            XpOrbService.drop(player, root.Position, WardenFight.Xp)
+        end
+        PlayerDataService.notify(player, `{WardenFight.DisplayName} is no more.`, "Success")
+        PlayerDataService.replicate(player)
+    end
+    table.clear(helped)
+end
 
 -- His second bar has run out: he is beaten. Until his defeat has its scene he goes down
 -- where he is, and the door opens.
@@ -478,6 +522,7 @@ local function fall()
     end
     set({ State = brain.mode, Gone = false, Move = "Fallen", MoveStage = "Recover", MoveAt = serverNow() })
     fx("Beaten", nil, nil, nil)
+    reward()
     WardenService.setFight(1, 1)
     WardenService.setExitOpen(true)
 end
@@ -579,6 +624,7 @@ local function onDamaged(player: Player, amount: number)
     if not fighters[player] or gone or (f ~= nil and f.gone) or not BossBrain.canBeHurt(brain) then
         return
     end
+    helped[player] = true
     health = math.max(0, health - amount)
     local before = model ~= nil and model:GetAttribute("Health")
     syncHealth()
@@ -953,6 +999,7 @@ function WardenFightService.start()
     Net.event(Remotes.SkipBossScene).OnServerEvent:Connect(onSkip)
     Players.PlayerRemoving:Connect(function(player: Player)
         fighters[player] = nil
+        helped[player] = nil
         skipped[player] = nil
         ready[player] = nil
         onFieldSince[player] = nil
