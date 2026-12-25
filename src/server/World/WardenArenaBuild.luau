@@ -10,8 +10,9 @@
     many fingers, with too many joints, some bent the wrong way, some split in two, and
     great chains hang between them.
 
-    All of it is stand-in blocks until the art is modelled. The frame, the tags and the
-    attributes stay the same for the art:
+    The art is ServerStorage.Art.WardenArena, every piece built where it stands in the
+    arena's own frame (see ART). Without it, all of it is stand-in blocks. The tags and
+    the attributes are the same for both:
     - "WardenArena": the invisible box of the field's floor space. Its Phase attribute (1
       or 2) says which night it is (WardenService sets it).
     - "WardenEntry": where a player comes in, facing the field.
@@ -27,7 +28,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WardenArena = require(ReplicatedStorage.Shared.World.WardenArena)
 
 local Build = require(script.Parent.Build)
+local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
+
+local KIT = "WardenArena"
+local PREFIX = "VV_Warden_"
 
 local STONE = Color3.fromHex("#1C1A21")
 local STONE_WORN = Color3.fromHex("#26232C")
@@ -62,7 +67,14 @@ local function invisible(name: string, size: Vector3, at: CFrame, folder: Instan
     return part
 end
 
--- A piece the lightning shows (see the header).
+-- Hidden until the lightning shows it (see the header).
+local function markScenery(part: BasePart, side: number, fromStrike: number)
+    part:SetAttribute("Side", side)
+    part:SetAttribute("FromStrike", fromStrike)
+    CollectionService:AddTag(part, "WardenScenery")
+end
+
+-- A stand-in block the lightning shows.
 local function scenery(
     name: string,
     size: Vector3,
@@ -81,9 +93,7 @@ local function scenery(
     })
     part.CanQuery = false
     part.CanTouch = false
-    part:SetAttribute("Side", side)
-    part:SetAttribute("FromStrike", fromStrike)
-    CollectionService:AddTag(part, "WardenScenery")
+    markScenery(part, side, fromStrike)
     return part
 end
 
@@ -121,11 +131,16 @@ local function buildGround(folder: Instance)
                 { material = Enum.Material.Slate, canCollide = false }
             )
         end
-        -- The unseen wall. The smoke thickens beyond it (client).
+    end
+end
+
+-- The unseen walls at the edges of the fight. The fog thickens beyond them (client).
+local function buildWalls(folder: Instance)
+    for side = 0, 3 do
         invisible(
             "WardenWall",
             Vector3.new(WardenArena.HalfSize * 2 + 8, WALL_HEIGHT, 4),
-            origin * along * CFrame.new(0, WALL_HEIGHT / 2, WardenArena.HalfSize + 2),
+            origin * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, WALL_HEIGHT / 2, WardenArena.HalfSize + 2),
             folder,
             true
         )
@@ -133,10 +148,12 @@ local function buildGround(folder: Instance)
 end
 
 -- The Vault door, standing alone out in the field, with ground on every side of it.
-local function buildDoor(folder: Instance)
+-- With the art in, these blocks are only what you bump into.
+local function buildDoor(folder: Instance, hidden: boolean)
     local at = origin * CFrame.new(0, 0, WardenArena.DoorZ)
+    local blocks: { Part } = {}
     for _, x in { -7.5, 7.5 } do
-        Build.part(
+        local post = Build.part(
             "VV_Warden_DoorPost",
             Vector3.new(4, 22, 4),
             at * CFrame.new(x, 11, 0),
@@ -144,8 +161,9 @@ local function buildDoor(folder: Instance)
             folder,
             { material = Enum.Material.Slate }
         )
+        table.insert(blocks, post)
     end
-    Build.part(
+    local lintel = Build.part(
         "VV_Warden_DoorLintel",
         Vector3.new(21, 4, 4.6),
         at * CFrame.new(0, 24, 0),
@@ -153,7 +171,7 @@ local function buildDoor(folder: Instance)
         folder,
         { material = Enum.Material.Slate }
     )
-    Build.part(
+    local leaf = Build.part(
         "VV_Warden_Door",
         Vector3.new(11, 22, 1.6),
         at * CFrame.new(0, 11, 0),
@@ -174,6 +192,15 @@ local function buildDoor(folder: Instance)
     light.Range = 22
     light.Brightness = 0.8
     light.Parent = seam
+    table.insert(blocks, lintel)
+    table.insert(blocks, leaf)
+    table.insert(blocks, seam)
+    if hidden then
+        for _, block in blocks do
+            block.Transparency = 1
+            block.CastShadow = false
+        end
+    end
     local prompt = invisible("WardenExit", Vector3.new(6, 6, 1), at * CFrame.new(0, 4, -1.6), folder, false)
     CollectionService:AddTag(prompt, "WardenExit")
 end
@@ -558,6 +585,81 @@ local function buildMarks(folder: Instance)
     CollectionService:AddTag(spot, "WardenSpot")
 end
 
+-- Each piece of the art, and for what only the lightning shows, its side and the first
+-- strike that may show it. A piece's pivot is the middle of the field on the ground.
+type ArtPiece = { name: string, side: number?, from: number? }
+
+local GIANT_SIDE = WardenArena.Sides.Giant
+local ART: { ArtPiece } = {
+    { name = "Field_1" },
+    { name = "Field_2" },
+    { name = "Field_3" },
+    { name = "Field_4" },
+    { name = "Edges" },
+    { name = "Door" },
+    { name = "ChainBolts" },
+    -- The two lowest joints of each finger alone look like towers.
+    { name = "Finger_A_Tower", side = HAND, from = 1 },
+    { name = "Finger_B_Tower", side = HAND, from = 1 },
+    { name = "Finger_C_Tower", side = HAND, from = 1 },
+    { name = "Finger_D_Tower", side = HAND, from = 1 },
+    { name = "Finger_E_Tower", side = HAND, from = 1 },
+    { name = "Finger_F_Tower", side = HAND, from = 1 },
+    { name = "Finger_T_Tower", side = THUMB, from = 1 },
+    { name = "Finger_U_Tower", side = DOOR, from = 1 },
+    { name = "Finger_A_Rest", side = HAND, from = WHOLE_HAND },
+    { name = "Finger_B_Rest", side = HAND, from = WHOLE_HAND },
+    { name = "Finger_C_Rest", side = HAND, from = WHOLE_HAND },
+    { name = "Finger_D_Rest", side = HAND, from = WHOLE_HAND },
+    { name = "Finger_E_Rest", side = HAND, from = WHOLE_HAND },
+    { name = "Finger_F_Rest", side = HAND, from = WHOLE_HAND },
+    { name = "Finger_T_Rest", side = THUMB, from = WHOLE_HAND },
+    { name = "Finger_U_Rest", side = DOOR, from = WHOLE_HAND },
+    { name = "Chains_Hand", side = HAND, from = 1 },
+    { name = "Chains_Thumb", side = THUMB, from = 1 },
+    { name = "Chains_Rest", side = HAND, from = WHOLE_HAND },
+    { name = "Colonnade", side = THUMB, from = 1 },
+    { name = "Statue_A", side = DOOR, from = 1 },
+    { name = "Statue_B", side = DOOR, from = 1 },
+    { name = "Giant", side = GIANT_SIDE, from = 1 },
+}
+
+-- The art is only looked at: the ground is one flat unseen slab under your feet, so
+-- nobody catches a foot on a crack in the stone.
+local function placeArt(folder: Instance)
+    invisible(
+        "WardenGround",
+        Vector3.new(GROUND_HALF * 2, 24, GROUND_HALF * 2),
+        origin * CFrame.new(0, -12, 0),
+        folder,
+        true
+    )
+    for _, piece in ART do
+        local name = PREFIX .. piece.name
+        local part = Kit.place(KIT, name, name, origin, nil, folder)
+        if part == nil then
+            warn(`The {KIT} kit has no {name}: import it again.`)
+            continue
+        end
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+        part.CastShadow = piece.side == nil
+        if piece.side ~= nil then
+            markScenery(part, piece.side, piece.from or 1)
+        end
+    end
+    local glow = Kit.place(KIT, PREFIX .. "Door_Glow", PREFIX .. "Door_Glow", origin, nil, folder)
+    if glow ~= nil then
+        glow.CanCollide = false
+        glow.CanQuery = false
+        glow.CanTouch = false
+        glow.CastShadow = false
+        glow.Material = Enum.Material.Neon
+        glow.Color = Palette.TealDeep
+    end
+end
+
 function WardenArenaBuild.build(parent: Instance): Model
     local folder = Instance.new("Model")
     folder.Name = "WardenField"
@@ -566,12 +668,18 @@ function WardenArenaBuild.build(parent: Instance): Model
     folder.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
     folder:AddTag("WardenField")
     folder.Parent = parent
-    buildGround(folder)
-    buildDoor(folder)
-    buildHand(folder)
-    buildColonnade(folder)
-    buildStatues(folder)
-    buildGiant(folder)
+    local hasArt = Kit.has(KIT, PREFIX .. "Field_1")
+    if hasArt then
+        placeArt(folder)
+    else
+        buildGround(folder)
+        buildHand(folder)
+        buildColonnade(folder)
+        buildStatues(folder)
+        buildGiant(folder)
+    end
+    buildDoor(folder, hasArt)
+    buildWalls(folder)
     buildMarks(folder)
     return folder
 end
