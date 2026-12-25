@@ -11,8 +11,19 @@
 ]]
 
 local PlayerFlags = require("../Config/PlayerFlags")
+local WardenArena = require("./WardenArena")
 
-export type AreaId = "Camp" | "Grove" | "Quarry" | "Caverns" | "Basin" | "Ruins" | "Complex" | "Vault" | "Undercroft"
+export type AreaId =
+    "Camp"
+    | "Grove"
+    | "Quarry"
+    | "Caverns"
+    | "Basin"
+    | "Ruins"
+    | "Complex"
+    | "Vault"
+    | "Undercroft"
+    | "WardenArena"
 
 export type AreaDefinition = {
     id: AreaId,
@@ -119,7 +130,23 @@ local undercroft = define({
     radius = 100,
 })
 
-local byId: { [AreaId]: AreaDefinition } = { Caverns = caverns, Vault = vault, Undercroft = undercroft }
+-- Through the Vault door at the top of the temple's spiral stair: the Warden's field,
+-- far from the valley (Shared/World/WardenArena).
+local wardenArena = define({
+    id = "WardenArena",
+    displayName = "The Warden's Vault",
+    subtitle = "The night the hand closed",
+    x = WardenArena.X,
+    z = WardenArena.Z,
+    radius = WardenArena.Reach,
+})
+
+local byId: { [AreaId]: AreaDefinition } = {
+    Caverns = caverns,
+    Vault = vault,
+    Undercroft = undercroft,
+    WardenArena = wardenArena,
+}
 for _, area in surface do
     byId[area.id] = area
 end
@@ -143,6 +170,9 @@ end
 
 -- The area at a position, or nil on the open valley between areas.
 function Areas.at(x: number, y: number, z: number): AreaDefinition?
+    if WardenArena.contains(x, y, z) then
+        return wardenArena
+    end
     if y < Areas.UndergroundY then
         -- The Undercroft first: its circle overlaps the old Archive's Vault landing.
         local dx, dz = x - undercroft.x, z - undercroft.z

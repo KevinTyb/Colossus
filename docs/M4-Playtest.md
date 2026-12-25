@@ -342,3 +342,19 @@ Import `~/Documents/RepairPost/RepairPost.fbx` to `ServerStorage.Art.RepairPost`
 - [ ] Each of the Guardian's seven repair posts is a stone block with a brass hand wheel and a small diamond light, all facing the Camp. The light is dark until that system is repaired, then a small teal glow.
 - [ ] When you repair a system, its post's wheel turns twice as the repair scene starts.
 - [ ] The repair and awaken prompts still appear at the posts as before.
+
+## Step 8: the Warden's arena and his entrance
+
+No art to import: everything here is stand-in blocks, and so is the Warden. There is no fight yet.
+
+**Quick way in (Studio):** press Play, select Workspace in the Explorer, and tick `TestWardenArena` under Attributes. Tick `TestWardenStorm` to turn phase 2's storm on, and untick it to turn it off. **The real way in:** beat the Gate Lion, reach level 8, climb the spiral stair and use "Enter the Vault" at the door.
+
+- [ ] The screen fades to black, a door booms shut, and you're walking slowly onto a dark open field, looking left, up at the voice, then right. "So is it death that you seek?" appears and stays long enough to read.
+- [ ] You stop. The camera goes past you to the empty field. A point of light falls out of the sky, and the Warden slams down on one knee with his head bowed. The ground cracks and glows.
+- [ ] He lifts his head slowly ("Or is it justice you seek?"), his eyes light up, and the camera is pulled into them. He stands, and you can move again.
+- [ ] Skip works at any point: you can move at once, no subtitle is left behind, and he is standing there.
+- [ ] Phase 1 dark: you can see the ground around you and him, and nothing past the field's edge. No stars, northern lights, sun or rain. Ash drifts upwards.
+- [ ] The storm: the first four strikes show the kneeling giant, the columns, the statues behind the door, then four "towers". The fifth shows the whole hand over you. Each strike is one flash that fades, with thunder just after.
+- [ ] You can't fall off or walk past the field's edge.
+- [ ] "Leave the Vault" at the door puts you back at the top of the spiral stair, and the valley's own sky is back. Dying in there also brings the normal sky back at the Camp.
+- [ ] On the phone: the dark isn't too dark to play in, and it runs smoothly.

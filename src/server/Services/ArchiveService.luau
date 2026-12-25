@@ -10,7 +10,8 @@
       no enemy but lands within reach of it breaks it with the Empowered Blade.
 
     - "WardenVaultDoor": the Vault door at the top of the temple's spiral stair. Its
-      prompt lets a player who has beaten the Gate Lion go in (Shared/World/Temple);
+      prompt lets a player who has beaten the Gate Lion go in (Shared/World/Temple,
+      then WardenService takes them to his field);
       anyone else is told the seal holds.
 
     Both are saved as flags per player (Shared/World/Archive); each client draws its
@@ -29,6 +30,7 @@ local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local Proximity = require(script.Parent.Proximity)
+local WardenService = require(script.Parent.WardenService)
 
 local PROMPT_DISTANCE = 12
 local WARNING_SECONDS = 3
@@ -98,9 +100,7 @@ local function onEnterVault(player: Player, anchor: BasePart)
         warnOnce(player, Temple.VaultLockedNotice)
         return
     end
-    -- The Warden's fight (the cutscene through the door, then the arena) is the next
-    -- M4 step; until then the door only answers.
-    warnOnce(player, Temple.VaultEnterNotice)
+    WardenService.enter(player)
 end
 
 local function setUpVaultDoor(instance: Instance)

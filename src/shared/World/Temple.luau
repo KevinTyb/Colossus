@@ -19,7 +19,6 @@ local Temple = {
     VaultLevel = 8,
     VaultNotice = "Something ominous has been unlocked...",
     VaultLockedNotice = "The Vault will not yield. Something below the temple still keeps its seal.",
-    VaultEnterNotice = "The seal yields. Beyond the door, something vast stirs...",
     VaultHint = "At the back of the Temple of the Restorers, the chained stair door has fallen open.",
 }
 

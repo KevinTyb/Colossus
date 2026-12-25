@@ -233,6 +233,29 @@ Sfx.guardian = table.freeze({
 })
 
 --[[
+    The Warden (client WardenIntro and WardenArenaController). Stand-ins from the sounds
+    above, Roblox-licensed ProSoundEffects, unheard so far.
+]]
+Sfx.warden = table.freeze({
+    -- The Vault door shutting behind you.
+    door = sound(ROCK_IMPACT, 0.9, 0.4, SCENE),
+    -- The low rumble under his words.
+    voice = sound(HOLLOW_RUMBLE, 0.8, 0.7, { pitchJitter = 0, minDistance = 80, maxDistance = 900, cut = 4 }),
+    -- Falling out of the sky, and landing.
+    fall = sound(WHOOSH_THUD_2, 1, 0.35, SCENE),
+    slam = sound(DEEP_BOOM, 1, 0.7, SCENE),
+    slamStone = sound(ROCK_CRACK, 1, 0.7, SCENE),
+    slamRocks = sound(LOOSE_ROCKS, 0.8, 0.8, SCENE),
+    -- His head lifting (stone on stone), his eyes opening, and rising to his feet.
+    grind = sound(ROCK_CRACK, 0.6, 0.35, SCENE),
+    eyes = sound(DEEP_IMPACT, 1, 0.55, SCENE),
+    rise = sound(CHAINS, 0.6, 0.7, SCENE),
+    -- Thunder: the crack, and the long roll after it.
+    thunder = sound(DEEP_BOOM, 0.9, 0.55, SCENE),
+    thunderRoll = sound(HOLLOW_RUMBLE, 0.9, 0.6, SCENE),
+})
+
+--[[
     Experience: a chime for each XP orb you pick up (climbing in pitch through a quick run
     of them, so a burst of orbs plays like a little scale), a softer tick for XP from
     anything else (mining, crafting, discoveries), and a fanfare on reaching a new level.

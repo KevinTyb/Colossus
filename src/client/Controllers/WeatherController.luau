@@ -11,6 +11,10 @@
     look is whatever the place starts with (WorldService), and everything else blends
     from it. Underground (AreaController.setUnderground -> setUnderground) it blends
     to the cave's dim teal light instead, and rain and the aurora are hidden.
+
+    A place with a sky of its own (the Warden's field) gives its look with setRealm: the
+    valley's day, night, weather, stars and northern lights all stop on this screen
+    until it is cleared.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -77,6 +81,7 @@ local CAVE = {
     haze = 2.2,
 }
 local CAVE_FADE_SECONDS = 1.5
+local STAR_COUNT = 5000
 
 -- The northern lights: ribbons of light columns along wavy arcs high over the valley,
 -- kept round the camera like the sky. Each column's colour drifts between green and
@@ -183,12 +188,26 @@ type Day = {
     haze: number,
 }
 
+-- The light and air of a place with its own sky.
+export type Look = {
+    brightness: number,
+    exposure: number,
+    ambient: Color3,
+    outdoor: Color3,
+    atmosphereColor: Color3,
+    decay: Color3,
+    density: number,
+    haze: number,
+}
+
 type Tree = { part: BasePart, origin: CFrame, base: Vector3, phase: number, speed: number }
 type GroundLight = { light: Light, brightness: number, lamp: BasePart? }
 
 local day: Day? = nil
 local underground = false
 local caveBlend = 0
+local realm: (() -> Look)? = nil
+local dayExposure = 0
 local atmosphere: Atmosphere? = nil
 local clouds: Clouds? = nil
 local rainPart: BasePart? = nil
@@ -243,7 +262,7 @@ local function setUpSky()
         sky = made
     end
     if sky ~= nil then
-        sky.StarCount = 5000
+        sky.StarCount = STAR_COUNT
         sky.CelestialBodiesShown = true
     end
     local terrain = workspace.Terrain
@@ -477,6 +496,10 @@ local function trackLight(instance: Instance)
     if not instance:IsA("Light") or groundLights[instance] ~= nil or instance.Name == "ChargeGlow" then
         return
     end
+    -- The Warden and the scenes on his field light themselves (WardenArenaController).
+    if instance:FindFirstAncestor("WardenNight") ~= nil then
+        return
+    end
     local holder = instance.Parent
     if holder == nil or not holder:IsA("BasePart") then
         return
@@ -614,12 +637,45 @@ local function updateTrees(t: number, wind: number, direction: Vector3)
     end
 end
 
+-- A place with its own sky: its light and air, always deep night, nothing of the valley's.
+local function applyRealm(look: Look, t: number, dt: number)
+    Lighting.ClockTime = 0
+    Lighting.Brightness = look.brightness
+    Lighting.ExposureCompensation = dayExposure + look.exposure
+    Lighting.Ambient = look.ambient
+    Lighting.OutdoorAmbient = look.outdoor
+    Lighting.ColorShift_Top = Color3.new(0, 0, 0)
+    Lighting.EnvironmentDiffuseScale = 0
+    Lighting.EnvironmentSpecularScale = 0.2
+    local air = atmosphere
+    if air ~= nil and air.Parent ~= nil then
+        air.Color = look.atmosphereColor
+        air.Decay = look.decay
+        air.Density = look.density
+        air.Haze = look.haze
+    end
+    if clouds ~= nil then
+        clouds.Cover = 0
+        clouds.Density = 0
+    end
+    if rainEmitter ~= nil then
+        rainEmitter.Rate = 0
+    end
+    updateAurora(0, t, dt)
+    updateStarCloud(0, t)
+end
+
 local function apply(dt: number)
     local base = day
     if base == nil then
         return
     end
     local t = now()
+    local ownSky = realm
+    if ownSky ~= nil then
+        applyRealm(ownSky(), t, dt)
+        return
+    end
     local clock = DayCycle.clockAt(t)
     local night = DayCycle.nightAt(clock)
     -- Sunset (around 18:30) and sunrise (around 06:30) glow orange; the afterglow just
@@ -710,6 +766,20 @@ function WeatherController.setUnderground(below: boolean)
     underground = below
 end
 
+-- Gives this screen a sky of its own (asked for its look every frame), or the valley's
+-- back when nil. Change it while the screen is black: nothing blends.
+function WeatherController.setRealm(look: (() -> Look)?)
+    realm = look
+    local sky = Lighting:FindFirstChildOfClass("Sky")
+    if sky ~= nil then
+        sky.StarCount = if look ~= nil then 0 else STAR_COUNT
+        sky.CelestialBodiesShown = look == nil
+    end
+    if look == nil then
+        Lighting.ExposureCompensation = dayExposure
+    end
+end
+
 -- Brings the world's lights up to date now, rather than at the next second's tick
 -- (a scene that sets ForceLit on lanterns calls it as it goes).
 function WeatherController.refreshLights()
@@ -719,6 +789,7 @@ end
 
 function WeatherController.start()
     day = captureDay()
+    dayExposure = Lighting.ExposureCompensation
     setUpSky()
     setUpRain()
     setUpAurora()

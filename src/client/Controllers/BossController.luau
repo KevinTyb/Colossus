@@ -571,6 +571,9 @@ local function showLine(text: string, speaker: string, seconds: number, style: s
     end)
 end
 
+-- Shows a line as a subtitle (the Warden's intro says his through here).
+BossController.say = showLine
+
 -- A skipped scene takes its subtitle with it.
 BossScenes.hideLine = function()
     local ui = bar

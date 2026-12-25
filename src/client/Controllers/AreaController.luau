@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Areas = require(Shared:WaitForChild("World"):WaitForChild("Areas"))
 
+local Cinematic = require(script.Parent.Cinematic)
 local UiScale = require(script.Parent.UiScale)
 local WeatherController = require(script.Parent.WeatherController)
 
@@ -145,7 +146,9 @@ function AreaController.start()
                         task.spawn(listener, id)
                     end
                     local last = if area ~= nil then shownAt[area.id] else nil
-                    if area ~= nil and (last == nil or os.clock() - last > BANNER_REPEAT_SECONDS) then
+                    -- A scene playing on arrival (the Warden's intro) is its own welcome.
+                    local quiet = Cinematic.isPlaying()
+                    if area ~= nil and not quiet and (last == nil or os.clock() - last > BANNER_REPEAT_SECONDS) then
                         shownAt[area.id] = os.clock()
                         showBanner(area)
                     end

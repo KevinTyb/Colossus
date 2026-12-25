@@ -5,6 +5,7 @@ local PlayerFlags = require("../src/shared/Config/PlayerFlags")
 local HeartPulse = require("../src/shared/World/HeartPulse")
 local Shaft = require("../src/shared/World/Shaft")
 local TestHelpers = require("./TestHelpers")
+local WardenArena = require("../src/shared/World/WardenArena")
 
 local test = TestHelpers.test
 local assertEqual = TestHelpers.assertEqual
@@ -41,6 +42,14 @@ test("Under the temple is the Undercroft", function()
     assertEqual(idAt(-275, -48, -341), "Undercroft", "the arena floor")
     assertEqual(idAt(-212, -20, -300), "Undercroft", "the descent")
     assertEqual(idAt(-230, 5, -289), "Complex", "the temple above")
+end)
+
+test("Through the Vault door is the Warden's field, far from everything else", function()
+    assertEqual(idAt(WardenArena.X, WardenArena.Y + 3, WardenArena.Z), "WardenArena", "the field")
+    assertEqual(idAt(WardenArena.X, WardenArena.Y - 40, WardenArena.Z), "WardenArena", "just under it")
+    for _, area in Areas.surface do
+        assert(not WardenArena.contains(area.x, 0, area.z), `{area.id} is outside the Warden's night`)
+    end
 end)
 
 test("Visit flags are real flags", function()

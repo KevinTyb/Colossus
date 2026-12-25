@@ -29,6 +29,7 @@ export type PlaylistId =
     | "GateLionRage"
     | "GateLionIntro"
     | "GuardianAwakening"
+    | "WardenVault"
 
 export type Track = { id: string, name: string }
 
@@ -120,6 +121,11 @@ local playlists: { [PlaylistId]: Playlist } = {
     GuardianAwakening = playlist(0.55, {
         { id = "rbxassetid://9040208531", name = "Majestic Power (e)" },
     }, true),
+    -- The Warden's field, before his fight: a dark presence with murmuring voices
+    -- (ProSoundEffects, stand-in, unheard). His two phases get their own tracks later.
+    WardenVault = playlist(0.5, {
+        { id = "rbxassetid://9113048986", name = "Afterworld Presence Constant 4" },
+    }, true),
 }
 table.freeze(playlists)
 
@@ -135,6 +141,8 @@ local byArea: { [Areas.AreaId]: PlaylistId } = {
     Vault = "Caverns",
     -- The Gate Lion's Undercroft: the Caverns' music until the fight has its own.
     Undercroft = "Caverns",
+    -- The Warden's field: only voices in the dark until the fight has its own music.
+    WardenArena = "WardenVault",
 }
 table.freeze(byArea)
 
