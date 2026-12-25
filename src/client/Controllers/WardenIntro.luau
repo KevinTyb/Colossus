@@ -34,7 +34,7 @@ local MOON = Color3.fromHex("#9A93C4")
 -- How fast they walk in (studs a second): an unsure stroll.
 local WALK_SPEED = 6.6
 -- How high up he falls from.
-local FALL_HEIGHT = 420
+local FALL_HEIGHT = 700
 local WALK_STEP = "WardenIntroWalk"
 
 local scene = WardenScenes.intro

@@ -2,14 +2,15 @@
 
 --[[
     The Warden's field on this screen (M4, docs 15-Warden.md): its own night instead of
-    the valley's sky, black smoke round its edges, ash drifting up, and in phase 2 the
-    storm.
+    the valley's sky, and what happens in it. The weather itself (fog, smoke, clouds,
+    ash) and the bolts are drawn by WardenSky.
 
-    Phase 1 is close to black. Once the storm begins (the WardenArena part's StormAt),
-    the dark lifts to a deep violet and each lightning strike shows a side of what
-    stands round the field (Shared/World/WardenArena works out when and which, the same
-    for everyone). A strike is one flash that dies away, never a strobe, and it is far
-    softer for a player whose device asks for reduced motion.
+    Phase 1 is close to black, with only faint sheet lightning in the clouds as his
+    health falls. In phase 2 (the WardenArena part's Phase) the dark lifts to a deep
+    violet, and each strike shows a side of what stands round the field. The server
+    says when each flash comes (Remotes.WardenFlash), the same for everyone. A flash
+    climbs once and dies away, never a strobe, and it is far softer for a player whose
+    device asks for reduced motion.
 
     Being on the field at all is what turns this on, so dying or leaving always brings
     the valley's sky back. The server (WardenService) moves the player behind the black
@@ -30,10 +31,10 @@ local WardenArena = require(Shared:WaitForChild("World"):WaitForChild("WardenAre
 
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local WardenIntro = require(script.Parent.WardenIntro)
+local WardenSky = require(script.Parent.WardenSky)
 local WeatherController = require(script.Parent.WeatherController)
 
 local hex = Color3.fromHex
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 -- Phase 1: only what is near you, and him.
 local DARK: WeatherController.Look = {
@@ -46,7 +47,7 @@ local DARK: WeatherController.Look = {
     density = 0.62,
     haze = 2.4,
 }
--- Phase 2 between strikes: a deep violet you can fight in.
+-- Phase 2 between flashes: a deep violet you can fight in.
 local STORM: WeatherController.Look = {
     brightness = 0.9,
     exposure = 0.05,
@@ -58,22 +59,34 @@ local STORM: WeatherController.Look = {
     haze = 2.2,
 }
 -- The top of a strike.
-local FLASH: WeatherController.Look = {
+local STRIKE: WeatherController.Look = {
     brightness = 3.4,
     exposure = 0.3,
     ambient = hex("#6E749E"),
     outdoor = hex("#A4AEDC"),
     atmosphereColor = hex("#A9B4EA"),
     decay = hex("#5B5F92"),
-    density = 0.3,
+    density = 0.27,
     haze = 1.6,
+}
+-- The top of a flash inside the clouds: the sky lights, the ground hardly does.
+local SKY: WeatherController.Look = {
+    brightness = 1.6,
+    exposure = 0.12,
+    ambient = hex("#3A3C58"),
+    outdoor = hex("#5C6288"),
+    atmosphereColor = hex("#7E88C4"),
+    decay = hex("#3E4270"),
+    density = 0.4,
+    haze = 2,
 }
 -- Seconds the dark takes to lift as the storm begins (and to close in again after).
 local STORM_BLEND_SECONDS = 1.6
--- How much of a strike is left for a player who asks for reduced motion.
+-- How much of a flash is left for a player who asks for reduced motion.
 local SOFT_FLASH = 0.35
--- Thunder follows its strike by this long.
+-- Thunder follows its strike by this long, and a flash in the clouds by longer.
 local THUNDER_DELAY = 0.7
+local FAR_THUNDER_DELAY = 1.7
 local FADE_SECONDS = 0.8
 -- How long to wait for the field to be there before the intro.
 local ARRIVE_SECONDS = 6
@@ -81,17 +94,20 @@ local ARRIVE_SECONDS = 6
 local WardenArenaController = {}
 
 type Piece = { side: number, from: number, shown: number }
+type Coming = { flash: WardenArena.Flash, at: number }
 
 local pieces: { [BasePart]: Piece } = {}
 local black: Frame? = nil
 local inside = false
 local stormBlend = 0
-local flash = 0
-local strike: WardenArena.Strike? = nil
-local folder: Folder? = nil
-local ash: BasePart? = nil
+-- How bright the flash is now, which one it is, and when (server time) it began.
+local bright = 0
+local current: WardenArena.Flash? = nil
+local currentAt = 0
+-- Flashes told of but not yet come.
+local coming: { Coming } = {}
+local sky: WardenSky.Sky? = nil
 local lamp: PointLight? = nil
-local bolt: { BasePart } = {}
 
 local function lerp(a: number, b: number, k: number): number
     return a + (b - a) * k
@@ -111,16 +127,12 @@ local function blend(a: WeatherController.Look, b: WeatherController.Look, k: nu
 end
 
 local function look(): WeatherController.Look
-    return blend(blend(DARK, STORM, stormBlend), FLASH, flash)
+    local top = if current ~= nil and current.kind == "Sky" then SKY else STRIKE
+    return blend(blend(DARK, STORM, stormBlend), top, bright)
 end
 
-local function arenaBox(): BasePart?
-    for _, instance in CollectionService:GetTagged("WardenArena") do
-        if instance:IsA("BasePart") then
-            return instance
-        end
-    end
-    return nil
+local function softness(): number
+    return if GuiService.ReducedMotionEnabled then SOFT_FLASH else 1
 end
 
 local function tagged(tag: string): BasePart?
@@ -147,15 +159,12 @@ local function trackPiece(instance: Instance)
 end
 
 local function showPieces()
-    local current = strike
+    local now = current
     -- Solid while the flash is bright, then gone with the last of it.
-    local light = math.clamp(flash * 2.6, 0, 1)
+    local light = math.clamp(bright * 2.6, 0, 1)
     for part, piece in pieces do
-        local shown = if current ~= nil
-                and light > 0
-                and WardenArena.shows(current, piece.side, piece.from)
-            then light
-            else 0
+        local lit = now ~= nil and light > 0 and WardenArena.shows(now, piece.side, piece.from)
+        local shown = if lit then light else 0
         if math.abs(shown - piece.shown) > 0.004 or (shown == 0 and piece.shown ~= 0) then
             piece.shown = shown
             part.LocalTransparencyModifier = 1 - shown
@@ -163,150 +172,33 @@ local function showPieces()
     end
 end
 
-local function quietPart(name: string, size: Vector3, parent: Instance): Part
-    local part = Instance.new("Part")
-    part.Name = name
-    part.Anchored = true
-    part.CanCollide = false
-    part.CanQuery = false
-    part.CanTouch = false
-    part.CastShadow = false
-    part.Transparency = 1
-    part.Size = size
-    part.Parent = parent
-    return part
+-- The middle of the field, on the ground.
+local function fieldCentre(box: BasePart): CFrame
+    return box.CFrame * CFrame.new(0, -box.Size.Y / 2, 0)
 end
 
--- Black smoke rolling along the field's broken edges, three banks to a side.
-local function buildSmoke(centre: CFrame, parent: Instance)
-    for side = 0, 3 do
-        for i = -1, 1 do
-            local bank = quietPart("WardenSmoke", Vector3.new(70, 1, 24), parent)
-            bank.CFrame = centre * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(i * 84, -10, 134)
-            local smoke = Instance.new("ParticleEmitter")
-            smoke.Texture = SMOKE
-            smoke.Color = ColorSequence.new(hex("#17131C"), hex("#08060A"))
-            smoke.LightEmission = 0
-            smoke.LightInfluence = 0.5
-            smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 26), NumberSequenceKeypoint.new(1, 58) })
-            smoke.Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(0.25, 0.3),
-                NumberSequenceKeypoint.new(0.7, 0.4),
-                NumberSequenceKeypoint.new(1, 1),
-            })
-            smoke.Lifetime = NumberRange.new(9, 13)
-            smoke.Speed = NumberRange.new(1.5, 3.5)
-            smoke.SpreadAngle = Vector2.new(35, 35)
-            smoke.Rotation = NumberRange.new(0, 360)
-            smoke.RotSpeed = NumberRange.new(-5, 5)
-            smoke.EmissionDirection = Enum.NormalId.Top
-            smoke.Rate = 1.1
-            smoke.Parent = bank
-            smoke:Emit(8)
-        end
-    end
-end
-
--- Ash drifting up out of the stone, wherever you stand.
-local function buildAsh(parent: Instance): BasePart
-    local part = quietPart("WardenAsh", Vector3.new(110, 1, 110), parent)
-    local emitter = Instance.new("ParticleEmitter")
-    emitter.Texture = SMOKE
-    emitter.Color = ColorSequence.new(hex("#8A8294"), hex("#4A4452"))
-    emitter.LightEmission = 0.15
-    emitter.LightInfluence = 0.3
-    emitter.Size = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 0.12, 0.05),
-        NumberSequenceKeypoint.new(1, 0.28, 0.1),
-    })
-    emitter.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 1),
-        NumberSequenceKeypoint.new(0.15, 0.2),
-        NumberSequenceKeypoint.new(0.8, 0.35),
-        NumberSequenceKeypoint.new(1, 1),
-    })
-    emitter.Lifetime = NumberRange.new(7, 11)
-    emitter.Speed = NumberRange.new(1.4, 3.4)
-    emitter.SpreadAngle = Vector2.new(14, 14)
-    emitter.Rotation = NumberRange.new(0, 360)
-    emitter.RotSpeed = NumberRange.new(-40, 40)
-    emitter.EmissionDirection = Enum.NormalId.Top
-    emitter.Rate = 34
-    emitter.Parent = part
-    return part
-end
-
-local function clearBolt()
-    for _, part in bolt do
-        part:Destroy()
-    end
-    table.clear(bolt)
-end
-
--- A jagged bolt coming down behind whatever this strike shows.
-local function throwBolt(centre: CFrame, now: WardenArena.Strike, parent: Instance)
-    clearBolt()
-    local sides = WardenArena.Sides
-    local toward = Vector3.new(0, 0, -1)
-    if now.side == sides.Thumb then
-        toward = Vector3.new(1, 0, -0.25)
-    elseif now.side == sides.Door then
-        toward = Vector3.new(0.2, 0, 1)
-    elseif now.side == sides.Giant then
-        toward = Vector3.new(-1, 0, -0.15)
-    end
-    local rng = Random.new(now.index * 31)
-    local across = Vector3.new(-toward.Z, 0, toward.X)
-    local foot = toward.Unit * rng:NextNumber(290, 340) + across * rng:NextNumber(-70, 70)
-    local function run(from: Vector3, to: Vector3, count: number, width: number, stray: number)
-        local last = from
-        for i = 1, count do
-            local k = i / count
-            local at = from:Lerp(to, k)
-            if i < count then
-                at += Vector3.new(rng:NextNumber(-stray, stray), rng:NextNumber(-8, 8), rng:NextNumber(-stray, stray))
-            end
-            local a, b = centre:PointToWorldSpace(last), centre:PointToWorldSpace(at)
-            local part = quietPart("WardenBolt", Vector3.new(width, width, (b - a).Magnitude + width), parent)
-            part.Material = Enum.Material.Neon
-            part.Color = hex("#E4E9FF")
-            part.Transparency = 0
-            part.CFrame = CFrame.lookAt((a + b) / 2, b)
-            table.insert(bolt, part)
-            last = at
-        end
-    end
-    local top = foot + Vector3.new(rng:NextNumber(-60, 60), 430, rng:NextNumber(-60, 60))
-    run(top, foot + Vector3.new(0, -50, 0), 10, 2.6, 22)
-    local fork = top:Lerp(foot, 0.45)
-    run(fork, fork + Vector3.new(rng:NextNumber(-90, 90), -150, rng:NextNumber(-90, 90)), 5, 1.4, 16)
+local function forgetFlashes()
+    bright, current = 0, nil
+    table.clear(coming)
 end
 
 local function enterField(box: BasePart)
     inside = true
-    stormBlend, flash, strike = 0, 0, nil
-    local made = Instance.new("Folder")
-    made.Name = "WardenNight"
-    made.Parent = workspace
-    folder = made
-    local centre = box.CFrame * CFrame.new(0, -box.Size.Y / 2, 0)
-    buildSmoke(centre, made)
-    ash = buildAsh(made)
+    stormBlend = 0
+    forgetFlashes()
+    sky = WardenSky.build(fieldCentre(box))
     WeatherController.setRealm(look)
 end
 
 local function leaveField()
     inside = false
     WeatherController.setRealm(nil)
-    clearBolt()
-    flash, strike = 0, nil
+    forgetFlashes()
     showPieces()
-    if folder ~= nil then
-        folder:Destroy()
-        folder = nil
+    if sky ~= nil then
+        WardenSky.destroy(sky)
+        sky = nil
     end
-    ash = nil
     if lamp ~= nil then
         lamp:Destroy()
         lamp = nil
@@ -335,49 +227,45 @@ local function carryLamp(root: BasePart)
     end
 end
 
+local function thunder(flash: WardenArena.Flash)
+    local far = flash.kind == "Sky"
+    task.delay(if far then FAR_THUNDER_DELAY else THUNDER_DELAY, function()
+        local camera = workspace.CurrentCamera
+        if not inside or camera == nil then
+            return
+        end
+        local at = camera.CFrame.Position
+        if not far then
+            SoundPlayer.play(Sfx.warden.thunder, at, flash.power)
+        end
+        SoundPlayer.play(Sfx.warden.thunderRoll, at, flash.power * (if far then 0.7 else 1))
+    end)
+end
+
 local function updateStorm(box: BasePart, dt: number)
-    local stormAt = box:GetAttribute("StormAt")
-    local on = type(stormAt) == "number"
     local step = dt / STORM_BLEND_SECONDS
-    stormBlend = math.clamp(stormBlend + (if on then step else -step), 0, 1)
-    if type(stormAt) ~= "number" then
-        strike = nil
-        flash = 0
-        clearBolt()
-        return
-    end
-    local elapsed = workspace:GetServerTimeNow() - stormAt
-    local now = WardenArena.strikeAt(elapsed, strike)
-    if now ~= nil then
-        local fresh = strike == nil or strike.index ~= now.index
-        local since = elapsed - now.at
-        local soft = if GuiService.ReducedMotionEnabled then SOFT_FLASH else 1
-        flash = WardenArena.flash(since) * now.power * soft
-        if fresh and since < 0.5 and folder ~= nil then
-            throwBolt(box.CFrame * CFrame.new(0, -box.Size.Y / 2, 0), now, folder)
-            local power = now.power
-            task.delay(THUNDER_DELAY, function()
-                local camera = workspace.CurrentCamera
-                if inside and camera ~= nil then
-                    SoundPlayer.play(Sfx.warden.thunder, camera.CFrame.Position, power)
-                    SoundPlayer.play(Sfx.warden.thunderRoll, camera.CFrame.Position, power)
-                end
-            end)
-        end
-        for _, part in bolt do
-            part.Transparency = math.clamp(1 - flash * 1.6, 0, 1)
-        end
-        if flash <= 0 then
-            clearBolt()
+    local storm = box:GetAttribute("Phase") == 2
+    stormBlend = math.clamp(stormBlend + (if storm then step else -step), 0, 1)
+    local clock = workspace:GetServerTimeNow()
+    while coming[1] ~= nil and clock >= coming[1].at do
+        local due = table.remove(coming, 1) :: Coming
+        current, currentAt = due.flash, due.at
+        if sky ~= nil and clock - due.at < 0.5 then
+            WardenSky.throw(sky, due.flash, softness())
+            thunder(due.flash)
         end
     end
-    strike = now
+    local now = current
+    bright = if now ~= nil then WardenArena.brightness(clock - currentAt) * now.power * softness() else 0
+    if sky ~= nil then
+        WardenSky.fadeBolt(sky, bright)
+    end
 end
 
 local function update(dt: number)
     local character = Players.LocalPlayer.Character
     local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
-    local box = arenaBox()
+    local box = tagged("WardenArena")
     local on = false
     if box ~= nil and root ~= nil and root:IsA("BasePart") then
         local at = root.Position
@@ -396,9 +284,8 @@ local function update(dt: number)
     showPieces()
     carryLamp(root)
     local camera = workspace.CurrentCamera
-    if ash ~= nil and camera ~= nil then
-        local at = camera.CFrame.Position
-        ash.Position = Vector3.new(at.X, box.Position.Y - box.Size.Y / 2 + 0.6, at.Z)
+    if sky ~= nil and camera ~= nil then
+        WardenSky.follow(sky, camera.CFrame.Position)
     end
 end
 
@@ -423,7 +310,7 @@ local function arrive()
         task.wait(0.05)
     end
     local character = Players.LocalPlayer.Character
-    local place = folder
+    local place = sky
     if entry == nil or spot == nil or character == nil or place == nil then
         fade(false)
         return
@@ -431,7 +318,7 @@ local function arrive()
     SoundPlayer.play(Sfx.warden.door, entry.Position)
     -- A breath in the dark before anything can be seen.
     task.wait(0.8)
-    WardenIntro.play(character, entry.CFrame, spot.CFrame, place, function()
+    WardenIntro.play(character, entry.CFrame, spot.CFrame, place.folder, function()
         fade(false)
     end)
 end
@@ -474,6 +361,12 @@ function WardenArenaController.start(remotes: Folder)
             -- A moment for the valley's sky to be back.
             task.wait(0.4)
             fade(false)
+        end
+    end)
+    local storm = remotes:WaitForChild(Remotes.WardenFlash) :: RemoteEvent
+    storm.OnClientEvent:Connect(function(flash: WardenArena.Flash, at: number)
+        if inside then
+            table.insert(coming, { flash = flash, at = at })
         end
     end)
     RunService.Heartbeat:Connect(update)

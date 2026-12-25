@@ -5,18 +5,22 @@
     tested in Lune.
 
     Kevin's call (25 Dec 2026): the arena is at the TOP of the temple, up the spiral
-    stair and through the Vault door, an open plane from the ground to the sky. There is
-    no room behind that door: the Vault holds a night, the one the hand closed over the
-    valley. So the field is built far away from the valley, high up, and going through
-    the door takes the player there (WardenService).
+    stair and through the Vault door, an open plane from the ground to the sky, and
+    vast. There is no room behind that door: the Vault holds a night, the one the hand
+    closed over the valley. So the field is built far away from the valley, high up, and
+    going through the door takes the player there (WardenService).
 
-    Phase 1 is dark. In phase 2 a storm breaks, and each lightning strike shows one side
-    of what stands round the field. The first four show ruins and what look like towers;
-    the fifth shows all of it at once: they are fingers, and the field is the palm of
-    the hand. After that every fifth strike shows everything again.
+    The storm grows with the fight. It is a run of flashes, one at a time:
+    - "Sky": sheet lightning inside the clouds, far overhead, with no bolt to the ground.
+      In phase 1 these are all there is: none at first, then faint and rare, then
+      stronger and closer together as his health falls.
+    - "Strike" (phase 2): a bolt behind one side of what stands round the field, which
+      shows it. The first four show ruins and what look like towers; the fifth shows all
+      of it at once: they are fingers, and the field is the palm of the hand. From then
+      on the strikes and the sky take turns, faster as he weakens.
 
-    The storm is worked out from when it began (the arena's StormAt attribute, server
-    time), so every player sees the same strikes at the same moment.
+    The server runs the storm (WardenService) and tells every screen about each flash a
+    moment ahead, so all players see the same one at the same time.
 
     The arena's own frame: the middle of the field on the ground, the Vault door at +Z,
     the fingers at -Z, the thumb at +X.
@@ -30,14 +34,16 @@ WardenArena.Y = 600
 WardenArena.Z = -6000
 
 -- Half the floor space a fight has, each way: unseen walls stand at its edges.
-WardenArena.HalfSize = 100
+WardenArena.HalfSize = 200
 -- Within this many studs of the middle a player is in the arena's night (its sky,
 -- light and music). Nothing else is anywhere near.
-WardenArena.Reach = 500
+WardenArena.Reach = 1500
 
--- Where the player steps out of the door, and where the Warden comes down.
-WardenArena.EntryZ = 90
-WardenArena.WardenZ = -14
+-- The Vault door stands out in the open field, with ground on every side of it. Where
+-- the player steps out of it, and where the Warden comes down.
+WardenArena.DoorZ = 107
+WardenArena.EntryZ = 100
+WardenArena.WardenZ = -4
 
 -- Which side of the field a strike lights up.
 WardenArena.Sides = table.freeze({ All = 0, Hand = 1, Thumb = 2, Door = 3, Giant = 4 })
@@ -47,23 +53,28 @@ function WardenArena.contains(x: number, y: number, z: number): boolean
     return dx * dx + dy * dy + dz * dz <= WardenArena.Reach * WardenArena.Reach
 end
 
--- The seconds between strikes. Never a strobe: at least four seconds apart.
-WardenArena.GapMin = 4
-WardenArena.GapMax = 9
--- The first strike comes this long after the storm begins.
-WardenArena.FirstStrike = 0.6
 -- A flash climbs this fast, then dies away over this long.
 WardenArena.FlashRise = 0.07
 WardenArena.FlashFade = 1.7
+-- Never a strobe: no two flashes ever start closer together than this.
+WardenArena.GapLeast = 2.4
+-- Phase 1 stays wholly dark until he has lost this much of his health.
+WardenArena.StirsAt = 0.9
 
-export type Strike = {
+export type FlashKind = "Sky" | "Strike"
+
+export type Flash = {
+    -- Which flash of this phase it is, from 1.
     index: number,
-    -- Seconds since the storm began.
-    at: number,
-    -- WardenArena.Sides.
+    kind: FlashKind,
+    -- Strikes: the side they show (WardenArena.Sides).
     side: number,
     -- How bright: 1 is the strongest.
     power: number,
+    -- Which way it is from the middle of the field, 0 to 1 round the compass.
+    heading: number,
+    -- Seconds until the next one.
+    gap: number,
 }
 
 -- A steady pseudo-random number from 0 to 1 for a whole number.
@@ -72,59 +83,76 @@ local function roll(n: number): number
     return x - math.floor(x)
 end
 
--- The order of the first strikes: the kneeling giant, the drowned colonnade by the
--- thumb, the statues behind the door, the "towers", then everything.
+local function lerp(a: number, b: number, k: number): number
+    return a + (b - a) * k
+end
+
+-- The order of phase 2's first strikes: the kneeling giant, the drowned colonnade by
+-- the thumb, the statues behind the door, the "towers", then everything.
 local OPENING = { 4, 2, 3, 1, 0 }
 
-local function sideOf(index: number): number
+--[[
+    The `index`th flash of a phase, with this fraction of his health in it left (1 to 0),
+    or nil while the sky is still.
+]]
+function WardenArena.flashFor(phase: number, health: number, index: number): Flash?
+    -- How far this phase has gone, 0 to 1.
+    local gone = 1 - math.clamp(health, 0, 1)
+    local heading = roll(index * 7 + phase)
+    if phase < 2 then
+        if health > WardenArena.StirsAt then
+            return nil
+        end
+        return {
+            index = index,
+            kind = "Sky" :: FlashKind,
+            side = 0,
+            power = lerp(0.2, 0.55, gone),
+            heading = heading,
+            gap = lerp(17, 6, gone) * lerp(0.8, 1.2, roll(index + 100)),
+        }
+    end
     local opening = OPENING[index]
     if opening ~= nil then
-        return opening
+        -- An even pace, so the picture builds.
+        return {
+            index = index,
+            kind = "Strike" :: FlashKind,
+            side = opening,
+            power = if opening == 0 then 1 else 0.85,
+            heading = heading,
+            gap = 4.6,
+        }
     end
-    if index % #OPENING == 0 then
-        return WardenArena.Sides.All
+    -- Strikes and the sky in turn, closing in as he weakens; every fifth strike shows
+    -- everything again.
+    local gap = lerp(lerp(3.6, 6, roll(index + 100)), WardenArena.GapLeast, gone * 0.85)
+    local after = index - #OPENING
+    if after % 2 == 1 then
+        return {
+            index = index,
+            kind = "Sky" :: FlashKind,
+            side = 0,
+            power = lerp(0.4, 0.75, gone),
+            heading = heading,
+            gap = gap,
+        }
     end
-    -- Any side but the last one lit.
-    local last = sideOf(index - 1)
-    local pick = math.floor(roll(index) * 3) + 1
-    return if last ~= 0 and pick >= last then pick + 1 else pick
+    local strike = after // 2
+    local side = if strike % 5 == 0 then 0 else (strike * 3) % 4 + 1
+    return {
+        index = index,
+        kind = "Strike" :: FlashKind,
+        side = side,
+        power = if side == 0 then 1 else lerp(0.75, 1, gone),
+        heading = heading,
+        gap = gap,
+    }
 end
 
-local function gapAfter(index: number): number
-    -- The opening strikes come at an even pace, so the picture builds.
-    if index < #OPENING then
-        return WardenArena.GapMin + 0.6
-    end
-    return WardenArena.GapMin + (WardenArena.GapMax - WardenArena.GapMin) * roll(index + 100)
-end
-
--- The strike the storm is on at `elapsed` seconds in (the latest one so far), or nil
--- before the first. `from` is an earlier answer to go on from, so a long fight never
--- counts from the start again.
-function WardenArena.strikeAt(elapsed: number, from: Strike?): Strike?
-    if elapsed < WardenArena.FirstStrike then
-        return nil
-    end
-    local index, at = 1, WardenArena.FirstStrike
-    if from ~= nil and from.at <= elapsed then
-        index, at = from.index, from.at
-    end
-    while true do
-        local nextAt = at + gapAfter(index)
-        if nextAt > elapsed then
-            break
-        end
-        index += 1
-        at = nextAt
-    end
-    local side = sideOf(index)
-    local power = if side == WardenArena.Sides.All then 1 else 0.7 + 0.2 * roll(index + 50)
-    return { index = index, at = at, side = side, power = power }
-end
-
--- How bright a flash is `since` seconds after its strike: 0 to 1, one climb and one
--- long fade.
-function WardenArena.flash(since: number): number
+-- How bright a flash is `since` seconds after it starts: 0 to 1, one climb and one long
+-- fade.
+function WardenArena.brightness(since: number): number
     if since < 0 or since >= WardenArena.FlashRise + WardenArena.FlashFade then
         return 0
     end
@@ -135,13 +163,13 @@ function WardenArena.flash(since: number): number
     return left * left
 end
 
--- True if a strike on `side`, the `index`th of the storm, shows a piece that stands on
--- `pieceSide` and is only ever shown from strike `fromStrike` on.
-function WardenArena.shows(strike: Strike, pieceSide: number, fromStrike: number): boolean
-    if strike.index < fromStrike then
+-- True if this flash shows a piece that stands on `pieceSide` and is only ever shown
+-- from strike `fromStrike` on.
+function WardenArena.shows(flash: Flash, pieceSide: number, fromStrike: number): boolean
+    if flash.kind ~= "Strike" or flash.index < fromStrike then
         return false
     end
-    return strike.side == WardenArena.Sides.All or strike.side == pieceSide
+    return flash.side == WardenArena.Sides.All or flash.side == pieceSide
 end
 
 return table.freeze(WardenArena)

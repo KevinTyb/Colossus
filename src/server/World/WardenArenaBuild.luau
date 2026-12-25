@@ -5,13 +5,15 @@
     the valley and high above it, with nothing over it but sky. The Vault door stands
     alone at one end. Round the field, hidden until the storm's lightning finds them,
     stand a dead Colossus on its knees, a drowned colonnade, two broken statues of the
-    Restorers and five shapes like towers, which are the fingers of the hand the field
-    is the palm of (Kevin's pick, 25 Dec 2026).
+    Restorers and a ring of shapes like towers, which are the fingers of the hand the
+    field is the palm of (Kevin's pick, 25 Dec 2026). It is no human hand: there are too
+    many fingers, with too many joints, some bent the wrong way, some split in two, and
+    great chains hang between them.
 
     All of it is stand-in blocks until the art is modelled. The frame, the tags and the
     attributes stay the same for the art:
-    - "WardenArena": the invisible box of the field's floor space. StormAt (server time)
-      is set while the storm of phase 2 is on.
+    - "WardenArena": the invisible box of the field's floor space. Its Phase attribute (1
+      or 2) says which night it is (WardenService sets it).
     - "WardenEntry": where a player comes in, facing the field.
     - "WardenExit": the Vault door's prompt, on the way out.
     - "WardenSpot": where the Warden lands, facing the door.
@@ -31,14 +33,22 @@ local STONE = Color3.fromHex("#1C1A21")
 local STONE_WORN = Color3.fromHex("#26232C")
 local RUIN = Color3.fromHex("#4A4650")
 local GIANT = Color3.fromHex("#3A3A42")
+-- Rotten dark flesh and bone, and nails like old horn.
 local FLESH = Color3.fromHex("#1E161C")
 local CLAW = Color3.fromHex("#0F0B0E")
 
+local CHAIN = Color3.fromHex("#2B2626")
+
 -- The ground runs on past the unseen walls before it breaks off into the smoke.
-local GROUND_HALF = 124
-local WALL_HEIGHT = 160
+local GROUND_HALF = 236
+local WALL_HEIGHT = 220
+-- The ruins and the giant are laid out at this scale: everything round the field is
+-- vast. Their numbers below are before it.
+local RUIN_SCALE = 2.2
 -- Everything round the field stands on something far down in the smoke.
 local DEEP = -60
+-- The same for the hand, whose numbers are in studs.
+local HAND_DEEP = -140
 
 local WardenArenaBuild = {}
 
@@ -60,9 +70,11 @@ local function scenery(
     color: Color3,
     folder: Instance,
     side: number,
-    fromStrike: number
+    fromStrike: number,
+    scale: number?
 ): Part
-    local part = Build.part(name, size, origin * at, color, folder, {
+    local s = scale or 1
+    local part = Build.part(name, size * s, origin * (CFrame.new(at.Position * s) * at.Rotation), color, folder, {
         material = Enum.Material.Slate,
         canCollide = false,
         castShadow = false,
@@ -88,17 +100,17 @@ local function buildGround(folder: Instance)
     local rng = Random.new(1225)
     for side = 0, 3 do
         local along = CFrame.Angles(0, side * math.pi / 2, 0)
-        for i = 0, 8 do
-            local x = -GROUND_HALF + 14 + i * 27.5 + rng:NextNumber(-6, 6)
-            local out = rng:NextNumber(2, 16)
-            local size = Vector3.new(rng:NextNumber(18, 34), 20, rng:NextNumber(16, 30))
-            local drop = 1.2 + out * 0.35 + rng:NextNumber(0, 1.5)
+        for i = 0, 11 do
+            local x = -GROUND_HALF + 20 + i * 39.3 + rng:NextNumber(-9, 9)
+            local out = rng:NextNumber(3, 30)
+            local size = Vector3.new(rng:NextNumber(28, 50), 34, rng:NextNumber(26, 52))
+            local drop = 1.6 + out * 0.35 + rng:NextNumber(0, 2.5)
             Build.part(
                 "VV_Warden_FieldEdge",
                 size,
                 origin
                     * along
-                    * CFrame.new(x, -10 - drop, GROUND_HALF + out)
+                    * CFrame.new(x, -17 - drop, GROUND_HALF + out)
                     * CFrame.Angles(
                         math.rad(rng:NextNumber(3, 11)),
                         math.rad(rng:NextNumber(-24, 24)),
@@ -120,9 +132,9 @@ local function buildGround(folder: Instance)
     end
 end
 
--- The Vault door, standing alone in the field at the +Z end.
+-- The Vault door, standing alone out in the field, with ground on every side of it.
 local function buildDoor(folder: Instance)
-    local at = origin * CFrame.new(0, 0, WardenArena.HalfSize - 3)
+    local at = origin * CFrame.new(0, 0, WardenArena.DoorZ)
     for _, x in { -7.5, 7.5 } do
         Build.part(
             "VV_Warden_DoorPost",
@@ -166,73 +178,268 @@ local function buildDoor(folder: Instance)
     CollectionService:AddTag(prompt, "WardenExit")
 end
 
-type Joint = { length: number, tilt: number }
+-- A finger's joint: how long it is, and how far it bends from the last one: `tilt` over
+-- the field (negative bends back, the wrong way), `lean` sideways.
+type Joint = { length: number, tilt: number, lean: number }
 
--- A finger: `joints` one on top of the other, each tilted a little further over the
--- field than the last, and a claw. The first joint alone looks like a tower.
-local function buildFinger(base: CFrame, width: number, joints: { Joint }, folder: Instance, side: number)
-    local at = base
-    local full = 5
-    for i, joint in joints do
-        at *= CFrame.Angles(math.rad(joint.tilt), 0, 0)
-        local w = width * (1 - (i - 1) * 0.16)
-        local from = if i == 1 then 1 else full
+type Finger = {
+    -- Round the compass from the far side (-Z), towards +X, in degrees.
+    angle: number,
+    -- How far from the middle of the field it stands.
+    distance: number,
+    width: number,
+    joints: { Joint },
+    -- The joint after which it splits into two thinner fingers, if it does.
+    splitsAfter: number?,
+    side: number,
+}
+
+local function j(length: number, tilt: number, lean: number?): Joint
+    return { length = length, tilt = tilt, lean = lean or 0 }
+end
+
+local HAND, THUMB, DOOR = WardenArena.Sides.Hand, WardenArena.Sides.Thumb, WardenArena.Sides.Door
+
+-- Too many, unevenly set, no two alike.
+local FINGERS: { [string]: Finger } = {
+    A = {
+        angle = -58,
+        distance = 335,
+        width = 44,
+        joints = { j(200, 3, 2), j(110, 16, -8), j(60, -20, 12), j(120, 44, -6), j(90, 34, 6), j(60, 40) },
+        side = HAND,
+    },
+    B = {
+        angle = -33,
+        distance = 345,
+        width = 38,
+        joints = { j(270, -3, 3), j(170, 14, -5), j(50, -26, 9), j(150, 44, -3), j(120, 32, 5), j(80, 42) },
+        side = HAND,
+    },
+    -- Set far too close to B, and thin.
+    C = {
+        angle = -21,
+        distance = 330,
+        width = 27,
+        joints = { j(190, 7, -4), j(90, -14, 8), j(90, 30, -10), j(90, 18, 6), j(90, 32, 4), j(90, 30) },
+        side = HAND,
+    },
+    -- The longest: its nail hangs over the middle of the field.
+    D = {
+        angle = 3,
+        distance = 350,
+        width = 54,
+        joints = { j(300, 2, -2), j(190, 10, 4), j(70, -20, -6), j(170, 40, 4), j(120, 38, 0), j(90, 42) },
+        splitsAfter = 4,
+        side = HAND,
+    },
+    E = {
+        angle = 18,
+        distance = 330,
+        width = 33,
+        joints = { j(240, -4, -5), j(60, 24, 9), j(160, -20, -7), j(60, 48, 4), j(130, 24, -5), j(70, 50) },
+        side = HAND,
+    },
+    F = {
+        angle = 44,
+        distance = 345,
+        width = 46,
+        joints = { j(230, 4, -3), j(140, 18, 7), j(60, -26, -10), j(140, 50, 5), j(100, 30, 0), j(60, 42) },
+        side = HAND,
+    },
+    -- The thumb, and across from it a second one that shouldn't be there.
+    T = {
+        angle = 108,
+        distance = 345,
+        width = 58,
+        joints = { j(190, 6, 0), j(130, 28, 8), j(60, -22, -8), j(130, 52, 0) },
+        splitsAfter = 3,
+        side = THUMB,
+    },
+    U = {
+        angle = -130,
+        distance = 340,
+        width = 40,
+        joints = { j(170, 2, 4), j(150, 24, -8), j(50, -30, 10), j(130, 54, 0), j(70, 40) },
+        side = DOOR,
+    },
+}
+
+-- The first joints alone look like towers; everything past them waits for the strike
+-- that shows the whole hand.
+local TOWER_JOINTS = 2
+local WHOLE_HAND = 5
+
+--[[
+    Grows a finger from joint `index` on, at `at` (up along the finger, +Z over the
+    field), and notes where each of its knuckles is. The tower joints are solid; past
+    them it is two thin bones side by side with nothing between them. Each knuckle is
+    swollen, with a spur on its back, and the last joint ends in a long needle of a nail.
+]]
+local function growFinger(
+    finger: Finger,
+    at: CFrame,
+    width: number,
+    index: number,
+    folder: Instance,
+    knuckles: { CFrame }
+)
+    local joint = finger.joints[index]
+    local tower = index <= TOWER_JOINTS
+    local from = if tower then 1 else WHOLE_HAND
+    local base = at * CFrame.Angles(math.rad(joint.tilt), 0, math.rad(joint.lean))
+    local middle = base * CFrame.new(0, joint.length / 2, 0)
+    if tower then
+        local size = Vector3.new(width * 0.92, joint.length, width * 0.8)
+        scenery("VV_Warden_Finger", size, middle, FLESH, folder, finger.side, from)
+    else
+        for _, x in { -0.27, 0.27 } do
+            scenery(
+                "VV_Warden_FingerBone",
+                Vector3.new(width * 0.3, joint.length, width * 0.42),
+                middle * CFrame.new(x * width, 0, x * width * 0.4) * CFrame.Angles(0, 0, math.rad(x * -9)),
+                FLESH,
+                folder,
+                finger.side,
+                from
+            )
+        end
+    end
+    local top = base * CFrame.new(0, joint.length, 0)
+    -- Of a split finger, the first branch grown.
+    if #knuckles < index then
+        knuckles[index] = top
+    end
+    if index == #finger.joints then
+        -- The nail: longer than the joint that carries it, hooked at the end.
+        local nail = top * CFrame.Angles(math.rad(12), 0, 0)
         scenery(
-            "VV_Warden_Finger",
-            Vector3.new(w, joint.length, w * 0.86),
-            at * CFrame.new(0, joint.length / 2, 0),
-            FLESH,
+            "VV_Warden_Nail",
+            Vector3.new(width * 0.42, width * 2.4, width * 0.3),
+            nail * CFrame.new(0, width * 1.1, 0),
+            CLAW,
+            folder,
+            finger.side,
+            from
+        )
+        scenery(
+            "VV_Warden_Nail",
+            Vector3.new(width * 0.2, width * 2.2, width * 0.16),
+            nail * CFrame.new(0, width * 2.2, 0) * CFrame.Angles(math.rad(16), 0, 0) * CFrame.new(0, width, 0),
+            CLAW,
+            folder,
+            finger.side,
+            from
+        )
+        return
+    end
+    scenery(
+        "VV_Warden_Knuckle",
+        Vector3.new(width * 1.05, width * 0.9, width * 1.05),
+        top * CFrame.Angles(math.rad(10), math.rad(45), 0),
+        FLESH,
+        folder,
+        finger.side,
+        if index < TOWER_JOINTS then 1 else WHOLE_HAND
+    )
+    scenery(
+        "VV_Warden_Spur",
+        Vector3.new(width * 0.24, width * 1.5, width * 0.28),
+        top * CFrame.new(0, width * 0.3, -width * 0.75) * CFrame.Angles(math.rad(-50), 0, 0),
+        CLAW,
+        folder,
+        finger.side,
+        WHOLE_HAND
+    )
+    if finger.splitsAfter == index then
+        for _, lean in { -19, 15 } do
+            growFinger(finger, top * CFrame.Angles(0, 0, math.rad(lean)), width * 0.6, index + 1, folder, knuckles)
+        end
+    else
+        growFinger(finger, top, width * 0.9, index + 1, folder, knuckles)
+    end
+end
+
+-- A great chain from one point to another (arena frame), hanging `sag` studs at its
+-- lowest; each link is turned a quarter from the last.
+local LINK = 23
+
+local function hangChain(a: Vector3, b: Vector3, sag: number, folder: Instance, side: number, from: number)
+    local function along(k: number): Vector3
+        return a:Lerp(b, k) - Vector3.new(0, sag * 4 * k * (1 - k), 0)
+    end
+    -- Longer than the straight line by about 8/3 sag^2 / span.
+    local span = math.max((b - a).Magnitude, 1)
+    local count = math.max(2, math.round((span + 8 / 3 * sag * sag / span) / LINK))
+    for i = 1, count do
+        local p, q = along((i - 1) / count), along(i / count)
+        local up = if math.abs((q - p).Unit.Y) > 0.98 then Vector3.xAxis else Vector3.yAxis
+        scenery(
+            "VV_Warden_ChainLink",
+            Vector3.new(12, 4.2, (q - p).Magnitude + 6),
+            CFrame.lookAt((p + q) / 2, q, up) * CFrame.Angles(0, 0, if i % 2 == 0 then math.pi / 2 else 0),
+            CHAIN,
             folder,
             side,
             from
         )
-        at *= CFrame.new(0, joint.length, 0)
-        -- The knuckle.
-        scenery(
-            "VV_Warden_Knuckle",
-            Vector3.new(w * 1.14, w * 0.8, w * 1.04),
-            at * CFrame.Angles(math.rad(14), 0, 0),
-            FLESH,
-            folder,
-            side,
-            full
-        )
     end
-    scenery(
-        "VV_Warden_Claw",
-        Vector3.new(width * 0.42, width * 1.5, width * 0.4),
-        at * CFrame.Angles(math.rad(26), 0, 0) * CFrame.new(0, width * 0.85, 0),
-        CLAW,
-        folder,
-        side,
-        full
-    )
 end
 
 local function buildHand(folder: Instance)
-    local sides = WardenArena.Sides
-    local fingers = {
-        { x = -100, width = 27, scale = 0.8, lean = 5 },
-        { x = -36, width = 32, scale = 0.96, lean = 1 },
-        { x = 32, width = 33, scale = 1.05, lean = -2 },
-        { x = 98, width = 30, scale = 0.92, lean = -6 },
-    }
-    for _, finger in fingers do
-        local s = finger.scale
-        buildFinger(CFrame.new(finger.x, DEEP, -168) * CFrame.Angles(0, 0, math.rad(finger.lean)), finger.width, {
-            { length = 150 * s, tilt = 5 },
-            { length = 100 * s, tilt = 32 },
-            { length = 72 * s, tilt = 36 },
-        }, folder, sides.Hand)
+    local knuckles: { [string]: { CFrame } } = {}
+    for name, finger in FINGERS do
+        local angle = math.rad(finger.angle)
+        local out = Vector3.new(math.sin(angle), 0, -math.cos(angle))
+        local foot = out * finger.distance + Vector3.new(0, HAND_DEEP, 0)
+        local found: { CFrame } = {}
+        -- Its +Z over the field.
+        growFinger(finger, CFrame.lookAt(foot, foot + out), finger.width, 1, folder, found)
+        knuckles[name] = found
     end
-    -- The thumb, from the +X side, leaning in over the field.
-    buildFinger(
-        CFrame.new(176, DEEP, 62) * CFrame.Angles(0, math.rad(-90), 0),
-        36,
-        { { length = 140, tilt = 8 }, { length = 92, tilt = 38 } },
-        folder,
-        sides.Thumb
-    )
+    local function knuckle(name: string, index: number): Vector3
+        return knuckles[name][index].Position
+    end
+    -- Between the towers: these show with them.
+    hangChain(knuckle("A", 2), knuckle("B", 1), 46, folder, HAND, 1)
+    hangChain(knuckle("B", 1), knuckle("D", 1), 60, folder, HAND, 1)
+    hangChain(knuckle("D", 1), knuckle("E", 1), 34, folder, HAND, 1)
+    hangChain(knuckle("E", 1), knuckle("F", 2), 52, folder, HAND, 1)
+    hangChain(knuckle("F", 1), knuckle("T", 1), 60, folder, THUMB, 1)
+    -- Higher up, and right across the field from one side of the hand to the other.
+    hangChain(knuckle("A", 4), knuckle("D", 4), 90, folder, HAND, WHOLE_HAND)
+    hangChain(knuckle("B", 3), knuckle("C", 5), 40, folder, HAND, WHOLE_HAND)
+    hangChain(knuckle("D", 3), knuckle("F", 4), 80, folder, HAND, WHOLE_HAND)
+    hangChain(knuckle("E", 4), knuckle("T", 3), 95, folder, HAND, WHOLE_HAND)
+    hangChain(knuckle("U", 3), knuckle("A", 3), 80, folder, HAND, WHOLE_HAND)
+    hangChain(knuckle("U", 3), knuckle("T", 2), 70, folder, HAND, WHOLE_HAND)
+    -- Down to the field's far corners, bolted into the stone.
+    for _, anchor in { { x = -218, name = "B" }, { x = 218, name = "E" } } do
+        local bolt = Vector3.new(anchor.x, 4, -218)
+        hangChain(knuckle(anchor.name, 1), bolt, 26, folder, HAND, 1)
+        Build.part(
+            "VV_Warden_ChainBolt",
+            Vector3.new(20, 14, 20),
+            origin * CFrame.new(bolt) * CFrame.Angles(0, math.rad(45), 0),
+            CHAIN,
+            folder,
+            { material = Enum.Material.Slate, canCollide = false }
+        )
+    end
+    -- Broken ones, hanging straight down.
+    for _, loose in
+        {
+            { "A", 5, 150 },
+            { "C", 4, 110 },
+            { "D", 5, 210 },
+            { "F", 5, 130 },
+            { "T", 3, 90 },
+            { "U", 4, 120 },
+        } :: { { any } }
+    do
+        local top = knuckle(loose[1], loose[2])
+        hangChain(top, top - Vector3.new(0, loose[3], 0), 0, folder, HAND, WHOLE_HAND)
+    end
 end
 
 -- A row of columns still holding up some of their beam, sunk in the smoke.
@@ -250,12 +457,31 @@ local function buildColonnade(folder: Instance)
             RUIN,
             folder,
             side,
-            1
+            1,
+            RUIN_SCALE
         )
         if top == 34 then
-            scenery("VV_Warden_Capital", Vector3.new(13, 4, 13), CFrame.new(x, top + 2, z), RUIN, folder, side, 1)
+            scenery(
+                "VV_Warden_Capital",
+                Vector3.new(13, 4, 13),
+                CFrame.new(x, top + 2, z),
+                RUIN,
+                folder,
+                side,
+                1,
+                RUIN_SCALE
+            )
             if tops[i + 1] == 34 then
-                scenery("VV_Warden_Beam", Vector3.new(11, 8, 22), CFrame.new(x, top + 8, z + 11), RUIN, folder, side, 1)
+                scenery(
+                    "VV_Warden_Beam",
+                    Vector3.new(11, 8, 22),
+                    CFrame.new(x, top + 8, z + 11),
+                    RUIN,
+                    folder,
+                    side,
+                    1,
+                    RUIN_SCALE
+                )
             end
         end
     end
@@ -269,7 +495,7 @@ local function buildStatues(folder: Instance)
         local at = CFrame.new(x, DEEP, 172) * CFrame.Angles(0, math.rad(x * 0.18), 0)
         local broken = x > 0
         local function piece(name: string, size: Vector3, offset: CFrame)
-            scenery(name, size, at * offset, RUIN, folder, side, 1)
+            scenery(name, size, at * offset, RUIN, folder, side, 1, RUIN_SCALE)
         end
         piece("VV_Warden_StatueBase", Vector3.new(44, 52, 40), CFrame.new(0, 26, 0))
         piece("VV_Warden_StatueRobe", Vector3.new(31, 58, 25), CFrame.new(0, 80, 0))
@@ -290,7 +516,7 @@ local function buildGiant(folder: Instance)
     -- Its front (-Z) turned to the field.
     local at = CFrame.new(-184, DEEP, -18) * CFrame.Angles(0, math.rad(-90), 0)
     local function piece(name: string, size: Vector3, offset: CFrame)
-        scenery(name, size, at * offset, GIANT, folder, side, 1)
+        scenery(name, size, at * offset, GIANT, folder, side, 1, RUIN_SCALE)
     end
     for _, x in { -22, 22 } do
         piece("VV_Warden_GiantShin", Vector3.new(22, 24, 66), CFrame.new(x, 32, 18))
@@ -332,8 +558,14 @@ local function buildMarks(folder: Instance)
     CollectionService:AddTag(spot, "WardenSpot")
 end
 
-function WardenArenaBuild.build(parent: Instance): Folder
-    local folder = Build.folder("WardenField", parent)
+function WardenArenaBuild.build(parent: Instance): Model
+    local folder = Instance.new("Model")
+    folder.Name = "WardenField"
+    -- Some of it stands very far off, so with streaming on it is sent whole to whoever is
+    -- on the field (WardenService), and to nobody else.
+    folder.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
+    folder:AddTag("WardenField")
+    folder.Parent = parent
     buildGround(folder)
     buildDoor(folder)
     buildHand(folder)

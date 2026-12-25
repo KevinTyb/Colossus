@@ -8,82 +8,89 @@ local assertEqual = TestHelpers.assertEqual
 
 local sides = WardenArena.Sides
 
--- Every strike of a storm this long, in order.
-local function strikes(seconds: number): { WardenArena.Strike }
-    local found: { WardenArena.Strike } = {}
-    local last: WardenArena.Strike? = nil
-    for i = 0, seconds * 10 do
-        local now = WardenArena.strikeAt(i / 10, last)
-        if now ~= nil and (last == nil or now.index ~= last.index) then
-            table.insert(found, now)
-        end
-        last = now
+local function mustFlash(phase: number, health: number, index: number): WardenArena.Flash
+    local flash = WardenArena.flashFor(phase, health, index)
+    if flash == nil then
+        error(`no flash {index} in phase {phase} at {health}`)
     end
-    return found
+    return flash
 end
 
-test("Nothing strikes before the storm's first moment", function()
-    assertEqual(WardenArena.strikeAt(0), nil, "at once")
-    local first = WardenArena.strikeAt(WardenArena.FirstStrike)
-    assert(first ~= nil and first.index == 1, "the first strike")
+test("Phase 1 is wholly dark until he is hurt, then only the sky stirs", function()
+    assertEqual(WardenArena.flashFor(1, 1, 1), nil, "at full health")
+    for index = 1, 40 do
+        local flash = mustFlash(1, 0.4, index)
+        assertEqual(flash.kind, "Sky", "nothing strikes the ground yet")
+        assert(not WardenArena.shows(flash, sides.Hand, 1), "and nothing is shown")
+    end
 end)
 
-test("The first strikes show each side in turn, then the whole hand", function()
-    local found = strikes(60)
+test("The sky grows stronger and faster as phase 1 goes on", function()
+    for index = 1, 20 do
+        local early, late = mustFlash(1, 0.85, index), mustFlash(1, 0.05, index)
+        assert(late.power > early.power, "brighter")
+        assert(late.gap < early.gap, "closer together")
+    end
+end)
+
+test("Phase 2 opens by showing each side in turn, then the whole hand", function()
     local order = { sides.Giant, sides.Thumb, sides.Door, sides.Hand, sides.All }
     for i, side in order do
-        assertEqual(found[i].side, side, `strike {i}`)
+        local flash = mustFlash(2, 1, i)
+        assertEqual(flash.kind, "Strike", `strike {i}`)
+        assertEqual(flash.side, side, `strike {i}`)
     end
 end)
 
-test("Strikes are never closer than the gap allows, so it's never a strobe", function()
-    local found = strikes(600)
-    assert(#found > 60, `a long storm ({#found} strikes)`)
-    for i = 2, #found do
-        local gap = found[i].at - found[i - 1].at
-        assert(gap >= WardenArena.GapMin - 1e-6 and gap <= WardenArena.GapMax + 1e-6, `gap {gap}`)
-        assert(found[i].index == found[i - 1].index + 1, "none skipped")
-        local bothOneSide = found[i].side ~= sides.All and found[i].side == found[i - 1].side
-        assert(not bothOneSide, `strike {i} lights the same side twice running`)
-        assert(found[i].side >= 0 and found[i].side <= 4, "a real side")
-        assert(found[i].power > 0 and found[i].power <= 1, "power")
+test("After that the strikes and the sky take turns, faster as he weakens", function()
+    local wholeHand = 0
+    local lastSide: number? = nil
+    for index = 6, 105 do
+        local flash = mustFlash(2, 0.6, index)
+        assertEqual(flash.kind, if index % 2 == 0 then "Sky" else "Strike", `flash {index}`)
+        if flash.kind == "Strike" then
+            assert(flash.side ~= lastSide, "never the same side twice running")
+            lastSide = flash.side
+            wholeHand += if flash.side == sides.All then 1 else 0
+        end
+        assert(mustFlash(2, 0.05, index).gap < mustFlash(2, 1, index).gap, "closer together")
     end
-    assert(WardenArena.FlashRise + WardenArena.FlashFade < WardenArena.GapMin, "each dies before the next")
+    assertEqual(wholeHand, 10, "every fifth strike shows everything")
 end)
 
-test("Joining a storm part way through finds the same strike as watching it all", function()
-    local last: WardenArena.Strike? = nil
-    for i = 0, 2000 do
-        local t = i / 5
-        last = WardenArena.strikeAt(t, last)
-        local fresh = WardenArena.strikeAt(t)
-        if last == nil or fresh == nil then
-            assert(last == nil and fresh == nil, "both before the first")
-        else
-            assertEqual(last.index, fresh.index, `at {t}`)
-            assertEqual(last.side, fresh.side, `side at {t}`)
+test("It is never a strobe, however the fight goes", function()
+    for phase = 1, 2 do
+        for index = 1, 120 do
+            for _, health in { 1, 0.9, 0.5, 0.1, 0 } do
+                local flash = WardenArena.flashFor(phase, health, index)
+                if flash ~= nil then
+                    assert(flash.gap >= WardenArena.GapLeast - 1e-6, `gap {flash.gap}`)
+                    assert(flash.power > 0 and flash.power <= 1, `power {flash.power}`)
+                    assert(flash.heading >= 0 and flash.heading <= 1, "heading")
+                end
+            end
         end
     end
+    assert(WardenArena.FlashRise + WardenArena.FlashFade < WardenArena.GapLeast, "each dies before the next")
 end)
 
 test("A flash climbs once and dies away once", function()
-    assertEqual(WardenArena.flash(-1), 0, "before")
-    assertEqual(WardenArena.flash(WardenArena.FlashRise), 1, "the top")
-    assertEqual(WardenArena.flash(10), 0, "after")
+    assertEqual(WardenArena.brightness(-1), 0, "before")
+    assertEqual(WardenArena.brightness(WardenArena.FlashRise), 1, "the top")
+    assertEqual(WardenArena.brightness(10), 0, "after")
     local last = 1
     for i = 0, 40 do
-        local now = WardenArena.flash(WardenArena.FlashRise + i * WardenArena.FlashFade / 40)
+        local now = WardenArena.brightness(WardenArena.FlashRise + i * WardenArena.FlashFade / 40)
         assert(now <= last + 1e-9, "only ever dimmer")
         last = now
     end
 end)
 
 test("The fingers keep their secret until the fifth strike", function()
-    local towers: WardenArena.Strike = { index = 4, at = 0, side = sides.Hand, power = 1 }
+    local towers, all = mustFlash(2, 1, 4), mustFlash(2, 1, 5)
     assert(WardenArena.shows(towers, sides.Hand, 1), "the towers show")
     assert(not WardenArena.shows(towers, sides.Hand, 5), "their joints don't")
     assert(not WardenArena.shows(towers, sides.Giant, 1), "nor do other sides")
-    local all: WardenArena.Strike = { index = 5, at = 0, side = sides.All, power = 1 }
     for side = 1, 4 do
         assert(WardenArena.shows(all, side, 5), `the fifth shows side {side}`)
     end
@@ -93,6 +100,7 @@ test("He lands on the field, well clear of where you come in", function()
     local half = WardenArena.HalfSize
     assert(math.abs(WardenArena.EntryZ) < half and math.abs(WardenArena.WardenZ) < half, "both inside the walls")
     assert(WardenArena.EntryZ - WardenArena.WardenZ > 80, "room to walk in")
+    assert(WardenArena.DoorZ > WardenArena.EntryZ and WardenArena.DoorZ < half, "the door stands out in the field")
 end)
 
 TestHelpers.finish("WardenArena")

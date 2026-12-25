@@ -347,14 +347,17 @@ Import `~/Documents/RepairPost/RepairPost.fbx` to `ServerStorage.Art.RepairPost`
 
 No art to import: everything here is stand-in blocks, and so is the Warden. There is no fight yet.
 
-**Quick way in (Studio):** press Play, select Workspace in the Explorer, and tick `TestWardenArena` under Attributes. Tick `TestWardenStorm` to turn phase 2's storm on, and untick it to turn it off. **The real way in:** beat the Gate Lion, reach level 8, climb the spiral stair and use "Enter the Vault" at the door.
+**Quick way in (Studio):** press Play, select Workspace in the Explorer, and tick `TestWardenArena` under Attributes. `TestWardenProgress` is how far the fight has gone, from 0 to 1: at 0 the sky is still, up to 0.5 is phase 1 with the clouds beginning to flash, 0.5 starts phase 2's storm, and 1 is its height. **The real way in:** beat the Gate Lion, reach level 8, climb the spiral stair and use "Enter the Vault" at the door.
 
 - [ ] The screen fades to black, a door booms shut, and you're walking slowly onto a dark open field, looking left, up at the voice, then right. "So is it death that you seek?" appears and stays long enough to read.
 - [ ] You stop. The camera goes past you to the empty field. A point of light falls out of the sky, and the Warden slams down on one knee with his head bowed. The ground cracks and glows.
 - [ ] He lifts his head slowly ("Or is it justice you seek?"), his eyes light up, and the camera is pulled into them. He stands, and you can move again.
 - [ ] Skip works at any point: you can move at once, no subtitle is left behind, and he is standing there.
-- [ ] Phase 1 dark: you can see the ground around you and him, and nothing past the field's edge. No stars, northern lights, sun or rain. Ash drifts upwards.
-- [ ] The storm: the first four strikes show the kneeling giant, the columns, the statues behind the door, then four "towers". The fifth shows the whole hand over you. Each strike is one flash that fades, with thunder just after.
+- [ ] Phase 1 dark (progress 0): you can see the ground around you and him, banks of fog and black smoke at the field's edge, a thin mist over the stone, and nothing past them. No stars, northern lights, sun or rain. Ash drifts upwards.
+- [ ] The sky stirs (progress 0.1 to 0.49): faint light inside the clouds far overhead, rare at first, then brighter and closer together, with distant thunder. Nothing round the field is shown yet.
+- [ ] The storm (progress 0.5 and up): the first four strikes show the kneeling giant, the columns, the statues behind the door, then four "towers". The fifth shows the whole hand over you, chained finger to finger. After that, strikes and flashes in the clouds take turns, faster towards 1.
+- [ ] Each flash is one flash that fades, never a flicker, with thunder just after.
+- [ ] The field feels vast, and the fingers don't look human.
 - [ ] You can't fall off or walk past the field's edge.
 - [ ] "Leave the Vault" at the door puts you back at the top of the spiral stair, and the valley's own sky is back. Dying in there also brings the normal sky back at the Camp.
 - [ ] On the phone: the dark isn't too dark to play in, and it runs smoothly.
