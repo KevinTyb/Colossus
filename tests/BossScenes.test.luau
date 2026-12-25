@@ -152,3 +152,5 @@ test("Longer lines take longer to say, and pauses add time", function()
     assert(long > short + 1, "longer")
     assert(Voices.spokenSeconds("a... b", "Lion") > Voices.spokenSeconds("a b", "Lion"), "a pause")
 end)
+
+TestHelpers.finish("BossScenes")

@@ -8,7 +8,7 @@
     He is always between two poses, with the fingers over his face opened by their own
     amount, and never quite still: he breathes, his robe and chains move in the wind, and
     the fingers twitch. In a fight a moment of one of his moves (WardenFightPose) takes
-    over his body, arms and scythe, and his robe trails behind the way he goes; a scene
+    over his body, arms and weapons, and his robe trails behind the way he goes; a scene
     can send any limb somewhere of its own (Extra). His front is -Z and his base is the
     ground under his hips.
 
@@ -21,7 +21,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local WardenMoves = require(Shared:WaitForChild("Config"):WaitForChild("WardenMoves"))
 local WardenRig = require(Shared:WaitForChild("Config"):WaitForChild("WardenRig"))
 local WardenStormRig = require(Shared:WaitForChild("Config"):WaitForChild("WardenStormRig"))
 
@@ -51,11 +50,15 @@ export type Shape = {
     k: number,
     -- How open the fingers over his face are: 0 closed, 1 spread wide.
     face: number,
-    -- His second form. What his wings do, if it isn't what the rest of him does; and how
-    -- far his hood is torn open, held by those same fingers (then `face` is left aside).
+    -- His second form. What his wings do, if it isn't what the rest of him does (from one
+    -- pose to another, or some of each of several); and how far his hood is torn open, held
+    -- by those same fingers (then `face` is left aside).
     wings: Between?,
+    wingMix: { WingShare }?,
     hood: number?,
 }
+
+export type WingShare = { pose: PoseName, much: number }
 
 -- What he has on him.
 export type Wear = {
@@ -74,15 +77,17 @@ export type Glow = {
     eyes: number,
     -- How much lightning there is in his blade.
     blade: number,
-    -- How hot its veins burn, as he draws it back (nil: an ember).
+    -- How hot its veins burn, as he draws it back (nil: an ember; for his swords, all of
+    -- it).
     heat: number?,
     -- His second form: the lightning in his wings and swords, and in the torn hood.
     storm: number?,
 }
 
--- How he is moving in a fight.
+-- How he is moving in a fight: where that puts each joint that moves (WardenFightPose),
+-- and the way he goes.
 export type Fight = {
-    key: WardenMoves.Key,
+    frames: { [string]: CFrame },
     drift: WardenFightPose.Drift,
     -- How far his body has gone over to it from the pose he stands in, 0 to 1.
     much: number,
@@ -109,8 +114,8 @@ type Rig = {
     -- What the light in his chest and behind the fingers falls on.
     coreLight: PointLight,
     eyeLight: PointLight,
-    -- What the blade leaves behind it in the air.
-    slash: Trail?,
+    -- What each blade leaves behind it in the air, by its piece's name.
+    slashes: { [string]: Trail },
     -- By name, the first form's and the second's.
     made: { [string]: BasePart },
     storm: boolean,
@@ -362,12 +367,17 @@ local function pivotOf(part: BasePart): Vector3
     return (part.CFrame * CFrame.new(part.PivotOffset.Position)).Position
 end
 
--- The air behind the blade's edge, from its root to its tip (where they are on the haft).
-local BLADE_ROOT, BLADE_TIP = Vector3.new(0, 15.5, -0.8), Vector3.new(0, 25.3, -5.2)
+-- The air behind each blade's edge, from its root to its tip (where they are on the haft,
+-- or from the grip of a sword).
+local EDGES: { [string]: { Vector3 } } = {
+    Scythe_Blade = { Vector3.new(0, 15.5, -0.8), Vector3.new(0, 25.3, -5.2) },
+    SwordR = { Vector3.new(0, 8, -1.6), Vector3.new(0, 26, -1.2) },
+    SwordL = { Vector3.new(0, 8, -1.6), Vector3.new(0, 24.8, -1.2) },
+}
 
-local function slashOn(blade: BasePart, rest: CFrame): Trail
+local function slashOn(blade: BasePart, rest: CFrame, edge: { Vector3 }): Trail
     local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-    a.Position, b.Position = rest:PointToObjectSpace(BLADE_ROOT), rest:PointToObjectSpace(BLADE_TIP)
+    a.Position, b.Position = rest:PointToObjectSpace(edge[1]), rest:PointToObjectSpace(edge[2])
     a.Parent, b.Parent = blade, blade
     local trail = Instance.new("Trail")
     trail.Attachment0, trail.Attachment1 = a, b
@@ -470,10 +480,11 @@ local function buildRig(source: Instance, model: Model): Rig?
             end
         end
     end
-    local slash: Trail? = nil
+    local slashes: { [string]: Trail } = {}
     for _, piece in pieces do
-        if piece.name == "Scythe_Blade" then
-            slash = slashOn(piece.part, piece.rest)
+        local edge: { Vector3 }? = EDGES[piece.name]
+        if edge ~= nil then
+            slashes[piece.name] = slashOn(piece.part, piece.rest, edge)
         end
     end
     local core: BasePart?, eyes: BasePart?, veins: BasePart? = made.Core_Glow, made.Eyes_Glow, made.Scythe_Veins_Glow
@@ -495,7 +506,7 @@ local function buildRig(source: Instance, model: Model): Rig?
         veins = veins,
         coreLight = lightOn(core or shoulder, MAGENTA, 30),
         eyeLight = lightOn(eyes or shoulder, MAGENTA, 16),
-        slash = slash,
+        slashes = slashes,
         made = made,
         storm = second ~= nil,
         bolt = 1,
@@ -565,6 +576,20 @@ local function trailing(hem: Hem, drift: WardenFightPose.Drift): number
     return math.clamp(hem.out:Dot(push), -PRESS_MOST, TRAIL_MOST) * hem.share
 end
 
+-- A joint of his wings with some of each of several poses.
+local function mixedWing(i: number, shares: { WingShare }): CFrame
+    local here = CFrame.new()
+    local total = 0
+    for _, share in shares do
+        if share.much > 0.001 then
+            total += share.much
+            local pose = LOCALS[share.pose][i]
+            here = if total == share.much then pose else here:Lerp(pose, share.much / total)
+        end
+    end
+    return if total > 0 then here else LOCALS["Folded" :: PoseName][i]
+end
+
 -- Each bone of a limb that a scene has sent somewhere, from where it starts.
 local function reachFor(limbs: Limb, reach: Reach, root: Vector3): { CFrame }
     local upper, lower =
@@ -583,7 +608,7 @@ local function poseRig(rig: Rig, ground: CFrame, shape: Shape, clock: number, fi
     local torn = shape.hood
     local solved: { [string]: CFrame? } = {}
     if fight ~= nil and fight.much > 0 then
-        solved = WardenFightPose.solve(fight.key, fight.drift) :: { [string]: CFrame? }
+        solved = fight.frames :: { [string]: CFrame? }
     end
     local reached: { [string]: { CFrame } } = {}
     for i, joint in JOINTS do
@@ -591,7 +616,8 @@ local function poseRig(rig: Rig, ground: CFrame, shape: Shape, clock: number, fi
         if HOOD[i] == 1 or (HOOD[i] == 2 and torn ~= nil) then
             here = hoodLocal(i, torn or 0)
         elseif WING[i] then
-            here = wingsFrom[i]:Lerp(wingsTo[i], wings.k)
+            local shares = shape.wingMix
+            here = if shares ~= nil then mixedWing(i, shares) else wingsFrom[i]:Lerp(wingsTo[i], wings.k)
         elseif HOOD[i] == 2 then
             local finger = tonumber(string.sub(joint.name, 5, 5)) or 1
             here = faceLocal(i, if fight ~= nil then fight.fingers[finger] else shape.face)
@@ -781,11 +807,18 @@ function WardenBody.fade(body: Body, k: number)
     end
 end
 
--- The streak of his blade through the air, on while it cuts.
-function WardenBody.slash(body: Body, on: boolean)
+-- The streak of a blade through the air, on while it cuts: his scythe's, or one or both
+-- of his swords' ("R", "L" or "Both").
+function WardenBody.slash(body: Body, on: boolean, sword: string?)
     local rig = body.rig
-    if rig ~= nil and rig.slash ~= nil then
-        rig.slash.Enabled = on
+    if rig == nil then
+        return
+    end
+    for name, trail in rig.slashes do
+        local cuts = if sword == nil
+            then name == "Scythe_Blade"
+            else name == `Sword{sword}` or (sword == "Both" and name ~= "Scythe_Blade")
+        trail.Enabled = on and cuts
     end
 end
 
@@ -809,6 +842,9 @@ local function stormGlow(rig: Rig, wear: Wear, glow: Glow)
                 much = glow.eyes
             elseif string.sub(name, 1, 5) == "Storm" then
                 much = if name == `Storm{rig.bolt}_Glow` then storm else 0
+            elseif string.sub(name, 1, 5) == "Sword" and glow.heat ~= nil then
+                -- They burn up as he draws them back.
+                much = storm * (0.3 + 0.7 * glow.heat)
             end
             part.Transparency = 1 - much
         end

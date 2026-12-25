@@ -18,6 +18,7 @@ local DoubleJump = require(Shared:WaitForChild("Movement"):WaitForChild("DoubleJ
 local MovementConfig = require(Shared:WaitForChild("Config"):WaitForChild("MovementConfig"))
 local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Progression"))
 
+local PlayerControls = require(script.Parent.PlayerControls)
 local StateController = require(script.Parent.StateController)
 
 local RING = Color3.fromHex("#F4EBD8")
@@ -69,6 +70,9 @@ local function watch(character: Model)
 end
 
 local function onJumpRequest()
+    if PlayerControls.isHeld() then
+        return
+    end
     local character = Players.LocalPlayer.Character
     local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
     local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil

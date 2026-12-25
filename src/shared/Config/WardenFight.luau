@@ -175,8 +175,7 @@ WardenFight.brain = table.freeze({
     pleaSeconds = 0,
 }) :: Bosses.BrainDefinition
 
--- Until his second form is built: how long he stands open, his bar empty, before he
--- closes and the fight starts again.
+-- Until his defeat has its scene: how long after it he is back.
 WardenFight.StandInSeconds = 14
 
 -- How many of his fingers are open with this fraction of his health left.

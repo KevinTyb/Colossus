@@ -136,6 +136,14 @@ function BossBrain.changePhase(brain: Brain, now: number)
     enter(brain, "PhaseChange", now)
 end
 
+-- Starts `attack` now, whatever it was doing (the first blow of a new phase).
+function BossBrain.begin(brain: Brain, attack: Bosses.Attack, now: number)
+    brain.attack = attack
+    brain.stepIndex = 1
+    brain.lastUsed[attack.id] = now
+    enter(brain, "Tell", now)
+end
+
 -- True while hits on it count.
 function BossBrain.canBeHurt(brain: Brain): boolean
     return brain.mode ~= "Dormant"
@@ -185,8 +193,10 @@ function BossBrain.pick(choices: { Bosses.Attack }, roll: number): Bosses.Attack
     return choices[#choices]
 end
 
-local function gap(phase: Bosses.Phase, roll: number): number
-    return phase.gapMin + (phase.gapMax - phase.gapMin) * roll
+local function gap(phase: Bosses.Phase, input: Input): number
+    local seconds = phase.gapMin + (phase.gapMax - phase.gapMin) * input.roll()
+    local hurry = phase.hurry
+    return if hurry ~= nil and input.healthFraction <= hurry.below then seconds * hurry.share else seconds
 end
 
 -- Between attacks: a phase change or the plea comes first, then the next attack.
@@ -221,7 +231,7 @@ function BossBrain.step(brain: Brain, definition: Bosses.BrainDefinition, input:
             return NONE
         end
         enter(brain, "Stalk", now)
-        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input.roll())
+        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input)
         return out("Ready", brain)
     elseif mode == "Stalk" then
         local changed = between(brain, definition, input)
@@ -281,14 +291,14 @@ function BossBrain.step(brain: Brain, definition: Bosses.BrainDefinition, input:
             return changed
         end
         enter(brain, "Stalk", now)
-        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input.roll())
+        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input)
         return out("Ready", brain)
     elseif mode == "PhaseChange" then
         if elapsed < definition.phaseChangeSeconds then
             return NONE
         end
         enter(brain, "Stalk", now)
-        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input.roll())
+        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input)
         return out("PhaseResume", brain)
     else
         -- Plea
@@ -296,7 +306,7 @@ function BossBrain.step(brain: Brain, definition: Bosses.BrainDefinition, input:
             return NONE
         end
         enter(brain, "Stalk", now)
-        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input.roll())
+        brain.nextAttackAt = now + gap(definition.phases[brain.phase], input)
         return out("PleaEnd", brain)
     end
 end

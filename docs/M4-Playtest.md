@@ -389,7 +389,7 @@ The scene below plays once for each player: after that only its end does, before
 
 Nothing to import. Go in as in Step 8: the fight starts as soon as his scene ends, or you skip it.
 
-**Studio aids (Workspace attributes):** he has 15% of his health in Studio; tick `WardenFullHealth` before going in for all of it (5,000). `TestWardenProgress` sets his health too: 0.13 opens the second finger (the chains start), 0.25 is half (the lights go out), 0.5 empties his bar.
+**Studio aids (Workspace attributes):** he has 15% of his health in Studio; tick `WardenFullHealth` before going in for all of it (5,000). `TestWardenProgress` sets his health too: 0.13 opens the second finger (the chains start), 0.25 is half (the lights go out), 0.5 empties his bar. Past 0.5 it is his health in phase 2 (Step 11).
 
 - [ ] After "Kneel." his bar appears ("The Warden, First of the Lost") with seven notches. The door out has no prompt while he fights.
 - [ ] He goes from standing into a low stance with the scythe held across him, and then never takes a step: he drifts just over the stone, round you or towards you, with his robe trailing the way he came from. It looks smooth, not jerky, also when he rushes.
@@ -402,7 +402,7 @@ Nothing to import. Go in as in Step 8: the fight starts as soon as his scene end
 - [ ] After every attack he sinks to the ground for a moment: that is when to hit him. A hit flashes on him and shows its number.
 - [ ] One of the fingers over his face opens for each eighth of his health, with a crack of bone, and the next one works itself loose before it goes. His eyes show more each time.
 - [ ] The clouds flash more as he weakens (Step 8), and the wind picks up.
-- [ ] His bar runs out: the scene of Step 10 plays. **Phase 2's fight isn't built yet:** when the scene ends he hangs in the air and the door out works, and after 14 seconds he starts phase 1 again.
+- [ ] His bar runs out: the scene of Step 10 plays, then phase 2 (Step 11).
 - [ ] Falling in the fight wakes you at the Camp, and the next time you go in he has all his health again. That time only the end of his scene plays: on his knee, his head lifting, his eyes, "Kneel.".
 - [ ] With a friend: he goes for whoever is nearest, his bar grows as they join, and one of you falling doesn't end it for the other.
 - [ ] The sounds (ProSoundEffects, picked from descriptions, not heard yet; `Sfx.warden` in `src/shared/Config/Sfx.luau`): cloth as he draws back, a deep whoosh for each cut, chains rattling then bursting up, a dull thud as he plants the scythe.
@@ -430,7 +430,31 @@ for _, p in game.ReplicatedStorage.Art.WardenPhase2:GetDescendants() do if p:IsA
 - [ ] "Behold! My nightmare!" He spreads his arms, and the camera is thrown all the way back to the door as the whole hand lights up over you both. It's one flash that fades, not a flicker.
 - [ ] "Mephisto" can only just be heard as the scene starts, grows as he rises, and is at full volume when the hand is shown.
 - [ ] His bar fills up again at that moment.
-- [ ] The camera comes back behind you, you are standing with your sword ready, and you can move.
+- [ ] The camera comes back behind you, you are standing with your sword ready, and you can move. The fight goes straight on from there: he is still up in the air, "Mephisto" keeps playing, and nothing blinks to black.
 - [ ] Skip works at any point: no subtitle, chain or pose is left behind. With a friend, it goes on until you have both skipped.
 - [ ] Nobody can be hurt during the scene. Dying or leaving just before it doesn't leave him stuck.
 - [ ] With reduced motion on, the shakes and the flash are softer.
+
+## Step 11: the Warden's fight, phase 2
+
+His wings, torn hood and swords come with the import in Step 10. Without it he fights the same way, with the scythe in his right hand and nothing to see in his left.
+
+**Studio aids (Workspace attributes):** `TestWardenProgress` from 0.5 to 1 is his health in phase 2: 0.63 starts the lightning and the judgement, 0.75 his free hands and his weight, 0.88 is where he hurries, and 1 beats him. His full health is 7,500 (`WardenFullHealth`), and 15% of that in Studio.
+
+- [ ] **He opens with the falling star.** He goes up into the clouds and is gone. Jagged cracks of light follow you over the floor, then stop and burn white: get out of them. He comes down on that spot head first, burning, with both swords down, and a wave of broken stone runs out from it. Jump over the wave. Then he is stuck for a moment: your best chance to hit him.
+- [ ] Between attacks he hangs just over the stone with his swords trailing and his wings beating slowly. He turns with you, and never steps or jerks.
+- [ ] **Twin reaping:** right sword, left sword, both at once, a held breath, then both straight down. Each blade burns hotter as he draws it back, and hits you as it reaches you.
+- [ ] **Wing gale:** he lifts back off the floor with his wings high, and one beat of them throws you back. Five pale blades of wind fly out, with gaps between them you can stand in.
+- [ ] **Lightning** (from 0.63): he is gone, leaving black smoke and scraps of cloth. A small crack of light glows beside you, a bolt strikes it, and he is there with a sword already coming. Three times.
+- [ ] **Judgement** (from 0.63): he hangs high up with his arms spread, and twelve bolts come down one after another, each where somebody is standing. The floor glows for a second first. Keep moving and none of them hit you.
+- [ ] **His free hands** (from 0.75): three times, a pair of the hands he doesn't fight with comes down on the stone, and each time a wave runs out. Jump each one.
+- [ ] **Kneel** (from 0.75): "Kneel." His free hands press down and you are forced onto one knee: you can't move, jump, dash or attack for a second. Then he brings both swords down in front of him. A dash as his hands close slips it, and if you were caught there is just time to dash clear.
+- [ ] The bolts light the stone round them, never the whole screen, and nothing flickers.
+- [ ] From 0.88 he hardly rests between attacks.
+- [ ] You can lock on to him in the air. The lock lets go while he is gone.
+- [ ] "Mephisto" plays all the way through, and stops when he is beaten or you leave.
+- [ ] Every sword cut, wave, bolt and gust has a sound (`Sfx.warden`, not heard yet).
+- [ ] **Beating him (stand-in):** he goes down on the stone, his light dies and the way out opens. His real end, a scene of its own, comes next: until then he starts phase 1 again after 14 seconds.
+- [ ] Dying in phase 2 wakes you at the Camp, and next time he starts from phase 1 again.
+- [ ] On the phone: the waves, the bolts and the wind run smoothly.
+- [ ] How hard is it? Tell me what felt unfair, too slow or too easy. The numbers are all in `src/shared/Config/WardenStorm.luau`.

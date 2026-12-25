@@ -39,7 +39,7 @@ local INTRO: Bosses.Scene = {
             at = 4,
             text = "Another light... [0.8] come to be put out.",
             speaker = "Warden",
-            seconds = 5,
+            seconds = 5.2,
         }),
         table.freeze({
             at = 18.7,
@@ -103,7 +103,7 @@ local CHANGE: Bosses.Scene = {
             seconds = 4.2,
         }),
         table.freeze({
-            at = 25.2,
+            at = 24.9,
             text = "Behold! [0.8] My nightmare!",
             speaker = "Warden",
             seconds = 3.8,
@@ -113,7 +113,8 @@ local CHANGE: Bosses.Scene = {
 table.freeze(CHANGE)
 
 -- Where the players are put for it: this far in front of him, side by side, this far apart.
-local PLACES = table.freeze({ back = 19, apart = 8 })
+-- And where it leaves him: hanging this high in the air, this far behind where he stood.
+local PLACES = table.freeze({ back = 19, apart = 8, aloft = table.freeze({ up = 20, back = 24 }) })
 
 -- Going through the Vault door: the screen fades to black, stays black while the door
 -- shuts behind you, then the field comes up out of the dark as the scene begins.

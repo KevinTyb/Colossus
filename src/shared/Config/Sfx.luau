@@ -291,6 +291,13 @@ Sfx.warden = table.freeze({
     back = sound(BONE_CRACKS, 1, 1.15, { pitchJitter = 0.05, minDistance = 60, maxDistance = 420, cut = 0.9 }),
     -- Your blade, stopped between two of his fingers.
     caught = warden(METAL_CLANG, 0.9, 0.65, 1.6),
+    -- Phase 2. His wings lifting, and the gust of them; the stone lighting up before a bolt,
+    -- and the bolt; a wave of stone running out over the floor.
+    wings = warden(ROBE_PASS, 1, 0.65, 1.6),
+    gust = warden(AIRY_WHIP, 1, 0.55, 1.6),
+    spark = warden(METAL_CLANG, 0.35, 1.9, 0.6),
+    bolt = warden(THUNDER_CRACK, 0.75, 1.25, 1.2),
+    wave = warden(LOOSE_ROCKS, 0.9, 0.7, 1.6),
     -- One of the fingers over his face coming open.
     finger = warden(BONE_CRACKS, 1, 0.85, 1.4),
 })

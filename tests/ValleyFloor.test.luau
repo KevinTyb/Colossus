@@ -74,3 +74,5 @@ test("Painting only changes materials, so the column count never changes", funct
     assertEqual(#floor.cells, before)
     assertEqual(count(floor, "air"), before)
 end)
+
+TestHelpers.finish("ValleyFloor")

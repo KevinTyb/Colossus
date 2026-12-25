@@ -13,18 +13,20 @@
       nobody is left he is whole again.
     - On the server he is only an unseen block that glides over the floor. Every screen
       draws him from the model's attributes: State, Phase, Health, Move, MoveStep,
-      MoveStage, MoveAt, MoveSeconds and Gone.
+      MoveStage, MoveAt, MoveSeconds and Gone, and Path* while he flies along one.
 
     When his first bar runs out the phase change plays (Config/WardenScenes.change; each
     screen draws it from PhaseAt), and everyone in the fight is put in their places for
     it. It ends early once all of them have skipped it.
 
-    Phase 2 itself isn't here yet: he hangs in the air in his second form for a while, the
-    door open, and then the fight starts again from phase 1.
+    Phase 2 has its own mind and numbers (Config/WardenStorm): Boss/WardenStormFight says
+    where he goes and Boss/WardenStormBlows lands his hits. When that bar is empty too he
+    is beaten. His defeat scene isn't here yet: he goes down and is gone, the door opens,
+    and after a while he is back for whoever is still on the field.
 
     Studio aids (Workspace attributes):
     - TestWardenProgress (WardenService) sets his health too: 0.25 is half of phase 1,
-      and 0.5 is the end of it: the phase change.
+      0.5 the end of it (the phase change), 0.75 half of phase 2 and 1 the end of him.
     - WardenFullHealth: his real health; without it he has 15% in Studio.
 ]]
 
@@ -42,15 +44,17 @@ local WardenArena = require(Shared.World.WardenArena)
 local WardenFight = require(Shared.Config.WardenFight)
 local WardenMoves = require(Shared.Config.WardenMoves)
 local WardenScenes = require(Shared.Config.WardenScenes)
+local WardenStorm = require(Shared.Config.WardenStorm)
 
 local BossArena = require(script.Parent.Parent.Boss.BossArena)
 local BossGlide = require(script.Parent.Parent.Boss.BossGlide)
+local WardenStormBlows = require(script.Parent.Parent.Boss.WardenStormBlows)
+local WardenStormFight = require(script.Parent.Parent.Boss.WardenStormFight)
 local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local WardenService = require(script.Parent.WardenService)
 
-local definition = WardenFight.brain
 local change = WardenScenes.change
 local MET_FLAG: PlayerFlags.FlagId = "WardenMet"
 
@@ -81,6 +85,9 @@ local glide: BossGlide.Glide? = nil
 local arena: BossArena.Arena? = nil
 local spot = CFrame.identity
 local brain = BossBrain.new(os.clock())
+local phase = 1
+-- What he is in phase 2.
+local storm: WardenStormFight.Fight? = nil
 local health = WardenFight.Health
 local maxHealth = WardenFight.Health
 local fighters: { [Player]: boolean } = {}
@@ -154,8 +161,14 @@ local function fx(kind: string, position: Vector3?, seconds: number?, extra: any
     end
 end
 
+local function mind(): Bosses.BrainDefinition
+    return if phase == 2 then WardenStorm.brain else WardenFight.brain
+end
+
 local function fullHealth(players: number): number
-    local full = WardenFight.healthFor(players)
+    local full = if phase == 2
+        then WardenStorm.healthFor(players, WardenFight.HealthPerExtraPlayer)
+        else WardenFight.healthFor(players)
     if RunService:IsStudio() and workspace:GetAttribute("WardenFullHealth") ~= true then
         return math.round(full * TEST_HEALTH_SHARE)
     end
@@ -172,12 +185,18 @@ end
 
 local function syncHealth()
     set({ Health = health, MaxHealth = maxHealth })
-    WardenService.setFight(brain.phase, health / math.max(maxHealth, 1))
+    -- (The scene shows the storm itself, when it is time.)
+    if brain.mode ~= "PhaseChange" then
+        WardenService.setFight(phase, health / math.max(maxHealth, 1))
+    end
 end
 
 local function clearMoves()
     sweep, blow = nil, nil
     table.clear(chains)
+    if storm ~= nil then
+        WardenStormFight.clear(storm)
+    end
     set({ Move = "", MoveStep = 0, MoveStage = "", MoveAt = 0, MoveSeconds = 0 })
 end
 
@@ -198,6 +217,12 @@ end
 
 -- Hurting players ------------------------------------------------------------------
 
+-- In the middle of a dash.
+local function isGuarded(character: Model): boolean
+    local guard = character:GetAttribute("GuardUntil")
+    return type(guard) == "number" and os.clock() < guard
+end
+
 local function hitPlayer(player: Player, damage: number, push: Vector3?)
     local character = player.Character
     local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
@@ -205,18 +230,19 @@ local function hitPlayer(player: Player, damage: number, push: Vector3?)
         return
     end
     -- A dash at the right moment slips the hit.
-    local guard = character:GetAttribute("GuardUntil")
-    if type(guard) == "number" and os.clock() < guard then
+    if isGuarded(character) then
         return
     end
-    humanoid:TakeDamage(damage)
-    character:SetAttribute("LastHitAt", os.clock())
+    if damage > 0 then
+        humanoid:TakeDamage(damage)
+        character:SetAttribute("LastHitAt", os.clock())
+    end
     if push ~= nil then
         tell(player, "Knock", push)
     end
 end
 
-type Near = { player: Player, root: BasePart, distance: number, angle: number, offset: Vector3 }
+type Near = WardenStormBlows.Near
 
 -- Every fighter near the ground, with how far they are and which way from his front
 -- (degrees, right positive).
@@ -354,6 +380,7 @@ local function reset()
     end
     table.clear(fighters)
     table.clear(counted)
+    phase = 1
     focus, gone = nil, false
     BossBrain.reset(brain, os.clock())
     clearMoves()
@@ -367,6 +394,7 @@ local function reset()
 end
 
 local function begin()
+    phase = 1
     BossBrain.reset(brain, os.clock())
     BossBrain.awaken(brain, os.clock())
     clearMoves()
@@ -436,6 +464,24 @@ end
 
 -- Being hurt -----------------------------------------------------------------------
 
+-- His second bar has run out: he is beaten. Until his defeat has its scene he goes down
+-- where he is, and the door opens.
+local function fall()
+    clearMoves()
+    BossBrain.defeat(brain, os.clock())
+    gone = false
+    local g, f = glide, storm
+    if g ~= nil and f ~= nil then
+        g.rush = nil
+        BossGlide.stop(g, STOP_ACCEL)
+        WardenStormFight.comeDown(f, 0.9)
+    end
+    set({ State = brain.mode, Gone = false, Move = "Fallen", MoveStage = "Recover", MoveAt = serverNow() })
+    fx("Beaten", nil, nil, nil)
+    WardenService.setFight(1, 1)
+    WardenService.setExitOpen(true)
+end
+
 -- His bar has run out, and he is anything but beaten: the phase change begins.
 local function openUp()
     local g = glide
@@ -450,6 +496,14 @@ local function openUp()
     end
     set({ State = brain.mode, Phase = 2, Gone = false, PhaseAt = serverNow() })
     WardenService.setStill(true)
+end
+
+local function emptied()
+    if phase == 2 then
+        fall()
+    else
+        openUp()
+    end
 end
 
 -- Him where he first stood, and everyone in the fight side by side in front of him. Their
@@ -484,18 +538,24 @@ local function updateChange()
     end
     once("set", change.marks.set, takePlaces)
     once("reveal", change.marks.reveal, function()
-        -- A second bar, as long as the first, and the storm with it.
+        -- A second full bar, and the storm with it.
+        phase = 2
+        maxHealth = fullHealth(countedPlayers())
         health = maxHealth
-        set({ Health = health })
+        set({ Health = health, MaxHealth = maxHealth })
         WardenService.setFight(2, 1, true)
     end)
     once("over", change.seconds, function()
         WardenService.setStill(false)
-        WardenService.setExitOpen(true)
-    end)
-    once("again", change.seconds + WardenFight.StandInSeconds, function()
-        begin()
-        fx("Close", nil, nil, nil)
+        local g, f = glide, storm
+        if g == nil or f == nil then
+            return
+        end
+        -- The scene leaves him hanging in the air; from there he goes up into the clouds.
+        local aloft = WardenScenes.places.aloft
+        BossGlide.snap(g, (spot * CFrame.new(0, 0, aloft.back)).Position, spot.LookVector, aloft.up)
+        BossBrain.begin(brain, WardenStorm.Opening, os.clock())
+        WardenStormFight.onEvent(f, { event = "Tell", attack = WardenStorm.Opening, stepIndex = 1 }, nil, os.clock())
     end)
 end
 
@@ -515,20 +575,21 @@ local function onSkip(player: Player)
 end
 
 local function onDamaged(player: Player, amount: number)
-    if not fighters[player] or gone or not BossBrain.canBeHurt(brain) then
+    local f = storm
+    if not fighters[player] or gone or (f ~= nil and f.gone) or not BossBrain.canBeHurt(brain) then
         return
     end
     health = math.max(0, health - amount)
     local before = model ~= nil and model:GetAttribute("Health")
     syncHealth()
-    if type(before) == "number" and model ~= nil then
+    if phase == 1 and type(before) == "number" and model ~= nil then
         local was = WardenFight.fingersOpen(before / math.max(maxHealth, 1))
         if WardenFight.fingersOpen(health / math.max(maxHealth, 1)) > was then
             fx("Finger", nil, nil, nil)
         end
     end
     if health <= 0 then
-        openUp()
+        emptied()
     end
 end
 
@@ -536,7 +597,7 @@ end
 
 -- Between attacks he drifts round you, comes nearer, or simply waits.
 local function drift(g: BossGlide.Glide, target: BasePart, now: number)
-    local phase = definition.phases[1]
+    local prowl = mind().phases[1]
     local offset = flat(target.Position - g.root.Position)
     local distance = offset.Magnitude
     local toward = if distance > 0.1 then offset.Unit else g.look
@@ -548,17 +609,17 @@ local function drift(g: BossGlide.Glide, target: BasePart, now: number)
             side = -side
         end
     end
-    local want = if gait == "Near" then phase.orbit * 0.65 else phase.orbit
+    local want = if gait == "Near" then prowl.orbit * 0.65 else prowl.orbit
     local velocity: Vector3
-    if distance > phase.orbit + 14 then
-        velocity = toward * phase.burstSpeed
+    if distance > prowl.orbit + 14 then
+        velocity = toward * prowl.burstSpeed
     else
-        local radial = math.clamp((distance - want) * 1.4, -phase.walkSpeed, phase.walkSpeed)
+        local radial = math.clamp((distance - want) * 1.4, -prowl.walkSpeed, prowl.walkSpeed)
         local tangent = Vector3.new(-toward.Z, 0, toward.X) * side
         local round = if gait == "Still" then 0 elseif gait == "Near" then 0.35 else 0.85
-        velocity = tangent * phase.walkSpeed * round + toward * radial
+        velocity = tangent * prowl.walkSpeed * round + toward * radial
     end
-    BossGlide.want(g, velocity, phase.accel)
+    BossGlide.want(g, velocity, prowl.accel)
     BossGlide.face(g, target.Position, 3.2)
 end
 
@@ -669,6 +730,13 @@ local function update(dt: number)
     if brain.mode == "Dormant" then
         return
     end
+    if brain.mode == "Defeated" then
+        BossGlide.update(g, dt, a)
+        if now - brain.modeSince > WardenFight.StandInSeconds then
+            reset()
+        end
+        return
+    end
     if brain.mode == "PhaseChange" then
         updateChange()
         BossGlide.update(g, dt, a)
@@ -682,7 +750,9 @@ local function update(dt: number)
         focus = chosen
     end
     local target = if chosen ~= nil then rootOf(chosen) else nil
-    local out = BossBrain.step(brain, definition, {
+    local f = storm
+    local fighting = if phase == 2 then f else nil
+    local out = BossBrain.step(brain, mind(), {
         now = now,
         targetDistance = if target ~= nil then flat(target.Position - g.root.Position).Magnitude else nil,
         healthFraction = health / math.max(maxHealth, 1),
@@ -691,7 +761,11 @@ local function update(dt: number)
         end,
     })
     if out.event ~= "None" then
-        onEvent(g, out, target)
+        if fighting ~= nil and out.event ~= "Ready" then
+            WardenStormFight.onEvent(fighting, out, target, now)
+        else
+            onEvent(g, out, target)
+        end
     end
 
     local attack = brain.attack
@@ -701,6 +775,8 @@ local function update(dt: number)
         BossGlide.stop(g, STOP_ACCEL)
     elseif brain.mode == "Stalk" and target ~= nil then
         drift(g, target, now)
+    elseif fighting ~= nil then
+        WardenStormFight.update(fighting, brain, target, now)
     elseif brain.mode == "Tell" and step ~= nil and target ~= nil then
         -- He turns with you while he draws back, then commits.
         BossGlide.face(g, target.Position, if since < step.tell * 0.7 then 4.5 else 0.5)
@@ -715,7 +791,12 @@ local function update(dt: number)
     elseif brain.mode == "Recover" and target ~= nil then
         BossGlide.face(g, target.Position, 0.9)
     end
-    updateChains(g, now)
+    if fighting == nil then
+        updateChains(g, now)
+    elseif brain.mode == "Stalk" then
+        -- What his last attack left running still counts.
+        WardenStormBlows.update(fighting.blows, now)
+    end
     BossGlide.update(g, dt, a)
     set({ State = brain.mode })
 end
@@ -758,6 +839,7 @@ local function build(): Model
             MoveAt = 0,
             MoveSeconds = 0,
             Gone = false,
+            PathSeconds = 0,
             RootHeight = ROOT_HEIGHT,
         } :: { [string]: any }
     do
@@ -791,12 +873,57 @@ local function watchStudioAids()
         if type(value) ~= "number" or not BossBrain.canBeHurt(brain) then
             return
         end
-        health = math.round(maxHealth * math.clamp(1 - value * 2, 0, 1))
+        local left = if phase == 2 then 2 - value * 2 else 1 - value * 2
+        health = math.round(maxHealth * math.clamp(left, 0, 1))
         syncHealth()
         if health <= 0 then
-            openUp()
+            emptied()
         end
     end)
+end
+
+-- His weight on someone: they can't move, and the server lets them slip no hit meanwhile.
+local function press(player: Player, seconds: number)
+    local character = player.Character
+    if character ~= nil then
+        character:SetAttribute("PressedUntil", os.clock() + seconds)
+        tell(player, "Press", seconds)
+    end
+end
+
+local function prepareStorm(g: BossGlide.Glide, a: BossArena.Arena)
+    local blows = WardenStormBlows.new({
+        around = function(): { Near }
+            return around(g)
+        end,
+        hurt = hitPlayer,
+        fx = fx,
+        press = press,
+    })
+    storm = WardenStormFight.new(g, a, blows, {
+        set = set,
+        fx = fx,
+        serverNow = serverNow,
+        targets = function(): { BasePart }
+            local found: { BasePart } = {}
+            for player in fighters do
+                local root = rootOf(player)
+                if root ~= nil then
+                    table.insert(found, root)
+                end
+            end
+            return found
+        end,
+        isGuarded = function(player: Player): boolean
+            local character = player.Character
+            return character ~= nil and isGuarded(character)
+        end,
+        say = function(text: string, seconds: number)
+            for player in fighters do
+                tell(player, "Voice", text, "Warden", seconds)
+            end
+        end,
+    })
 end
 
 function WardenFightService.start()
@@ -805,13 +932,16 @@ function WardenFightService.start()
         return
     end
     spot = spotPart.CFrame
-    arena = BossArena.new(box, {}, nil, WALL_INSET)
+    local field = BossArena.new(box, {}, nil, WALL_INSET)
+    arena = field
     maxHealth = fullHealth(1)
     health = maxHealth
     local made = build()
     local root = made.PrimaryPart :: BasePart
     model = made
-    glide = BossGlide.new(root, ROOT_HEIGHT, spot.Position.Y)
+    local body = BossGlide.new(root, ROOT_HEIGHT, spot.Position.Y)
+    glide = body
+    prepareStorm(body, field)
     EnemyService.addTarget({ id = WardenFight.Id, model = made, root = root, damage = onDamaged })
 
     Net.event(Remotes.WardenReady).OnServerEvent:Connect(function(player: Player)

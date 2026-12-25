@@ -217,6 +217,11 @@ local function onDash(player: Player)
         return
     end
     local now = os.clock()
+    -- Under the Warden's weight nobody dashes.
+    local pressed = character:GetAttribute("PressedUntil")
+    if type(pressed) == "number" and now < pressed then
+        return
+    end
     local last = lastDash[player]
     local ok = Dash.canDash(Progression.levelForXp(data.Xp), if last ~= nil then last - DASH_SLACK else nil, now)
     if not ok then

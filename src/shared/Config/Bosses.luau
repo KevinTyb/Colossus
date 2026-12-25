@@ -105,6 +105,9 @@ export type Phase = {
     -- The share of damage that gets through from the front while it prowls (its
     -- shield takes the rest). 1 for no guard.
     guard: number,
+    -- With this little of its health left, the gaps between its attacks shrink to
+    -- `share` of what they were (nil: never).
+    hurry: { below: number, share: number }?,
 }
 
 -- A line spoken in a cutscene, `at` seconds in.

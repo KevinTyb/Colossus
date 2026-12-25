@@ -78,9 +78,10 @@ local function lookAt(t: number): (number, number)
 end
 
 -- Glowing cracks thrown out from where he landed: jagged runs, no ring. `size` is how big
--- they are next to those (1).
-function WardenIntro.crackGround(ground: CFrame, folder: Instance, size: number)
+-- they are next to those (1). Returns them.
+function WardenIntro.crackGround(ground: CFrame, folder: Instance, size: number): { Part }
     local rng = Random.new(77)
+    local made: { Part } = {}
     for i = 1, 9 do
         local angle = (i / 9) * math.pi * 2 + rng:NextNumber(-0.25, 0.25)
         local at = Vector3.zero
@@ -102,6 +103,7 @@ function WardenIntro.crackGround(ground: CFrame, folder: Instance, size: number)
             crack.Size = Vector3.new(width, 0.08, length + width * 0.6)
             crack.CFrame = ground * CFrame.new(middle.X, 0.05, middle.Z) * CFrame.Angles(0, angle, 0)
             crack.Parent = folder
+            table.insert(made, crack)
             -- They cool, and stay as dark scars.
             TweenService:Create(crack, TweenInfo.new(9, Enum.EasingStyle.Quad), {
                 Color = Color3.fromHex("#3A1420"),
@@ -110,6 +112,7 @@ function WardenIntro.crackGround(ground: CFrame, folder: Instance, size: number)
             width *= 0.7
         end
     end
+    return made
 end
 
 function WardenIntro.lightAt(
@@ -139,9 +142,9 @@ end
 
 -- What he burns with as he falls: a white line inside a wide magenta one, embers thrown
 -- off behind, and the light he throws on himself and the field.
-type Meteor = { part: Part, light: PointLight, trails: { Trail }, embers: ParticleEmitter }
+export type Meteor = { part: Part, light: PointLight, trails: { Trail }, embers: ParticleEmitter }
 
-local function meteorAt(position: Vector3, folder: Instance): Meteor
+function WardenIntro.meteorAt(position: Vector3, folder: Instance): Meteor
     local part = SkyParts.quiet("WardenMeteor", Vector3.one, CFrame.new(position), folder)
     local trails = {}
     for _, look in
@@ -189,7 +192,7 @@ local function meteorAt(position: Vector3, folder: Instance): Meteor
     return { part = part, light = light, trails = trails, embers = embers }
 end
 
-local function burn(meteor: Meteor, on: boolean)
+function WardenIntro.burn(meteor: Meteor, on: boolean)
     for _, trail in meteor.trails do
         trail.Enabled = on
     end
@@ -235,7 +238,7 @@ function WardenIntro.play(
     end
 
     -- Out of sight until he falls.
-    local meteor = meteorAt((spot * CFrame.new(FALL_FROM)).Position, folder)
+    local meteor = WardenIntro.meteorAt((spot * CFrame.new(FALL_FROM)).Position, folder)
     -- Where he is in his fall, and the middle of him there.
     local function falling(t: number): CFrame
         local k = math.clamp((t - marks.fall) / (marks.slam - marks.fall), 0, 1) ^ 1.25
@@ -304,7 +307,7 @@ function WardenIntro.play(
         end
         once("fall", t, marks.fall, function()
             SoundPlayer.play(Sfx.warden.fall, root, 1)
-            burn(meteor, true)
+            WardenIntro.burn(meteor, true)
             meteor.light.Brightness = 6
         end)
         if t < marks.slam then
@@ -318,7 +321,7 @@ function WardenIntro.play(
         end
         once("slam", t, marks.slam, function()
             meteor.part.Position = spot.Position + MIDDLE
-            burn(meteor, false)
+            WardenIntro.burn(meteor, false)
             TweenService:Create(meteor.light, TweenInfo.new(1.2), { Brightness = 0 }):Play()
             SoundPlayer.play(Sfx.warden.slam, spot.Position)
             SoundPlayer.play(Sfx.warden.slamStone, spot.Position)
@@ -430,7 +433,7 @@ function WardenIntro.play(
     end
     shot:finish()
     field.light(0)
-    burn(meteor, false)
+    WardenIntro.burn(meteor, false)
     meteor.light.Brightness = 0
     blast.Brightness = 0
     key.Brightness = 1.6

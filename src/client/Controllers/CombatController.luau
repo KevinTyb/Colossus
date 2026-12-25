@@ -40,6 +40,7 @@ local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFi
 
 local Cinematic = require(script.Parent.Cinematic)
 local LockOnController = require(script.Parent.LockOnController)
+local PlayerControls = require(script.Parent.PlayerControls)
 local PunchAnimation = require(script.Parent.PunchAnimation)
 local SprintController = require(script.Parent.SprintController)
 local StateController = require(script.Parent.StateController)
@@ -83,6 +84,11 @@ end
 -- A little past the strike's reach, for an enemy that steps in as the swing lands.
 local SWING_AIM = CombatConfig.StrikeRange + 2
 local CHARGE_AIM = CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus + 2
+
+-- In a scene, or held down: no blow starts.
+local function busy(): boolean
+    return Cinematic.isPlaying() or PlayerControls.isHeld()
+end
 
 local function aliveCharacter(): Model?
     local character = Players.LocalPlayer.Character
@@ -129,7 +135,7 @@ end
 
 strike = function()
     -- No striking while a cutscene or a conversation has the camera.
-    if Cinematic.isPlaying() or charging then
+    if busy() or charging then
         return
     end
     local character = aliveCharacter()
@@ -291,7 +297,7 @@ local function endCharge(release: boolean)
     local character = aliveCharacter()
     local now = os.clock()
     local charge = if release then Strike.chargeFraction(chargeStartedAt, now) else 0
-    if charge > 0 and character ~= nil and strikeRemote ~= nil and not Cinematic.isPlaying() then
+    if charge > 0 and character ~= nil and strikeRemote ~= nil and not busy() then
         comboStep = 0
         lastStrike = now
         nextSwingAt = now + SwordPoses.LeapSeconds + SwordPoses.DiveSeconds + 0.5
@@ -309,12 +315,14 @@ local function endCharge(release: boolean)
     if chargeRemote ~= nil then
         chargeRemote:FireServer(false)
     end
-    SwordAnimation.cancelCharge(character)
+    if not PlayerControls.isHeld() then
+        SwordAnimation.cancelCharge(character)
+    end
 end
 
 local function beginCharge()
     local character = aliveCharacter()
-    if charging or character == nil or Cinematic.isPlaying() or not SwordAnimation.holdsSword(character) then
+    if charging or character == nil or busy() or not SwordAnimation.holdsSword(character) then
         return
     end
     charging = true
@@ -338,10 +346,10 @@ local function beginCharge()
         end
         turning:Disconnect()
     end)
-    -- A cutscene, a conversation or falling cancels the charge.
+    -- A cutscene, a conversation, being held down or falling cancels the charge.
     task.spawn(function()
         while charging do
-            if Cinematic.isPlaying() or aliveCharacter() ~= character then
+            if busy() or aliveCharacter() ~= character then
                 endCharge(false)
                 return
             end

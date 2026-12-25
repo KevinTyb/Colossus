@@ -25,6 +25,7 @@ local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Pro
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local Cinematic = require(script.Parent.Cinematic)
+local PlayerControls = require(script.Parent.PlayerControls)
 local StateController = require(script.Parent.StateController)
 
 local ACTION = "Sprint"
@@ -61,7 +62,7 @@ local function dustPuff(position: Vector3)
 end
 
 local function dash()
-    if Cinematic.isPlaying() then
+    if Cinematic.isPlaying() or PlayerControls.isHeld() then
         return
     end
     local state = StateController.get()

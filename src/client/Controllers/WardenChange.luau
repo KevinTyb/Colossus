@@ -40,7 +40,7 @@ local GLASS = Color3.fromHex("#0A0810")
 
 -- Where he stands in the air, from where he stood: up, and away from you. In how many
 -- steps he gets there.
-local RISE, BACK, STEPS = 20, 24, 6
+local RISE, BACK, STEPS = WardenScenes.places.aloft.up, WardenScenes.places.aloft.back, 6
 -- His foot joint is this far over the sole.
 local SOLE = 0.8
 -- Where the blade is caught if there is no sword to be seen (from his spot; he faces -Z).
@@ -489,8 +489,8 @@ function WardenChange.update(act: Act, t: number): CFrame
     local chest = WardenBody.joint(body, "Torso") * Vector3.new(0, 4, 2.6);
     (act.rift.Parent :: BasePart).Position = chest
     act.rift.Brightness = (7 * burst + 1.2 * smooth(marks.tear, marks.tear + 1, t)) * softness()
-    act.field.light((0.34 + 0.3 * smooth(marks.climb, marks.aloft, t)) * (1 - smooth(marks.dive, scene.seconds + 1, t)))
-    act.field.show(hold(marks.reveal, marks.reveal + 0.3, marks.dive, scene.seconds + 1.5, t))
+    act.field.light((0.34 + 0.3 * smooth(marks.climb, marks.aloft, t)) * (1 - smooth(marks.dive, scene.seconds, t)))
+    act.field.show(hold(marks.reveal, marks.reveal + 0.3, marks.dive, scene.seconds, t))
 
     sounds(act, ground, t)
     act.last = t

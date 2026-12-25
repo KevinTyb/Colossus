@@ -32,6 +32,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
 local Voices = require(Shared:WaitForChild("Config"):WaitForChild("Voices"))
 local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFight"))
+local SwordPoses = require(Shared:WaitForChild("Combat"):WaitForChild("SwordPoses"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
@@ -39,7 +40,9 @@ local BossScenes = require(script.Parent.BossScenes)
 local BossVoice = require(script.Parent.BossVoice)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local MusicController = require(script.Parent.MusicController)
+local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
+local SwordAnimation = require(script.Parent.SwordAnimation)
 local UiScale = require(script.Parent.UiScale)
 
 local PARCHMENT = Color3.fromHex("#F4EBD8")
@@ -696,6 +699,20 @@ local function watchFight(model: Model)
     )
 end
 
+-- The Warden's weight on you: down on one knee for as long as it lasts.
+local function pressDown(seconds: number)
+    local character = Players.LocalPlayer.Character
+    if character == nil then
+        return
+    end
+    PlayerControls.hold(seconds)
+    SwordAnimation.perform(character, SwordPoses.Forced)
+    EnemyFxController.shake(0.8, 0.4)
+    task.delay(seconds, function()
+        SwordAnimation.stop(character)
+    end)
+end
+
 local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
     if kind == "Start" and typeof(a) == "Instance" and a:IsA("Model") then
         current = a
@@ -735,6 +752,8 @@ local function onBossEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d:
         BossScenes.ending(a, b, chooser, startedAt, showLine)
     elseif kind == "Knock" and typeof(a) == "Vector3" then
         knock(a)
+    elseif kind == "Press" and type(a) == "number" then
+        pressDown(a)
     elseif kind == "Pulled" then
         showNotice("The gate is sealed. The only way out is through him.", 3)
     elseif kind == "Voice" and type(a) == "string" then

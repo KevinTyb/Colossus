@@ -173,6 +173,8 @@ local lamp: PointLight? = nil
 -- the arena it shows, all at once.
 local change: WardenChange.Act? = nil
 local cut = false
+-- "Mephisto" is playing for the fight.
+local singing = false
 local shownAll = 0
 local hush = 1
 local skip: RemoteEvent? = nil
@@ -269,6 +271,19 @@ local function enterField(box: BasePart)
     WeatherController.setRealm(look)
 end
 
+-- "Mephisto" plays for as long as he fights in his second form.
+local function sing(on: boolean)
+    if on ~= singing then
+        singing = on
+        if on then
+            MusicController.override("WardenNightmare")
+            MusicController.level(1, 1)
+        else
+            MusicController.override(nil)
+        end
+    end
+end
+
 local function leaveField()
     inside = false
     WeatherController.setRealm(nil)
@@ -283,6 +298,7 @@ local function leaveField()
             change, cut = nil, false
             MusicController.override(nil)
         end
+        sing(false)
         table.clear(gusts)
     end
     if lamp ~= nil then
@@ -453,17 +469,19 @@ local function updateChange(body: WardenBody.Body, model: Model, spot: CFrame, f
     end
 end
 
--- The fight goes on (or starts again): the scene lets go of him.
-local function endChange(body: WardenBody.Body)
+-- The fight goes on from where the scene leaves him, or is over: it lets go of him.
+local function endChange(body: WardenBody.Body, on: boolean)
     local act = change
     if act ~= nil then
         WardenChange.destroy(act)
     end
     change, cut = nil, false
-    WardenBody.wear(body, WardenBody.FirstForm)
-    MusicController.override(nil)
-    fade(true, 0)
-    fade(false, 0.7)
+    if not on then
+        WardenBody.wear(body, WardenBody.FirstForm)
+        MusicController.override(nil)
+        fade(true, 0)
+        fade(false, 0.7)
+    end
 end
 
 -- In his fight, or before it: standing in the field, breathing, closed in phase 1 and
@@ -485,8 +503,9 @@ local function updateWarden(box: BasePart, dt: number)
             updateChange(body, model, spot.CFrame, place.folder, dt)
             return
         elseif cut then
-            endChange(body)
+            endChange(body, model:GetAttribute("Phase") == 2)
         end
+        sing(model:GetAttribute("Phase") == 2 and model:GetAttribute("State") ~= "Defeated")
         if acting ~= nil then
             WardenActor.update(acting, dt)
             dark = acting.dark
@@ -494,7 +513,11 @@ local function updateWarden(box: BasePart, dt: number)
         return
     end
     if cut then
-        endChange(body)
+        endChange(body, false)
+    end
+    sing(false)
+    if actor ~= nil then
+        WardenBody.wear(body, WardenBody.FirstForm)
     end
     actor, dark = nil, 0
     WardenBody.fade(body, 0)

@@ -6,6 +6,8 @@
     server says when (Remotes.BossFx); WardenArenaController passes it on here while you
     are on the field.
 
+    What phase 2 does is in WardenStormFx.
+
     Every warning is a shape the blow will have: the chains' lines run along the floor
     where they will come up.
 ]]
@@ -21,6 +23,7 @@ local EnemyFxController = require(script.Parent.EnemyFxController)
 local SkyParts = require(script.Parent.SkyParts)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local WardenLinks = require(script.Parent.WardenLinks)
+local WardenStormFx = require(script.Parent.WardenStormFx)
 
 local MAGENTA = Color3.fromHex("#E8345F")
 local HOT = Color3.fromHex("#FFD9E4")
@@ -201,7 +204,9 @@ function WardenFx.play(field: Field, kind: unknown, position: unknown, seconds: 
     local floor = Vector3.new(root.Position.X, field.ground, root.Position.Z)
     local at: Vector3 = if typeof(position) == "Vector3" then position else floor
     local length: number = if type(seconds) == "number" then seconds else 1
-    if kind == "Tell" then
+    if WardenStormFx.play(field, kind, at, length, extra) then
+        return
+    elseif kind == "Tell" then
         SoundPlayer.play(Sfx.warden.draw, root, math.clamp(length, 0.4, 1))
     elseif kind == "Strike" and type(extra) == "string" then
         strike(field, extra)
@@ -218,8 +223,6 @@ function WardenFx.play(field: Field, kind: unknown, position: unknown, seconds: 
     elseif kind == "Finger" then
         SoundPlayer.play(Sfx.warden.finger, root)
         EnemyFxController.shake(0.25 * near(floor, SHAKE_RANGE), 0.3)
-    elseif kind == "Close" then
-        SoundPlayer.play(Sfx.warden.grind, floor)
     end
 end
 
