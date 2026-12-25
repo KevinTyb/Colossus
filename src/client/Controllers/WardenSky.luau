@@ -283,6 +283,11 @@ local function glowAt(sky: Sky, at: Vector3, power: number)
     sky.glow:Emit(3)
 end
 
+-- Lights the clouds from inside at `at` (field frame), with no bolt.
+function WardenSky.kindle(sky: Sky, at: Vector3, power: number)
+    glowAt(sky, at, power)
+end
+
 -- Which way each side of the field lies from its middle.
 local TOWARD: { [number]: Vector3 } = {
     [WardenArena.Sides.All] = Vector3.new(0, 0, -1),

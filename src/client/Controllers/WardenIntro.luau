@@ -2,11 +2,11 @@
 
 --[[
     The Warden's intro on this screen (M4, docs 15-Warden.md, Kevin's scene): you walk
-    in slowly, looking around, while a voice asks "So is it death that you seek?"; the
-    camera leaves you for the empty field; a point of light falls out of the sky and the
-    Warden slams down on one knee, his head bowed; he lifts it, slowly ("Or is it justice
-    you seek?"), the fingers folded over his face open, and his eyes pull you in. Then he
-    stands, and they close again.
+    in slowly, looking around, while a voice speaks; the camera leaves you for the empty
+    field; the clouds light up, and the Warden comes down out of them like a falling star,
+    lighting the field, and lands on one knee, his head bowed; he lifts it, slowly, the
+    fingers folded over his face open, and his eyes pull you in. Then he stands, they
+    close again, and he tells you to kneel. The lines are in Config/WardenScenes.
 
     It is each player's own scene, played when they arrive. Skipping it, or its end,
     leaves him standing in the field.
@@ -26,6 +26,7 @@ local BossVoice = require(script.Parent.BossVoice)
 local Cinematic = require(script.Parent.Cinematic)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local PlayerControls = require(script.Parent.PlayerControls)
+local SkyParts = require(script.Parent.SkyParts)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local WardenBody = require(script.Parent.WardenBody)
 
@@ -34,8 +35,9 @@ local MOON = Color3.fromHex("#9A93C4")
 
 -- How fast they walk in (studs a second): an unsure stroll.
 local WALK_SPEED = 6.6
--- How high up he falls from.
-local FALL_HEIGHT = 700
+-- Where he breaks through the clouds, from where he lands (his front is -Z, towards the
+-- player): high, and well behind, so he crosses the sky in front of the camera.
+local FALL_FROM = Vector3.new(-90, 440, 300)
 local WALK_STEP = "WardenIntroWalk"
 
 local scene = WardenScenes.intro
@@ -69,7 +71,7 @@ end
 -- Which way they look as they walk (degrees): left, up at the voice, right, then ahead.
 local function lookAt(t: number): (number, number)
     local yaw = 42 * (smooth(1.2, 2.4, t) - smooth(3.3, 4.3, t)) - 44 * (smooth(6, 7.2, t) - smooth(8.4, 9.4, t))
-    local pitch = 22 * (smooth(3.8, 4.8, t) - smooth(5.6, 6.6, t)) + 26 * smooth(marks.fall - 0.4, marks.fall, t)
+    local pitch = 22 * (smooth(3.8, 4.8, t) - smooth(5.6, 6.6, t)) + 26 * smooth(marks.kindle, marks.fall, t)
     -- Back down as he lands.
     pitch -= 24 * smooth(marks.slam - 0.2, marks.slam, t)
     return yaw, pitch
@@ -134,14 +136,80 @@ local function lightAt(
     return light
 end
 
+-- What he burns with as he falls: a white line inside a wide magenta one, embers thrown
+-- off behind, and the light he throws on himself and the field.
+type Meteor = { part: Part, light: PointLight, trails: { Trail }, embers: ParticleEmitter }
+
+local function meteorAt(position: Vector3, folder: Instance): Meteor
+    local part = SkyParts.quiet("WardenMeteor", Vector3.one, CFrame.new(position), folder)
+    local trails = {}
+    for _, look in
+        {
+            { half = 8, color = MAGENTA, tail = Color3.fromHex("#5A1230"), clear = 0.35, seconds = 1.1 },
+            { half = 2.6, color = Color3.fromHex("#FFF2F6"), tail = MAGENTA, clear = 0, seconds = 0.7 },
+        }
+    do
+        local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+        a.Position, b.Position = Vector3.new(0, look.half, 0), Vector3.new(0, -look.half, 0)
+        a.Parent, b.Parent = part, part
+        local trail = Instance.new("Trail")
+        trail.Attachment0, trail.Attachment1 = a, b
+        trail.FaceCamera = true
+        trail.Color = ColorSequence.new(look.color, look.tail)
+        trail.Transparency = NumberSequence.new(look.clear, 1)
+        trail.WidthScale = NumberSequence.new(1, 0.1)
+        trail.LightEmission = 1
+        trail.LightInfluence = 0
+        trail.Lifetime = look.seconds
+        trail.MinLength = 1
+        trail.Enabled = false
+        trail.Parent = part
+        table.insert(trails, trail)
+    end
+    local embers = Instance.new("ParticleEmitter")
+    embers.Texture = SkyParts.Smoke
+    embers.Color = ColorSequence.new(Color3.fromHex("#FFB3C6"), MAGENTA)
+    embers.LightEmission = 1
+    embers.LightInfluence = 0
+    embers.Size = NumberSequence.new(7, 1.5)
+    embers.Transparency = NumberSequence.new(0.25, 1)
+    embers.Lifetime = NumberRange.new(0.5, 1)
+    embers.Speed = NumberRange.new(6, 22)
+    embers.SpreadAngle = Vector2.new(180, 180)
+    embers.Rotation = NumberRange.new(0, 360)
+    embers.Rate = 90 * SkyParts.share()
+    embers.Enabled = false
+    embers.Parent = part
+    local light = Instance.new("PointLight")
+    light.Color = Color3.fromHex("#FF9DB6")
+    light.Range = 60
+    light.Brightness = 0
+    light.Parent = part
+    return { part = part, light = light, trails = trails, embers = embers }
+end
+
+local function burn(meteor: Meteor, on: boolean)
+    for _, trail in meteor.trails do
+        trail.Enabled = on
+    end
+    meteor.embers.Enabled = on
+end
+
+-- What the scene asks of the field round it (WardenArenaController): lift the black
+-- screen, light the clouds at a point, and light the field (0 dark, 1 at its brightest).
+export type Field = {
+    reveal: () -> (),
+    kindle: (at: Vector3) -> (),
+    light: (k: number) -> (),
+}
+
 local function shape(from: WardenBody.PoseName, to: WardenBody.PoseName, k: number, face: number): WardenBody.Shape
     return { from = from, to = to, k = k, face = face }
 end
 
 --[[
     Plays the scene. `entry` is where they came in (facing the field), `spot` where he
-    lands (facing them); `folder` holds what the scene makes, and `reveal` lifts the
-    black screen. Yields until it ends or is skipped, and returns him, for whoever moves
+    lands (facing them); `folder` holds what the scene makes. Yields until it ends or is skipped, and returns him, for whoever moves
     him from then on (WardenArenaController).
 ]]
 function WardenIntro.play(
@@ -149,7 +217,7 @@ function WardenIntro.play(
     entry: CFrame,
     spot: CFrame,
     folder: Instance,
-    reveal: () -> ()
+    field: Field
 ): WardenBody.Body
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     local root = character:FindFirstChild("HumanoidRootPart")
@@ -159,12 +227,19 @@ function WardenIntro.play(
         if shot ~= nil then
             shot:finish()
         end
-        reveal()
+        field.reveal()
         return body
     end
 
     -- Out of sight until he falls.
-    WardenBody.pose(body, spot + Vector3.new(0, FALL_HEIGHT, 0), shape("Kneel", "Kneel", 0, 0), 0)
+    local meteor = meteorAt((spot * CFrame.new(FALL_FROM)).Position, folder)
+    -- Where he is in his fall, and the middle of him there.
+    local function falling(t: number): CFrame
+        local k = math.clamp((t - marks.fall) / (marks.slam - marks.fall), 0, 1) ^ 1.25
+        return spot + spot:VectorToWorldSpace(FALL_FROM) * (1 - k)
+    end
+    local MIDDLE = Vector3.new(0, 7, 0)
+    WardenBody.pose(body, falling(0), shape("Kneel", "Kneel", 0, 0), 0)
     WardenBody.glow(body, { core = 0, eyes = 0, blade = 0 })
     local key = lightAt((spot * CFrame.new(7, 22, 9)).Position, MOON, 46, 0, folder)
     local blast = lightAt((spot * CFrame.new(0, 5, -7)).Position, MAGENTA, 60, 0, folder)
@@ -208,21 +283,33 @@ function WardenIntro.play(
                 BossController.say(line.text, line.speaker, line.seconds, line.style)
             end)
         end
+        once("kindle", t, marks.kindle, function()
+            field.kindle((spot * CFrame.new(FALL_FROM)).Position + Vector3.new(0, 60, 0))
+        end)
+        -- The field lights as he comes, brightest as he lands, then the dark closes in.
+        local coming = 0.8 * smooth(marks.kindle, marks.fall + 0.5, t) + 0.2 * smooth(marks.slam - 0.3, marks.slam, t)
+        field.light(coming * (1 - smooth(marks.slam + 0.2, marks.close + 1, t)))
         if t < marks.fall then
             return
         end
         once("fall", t, marks.fall, function()
             SoundPlayer.play(Sfx.warden.fall, root, 1)
+            burn(meteor, true)
+            meteor.light.Brightness = 6
         end)
         if t < marks.slam then
-            -- Faster and faster: only his core shows, a falling point of light.
-            local k = (t - marks.fall) / (marks.slam - marks.fall)
-            local up = FALL_HEIGHT * (1 - k * k)
-            WardenBody.pose(body, spot + Vector3.new(0, up, 0), shape("Kneel", "Kneel", 0, 0), t)
+            local at = falling(t)
+            WardenBody.pose(body, at, shape("Kneel", "Kneel", 0, 0), t)
+            meteor.part.Position = at.Position + MIDDLE
+            -- The stone he is about to hit lights up under him.
+            blast.Brightness = 4 * smooth(marks.slam - 0.6, marks.slam, t)
             WardenBody.glow(body, { core = 1, eyes = 0, blade = 0 })
             return
         end
         once("slam", t, marks.slam, function()
+            meteor.part.Position = spot.Position + MIDDLE
+            burn(meteor, false)
+            TweenService:Create(meteor.light, TweenInfo.new(1.2), { Brightness = 0 }):Play()
             SoundPlayer.play(Sfx.warden.slam, spot.Position)
             SoundPlayer.play(Sfx.warden.slamStone, spot.Position)
             SoundPlayer.play(Sfx.warden.slamRocks, spot.Position)
@@ -284,14 +371,19 @@ function WardenIntro.play(
         local from = CFrame.lookAt(beside(Vector3.new(5.4, 1.9, 5.6)), beside(Vector3.new(-2.5, 1.5, -12)))
         local open = before(Vector3.new(-3, 5.5, -36))
         if t < marks.fall then
-            -- Past them, out to the empty field, and up a little to the sky over it.
-            local k = smooth(marks.glide, marks.fall - 0.5, t)
-            return from:Lerp(CFrame.lookAt(open, before(Vector3.new(0, 15, 0))), k)
+            -- Past them, out to the empty field, then up as the clouds light.
+            local k = smooth(marks.glide, marks.kindle, t)
+            local out = from:Lerp(CFrame.lookAt(open, before(Vector3.new(0, 15, 0))), k)
+            local up = 0.62 * smooth(marks.kindle, marks.fall, t)
+            return out:Lerp(CFrame.lookAt(open, falling(t).Position + MIDDLE), up)
         elseif t < marks.close then
-            -- Up to the light, and down with it.
-            local up = smooth(marks.fall, marks.fall + 0.45, t) * (1 - smooth(marks.slam - 0.3, marks.slam, t))
-            local aim = before(Vector3.new(0, 15 - 9 * smooth(marks.slam - 0.3, marks.slam, t) + 60 * up, 0))
-            return CFrame.lookAt(open, aim)
+            -- Up towards him, high but never straight at him, so he falls down through the
+            -- frame, and down with him to where he lands.
+            local land = marks.slam - marks.fall
+            local up = 0.62 * (1 - smooth(marks.fall + land * 0.45, marks.slam, t))
+            local ground =
+                CFrame.lookAt(open, before(Vector3.new(0, 15 - 9 * smooth(marks.slam - 0.3, marks.slam, t), 0)))
+            return ground:Lerp(CFrame.lookAt(open, falling(t).Position + MIDDLE), up)
         elseif t < marks.eyes then
             -- Low, creeping in through the dust towards his bowed head.
             local k = smooth(marks.close, marks.eyes, t)
@@ -312,7 +404,7 @@ function WardenIntro.play(
         local far = stoodAt - forward * 11 + Vector3.new(0, 4.5, 0)
         return CFrame.lookAt(near:Lerp(far, k), body.face)
     end)
-    reveal()
+    field.reveal()
 
     local finished = shot:wait(scene.seconds)
     acting:Disconnect()
@@ -327,6 +419,10 @@ function WardenIntro.play(
         end
     end
     shot:finish()
+    field.light(0)
+    burn(meteor, false)
+    meteor.light.Brightness = 0
+    blast.Brightness = 0
     key.Brightness = 1.6
     return body
 end
