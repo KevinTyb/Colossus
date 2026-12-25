@@ -246,6 +246,7 @@ function WardenIntro.play(
         end)
         once("rise", t, marks.rise, function()
             SoundPlayer.play(Sfx.warden.rise, spot.Position)
+            SoundPlayer.play(Sfx.warden.robe, spot.Position)
             SoundPlayer.play(Sfx.warden.grind, spot.Position, 0.8, 0.8)
         end)
         local lift = smooth(marks.lift, marks.lift + 3.2, t)

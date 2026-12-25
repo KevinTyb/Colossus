@@ -90,4 +90,18 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
     return sound
 end
 
+-- A loop heard at the same volume everywhere, silent until its Volume is raised. The caller
+-- sets its volume and destroys it.
+function SoundPlayer.loop(id: string, pitch: number, parent: Instance): Sound
+    local sound = Instance.new("Sound")
+    sound.SoundId = id
+    sound.PlaybackSpeed = pitch
+    sound.Looped = true
+    sound.Volume = 0
+    sound.SoundGroup = effectsGroup()
+    sound.Parent = parent
+    sound:Play()
+    return sound
+end
+
 return SoundPlayer
