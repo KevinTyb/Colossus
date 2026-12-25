@@ -410,7 +410,7 @@ Nothing to import. Go in as in Step 8: the fight starts as soon as his scene end
 
 ## Step 10: the Warden's change (the scene between his two phases)
 
-**To import (his second form; it isn't ready yet, so the scene also works without it):**
+**To import (his second form; the scene also works without it):**
 
 1. Import `~/Documents/WardenPhase2/WardenPhase2.fbx` to **ReplicatedStorage**.Art, next to `Warden`, and make sure the folder is called `WardenPhase2`. Without it he has no wings, his hood stays whole and his scythe doesn't break.
 2. Run this once in the command bar:
