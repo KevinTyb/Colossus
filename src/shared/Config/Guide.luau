@@ -63,6 +63,16 @@ Guide.Sections = table.freeze({
         }),
     }),
     table.freeze({
+        title = "Expeditions",
+        lines = table.freeze({
+            "Once the Groundskeeper is awake, three jobs hang on the board outside the Expedition Hall. They change every day.",
+            "Take one, do it, and go back to the board for your pay.",
+            "Lost pieces glint in the ground, and the scanner finds them.",
+            "A pylon that can be mended sparks. Bring what it needs.",
+            "A job you have taken can still be finished the day after.",
+        }),
+    }),
+    table.freeze({
         title = "Good to know",
         lines = table.freeze({
             "Your progress saves automatically.",

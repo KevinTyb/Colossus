@@ -5,7 +5,7 @@
     tells you which way. When it does is World/EchoSense; what it does is EchoFollow.feel.
 
     What there is to feel: discoveries that aren't in your Journal, hidden seams your scanner
-    has not found, and old writing you have not read. Nothing in another world than you: from
+    has not found, old writing you have not read, and the lost pieces an expedition is after. Nothing in another world than you: from
     the valley it doesn't feel what lies in the caves under it, and the other way round.
 ]]
 
@@ -58,6 +58,10 @@ local hidden: { [string]: Find } = {
             return nil, ""
         end
         return part.Position, flag :: string
+    end,
+    -- (Only the pieces of the job they have are there at all: ExpeditionPieces.)
+    ExpeditionPiece = function(part: BasePart, _state: State): (Vector3?, string)
+        return part.Position, if part.Parent ~= nil then part.Parent.Name else ""
     end,
     EchoWriting = function(part: BasePart, state: State): (Vector3?, string)
         local id = part:GetAttribute("WritingId")

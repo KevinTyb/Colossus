@@ -11,6 +11,7 @@
 ]]
 
 local Dialogue = require("../Config/Dialogue")
+local ExpeditionBoard = require("../Expeditions/ExpeditionBoard")
 local Inventory = require("../Inventory/Inventory")
 local Journal = require("../Discoveries/Journal")
 local PlayerFlags = require("../Config/PlayerFlags")
@@ -29,6 +30,7 @@ export type StateSnapshot = {
     discoveries: Journal.Found,
     asked: Dialogue.Asked,
     wearing: Wearing.Wearing,
+    expeditions: ExpeditionBoard.State,
 }
 
 -- One XP orb as the server sends it to its owner's client.
@@ -138,6 +140,10 @@ local Remotes = {
     WearTitle = "WearTitle",
     -- Client -> server: the player chose the look of their sword (id: string, SwordLooks).
     WearBlade = "WearBlade",
+    -- Client -> server: the expedition board (action: "Take" | "Hand" | "Spot", template: string,
+    -- spot: number?). "Take" and "Hand" are done at the board; "Spot" is a piece picked up or a
+    -- pylon mended. The server checks where they stand, the job, and what it costs.
+    Expedition = "Expedition",
 }
 
 return table.freeze(Remotes)

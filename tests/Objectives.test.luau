@@ -313,7 +313,7 @@ test("Once the Warden is beaten: his head, the stairs, the songs, whom to show i
         state.flags[writing.flag] = true
     end
     objective = Objectives.next(state)
-    assertEqual(objective.title, "Explore the valley", "then nothing in particular")
+    assertEqual(objective.title, "Take an expedition", "then the board")
 end)
 
 TestHelpers.finish("Objectives")

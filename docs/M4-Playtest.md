@@ -769,3 +769,44 @@ Everything that was left: the Forge, talking, health bars, names, cards and scen
 
 - [ ] A boss's bar is at the top, beside your own health, because your thumbs are at the bottom.
 - [ ] Talk to the Tinker, open the Forge, and read a card: nothing is cut off, and it is easy to read.
+
+## Step 20: the expedition board
+
+Three new jobs every day, for as long as you play. They change at midnight UTC, and everybody has the same three. This raises the save to version 6; your own save is carried over.
+
+Two things under **Attributes** of the Workspace help while testing (only there in Studio, once the game runs):
+
+- `TestExpeditionDay`: put in 1 for tomorrow's jobs, 2 for the day after, and so on.
+- `TestExpeditionsDone`: tick it, and every job you took is done, so you can go and be paid.
+
+**The board**
+
+- [ ] In the Camp, a board stands beside the door of the Expedition Hall. The board in the middle of the square is still the Guide.
+- [ ] Read it: three jobs, each in another place, with what each asks and pays. Below them is how many tokens you have.
+- [ ] Before the Groundskeeper is awake the board is empty, and says who used to hang the jobs there.
+- [ ] Take a job. It shows in the top right corner, with how far you are and where to go.
+- [ ] Finish it and go back: "Take your pay" gives tokens, materials and XP. The job then says "Paid" until tomorrow.
+
+**Salvage Run**
+
+- [ ] Lost pieces lie half in the ground and glint when you come near. Nobody else sees yours.
+- [ ] Scan (Q): they are marked. With Echo beside you, it hoots when one is near.
+- [ ] Pick one up: it comes out of the ground, turns once in the light, and counts.
+- [ ] None of them lies inside a rock, a wall or a tree, or where you can't reach it.
+
+**Purge the Corruption**
+
+- [ ] Only the right machines in the right place count. Two players who fight the same one both get it.
+
+**Restore the Network**
+
+- [ ] Broken pylons stand in the Grove, the Quarry, by the Guardian's pool and outside the Ruins. Those of your job spark.
+- [ ] Mending one takes the materials the board says. With too few it tells you what is missing.
+- [ ] A mended pylon shines, and when the next one is mended too, the light runs across between them. It stays until other jobs hang there.
+- [ ] No pylon stands in a path, in the water, or inside something else.
+
+**And after that**
+
+- [ ] Leave and come back: your jobs, what you found, and your tokens are still there.
+- [ ] Take a job, then set `TestExpeditionDay` one higher: you can still finish it. One more day, and it is gone.
+- [ ] On a phone: the board, its button and the lines in the corner are easy to read.

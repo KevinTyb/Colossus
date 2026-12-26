@@ -15,7 +15,9 @@ local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Areas = require(Shared:WaitForChild("World"):WaitForChild("Areas"))
 local Colossi = require(Shared:WaitForChild("Config"):WaitForChild("Colossi"))
+local Expeditions = require(Shared:WaitForChild("Config"):WaitForChild("Expeditions"))
 local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
 local Objectives = require(Shared:WaitForChild("Objectives"):WaitForChild("Objectives"))
 local PanelPeek = require(Shared:WaitForChild("Ui"):WaitForChild("PanelPeek"))
@@ -24,6 +26,7 @@ local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Pro
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local TouchPlaces = require(Shared:WaitForChild("Ui"):WaitForChild("TouchPlaces"))
 
+local ExpeditionDay = require(script.Parent.ExpeditionDay)
 local HudFeed = require(script.Parent.HudFeed)
 local HudTools = require(script.Parent.HudTools)
 local InputKind = require(script.Parent.InputKind)
@@ -153,6 +156,48 @@ local function mending(state: Remotes.StateSnapshot): Colossi.ColossusId?
     return if state.flags[ruins] == true or mended ~= nil then guardian else nil
 end
 
+-- The expeditions you are on: how far each is and where, or that its pay waits.
+local function paintExpeditions(words: Frame, k: number)
+    local running = ExpeditionDay.running()
+    if #running == 0 then
+        return
+    end
+    local list = Look.holder("Expeditions", words)
+    list.LayoutOrder = 5
+    list.Size = UDim2.fromScale(1, 0)
+    list.AutomaticSize = Enum.AutomaticSize.Y
+    Look.list(list, 1)
+    Look.text(list, "Expeditions", "Quiet", { size = 17 * k, order = 0, edged = true })
+    for i, view in running do
+        local isDone = view.status == "Ready"
+        local row = Look.holder("Job", list)
+        row.LayoutOrder = i
+        row.Size = UDim2.new(1, 0, 0, 23 * k)
+        Look.list(row, 7, true)
+        Look.icon(row, ExpeditionDay.icon(view.job.template), 20 * k, 1)
+        local area = Areas.get(view.job.area).displayName
+        local text = if isDone
+            then `{Expeditions.counted(view.job)}: done, back to the board`
+            else `{Expeditions.counted(view.job)} {view.count}/{view.job.amount}, {area}`
+        Look.text(row, text, "Body", {
+            size = 17 * k,
+            order = 2,
+            color = if isDone then Look.Light else Look.Ink,
+            fits = true,
+            edged = true,
+        })
+    end
+end
+
+-- What makes the next step open again on a small screen: another step, or another job.
+local function stepKey(state: Remotes.StateSnapshot): string
+    local key = Objectives.next(state).title
+    for _, view in ExpeditionDay.running() do
+        key ..= ` {view.job.id}{view.status}`
+    end
+    return key
+end
+
 local function paintNextStep()
     local holder = nextStep
     local state = lastState
@@ -184,6 +229,7 @@ local function paintNextStep()
     if objective.detail ~= "" then
         Look.text(words, objective.detail, "Body", { size = 18 * k, order = 3, edged = true })
     end
+    paintExpeditions(words, k)
     local id: Colossi.ColossusId? = mending(state)
     if id == nil or layout.compact then
         return
@@ -368,7 +414,7 @@ function HudController.start(remotes: Folder)
         lastState = state
         HudFeed.hold(state)
         paintVitals()
-        if PanelPeek.setKey(peek, Objectives.next(state).title, os.clock()) then
+        if PanelPeek.setKey(peek, stepKey(state), os.clock()) then
             foldLater()
         end
         paintNextStep()
