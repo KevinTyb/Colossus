@@ -145,13 +145,10 @@ local playlists: { [PlaylistId]: Playlist } = {
     WardenVault = playlist(0.7, {
         { id = "rbxassetid://9046458196", name = "Angels" },
     }, true),
-    -- His phase 1 fight, from the moment you can move: warlike and tense, a full orchestra
-    -- with a choir, from an album called Requiem (APMOfficial, unheard; Kevin to pick).
-    -- Other good fits: "Dies Irae" from Mozart's Requiem 1847105234, "Last Man Standing"
-    -- 9045953483 (twice as loud: a volume of 0.35), "Cry Part 1" 1837435761.
-    WardenDuel = playlist(0.6, {
-        { id = "rbxassetid://1837460255", name = "Here Comes the Fire Part 1" },
-        { id = "rbxassetid://1837460292", name = "Here Comes the Fire Part 2" },
+    -- His phase 1 fight, from the moment you can move: Kevin's pick (26 Dec 2026), a dark
+    -- orchestra (APMOfficial). It falls almost silent for a few seconds now and then.
+    WardenDuel = playlist(0.8, {
+        { id = "rbxassetid://1837435761", name = "Cry Part 1" },
     }, true, 0.5),
     -- His change: no music at all; then strings that grate against each other and climb from
     -- almost nothing for 29.25 s, then stop dead: just as his wings open (`from` is set so).

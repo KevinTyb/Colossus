@@ -407,7 +407,7 @@ Nothing to import. Go in as in Step 8: the fight starts as soon as his scene end
 - [ ] Falling in the fight wakes you at the Camp, and the next time you go in he has all his health again. That time only the end of his scene plays: on his knee, his head lifting, his eyes, "Kneel.".
 - [ ] With a friend: he goes for whoever is nearest, his bar grows as they join, and one of you falling doesn't end it for the other.
 - [ ] The sounds (ProSoundEffects, picked from descriptions, not heard yet; `Sfx.warden` in `src/shared/Config/Sfx.luau`): his blade scrapes as he draws back, and sometimes he breathes in. Each cut is a heavy swing with steel ringing after it, and no two in a row are the same recording. The chains groan before they burst up, the cleave crashes into the stone, and he whispers when he vanishes. Your own blade thuds when it lands on him.
-- [ ] The music: "Angels" as you walk in and for his entrance, then "Here Comes the Fire" (orchestra and choir) from the moment the fight begins. It has two parts, and either can come first. Tell me if you would rather have one of the others on the list.
+- [ ] The music: "Angels" as you walk in and for his entrance, then "Cry" (your pick) from the moment the fight begins. It drops almost to silence for a few seconds about half a minute in, then builds again.
 - [ ] How hard is it? Tell me what felt unfair, too slow or too easy. The numbers are all in `src/shared/Config/WardenFight.luau`.
 
 ## Step 10: the Warden's change (the scene between his two phases)
