@@ -238,7 +238,7 @@ end
 local function showCard(container: Frame, entry: Found, order: number)
     local card = Look.holder("Found", container)
     card.LayoutOrder = order
-    card.Size = UDim2.new(1, 0, 0, 0)
+    card.Size = UDim2.fromScale(1, 0)
     Look.smoke(card, "Smoke", 34, 16, 0.6)
     local words = Look.holder("Words", card)
     words.Position = UDim2.fromOffset(24, 0)
