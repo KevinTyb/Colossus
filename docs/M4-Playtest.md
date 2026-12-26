@@ -555,12 +555,22 @@ The way to Echo. Everything here is still plain blocks: the real stairs, sanctua
 
 ## Step 14: Echo wakes, and comes with you
 
-Moment 4. The owl is still a stand-in made of blocks, with the broken look you picked: the cracked right eye, the mended feathers and the iron leg. The real one is being made in Blender and will take its place without changing how it moves.
+Moment 4: the broken owl you picked, with a cracked eye, mended feathers and an iron leg.
+
+**To import (Echo itself; without it the owl is made of plain blocks, and the scene still works):**
+
+1. Import `~/Documents/Echo/Echo.fbx` to **ReplicatedStorage**.Art, next to `Warden`, and make sure the folder is called `Echo`. It looks odd there, with its wings straight out and its eyes shut beside its perch. The game puts it together.
+2. Run this once in the command bar:
+
+```lua
+for _, p in game.ReplicatedStorage.Art.Echo:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
 
 **Quick way in (Studio, Workspace attribute):** tick `TestEcho` to go straight to the sleeping owl, with the wall open and the feather key in your bag. Tick it again whenever you want to see the scene again.
 
 **The scene (about 69 seconds)**
 
+- [ ] The owl is the painted one, not blocks. Its feet are on the perch, and nothing sticks out where it shouldn't, asleep, with its wings open, or in the air.
 - [ ] Without the Ancient Access Key the owl only offers "Look closer". With it, "Wind it up".
 - [ ] Your left hand puts the feather key in its back and turns it three times, with a click each time and a little dust.
 - [ ] Nothing happens. Then it ticks, slowly and then faster, and the light in its chest comes on. One eye opens. Then the cracked one sticks halfway, and comes free.
