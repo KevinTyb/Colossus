@@ -17,6 +17,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Recordings = require(Shared:WaitForChild("Config"):WaitForChild("Recordings"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
 local SoundPlayer = {}
@@ -58,7 +59,7 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
     lastPlayed[s] = which
     local sound = Instance.new("Sound")
     sound.SoundId = id
-    local volume, from = Sfx.playing(s, id)
+    local volume, from = Sfx.playing(s, id, rng:NextNumber())
     sound.Volume = volume * (volumeScale or 1)
     sound.TimePosition = from
     sound.PlaybackSpeed = Sfx.pitchFor(s, rng:NextNumber()) * (pitchScale or 1)
@@ -102,6 +103,32 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
         Debris:AddItem(holder, 20)
     end
     return sound
+end
+
+-- Lets a sound die away over this many seconds, if it is still playing.
+function SoundPlayer.fade(sound: Sound, seconds: number)
+    if sound.Parent ~= nil then
+        TweenService:Create(sound, TweenInfo.new(seconds), { Volume = 0 }):Play()
+    end
+end
+
+-- Water that runs for as long as the part it is heard from is there. It starts anywhere in the
+-- recording, so that two of the same don't run in step.
+function SoundPlayer.water(water: Sfx.Water, from: BasePart)
+    local sound = Instance.new("Sound")
+    sound.SoundId = water.id
+    sound.Volume = water.volume * Recordings.gain(Sfx.numberOf(water.id))
+    sound.PlaybackSpeed = water.pitch
+    sound.RollOffMode = Enum.RollOffMode.InverseTapered
+    sound.RollOffMinDistance = water.minDistance
+    sound.RollOffMaxDistance = water.maxDistance
+    sound.SoundGroup = effectsGroup()
+    sound.PlaybackRegionsEnabled = true
+    sound.LoopRegion = NumberRange.new(water.from, water.to)
+    sound.Looped = true
+    sound.TimePosition = rng:NextNumber(water.from, water.to)
+    sound.Parent = from
+    sound:Play()
 end
 
 -- Loads recordings ahead of time, so that the first play of each comes on the moment.

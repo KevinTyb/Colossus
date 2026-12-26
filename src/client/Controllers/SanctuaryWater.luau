@@ -10,8 +10,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Plan = require(Shared:WaitForChild("World"):WaitForChild("SanctuaryPlan"))
+local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
 local SkyParts = require(script.Parent.SkyParts)
+local SoundPlayer = require(script.Parent.SoundPlayer)
 
 local FOAM, GLINT = Color3.fromHex("#F4FBFC"), Color3.fromHex("#FFF3D2")
 -- Two sheets of it, one over the other: how wide each is (a share of the fall), how clear, how
@@ -82,6 +84,7 @@ local function fall(floor: CFrame, side: number, folder: Folder)
     spray.Acceleration = Vector3.new(0, -2.5, 0)
     spray.Rate = 7 * SkyParts.share()
     spray.Parent = holder
+    SoundPlayer.water(Sfx.sanctuaryWater.falls, holder)
     -- And mist where it goes into the clouds, so that nobody sees where it ends.
     local below = lip + out * where.out - Vector3.yAxis * where.down * 0.9
     local mist = Instance.new("ParticleEmitter")
@@ -131,6 +134,12 @@ function SanctuaryWater.build(floor: CFrame, folder: Folder)
     for _, side in { -1, 1 } do
         fall(floor, side, folder)
         glints(floor, side, folder)
+        -- And the channel can be heard beside the walk, about halfway down it.
+        local near, far = Plan.channel.sides[1], Plan.channel.sides[2]
+        local x = (near[1].x + near[2].x + far[1].x + far[2].x) / 4
+        local z = (near[1].z + near[2].z + far[1].z + far[2].z) / 4
+        local at = floor * CFrame.new(side * x, Plan.WaterHigh, z)
+        SoundPlayer.water(Sfx.sanctuaryWater.stream, SkyParts.quiet("SanctuaryStream", Vector3.one, at, folder))
     end
 end
 

@@ -159,4 +159,40 @@ test("A quiet recording is turned up, and one that peaks late starts late", func
     assertEqual(from, 0, "and their beginnings")
 end)
 
+test("The sanctuary's sounds and Echo's were measured, and start inside their recordings", function()
+    for _, id in Sfx.sanctuaryRecordings() do
+        local number = Sfx.numberOf(id)
+        assert(Recordings.of(number) ~= nil, `{number} was measured`)
+    end
+    for where, group in { sanctuary = Sfx.sanctuary, echo = Sfx.echo } :: { [string]: { [string]: Sfx.Sound } } do
+        for name, s in group do
+            check(s, `{where}, {name}`)
+            assert(s.even, `{where}, {name} is set against the others`)
+            local ids = table.clone(s.others or {})
+            table.insert(ids, s.id)
+            for _, id in ids do
+                local recording = Recordings.of(Sfx.numberOf(id))
+                assert(recording ~= nil, `{id} was measured`)
+                for roll = 0, 4 do
+                    local volume, from = Sfx.playing(s, id, roll / 4)
+                    assert(volume > 0 and volume <= 10, `{where}, {name}: a volume of {volume}`)
+                    assert(from >= 0 and from < recording.seconds - 0.3, `{where}, {name} starts inside {id}`)
+                end
+            end
+        end
+    end
+    for name, water in Sfx.sanctuaryWater :: { [string]: Sfx.Water } do
+        local recording = Recordings.of(Sfx.numberOf(water.id))
+        assert(recording ~= nil and water.from < water.to and water.to <= recording.seconds, `{name} goes round`)
+        assert(water.volume > 0 and water.minDistance < water.maxDistance, `{name} is heard`)
+    end
+end)
+
+test("A recording with several takes plays any of them", function()
+    local hoots = Sfx.numberOf(Sfx.echo.hoot.id)
+    local first, second = Recordings.startFor(hoots, 0.04, 0), Recordings.startFor(hoots, 0.04, 1)
+    assert(second > first + 2, "the second phrase comes later in it")
+    assertEqual(Recordings.startFor(hoots, 0.04), first, "the first, if nobody rolls")
+end)
+
 TestHelpers.finish("Sfx")

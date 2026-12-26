@@ -15,7 +15,8 @@
     (the attribute "Echo" on the player, client EchoFollow).
 
     Studio aids (Workspace attributes):
-    - TestSanctuary: tick it to go straight there; it unticks itself.
+    - TestSanctuary: tick it to go straight there; it unticks itself. (It and TestEcho can also be
+      ticked before you press Play.)
     - ReplaySanctuary: every visit begins from nothing: no songs played, the wall closed, Echo
       asleep. (The stairs of light come up again too.)
     - TestEcho: tick it to have the key and all the songs done, and go straight there: only the
@@ -56,6 +57,8 @@ local PLAY_DISTANCE = 30
 -- Nobody plays a whole song faster than this.
 local SONG_SECONDS = 0.8
 local WATCH_SECONDS = 0.5
+-- (Studio) How long somebody who has just joined is given before a test switch sends them on.
+local SETTLE_SECONDS = 3
 
 local SanctuaryService = {}
 
@@ -256,35 +259,54 @@ local function watchStudioAids()
             workspace:SetAttribute(name, false)
         end
     end
-    workspace:GetAttributeChangedSignal(ENTER):Connect(function()
-        if workspace:GetAttribute(ENTER) ~= true then
+    local function toTheOwl(player: Player)
+        local data = PlayerDataService.getData(player)
+        if data == nil then
             return
         end
-        workspace:SetAttribute(ENTER, false)
-        for _, player in Players:GetPlayers() do
-            SanctuaryService.enter(player)
+        data.Flags[AWAKE_FLAG] = nil
+        player:SetAttribute(ECHO_ATTRIBUTE, nil)
+        for _, flag: PlayerFlags.FlagId in SONG_FLAGS do
+            data.Flags[flag] = true
         end
-    end)
-    workspace:GetAttributeChangedSignal(ECHO):Connect(function()
-        if workspace:GetAttribute(ECHO) ~= true then
-            return
+        QuestItemSet.grant(data.QuestItems, KEY)
+        PlayerDataService.replicate(player)
+        SanctuaryService.enter(player)
+    end
+    local ways: { [string]: (Player) -> () } = { [ENTER] = SanctuaryService.enter, [ECHO] = toTheOwl }
+    -- Unticks it, and sends these players that way.
+    local function take(name: string, players: { Player })
+        workspace:SetAttribute(name, false)
+        if name == ECHO then
+            -- (Or the way in would undo it all again.)
+            workspace:SetAttribute(REPLAY, false)
         end
-        workspace:SetAttribute(ECHO, false)
-        -- (Or the way in would undo it all again.)
-        workspace:SetAttribute(REPLAY, false)
-        for _, player in Players:GetPlayers() do
-            local data = PlayerDataService.getData(player)
-            if data == nil then
+        for _, player in players do
+            ways[name](player)
+        end
+    end
+    for name in ways do
+        workspace:GetAttributeChangedSignal(name):Connect(function()
+            if workspace:GetAttribute(name) == true then
+                take(name, Players:GetPlayers())
+            end
+        end)
+    end
+    -- Ticked before the game was started: as soon as somebody is there.
+    PlayerDataService.onLoaded(function(player: Player)
+        for _, name in { ENTER, ECHO } do
+            if workspace:GetAttribute(name) ~= true then
                 continue
             end
-            data.Flags[AWAKE_FLAG] = nil
-            player:SetAttribute(ECHO_ATTRIBUTE, nil)
-            for _, flag: PlayerFlags.FlagId in SONG_FLAGS do
-                data.Flags[flag] = true
-            end
-            QuestItemSet.grant(data.QuestItems, KEY)
-            PlayerDataService.replicate(player)
-            SanctuaryService.enter(player)
+            task.spawn(function()
+                while player.Parent ~= nil and Travel.livingRoot(player) == nil do
+                    task.wait(0.5)
+                end
+                task.wait(SETTLE_SECONDS)
+                if player.Parent ~= nil and workspace:GetAttribute(name) == true then
+                    take(name, { player })
+                end
+            end)
         end
     end)
 end

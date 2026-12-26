@@ -85,6 +85,9 @@ local HUSHED = 0.2
 -- long the look round it takes.
 local ARRIVE_SECONDS, ANSWER_SECONDS = 6, 3
 local LOOK_SECONDS = 7.5
+-- The doorway is heard once the last stage of the wall is this far along, and the stone that
+-- moved falls silent over this long.
+local OPENS, STILL_SECONDS = 0.6, 1.2
 
 local SanctuaryController = {}
 
@@ -99,6 +102,8 @@ type Here = {
     prompt: ProximityPrompt,
     -- How far each song has worked on the wall.
     played: { number },
+    -- What is heard of it while it moves.
+    moving: { Sound },
     reverb: Enum.ReverbType,
     humAt: number,
 }
@@ -179,6 +184,7 @@ local function awake(): boolean
 end
 
 local function enter(floor: CFrame): Here
+    SoundPlayer.prepare(Sfx.sanctuaryRecordings())
     local sky = SanctuarySky.build(floor)
     local crystal = SanctuaryCrystal.build(floor, sky.folder)
     local wall = SanctuaryWall.build(floor, sky.folder)
@@ -224,6 +230,7 @@ local function enter(floor: CFrame): Here
         perch = perch,
         prompt = prompt,
         played = played,
+        moving = {},
         reverb = reverb,
         humAt = os.clock() + LOOK_SECONDS,
     }
@@ -276,12 +283,24 @@ local function updateWall(place: Here, dt: number)
         if i <= count and share < 1 then
             if share == 0 then
                 local at = place.wall.origin.Position
-                SoundPlayer.play(Sfx.sanctuary.shift, at)
-                if i == #SONG_FLAGS then
-                    SoundPlayer.play(Sfx.sanctuary.opened, at)
+                for _, s in { Sfx.sanctuary.shift, Sfx.sanctuary.ground } do
+                    local moving = SoundPlayer.play(s, at)
+                    if moving ~= nil then
+                        table.insert(place.moving, moving)
+                    end
                 end
             end
             place.played[i] = math.min(share + dt / FeatherWall.seconds[i], 1)
+            if i == #SONG_FLAGS and share < OPENS and place.played[i] >= OPENS then
+                SoundPlayer.play(Sfx.sanctuary.opened, place.wall.origin.Position)
+                SoundPlayer.play(Sfx.sanctuary.shimmer, place.wall.origin.Position)
+            end
+            if place.played[i] >= 1 then
+                for _, moving in place.moving do
+                    SoundPlayer.fade(moving, STILL_SECONDS)
+                end
+                table.clear(place.moving)
+            end
             SanctuaryWall.update(place.wall, place.played)
             return
         end
