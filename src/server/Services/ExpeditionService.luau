@@ -9,7 +9,8 @@
     machines are counted by the EnemyService.
 
     Studio aids (Workspace attributes):
-    - TestExpeditionDay: a number of days to look ahead, so 1 is what hangs there tomorrow.
+    - TestExpeditionDay: a number of days to look ahead, so 1 is what hangs there tomorrow. The
+      Guardian's daily gift goes by it too.
     - TestExpeditionsDone: tick it to have every job you took finished at once, ready to be
       paid. It unticks itself.
 ]]
@@ -49,10 +50,12 @@ local ExpeditionService = {}
 
 local lastRequest: { [Player]: number } = {}
 
-local function today(): number
+-- The day it is, for everything that turns with the days (with the Studio aid above).
+function ExpeditionService.today(): number
     local extra = workspace:GetAttribute(DAY_AID)
     return ExpeditionBoard.dayAt(os.time(), if type(extra) == "number" then extra else 0)
 end
+local today = ExpeditionService.today
 
 local function atBoard(player: Player): boolean
     for _, board in CollectionService:GetTagged("ExpeditionBoard") do

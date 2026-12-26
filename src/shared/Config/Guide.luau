@@ -73,6 +73,13 @@ Guide.Sections = table.freeze({
         }),
     }),
     table.freeze({
+        title = "The Guardian's gift",
+        lines = table.freeze({
+            "Once the Guardian is awake, a light falls from his Core into the bowl at his feet, every day.",
+            "Take what is in it whenever you like. If you miss a day, nothing is lost: the next gift is the one you would have had.",
+        }),
+    }),
+    table.freeze({
         title = "Good to know",
         lines = table.freeze({
             "Your progress saves automatically.",

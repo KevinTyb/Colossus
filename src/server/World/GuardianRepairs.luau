@@ -16,10 +16,14 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local GuardianBowl = require(script.Parent.GuardianBowl)
 local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
 
 local COLOSSUS_ID = "Guardian"
+-- The bowl for his daily gift stands on the front deck before his toes (they reach z 18.2 in
+-- the art), under his Core.
+local BOWL_Z = 20.5
 
 -- The walkway's top, two studs above the Basin's water (surface about y 2), so the
 -- whole walkway stands clear of it (Kevin, 24 Dec 2026).
@@ -506,6 +510,7 @@ function GuardianRepairs.build(guardian: Model, origin: CFrame, parent: Instance
         end
     end
     turnWithHead(guardian)
+    GuardianBowl.build(origin * CFrame.new(0, DECK_TOP, BOWL_Z), parent)
 end
 
 return GuardianRepairs

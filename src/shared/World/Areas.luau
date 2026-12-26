@@ -32,6 +32,8 @@ export type AreaDefinition = {
     displayName: string,
     -- Shown under the name on the banner.
     subtitle: string,
+    -- The same for a player whose Guardian is awake, where that changes it.
+    awakeSubtitle: string?,
     x: number,
     z: number,
     radius: number,
@@ -74,6 +76,7 @@ local surface: { AreaDefinition } = {
         id = "Basin",
         displayName = "Guardian's Basin",
         subtitle = "The Guardian sleeps",
+        awakeSubtitle = "The Guardian is awake",
         x = 0,
         z = -20,
         radius = 115,
