@@ -637,3 +637,38 @@ for _, a in { game.ServerStorage.Art.Sanctuary, game.ReplicatedStorage.Art.Sanct
 **The stairs**
 
 - [ ] The carved steps join on to each other all the way up, the sides are one smooth curve, and your feet stay on them.
+
+## Step 16: what Echo does for you
+
+No art to import for this step.
+
+**Quick way in:** press Play, select **Workspace**, and tick `TestEchoGifts` under Attributes. Echo is awake at once, wherever you stand, none of its writing is read, and the card with its gifts comes up. It unticks itself.
+
+**The card and the title**
+
+- [ ] A moment after Echo has woken and you can move again, a dark card says "Keeper of Lost Knowledge" and what Echo does for you, in three short pieces. "Go on" closes it, and it comes only once.
+- [ ] The Journal (J) now has two pages, "Discoveries" and "Echo". On Echo's page you can choose the title you wear, or none.
+- [ ] A friend sees your title in gold over your head, and it changes when you choose another one. You don't see your own.
+
+**Ancient Resonance: it feels what is still hidden**
+
+- [ ] Walk about in the valley. When something is near that you haven't found yet, Echo looks that way, its chest gets brighter, it hoots, and a splinter of light flies a little way there. This works for discoveries that aren't in your Journal, for hidden seams your scanner hasn't found, and for its own old writing.
+- [ ] Follow the light. Does it take you there? The nearer you get, the more often it hoots.
+- [ ] Take no notice of it. It leaves you alone for longer and longer. Is it ever a nuisance?
+
+**Material Insight: one more for every ten**
+
+- [ ] Gather iron, copper, scrap, crystal or circuit pieces. For every ten of the same kind you get one more, and the notice says so: "(1 of them Echo's find)". Nothing extra from the alloy seams.
+
+**Lost Knowledge: the old writing**
+
+- [ ] The objective says "Follow Echo's light (0/8)". (On a save where the Warden is beaten and both people have seen his head.)
+- [ ] Go to one of the places below. Golden letters write themselves on the ground as you come near, with a small owl drawn over them. They lie flat, nothing stands on them, and no stroke is under the ground or floating over it.
+- [ ] "Read" shows the words on a card. They write themselves, and the card closes with its button, or when you walk away.
+- [ ] Once read, the writing is pale instead of golden, and you can read it again. The Journal keeps the words on Echo's page. What you haven't read shows as "???" with a hint.
+- [ ] Without Echo, nobody sees any of it.
+- [ ] After the seventh, the card says that something new has shown itself where Echo slept. Go back up to the sanctuary: the letter is on the floor of the small room. It isn't there before.
+- [ ] After the letter, the Tinker and the Groundskeeper each have something to say about it.
+- [ ] Are the words right for the valley? Tell me which line you would change.
+
+The seven places (skip this list if you want to find them yourself): in front of the Restorer's Lodge in the Camp, on the path to the Groundskeeper, by the old rails in the Quarry, beside the Luminous Heart in the hidden chamber of the Caverns, in front of the altar in the Sentinel Ruins, on the boards in front of the Guardian, and at the top of the temple's spiral stair.

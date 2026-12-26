@@ -7,6 +7,7 @@ local PlayerFlags = require("../src/shared/Config/PlayerFlags")
 local QuestItemSet = require("../src/shared/QuestItems/QuestItemSet")
 local Restoration = require("../src/shared/Restoration/Restoration")
 local TestHelpers = require("./TestHelpers")
+local Writings = require("../src/shared/Config/Writings")
 
 local test = TestHelpers.test
 local assertEqual = TestHelpers.assertEqual
@@ -289,6 +290,15 @@ test("Once the Warden is beaten: his head, the stairs, the songs, whom to show i
     objective = Objectives.next(state)
     assert(string.find(objective.detail, "to the Groundskeeper.", 1, true) ~= nil, objective.detail)
     state.asked = { ["Tinker/WardensHead"] = true, ["Groundskeeper/WardensHead"] = true }
+    -- What she wrote, a piece at a time, and her letter last.
+    for i, writing in Writings.all do
+        objective = Objectives.next(state)
+        local wanted = if writing.id == Writings.Last
+            then "Go back to where Echo slept"
+            else `Follow Echo's light ({i - 1}/{Writings.total})`
+        assertEqual(objective.title, wanted, writing.id)
+        state.flags[writing.flag] = true
+    end
     objective = Objectives.next(state)
     assertEqual(objective.title, "Explore the valley", "then nothing in particular")
 end)

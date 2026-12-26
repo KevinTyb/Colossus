@@ -7,7 +7,8 @@
     A node with a "RevealFlag" attribute is hidden until the player's scanner reveals it.
     A node type with a revealLevel above 1 is hidden for players below that level.
     Each player has their own cooldown per node. The server checks distance, tier
-    and cooldown before adding anything.
+    and cooldown before adding anything. With Echo awake there is a little more
+    (Gathering/MaterialInsight).
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -16,7 +17,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Gathering = require(Shared.Gathering.Gathering)
+local Inventory = require(Shared.Inventory.Inventory)
 local Items = require(Shared.Config.Items)
+local MaterialInsight = require(Shared.Gathering.MaterialInsight)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Progression = require(Shared.Progression.Progression)
 local Remotes = require(Shared.Net.Remotes)
@@ -37,6 +40,8 @@ local ResourceNodeService = {}
 
 local lastMined: { [Player]: { [BasePart]: number } } = {}
 local setUp: { [BasePart]: boolean } = {}
+-- What each player has gathered towards the next one that Echo finds them.
+local insight: { [Player]: MaterialInsight.Saved } = {}
 
 local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNodes.NodeTypeDefinition)
     local data = PlayerDataService.getData(player)
@@ -70,7 +75,15 @@ local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNod
     if ok then
         times[node] = now
         local name = Items.get(nodeType.item).displayName
-        PlayerDataService.notify(player, `+{added} {name}`, "Success")
+        local saved = insight[player]
+        if saved == nil then
+            saved = {}
+            insight[player] = saved
+        end
+        local extra = MaterialInsight.extra(saved, data.Flags, nodeType.item, added)
+        local found = if extra > 0 then Inventory.add(data.Inventory, nodeType.item, extra, capacity) else 0
+        local thanks = if found > 0 then ` ({found} of them Echo's find)` else ""
+        PlayerDataService.notify(player, `+{added + found} {name}{thanks}`, "Success")
         ProgressionService.award(player, data, nodeType.xp)
         PlayerDataService.replicate(player)
         -- Long recharges are shown on the player's prompt, so they know when to come back.
@@ -128,6 +141,7 @@ function ResourceNodeService.start()
     CollectionService:GetInstanceAddedSignal(TAG):Connect(setUpNode)
     Players.PlayerRemoving:Connect(function(player: Player)
         lastMined[player] = nil
+        insight[player] = nil
     end)
 end
 

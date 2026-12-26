@@ -62,7 +62,7 @@ function EchoBody.place(echo: Body, feet: CFrame, pose: EchoScenes.Pose, extra: 
     end
     echo.looks = echo.move(feet, pose, beats, much)
     local lit = pose.core
-    echo.core.Color = EchoParts.Unlit:Lerp(EchoParts.Light, lit)
+    echo.core.Color = EchoParts.Unlit:Lerp(EchoParts.Light, math.min(lit, 1))
     echo.lamp.Brightness = 1.6 * lit * echo.shown
     for _, eye in echo.eyes do
         local open = if eye.isLeft then pose.lidL else pose.lidR

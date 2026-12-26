@@ -29,6 +29,7 @@ local Progression = require(Shared.Progression.Progression)
 local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
 local Remotes = require(Shared.Net.Remotes)
 local Restoration = require(Shared.Restoration.Restoration)
+local Titles = require(Shared.Progression.Titles)
 
 local Net = require(script.Parent.Net)
 
@@ -36,6 +37,8 @@ type PlayerData = PlayerDataSchema.PlayerData
 
 -- Bump the store name only for a deliberate wipe (for example before release).
 local STORE_NAME = "PlayerData_v1"
+-- Set on a player for every screen to see: the title they wear (client TitleTags).
+local TITLE_ATTRIBUTE = "Title"
 
 local PlayerDataService = {}
 
@@ -139,6 +142,20 @@ function PlayerDataService.start()
         data.Asked[Dialogue.askedKey(id :: Dialogue.DialogueId, topicId :: string)] = true
     end)
 
+    Net.event(Remotes.WearTitle).OnServerEvent:Connect(function(player: Player, choice: unknown)
+        local data = PlayerDataService.getData(player)
+        if data == nil or not Titles.isChoice(choice) then
+            return
+        end
+        if choice ~= "None" and not Titles.isEarned(choice :: Titles.TitleId, data.Flags, data.Discoveries) then
+            return
+        end
+        if data.Wearing.title ~= choice then
+            data.Wearing.title = choice :: Titles.Choice
+            PlayerDataService.replicate(player)
+        end
+    end)
+
     Players.PlayerAdded:Connect(onPlayerAdded)
     Players.PlayerRemoving:Connect(onPlayerRemoving)
     for _, player in Players:GetPlayers() do
@@ -180,7 +197,10 @@ function PlayerDataService.replicate(player: Player)
         flags = table.clone(data.Flags),
         discoveries = Journal.snapshot(data.Discoveries),
         asked = table.clone(data.Asked),
+        wearing = table.clone(data.Wearing),
     }
+    local title = Titles.worn(data.Wearing.title, data.Flags, data.Discoveries)
+    player:SetAttribute(TITLE_ATTRIBUTE, if title ~= nil then title.name else nil)
     Net.event(Remotes.StateChanged):FireClient(player, snapshot)
 end
 

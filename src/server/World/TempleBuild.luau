@@ -26,6 +26,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local DiscoveryProps = require(script.Parent.DiscoveryProps)
+local EchoWritings = require(script.Parent.EchoWritings)
 local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
 local UndercroftBuild = require(script.Parent.UndercroftBuild)
@@ -558,6 +559,8 @@ local function buildVaultApproach(origin: CFrame, folder: Instance)
         origin * CFrame.new(-19.4, 28.5, 50) * CFrame.Angles(0, math.rad(90), 0),
         folder
     )
+    -- Read as you face the door.
+    EchoWritings.place("Temple", origin * CFrame.new(8, 28.5, 47) * CFrame.Angles(0, math.pi, 0), folder)
 end
 
 --[[

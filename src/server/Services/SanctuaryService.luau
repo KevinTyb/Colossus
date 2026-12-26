@@ -46,6 +46,8 @@ local BEATEN_FLAG: PlayerFlags.FlagId = "WardenDefeated"
 local VISITED_FLAG: PlayerFlags.FlagId = "SanctuaryVisited"
 local SONG_FLAGS: { PlayerFlags.FlagId } = { "SanctuarySong1", "SanctuarySong2", "SanctuarySong3" }
 local AWAKE_FLAG: PlayerFlags.FlagId = "EchoAwake"
+-- The card that says what Echo does for them comes again with it.
+local GIFTS_FLAG: PlayerFlags.FlagId = "SeenEchoGifts"
 local KEY: QuestItems.QuestItemId = "AncientAccessKey"
 -- Set on a player whose Echo is awake, for every screen to see.
 local ECHO_ATTRIBUTE = "Echo"
@@ -110,6 +112,7 @@ function SanctuaryService.enter(player: Player)
     if replays() then
         data.Flags[VISITED_FLAG] = nil
         data.Flags[AWAKE_FLAG] = nil
+        data.Flags[GIFTS_FLAG] = nil
         player:SetAttribute(ECHO_ATTRIBUTE, nil)
         for _, flag: PlayerFlags.FlagId in SONG_FLAGS do
             data.Flags[flag] = nil
@@ -265,6 +268,7 @@ local function watchStudioAids()
             return
         end
         data.Flags[AWAKE_FLAG] = nil
+        data.Flags[GIFTS_FLAG] = nil
         player:SetAttribute(ECHO_ATTRIBUTE, nil)
         for _, flag: PlayerFlags.FlagId in SONG_FLAGS do
             data.Flags[flag] = true

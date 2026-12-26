@@ -16,6 +16,7 @@ local Journal = require("../Discoveries/Journal")
 local PlayerFlags = require("../Config/PlayerFlags")
 local QuestItemSet = require("../QuestItems/QuestItemSet")
 local Restoration = require("../Restoration/Restoration")
+local Wearing = require("../PlayerData/Wearing")
 
 export type StateSnapshot = {
     inventory: Inventory.Items,
@@ -27,6 +28,7 @@ export type StateSnapshot = {
     flags: PlayerFlags.Flags,
     discoveries: Journal.Found,
     asked: Dialogue.Asked,
+    wearing: Wearing.Wearing,
 }
 
 -- One XP orb as the server sends it to its owner's client.
@@ -129,6 +131,11 @@ local Remotes = {
     -- Client -> server: the player played one of the crystal's songs back (song: number,
     -- notes: { number }). The server checks where they stand, which song is next, and the notes.
     SanctuarySong = "SanctuarySong",
+    -- Client -> server: the player read one of the pieces of old writing that only Echo can
+    -- read (writingId: string). The server checks that they have Echo and where they stand.
+    ReadWriting = "ReadWriting",
+    -- Client -> server: the player chose the title they wear (choice: string, Titles.Choice).
+    WearTitle = "WearTitle",
 }
 
 return table.freeze(Remotes)

@@ -7,6 +7,10 @@
     It lists all ten discoveries: found ones with their entry, missing ones as "???"
     with where to look and a hint. A find shows a short card, and once a discovery is
     in the Journal its Examine prompt is hidden for this player.
+
+    Once Echo is awake it has a second page: the titles you have earned (tap the one you want
+    to wear), what Echo does for you, and the old writing that only Echo can read, with the
+    last Restorer's letter at the end of it.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -19,8 +23,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Discoveries = require(Shared:WaitForChild("Config"):WaitForChild("Discoveries"))
+local EchoGifts = require(Shared:WaitForChild("Config"):WaitForChild("EchoGifts"))
 local Journal = require(Shared:WaitForChild("Discoveries"):WaitForChild("Journal"))
+local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
+local Titles = require(Shared:WaitForChild("Progression"):WaitForChild("Titles"))
+local Writings = require(Shared:WaitForChild("Config"):WaitForChild("Writings"))
 
 local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
@@ -34,6 +42,12 @@ local GOLD = Color3.fromHex("#E8C27A")
 local MUTED = Color3.fromHex("#8A8377")
 local WARNING = Color3.fromHex("#C9553F")
 local CARD_SECONDS = 6
+local OWL_FLAG: PlayerFlags.FlagId = "EchoAwake"
+-- Where the entries begin (pixels down the panel), without the page buttons and with them.
+local ENTRIES_AT, ENTRIES_UNDER_PAGES = 60, 98
+
+type Page = "Discoveries" | "Echo"
+local PAGES: { Page } = { "Discoveries", "Echo" }
 
 local JournalController = {}
 
@@ -42,6 +56,10 @@ local list: ScrollingFrame? = nil
 local header: TextLabel? = nil
 local cardGui: ScreenGui? = nil
 local cardGeneration = 0
+local page: Page = "Discoveries"
+local pageBar: Frame? = nil
+local pageButtons: { [string]: TextButton } = {}
+local wearTitle: RemoteEvent? = nil
 
 local function corner(parent: Instance, radius: number)
     local c = Instance.new("UICorner")
@@ -81,7 +99,103 @@ local function text(
     return l
 end
 
--- Fills the list from the player's found discoveries.
+-- One box in the list, bright once what is in it is found.
+local function box(order: number, isFound: boolean, gap: number?): Frame
+    local entry = Instance.new("Frame")
+    entry.LayoutOrder = order
+    entry.Size = UDim2.fromScale(1, 0)
+    entry.AutomaticSize = Enum.AutomaticSize.Y
+    entry.BackgroundColor3 = PAPER
+    corner(entry, 6)
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = if isFound then GOLD else Color3.fromHex("#E2D3B3")
+    stroke.Thickness = if isFound then 2 else 1
+    stroke.Parent = entry
+    pad(entry, 10)
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, gap or 3)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = entry
+    return entry
+end
+
+-- A title to wear, or none: the one you wear is filled in.
+local function titleButton(parent: Instance, order: number, name: string, isWorn: boolean, choice: Titles.Choice)
+    local button = Instance.new("TextButton")
+    button.LayoutOrder = order
+    button.Size = UDim2.new(1, 0, 0, 34)
+    button.BackgroundColor3 = if isWorn then BRASS else PARCHMENT
+    button.TextColor3 = if isWorn then PARCHMENT else INK
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 15
+    button.Text = if isWorn and choice ~= "None" then `{name}  ·  worn` else name
+    corner(button, 8)
+    local edge = Instance.new("UIStroke")
+    edge.Color = BRASS
+    edge.Thickness = 1.5
+    edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    edge.Parent = button
+    button.Parent = parent
+    button.Activated:Connect(function()
+        if wearTitle ~= nil and not isWorn then
+            wearTitle:FireServer(choice)
+        end
+    end)
+end
+
+-- The page about Echo.
+local function renderEcho(content: Instance, state: Remotes.StateSnapshot)
+    local worn = Titles.worn(state.wearing.title, state.flags, state.discoveries)
+    local titles = box(1, true, 7)
+    text(titles, "Your titles", 17, true, INK, 1)
+    text(titles, "Other players see the one you wear over your name.", 13, false, BRASS, 2)
+    for i, title in Titles.earned(state.flags, state.discoveries) do
+        titleButton(titles, 2 + i, title.name, worn ~= nil and worn.id == title.id, title.id)
+    end
+    titleButton(titles, 90, "No title", worn == nil, "None")
+    titles.Parent = content
+
+    local gifts = box(2, true)
+    text(gifts, "What Echo does for you", 17, true, INK, 1)
+    for i, gift in EchoGifts.all do
+        text(gifts, gift.name, 14, true, BRASS, i * 2)
+        text(gifts, gift.line, 14, false, INK, i * 2 + 1)
+    end
+    gifts.Parent = content
+
+    for i, writing in Writings.all do
+        local isRead = Writings.isRead(state.flags, writing.id)
+        local entry = box(10 + i, isRead)
+        text(entry, if isRead then writing.title else "???", 17, true, if isRead then INK else MUTED, 1)
+        text(entry, writing.place, 13, false, BRASS, 2)
+        if isRead then
+            for j, line in writing.lines do
+                text(entry, `<i>{line}</i>`, 14, false, INK, 2 + j)
+            end
+        else
+            text(entry, `<i>{writing.hint}</i>`, 14, false, MUTED, 3)
+        end
+        entry.Parent = content
+    end
+end
+
+-- Shows the page buttons once there is a second page, and which one is open.
+local function renderPages(hasEcho: boolean)
+    local bar, content = pageBar, list
+    if bar == nil or content == nil then
+        return
+    end
+    bar.Visible = hasEcho
+    local top = if hasEcho then ENTRIES_UNDER_PAGES else ENTRIES_AT
+    content.Position = UDim2.fromOffset(0, top)
+    content.Size = UDim2.new(1, 0, 1, -top)
+    for name, button in pageButtons do
+        button.BackgroundColor3 = if name == page then BRASS else PARCHMENT
+        button.TextColor3 = if name == page then PARCHMENT else INK
+    end
+end
+
+-- Fills the list with the open page.
 local function render()
     local content, title = list, header
     local state = StateController.get()
@@ -94,27 +208,23 @@ local function render()
             child:Destroy()
         end
     end
+    local hasEcho = state ~= nil and state.flags[OWL_FLAG] == true
+    if not hasEcho then
+        page = "Discoveries"
+    end
+    renderPages(hasEcho)
+    if state ~= nil and page == "Echo" then
+        title.Text = `Old writing  {Writings.count(state.flags)} / {Writings.total}`
+        renderEcho(content, state)
+        return
+    end
     local earned = Journal.title(found)
     title.Text = `Discoveries  {Journal.count(found)} / {Journal.total()}`
         .. (if earned ~= nil then `   <font color="#C8963E">Title: {earned}</font>` else "")
     for order, id: Discoveries.DiscoveryId in Discoveries.order do
         local definition = Discoveries.get(id)
         local isFound = Journal.has(found, id)
-        local entry = Instance.new("Frame")
-        entry.LayoutOrder = order
-        entry.Size = UDim2.fromScale(1, 0)
-        entry.AutomaticSize = Enum.AutomaticSize.Y
-        entry.BackgroundColor3 = PAPER
-        corner(entry, 6)
-        local stroke = Instance.new("UIStroke")
-        stroke.Color = if isFound then GOLD else Color3.fromHex("#E2D3B3")
-        stroke.Thickness = if isFound then 2 else 1
-        stroke.Parent = entry
-        pad(entry, 10)
-        local layout = Instance.new("UIListLayout")
-        layout.Padding = UDim.new(0, 3)
-        layout.SortOrder = Enum.SortOrder.LayoutOrder
-        layout.Parent = entry
+        local entry = box(order, isFound)
         if isFound then
             text(entry, definition.displayName, 17, true, INK, 1)
             text(entry, definition.location, 13, false, BRASS, 2)
@@ -190,12 +300,51 @@ local function buildPanel(playerGui: Instance)
     closeButton.Parent = panel
     closeButton.Activated:Connect(close)
 
+    -- The pages, side by side under the title.
+    local bar = Instance.new("Frame")
+    bar.Name = "Pages"
+    bar.BackgroundTransparency = 1
+    bar.Position = UDim2.fromOffset(0, 56)
+    bar.Size = UDim2.new(1, 0, 0, 34)
+    bar.Visible = false
+    bar.Parent = panel
+    local barLayout = Instance.new("UIListLayout")
+    barLayout.FillDirection = Enum.FillDirection.Horizontal
+    barLayout.Padding = UDim.new(0, 6)
+    barLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    barLayout.Parent = bar
+    for i, name: Page in PAGES do
+        local button = Instance.new("TextButton")
+        button.Name = name
+        button.LayoutOrder = i
+        button.Size = UDim2.new(1 / #PAGES, -6 * (#PAGES - 1) / #PAGES, 1, 0)
+        button.Font = Enum.Font.GothamBold
+        button.TextSize = 15
+        button.Text = name
+        corner(button, 8)
+        local edge = Instance.new("UIStroke")
+        edge.Color = BRASS
+        edge.Thickness = 1.5
+        edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        edge.Parent = button
+        button.Parent = bar
+        button.Activated:Connect(function()
+            page = name
+            render()
+            if list ~= nil then
+                list.CanvasPosition = Vector2.zero
+            end
+        end)
+        pageButtons[name] = button
+    end
+    pageBar = bar
+
     local scroll = Instance.new("ScrollingFrame")
     scroll.Name = "Entries"
     scroll.BackgroundTransparency = 1
     scroll.BorderSizePixel = 0
-    scroll.Position = UDim2.fromOffset(0, 60)
-    scroll.Size = UDim2.new(1, 0, 1, -60)
+    scroll.Position = UDim2.fromOffset(0, ENTRIES_AT)
+    scroll.Size = UDim2.new(1, 0, 1, -ENTRIES_AT)
     scroll.CanvasSize = UDim2.fromScale(0, 0)
     scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
     scroll.ScrollBarThickness = 4
@@ -345,6 +494,7 @@ function JournalController.start(remotes: Folder)
         end
     end)
 
+    wearTitle = remotes:WaitForChild(Remotes.WearTitle) :: RemoteEvent
     local discovered = remotes:WaitForChild(Remotes.Discovered) :: RemoteEvent
     discovered.OnClientEvent:Connect(function(id: unknown, xp: unknown, completed: unknown)
         if Discoveries.isDiscoveryId(id) and type(xp) == "number" then
