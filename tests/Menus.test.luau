@@ -75,6 +75,10 @@ test("The Forge says what is in the way", function()
     assertEqual(ForgeStatus.of(blade, plenty, 7, 500, 3).kind, "Owned", "already his")
     assertEqual(ForgeStatus.of(blade, plenty, 7, 500, 1).kind, "Locked", "no blade yet")
     assertEqual(ForgeStatus.of(blade, plenty, 7, 500, 2).kind, "Ready", "ready to reforge")
+    local early = ForgeStatus.of(blade, plenty, 3, 500, 2)
+    assertEqual(ForgeStatus.inTheWay(blade, early), "From level 7", "the button says from when")
+    local bare = ForgeStatus.of(blade, plenty, 7, 500, 1)
+    assertEqual(ForgeStatus.inTheWay(blade, bare), "Needs your blade", "or what else is missing")
 end)
 
 test("A recipe's needs come in item order, with what you hold", function()
@@ -96,13 +100,10 @@ test("The Satchel holds what you carry and nothing else", function()
     assertEqual(groups[3].entries[1].count, nil, "a keepsake has no number")
 end)
 
-test("Everything has its lines, and every material is good for something", function()
+test("Every material and every part has its lines and something it is good for", function()
     for _, id: Items.ItemId in Items.order do
         assertEqual(#ItemNotes.of(id) > 20, true, `{id} has a note`)
-        -- Two parts have no use yet: Mechanical Actuator and Conductive Wiring.
-        if Items.get(id).category ~= "Component" then
-            assertEqual(#Satchel.usesOf(id) > 0, true, `{id} is good for something`)
-        end
+        assertEqual(#Satchel.usesOf(id) > 0, true, `{id} is good for something`)
     end
 end)
 
@@ -115,3 +116,5 @@ test("Every quest item can lie in the Satchel", function()
         assertEqual(listed[id], true, id)
     end
 end)
+
+TestHelpers.finish("Menus")

@@ -103,6 +103,14 @@ local function gather(cost: { [Items.ItemId]: number }, items: Inventory.Items, 
     return { id = "Gather", title = `Gather for {purpose}`, detail = `{progress}.{hint}` }
 end
 
+-- "a Reinforced Frame", "an Energy Conduit", but only "Conductive Wiring".
+local function one(name: string): string
+    if string.find(name, "Wiring$") ~= nil or string.find(name, "Alloy$") ~= nil then
+        return name
+    end
+    return if string.find(name, "^[AEIOU]") ~= nil then `an {name}` else `a {name}`
+end
+
 -- The step towards one missing crafted part.
 local function towardsCraft(recipe: Recipes.RecipeDefinition, state: ObjectiveState): Objective
     local level = Progression.levelForXp(state.xp)
@@ -116,11 +124,11 @@ local function towardsCraft(recipe: Recipes.RecipeDefinition, state: ObjectiveSt
     if Inventory.canAfford(state.inventory, recipe.cost) then
         return {
             id = "Craft",
-            title = `Craft a {recipe.displayName}`,
+            title = `Craft {one(recipe.displayName)}`,
             detail = `Use the Restorer's Forge in the Camp ({Recipes.describeCost(recipe)}).`,
         }
     end
-    return gather(recipe.cost, state.inventory, `a {recipe.displayName}`)
+    return gather(recipe.cost, state.inventory, one(recipe.displayName))
 end
 
 local function towardsComponent(component: Colossi.ComponentDefinition, state: ObjectiveState, where: string): Objective

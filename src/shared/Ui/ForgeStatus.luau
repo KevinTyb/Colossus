@@ -58,4 +58,18 @@ function ForgeStatus.of(
     return { kind = "Short", text = `{ForgeStatus.missing(recipe, inventory)} short` }
 end
 
+-- What stands on the button while the recipe can't be made.
+function ForgeStatus.inTheWay(recipe: Recipes.RecipeDefinition, status: Status): string
+    if status.kind == "Owned" then
+        return "Yours already"
+    elseif status.kind == "Full" then
+        return "No room for more"
+    elseif status.kind == "Short" then
+        return "Not enough yet"
+    elseif status.text == `Level {recipe.unlockLevel}` then
+        return `From level {recipe.unlockLevel}`
+    end
+    return status.text
+end
+
 return table.freeze(ForgeStatus)

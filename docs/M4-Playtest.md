@@ -35,7 +35,7 @@ Quick setup in Studio: give yourself materials with the command bar, or set the 
 - [ ] Each part of his body has its own moss and hanging vines (pelvis and back, legs, arms and shoulders, face, chest, neck, core). Check none floats in the air or hides inside him.
 - [ ] Repairing a system peels away only that system's moss for you, shows brass mends where it was, and lights its post teal. A second player still sees the moss.
 - [ ] Optical System: his eyes turn a dim teal. Energy Conduits: the conduits turn dim teal. (The full glow waits for the awakening.)
-- [ ] Costs: Frame 40 Iron + 20 Scrap; Leg Actuators 6 Alloy + 20 Iron; Arm Assemblies 4 Alloy + 20 Copper; Optical System 2 Advanced Circuits; Energy Conduits 3 Energy Conduits; Control System the Control Blueprint; Central Power Core the Guardian Core.
+- [ ] Costs: Frame 40 Iron + 20 Scrap; Leg Actuators 6 Alloy + 2 Mechanical Actuators; Arm Assemblies 4 Alloy + 2 Conductive Wiring; Optical System 2 Advanced Circuits; Energy Conduits 3 Energy Conduits; Control System the Control Blueprint; Central Power Core the Guardian Core.
 - [ ] The first six repair in any order. The core says it goes in last until the other six are done.
 - [ ] The Control Blueprint (Archive) and Guardian Core (Warden) can't be found yet; they come in steps 4 and 5.
 - [ ] Once the Groundskeeper is awake and you've reached the Ruins, the objective panel lists the Guardian's seven systems with what each still needs, and the next-step line points to a repair you can make now, or to what to craft, gather or level up for.
@@ -713,6 +713,10 @@ Until the id is in, you see plain dark boxes with no icons. If the boxes stay pl
 - [ ] Beside a vein, a machine or a person: the key on a small stone, and what it does. Hold the key and light rises in the stone.
 - [ ] In a scene or a menu, all of it steps aside, and comes back afterwards.
 - [ ] Roblox's own list of players no longer covers the top right corner. You still find it in the menu behind the Roblox button.
+
+**The Guardian's repairs**
+
+- [ ] His legs now need 2 Mechanical Actuators and his arms 2 Conductive Wiring, beside the Ancient Alloy, instead of plain iron and copper. Both are made at the Forge, and until now nothing needed them.
 
 **The Journal (J)**
 

@@ -43,3 +43,5 @@ end)
 
 print("")
 print(string.format("All %d cooldown tests passed", testsPassed))
+
+TestHelpers.finish("Cooldown")
