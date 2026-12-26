@@ -518,7 +518,7 @@ for _, p in game.ReplicatedStorage.Art.WardenStone:GetDescendants() do if p:IsA(
 
 ## Step 13: the stairs of light, and the sanctuary
 
-The way to Echo. Everything here is still plain blocks: the real stairs, sanctuary, crystal, wall and owl are being made in Blender. What to judge now is how it plays.
+The way to Echo. Without the art of Step 15 everything here is made of plain blocks, and it all still works.
 
 **Quick ways in (Studio, Workspace attributes):** tick `TestSanctuary` to go straight to the sanctuary. With `ReplaySanctuary` ticked every visit starts from nothing: no songs played, the wall closed.
 
@@ -540,12 +540,12 @@ The way to Echo. Everything here is still plain blocks: the real stairs, sanctua
 - [ ] Play them back: click or tap the blades, or the five buttons, or press 1 to 5. Your sword and pick don't swap.
 - [ ] A wrong note: a low, choked sound, the crystal goes dim, and it plays the song again. Nothing is lost.
 - [ ] "Hear it again" plays it again. "Step away" lets you go at any point, and it remembers the songs you have already played.
-- [ ] After the first song the camera turns to the wall: the outer stones slide out, turn, and settle back, and the lines on them light up. After the second song (five notes) the next ones do.
-- [ ] The third song has seven notes: the first song and then the second, run together. After it the golden lines make two wings round a doorway, and the last four stones slide away to the sides.
+- [ ] After the first song the camera turns to the wall: the round lock turns, the top row of stone feathers tips outwards, and their shafts light up. After the second song (five notes) the middle row parts, and its middle feather rises.
+- [ ] The third song has seven notes: the first song and then the second, run together. The camera goes in front of the wall, the long feathers rise and draw apart to both sides, and there is the doorway with the owl behind it.
 - [ ] The camera goes to the doorway: a small dusty room, and an owl asleep on a perch.
 - [ ] Walk in and "Look closer": it tells you about the keyhole in its back. Waking the owl is Step 14.
 - [ ] After that the crystal lets you play whatever you like.
-- [ ] The arch behind you takes you back to the temple. Going up again, the wall is still open.
+- [ ] The gate of two feathers behind you takes you back to the temple. Going up again, the wall is still open.
 - [ ] The objective follows: the stairs, the songs (0/3 to 3/3), then showing the Warden's head.
 - [ ] Leave and rejoin: the songs you played are still played.
 - [ ] On the phone: the five buttons are easy to hit, and the clouds run smoothly.
@@ -594,3 +594,43 @@ for _, p in game.ReplicatedStorage.Art.Echo:GetDescendants() do if p:IsA("MeshPa
 - [ ] A friend sees your Echo, and you see theirs.
 - [ ] The objective follows: find a key like a feather, wind up the owl, then showing the Warden's head.
 - [ ] The owl's noises, the clockwork and the wings are stand-ins. You will get choices.
+
+## Step 15: the real sanctuary
+
+Your pick: the overgrown wings, with the garden above the clouds in one place. The wall is now 21 stone feathers and a lock that open in three stages, one for each song.
+
+**To import (two files; without them everything is made of plain blocks in the same places):**
+
+1. Import `~/Documents/Sanctuary/Sanctuary.fbx` to **ServerStorage**.Art, and make sure the folder is called `Sanctuary`. This is everything that stands still.
+2. Import `~/Documents/Sanctuary/SanctuaryKit.fbx` to **ReplicatedStorage**.Art, next to `Echo`, and make sure the folder is called `SanctuaryKit`. This is what moves: the wall's feathers, the crystal, and the pieces of the stairs. It looks odd there, with single pieces lying side by side.
+3. Run this once in the command bar:
+
+```lua
+for _, a in { game.ServerStorage.Art.Sanctuary, game.ReplicatedStorage.Art.SanctuaryKit } do for _, p in a:GetDescendants() do if p:IsA("MeshPart") then local n = p.Name p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = if n:find("Blade") or n:find("Wing_") then Enum.CollisionFidelity.Hull elseif n:find("WallFrame") or n:find("Room") then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box if n:find("Blossom") or n:find("Planting") or n:find("Lip") then p.DoubleSided = true local s = p:FindFirstChildOfClass("SurfaceAppearance") if not s and p.TextureID ~= "" then s = Instance.new("SurfaceAppearance") s.ColorMap = p.TextureID s.Parent = p end if s then s.AlphaMode = Enum.AlphaMode.Transparency end end end end end
+```
+
+**Quick ways in:** the same as in Step 13 and Step 14 (`TestSanctuary`, `ReplaySanctuary`, `TestEcho`).
+
+**The place**
+
+- [ ] You open your eyes in front of the gate of two feathers, on the paved way, with the crystal ahead and the wall behind it. The great wings stand round you, with blossom climbing up them.
+- [ ] Nothing floats. Everything stands on something or grows out of it, and nothing flickers.
+- [ ] The blossom is made of flowers with soft round edges. If you see flat white or dark cards with flowers on them, tell me: then the see-through part of their texture isn't switched on.
+- [ ] What you bump into is what you see: the kerbs, the lamps, the trees, the feet of the wings, the wall.
+- [ ] You can wade in the two pools, climb up onto the flower beds, which rise towards the wings, and walk between the trees. Your feet stay on the soil: they don't float over it or sink into it. You can't get off the edge, or round behind the wall.
+- [ ] The pools run over the edge on both sides of the gate, through a notch in the floor, and fall into the clouds. Does the falling water look like water?
+- [ ] The bright side isn't washed out: you can see the carving in the stone in the sun and in the shade.
+- [ ] Stand with your back to a wing, to the wall, and to a side of Echo's room: the camera comes closer and never looks at you from behind the stone.
+- [ ] On the phone it runs smoothly.
+
+**The crystal and the wall**
+
+- [ ] The five blades look like cut crystal, each in its own colour, with its sign on a dark stone in front of it. The buttons on the screen have the same signs: a sprout, the steps of the Quarry, a hanging stone, a door in the ruins, and water.
+- [ ] A blade lights up from inside when it sounds, and you can click or tap each one.
+- [ ] Shut, there is no gap between the feathers of the wall. As they move, none goes through another, and dust falls off them.
+- [ ] After the third song you can see the owl through the doorway as it opens. Is the wall slow enough to be grand, or too slow?
+- [ ] Echo's scene still works in the new room: the camera never goes through a wall, and it flies out through the doorway.
+
+**The stairs**
+
+- [ ] The carved steps join on to each other all the way up, the sides are one smooth curve, and your feet stay on them.

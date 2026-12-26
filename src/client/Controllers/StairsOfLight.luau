@@ -7,7 +7,8 @@
     so each screen builds its own, and what you walk on is part of it. WardenArenaController
     says how far they have grown.
 
-    Plain blocks for now: the carved ones are being made in Blender.
+    The carved ones are in SanctuaryKit: one step, one length of each side and of what is under
+    them, again and again, because the curve is the same all the way. Without it, blocks.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +19,8 @@ local SanctuarySongs = require(Shared:WaitForChild("Config"):WaitForChild("Sanct
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local WardenArena = require(Shared:WaitForChild("World"):WaitForChild("WardenArena"))
 
+local ArtKit = require(script.Parent.ArtKit)
+local SanctuaryKit = require(script.Parent.SanctuaryKit)
 local SkyParts = require(script.Parent.SkyParts)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 
@@ -32,6 +35,12 @@ local STEP_THICK, STEP_UNDER = 2.4, 0.8
 local RISES = 3.5
 -- The unseen ground under the steps, and the unseen walls that keep you on them.
 local RAMP_THICK, WALL_HIGH = 2, 14
+-- The light in the gate: how wide each sheet of it is, how clear, and how fast it drifts up.
+type Sheet = { wide: number, clear: number, speed: number }
+local VEIL: { Sheet } = {
+    { wide = 15, clear = 0.35, speed = 0.08 },
+    { wide = 10, clear = 0.2, speed = 0.14 },
+}
 -- How often the stairs sing one note of the old song as they come (a share of the whole).
 local NOTES = 14
 
@@ -44,7 +53,8 @@ export type Stairs = {
     pieces: { Piece },
     -- What can be walked on, and how many steps must be there first.
     solid: { { part: BasePart, step: number } },
-    veil: BasePart,
+    -- The sheets of light in the gate.
+    veil: { Beam },
     lamp: PointLight,
     clouds: { ParticleEmitter },
     grown: number,
@@ -85,6 +95,50 @@ local function block(name: string, size: Vector3, at: CFrame, color: Color3, par
     part.Transparency = 1
     part.Parent = parent
     return part
+end
+
+local STEP, LANDING, GATE = "Step", "Landing", "Gate"
+-- Each of these is as long as one straight piece of what you walk on.
+local LENGTHS = { "RibIn", "RibOut", "Under" }
+
+local function readArt(): ArtKit.Kit?
+    local wanted: { string } = table.clone(LENGTHS)
+    for _, name in { STEP, LANDING, GATE } do
+        table.insert(wanted, name)
+        table.insert(wanted, name .. SanctuaryKit.Glow)
+    end
+    return SanctuaryKit.read(wanted)
+end
+
+-- The carved ones: everything but the veil in the gate.
+local function buildFromArt(stairs: Stairs, kit: ArtKit.Kit)
+    local origin, folder = stairs.origin, stairs.folder
+    local function add(name: string, at: CFrame, step: number)
+        local part, rest = ArtKit.copy(kit, name, folder)
+        if string.sub(name, -#SanctuaryKit.Glow) == SanctuaryKit.Glow then
+            SanctuaryKit.glowing(part, LIGHT)
+        end
+        part.CFrame = at * rest
+        part.Transparency = 1
+        table.insert(stairs.pieces, { part = part, place = part.CFrame, step = step, shown = 0, clear = 0 })
+    end
+    for index = 1, HeavenStairs.Steps do
+        local at = frame(origin, HeavenStairs.step(index))
+        add(STEP, at, index)
+        add(STEP .. SanctuaryKit.Glow, at, index)
+    end
+    for index = 1, HeavenStairs.ramps() do
+        local at = frame(origin, (HeavenStairs.ramp(index)))
+        for _, name in LENGTHS do
+            add(name, at, index * HeavenStairs.PerRamp)
+        end
+    end
+    local top = HeavenStairs.Steps
+    local _, gate, edge = HeavenStairs.landing()
+    for _, glow in { "", SanctuaryKit.Glow } do
+        add(LANDING .. glow, frame(origin, edge), top)
+        add(GATE .. glow, frame(origin, gate), top)
+    end
 end
 
 local function buildSteps(stairs: Stairs)
@@ -130,14 +184,14 @@ local function buildSteps(stairs: Stairs)
     end
 end
 
--- The flat part at the top, and the gate of light at the end of it.
-local function buildTop(stairs: Stairs): (BasePart, PointLight)
+-- The flat part at the top, and the gate at the end of it.
+local function buildTop(stairs: Stairs)
     local origin, folder = stairs.origin, stairs.folder
     local middle, gate = HeavenStairs.landing()
     local top = HeavenStairs.Steps
     local wide, long = HeavenStairs.Width + 4, HeavenStairs.Landing
-    local function add(part: BasePart, clear: number?)
-        table.insert(stairs.pieces, { part = part, place = part.CFrame, step = top, shown = 0, clear = clear or 0 })
+    local function add(part: BasePart)
+        table.insert(stairs.pieces, { part = part, place = part.CFrame, step = top, shown = 0, clear = 0 })
     end
     local at = frame(origin, middle)
     add(block("HeavenLanding", Vector3.new(wide, 3, long), at * CFrame.new(0, -1.5, 0), STONE, folder))
@@ -146,8 +200,8 @@ local function buildTop(stairs: Stairs): (BasePart, PointLight)
     -- Two tall feathers of stone that lean together.
     local stands = frame(origin, gate)
     for _, side in { -1, 1 } do
-        local foot = Vector3.new(side * 6, 0, 0)
-        local tip = Vector3.new(side * 0.5, 17, 0)
+        local foot = Vector3.new(side * 7.7, 0, 0)
+        local tip = Vector3.new(side * 3, 17, 0)
         local lean = CFrame.lookAt(foot:Lerp(tip, 0.5), tip, Vector3.zAxis)
         add(block("HeavenGate", Vector3.new(1.8, 1.8, (tip - foot).Magnitude), stands * lean, STONE, folder))
         local inner = CFrame.new(side * -1, 0, 0) * lean
@@ -157,17 +211,51 @@ local function buildTop(stairs: Stairs): (BasePart, PointLight)
         line.CastShadow = false
         add(line)
     end
-    local veil = block("HeavenVeil", Vector3.new(8, 11, 0.3), stands * CFrame.new(0, 5.6, 0), LIGHT, folder)
-    veil.Material = Enum.Material.Neon
-    veil.CastShadow = false
-    add(veil, 0.72)
+end
+
+-- The light in the gate: soft at its edges, like mist with the sun behind it.
+local function buildVeil(stairs: Stairs): PointLight
+    local _, gate = HeavenStairs.landing()
+    local at = frame(stairs.origin, gate) * CFrame.new(0, 6, 0)
+    local veil = SkyParts.quiet("HeavenVeil", Vector3.new(10, 1, 1), at, stairs.folder)
+    local function point(high: number): Attachment
+        local made = Instance.new("Attachment")
+        made.Position = Vector3.new(0, high, 0)
+        made.Parent = veil
+        return made
+    end
+    local foot, head = point(-6.5), point(9)
+    for _, sheet in VEIL do
+        local beam = Instance.new("Beam")
+        beam.Attachment0 = foot
+        beam.Attachment1 = head
+        beam.Width0 = sheet.wide
+        beam.Width1 = sheet.wide * 0.6
+        beam.FaceCamera = true
+        beam.Segments = 2
+        beam.Texture = SkyParts.Smoke
+        beam.TextureMode = Enum.TextureMode.Stretch
+        beam.TextureSpeed = sheet.speed
+        beam.Color = ColorSequence.new(LIGHT)
+        beam.LightEmission = 0.8
+        beam.LightInfluence = 0
+        beam.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.12, sheet.clear),
+            NumberSequenceKeypoint.new(0.6, sheet.clear + 0.1),
+            NumberSequenceKeypoint.new(1, 1),
+        })
+        beam.Enabled = false
+        beam.Parent = veil
+        table.insert(stairs.veil, beam)
+    end
     local lamp = Instance.new("PointLight")
     lamp.Color = LIGHT
     lamp.Range = 40
     lamp.Shadows = false
     lamp.Brightness = 0
     lamp.Parent = veil
-    return veil, lamp
+    return lamp
 end
 
 -- What you walk on: straight pieces under the steps, and walls that keep you there.
@@ -246,11 +334,18 @@ function StairsOfLight.build(origin: CFrame, parent: Instance): Stairs
         origin = origin,
         pieces = {},
         solid = {},
+        veil = {},
         clouds = {},
         grown = 0,
     } :: any
-    stairs.veil, stairs.lamp = buildTop(stairs)
-    buildSteps(stairs)
+    stairs.lamp = buildVeil(stairs)
+    local kit = readArt()
+    if kit ~= nil then
+        buildFromArt(stairs, kit)
+    else
+        buildTop(stairs)
+        buildSteps(stairs)
+    end
     buildSolid(stairs)
     buildClouds(stairs)
     return stairs
@@ -295,6 +390,9 @@ function StairsOfLight.grow(stairs: Stairs, grown: number, quietly: boolean?)
         ground.part.CanCollide = HeavenStairs.shown(math.min(ground.step, HeavenStairs.Steps), grown) > 0.9
     end
     stairs.lamp.Brightness = 1.6 * smooth(0.9, 1, grown)
+    for _, beam in stairs.veil do
+        beam.Enabled = grown > 0.97
+    end
     for _, emitter in stairs.clouds do
         if emitter.Enabled ~= (grown > 0.6) then
             emitter.Enabled = grown > 0.6

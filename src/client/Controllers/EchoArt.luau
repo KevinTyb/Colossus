@@ -11,92 +11,42 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local EchoRig = require(Shared:WaitForChild("Config"):WaitForChild("EchoRig"))
 local EchoScenes = require(Shared:WaitForChild("Config"):WaitForChild("EchoScenes"))
 
+local ArtKit = require(script.Parent.ArtKit)
 local EchoParts = require(script.Parent.EchoParts)
 
 local ART_NAME = "Echo"
-local PREFIX = EchoRig.Prefix
 local PERCH = "Perch"
 -- An eyelid is drawn up like a blind: open this far it is out of sight.
 local LID_GONE = 0.96
 
 local EchoArt = {}
 
-type Found = { [string]: BasePart? }
--- The pieces by their names, how much bigger it is than it was imported at, and which way it
--- faces there.
-type Source = { found: Found, scale: number, facing: CFrame }
 type Piece = { part: BasePart, joint: EchoRig.Joint, rest: CFrame, size: Vector3 }
 
 local function vector(at: { number }): Vector3
     return Vector3.new(at[1], at[2], at[3])
 end
 
-local function pivotOf(part: BasePart): Vector3
-    -- The importer can bake a tilt into pivots: only where they are matters.
-    return (part.CFrame * CFrame.new(part.PivotOffset.Position)).Position
-end
-
--- What is in the place. The shoulders of its wings give its size, and the way it faces: the
--- importer turns some kits half round.
-local function read(): Source?
-    local folder = ReplicatedStorage:FindFirstChild("Art")
-    local art = if folder ~= nil then folder:FindFirstChild(ART_NAME) else nil
-    if art == nil then
-        return nil
-    end
-    local found: Found = {}
-    for _, descendant in art:GetDescendants() do
-        if descendant:IsA("BasePart") and string.sub(descendant.Name, 1, #PREFIX) == PREFIX then
-            found[string.sub(descendant.Name, #PREFIX + 1)] = descendant
-        end
-    end
-    for _, joint in EchoRig.joints do
-        if found[joint.name] == nil then
-            warn(`Echo's art has no {PREFIX}{joint.name}: import it again. It is made of blocks until then.`)
-            return nil
-        end
-    end
-    local right, left = found.WingR_1, found.WingL_1
-    if right == nil or left == nil then
-        return nil
-    end
-    local across = pivotOf(right) - pivotOf(left)
+-- What is in the place. The shoulders of its wings give its size, and the way it faces.
+local function read(): ArtKit.Kit?
+    local wanted: { string } = {}
     local apart = 0
     for _, joint in EchoRig.joints do
+        table.insert(wanted, joint.name)
         if joint.name == "WingR_1" then
             apart = 2 * joint.at[1]
         end
     end
-    local scale = apart / math.max(across.Magnitude, 0.001)
-    if math.abs(scale - 1) < 0.02 then
-        scale = 1
-    end
-    return {
-        found = found,
-        scale = scale,
-        facing = if across.X < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity,
-    }
-end
-
--- A copy of a piece, and where it sits from its joint.
-local function copy(from: Source, original: BasePart, name: string, parent: Instance): (BasePart, CFrame)
-    local rest = (CFrame.new(pivotOf(original)) * from.facing):ToObjectSpace(original.CFrame)
-    local part = original:Clone()
-    part.Size *= from.scale
-    EchoParts.quiet(part)
-    part.Name = name
-    part.Parent = parent
-    return part, CFrame.new(rest.Position * from.scale) * rest.Rotation
+    return ArtKit.read(ART_NAME, EchoRig.Prefix, wanted, { right = "WingR_1", left = "WingL_1", apart = apart })
 end
 
 -- The perch, `floor` being the floor under it. False without the art.
 function EchoArt.perch(floor: CFrame, parent: Instance): boolean
-    local source = read()
-    local original = if source ~= nil then source.found[PERCH] else nil
-    if source == nil or original == nil then
+    local kit = read()
+    if kit == nil or kit.pieces[PERCH] == nil then
         return false
     end
-    local part, rest = copy(source, original, PERCH, parent)
+    local part, rest = ArtKit.copy(kit, PERCH, parent)
     part.CFrame = floor * rest
     -- You can't walk through its post.
     local post = Instance.new("Part")
@@ -111,22 +61,19 @@ function EchoArt.perch(floor: CFrame, parent: Instance): boolean
 end
 
 function EchoArt.build(folder: Folder): EchoParts.Body?
-    local source = read()
-    if source == nil then
+    local kit = read()
+    if kit == nil then
         return nil
     end
     local parts: { BasePart } = {}
     local pieces: { Piece } = {}
     local made: { [string]: BasePart } = {}
     for _, joint in EchoRig.joints do
-        local original: BasePart? = source.found[joint.name]
-        if original ~= nil then
-            local part, rest = copy(source, original, joint.name, folder)
-            made[joint.name] = part
-            table.insert(parts, part)
-            local piece: Piece = { part = part, joint = joint, rest = rest, size = part.Size }
-            table.insert(pieces, piece)
-        end
+        local part, rest = ArtKit.copy(kit, joint.name, folder)
+        made[joint.name] = part
+        table.insert(parts, part)
+        local piece: Piece = { part = part, joint = joint, rest = rest, size = part.Size }
+        table.insert(pieces, piece)
     end
     local core, eyeL, eyeR = made.Core_Glow, made.EyeL_Glow, made.EyeR_Glow
     for _, part in { core, eyeL, eyeR } do
