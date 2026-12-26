@@ -71,7 +71,7 @@ export type Sprite = {
 
 local UiArt = {}
 
-UiArt.Sheet = ""
+UiArt.Sheet = "rbxassetid://92378491949908"
 -- The sheet is drawn at this many times its size on screen.
 UiArt.Detail = 2
 UiArt.SheetSize = 1024

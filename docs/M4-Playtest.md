@@ -695,14 +695,9 @@ Your pick for Echo's own sword: brass and mended crystal, with folded wings and 
 
 Your pick, "the mix, with more light": menus are dark smoke inside one glowing line, and only the things you press are stone. This part is the screen while you play, and the Journal. The Forge, talking, health bars over machines and place names still have their old look, and come next.
 
-**To upload:** one picture, `UiSheet.png`. Every frame, stone and icon is on it.
+**To import:** nothing more. The one picture with every frame, stone and icon, `UiSheet.png`, is uploaded, and its number is in `src/shared/Config/UiArt.luau`.
 
-1. In Studio, on the **Home** tab, open the **Asset Manager** and choose **My Inventory** on the left.
-2. Press the import button and pick `UiSheet.png`.
-3. Right-click the new picture and choose **Copy Asset ID**.
-4. Send me the number, or put it in `src/shared/Config/UiArt.luau` yourself: `UiArt.Sheet = "rbxassetid://123"`.
-
-Until the id is in, you see plain dark boxes with no icons. If the boxes stay plain after that, the picture may still be waiting for Roblox's check, which can take a few minutes.
+If you see plain dark boxes with no icons, the picture may still be waiting for Roblox's check, which can take a few minutes. Stop, wait a little, and press Play again.
 
 **While you play**
 
