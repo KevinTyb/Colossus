@@ -12,6 +12,7 @@
 
 local Dialogue = require("../Config/Dialogue")
 local ExpeditionBoard = require("../Expeditions/ExpeditionBoard")
+local GuardianGift = require("../Restoration/GuardianGift")
 local Inventory = require("../Inventory/Inventory")
 local Journal = require("../Discoveries/Journal")
 local PlayerFlags = require("../Config/PlayerFlags")
@@ -31,6 +32,7 @@ export type StateSnapshot = {
     asked: Dialogue.Asked,
     wearing: Wearing.Wearing,
     expeditions: ExpeditionBoard.State,
+    guardianGift: GuardianGift.State,
 }
 
 -- One XP orb as the server sends it to its owner's client.
@@ -144,6 +146,9 @@ local Remotes = {
     -- spot: number?). "Take" and "Hand" are done at the board; "Spot" is a piece picked up or a
     -- pylon mended. The server checks where they stand, the job, and what it costs.
     Expedition = "Expedition",
+    -- Client -> server: the light of the Guardian's daily gift has fallen into the bowl, and the
+    -- player takes what is in it. No arguments; the server checks where they stand and the day.
+    GuardianGift = "GuardianGift",
 }
 
 return table.freeze(Remotes)

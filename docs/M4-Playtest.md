@@ -774,6 +774,15 @@ Everything that was left: the Forge, talking, health bars, names, cards and scen
 
 Three new jobs every day, for as long as you play. They change at midnight UTC, and everybody has the same three. This raises the save to version 6; your own save is carried over.
 
+**To import (the four lost pieces; without them they are plain blocks):**
+
+1. Import `~/Documents/Expedition/Expedition.fbx` to **ReplicatedStorage**.Art, next to `Echo`, and make sure the folder is called `Expedition`. The pieces stand side by side there.
+2. Run this once in the command bar:
+
+```lua
+for _, p in game.ReplicatedStorage.Art.Expedition:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
 Two things under **Attributes** of the Workspace help while testing (only there in Studio, once the game runs):
 
 - `TestExpeditionDay`: put in 1 for tomorrow's jobs, 2 for the day after, and so on.
@@ -789,7 +798,7 @@ Two things under **Attributes** of the Workspace help while testing (only there 
 
 **Salvage Run**
 
-- [ ] Lost pieces lie half in the ground and glint when you come near. Nobody else sees yours.
+- [ ] The lost pieces are the ones you approved: gear, lens, coil and tablet. They lie half in the ground and glint when you come near. Nobody else sees yours.
 - [ ] Scan (Q): they are marked. With Echo beside you, it hoots when one is near.
 - [ ] Pick one up: it comes out of the ground, turns once in the light, and counts.
 - [ ] None of them lies inside a rock, a wall or a tree, or where you can't reach it.
@@ -810,3 +819,42 @@ Two things under **Attributes** of the Workspace help while testing (only there 
 - [ ] Leave and come back: your jobs, what you found, and your tokens are still there.
 - [ ] Take a job, then set `TestExpeditionDay` one higher: you can still finish it. One more day, and it is gone.
 - [ ] On a phone: the board, its button and the lines in the corner are easy to read.
+
+## Step 21: the Guardian's daily gift
+
+You need a save in which the Guardian is awake. `TestExpeditionDay` (Workspace, under **Attributes**, once the game runs) turns the days here too: one higher, and the next gift waits.
+
+**To import (the two hands; without them it is a plain stone bowl):**
+
+1. Import `~/Documents/GuardianBowl/GuardianBowl.fbx` to **ServerStorage**.Art, next to `Guardian`, and make sure the folder is called `GuardianBowl`.
+2. Run this once in the command bar:
+
+```lua
+for _, p in game.ServerStorage.Art.GuardianBowl:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Hull end end
+```
+
+**That one waits**
+
+- [ ] A few seconds after you arrive, a line says that a light is falling from his Core.
+- [ ] Grains of light fall from his Core into the two stone hands on the front deck, right below it. Can you see them from the bridge? And from the Camp?
+- [ ] The hands shine, stand clear of his feet and the repair posts, and are open towards you, with the fingers on his side.
+
+**Taking it**
+
+- [ ] At the bowl, press "Accept". He bends his head to look at you, his Core brightens, and one drop of light falls all the way down into the bowl.
+- [ ] What was in it rises out of the bowl with its number and comes to you. After the scene, the same shows low in the middle of the screen.
+- [ ] His head goes back up slowly, and stands exactly as before.
+- [ ] Skip works at any moment, and you still get the gift.
+- [ ] Is it too long for something you do every day? It takes about seven seconds.
+
+**The days**
+
+- [ ] After it, the light stops falling, the bowl goes dark, and there is no second gift that day.
+- [ ] Set `TestExpeditionDay` to 1, 2, 3 and so on: other things each time, and other words. Every seventh gift also holds an Ancient Alloy.
+- [ ] Leave and come back: a gift you took stays taken.
+- [ ] With an Iron storage that is full you still get the rest; only if nothing at all fits does the gift wait.
+
+**And also**
+
+- [ ] The sign over the Basin, and the words when you walk in, now say that the Guardian is awake.
+- [ ] Scan (Q) by the bowl: it says what it is.

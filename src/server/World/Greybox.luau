@@ -2377,6 +2377,19 @@ local function buildBasinWall(parent: Instance)
     end
 end
 
+-- The sign over the Guardian, which knows when he has woken (client GuardianAwakening).
+local function labelBasin(height: number, basin: Instance)
+    local label = Build.label(
+        "Guardian's Basin",
+        "Level 1 to 10 · the Guardian sleeps",
+        BASIN + Vector3.new(0, height, 0),
+        basin,
+        450
+    )
+    label:SetAttribute("AwakenedSubtitle", "The Guardian is awake")
+    CollectionService:AddTag(label, "GuardianLabel")
+end
+
 local function buildBasin(world: Instance)
     local basin = Build.folder("GuardiansBasin", world)
     -- Real Terrain water (waves, reflections) around the Guardian's feet, inside a low
@@ -2420,13 +2433,7 @@ local function buildBasin(world: Instance)
         local ok, built = pcall(GuardianMesh.build, template, CFrame.new(BASIN), guardian)
         if ok and built then
             GuardianRepairs.build(guardian, CFrame.new(BASIN), basin)
-            Build.label(
-                "Guardian's Basin",
-                "Level 1 to 10 · the Guardian sleeps",
-                BASIN + Vector3.new(0, 140, 0),
-                basin,
-                450
-            )
+            labelBasin(140, basin)
             return
         end
         if not ok then
@@ -2475,7 +2482,7 @@ local function buildBasin(world: Instance)
         clump:SetAttribute("AwakenedHidden", true)
     end
     GuardianRepairs.build(guardian, CFrame.new(BASIN), basin)
-    Build.label("Guardian's Basin", "Level 1 to 10 · the Guardian sleeps", BASIN + Vector3.new(0, 125, 0), basin, 450)
+    labelBasin(125, basin)
 end
 
 -- Where the Original Directive's altar stands in the Ruins, and which way it turns.
@@ -2957,7 +2964,7 @@ local function buildDiscoveries(world: Instance)
     EchoWritings.place("Quarry", at(QUARRY + Vector3.new(-76, 0, -70)), folder)
     EchoWritings.place("Caverns", at(heart + Vector3.new(-9, -2, 2)), folder)
     EchoWritings.place("Ruins", directive * CFrame.new(0, 0, 11), folder)
-    EchoWritings.place("Basin", at(BASIN + Vector3.new(0, GuardianRepairs.DeckTop, 20)), folder)
+    EchoWritings.place("Basin", at(BASIN + Vector3.new(13, GuardianRepairs.DeckTop, 25)), folder)
     -- On the east end of the front walkway, where he would always see it (it stood in
     -- the open water before 24 Dec 2026).
     DiscoveryProps.place("FirstRestorersEmblem", at(BASIN + Vector3.new(40, GuardianRepairs.DeckTop, 22), 200), folder)

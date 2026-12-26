@@ -15,12 +15,14 @@
        once, ever). Older saves start with none asked.
     5. What the player has chosen to wear (their title, their sword's look). Older saves have chosen nothing.
     6. Expeditions: the jobs taken at the board, and the tokens earned with them. Older saves start with none.
+    7. The Guardian's daily gift: when the last one was taken, and how many so far. Older saves have had none.
 ]]
 
 local Colossi = require("../Config/Colossi")
 local Dialogue = require("../Config/Dialogue")
 local ExpeditionBoard = require("../Expeditions/ExpeditionBoard")
 local Gauntlets = require("../Config/Gauntlets")
+local GuardianGift = require("../Restoration/GuardianGift")
 local Inventory = require("../Inventory/Inventory")
 local Journal = require("../Discoveries/Journal")
 local PlayerFlags = require("../Config/PlayerFlags")
@@ -41,9 +43,10 @@ export type PlayerData = {
     Asked: Dialogue.Asked,
     Wearing: Wearing.Wearing,
     Expeditions: ExpeditionBoard.State,
+    GuardianGift: GuardianGift.State,
 }
 
-local CURRENT_VERSION = 6
+local CURRENT_VERSION = 7
 
 local PlayerDataSchema = {}
 
@@ -63,6 +66,7 @@ function PlayerDataSchema.template(): PlayerData
         Asked = {},
         Wearing = Wearing.new(),
         Expeditions = ExpeditionBoard.new(),
+        GuardianGift = GuardianGift.new(),
     }
 end
 
@@ -116,6 +120,7 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.Asked = Dialogue.sanitizeAsked(source.Asked)
     data.Wearing = Wearing.sanitize(source.Wearing)
     data.Expeditions = ExpeditionBoard.sanitize(source.Expeditions)
+    data.GuardianGift = GuardianGift.sanitize(source.GuardianGift)
 
     -- Version 1 had no XP: credit what the player already restored.
     local version = source.SchemaVersion

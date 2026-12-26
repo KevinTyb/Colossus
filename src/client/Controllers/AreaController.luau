@@ -15,9 +15,11 @@ local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Areas = require(Shared:WaitForChild("World"):WaitForChild("Areas"))
+local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 
 local Cinematic = require(script.Parent.Cinematic)
 local Look = require(script.Parent.Look)
+local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
 local WeatherController = require(script.Parent.WeatherController)
 
@@ -61,7 +63,10 @@ local function showBanner(area: Areas.AreaDefinition)
     end
     bannerGeneration += 1
     local generation = bannerGeneration
-    local banner = Look.banner(screen, { title = area.displayName, under = { area.subtitle } }, 1)
+    local state = StateController.get()
+    local isAwake = state ~= nil and Restoration.isAwakened(state.restoration, "Guardian")
+    local under = if isAwake then area.awakeSubtitle or area.subtitle else area.subtitle
+    local banner = Look.banner(screen, { title = area.displayName, under = { under } }, 1)
     banner.AnchorPoint = Vector2.new(0.5, 0)
     banner.Position = UDim2.fromScale(0.5, 0.17)
     Look.fade(banner, 0, 0)

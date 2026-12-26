@@ -1014,6 +1014,17 @@ local function rememberGate(instance: Instance, part: BasePart?)
     }
 end
 
+-- What a sign says under its name: something else once he is awake.
+local function drawLabel(label: Instance, awake: boolean)
+    rememberGate(label, nil)
+    local subtitle = label:FindFirstChild("Subtitle", true)
+    local text = label:GetAttribute("AwakenedSubtitle")
+    if subtitle ~= nil and subtitle:IsA("TextLabel") then
+        local original = remembered[label].text
+        subtitle.Text = if awake and type(text) == "string" then text else (original or subtitle.Text)
+    end
+end
+
 local function drawWorld()
     local awake = worldAwake
     local glow, portal, label = gatePieces()
@@ -1031,13 +1042,10 @@ local function drawWorld()
         portal.Transparency = if awake then 0.25 else original.transparency
     end
     if label ~= nil then
-        rememberGate(label, nil)
-        local subtitle = label:FindFirstChild("Subtitle", true)
-        local text = label:GetAttribute("AwakenedSubtitle")
-        if subtitle ~= nil and subtitle:IsA("TextLabel") then
-            local original = remembered[label].text
-            subtitle.Text = if awake and type(text) == "string" then text else (original or subtitle.Text)
-        end
+        drawLabel(label, awake)
+    end
+    for _, over in CollectionService:GetTagged("GuardianLabel") do
+        drawLabel(over, awake)
     end
     local spot = gateSpot()
     local existing = standing
@@ -1067,7 +1075,7 @@ function GuardianAwakening.applyWorld(awake: boolean)
 end
 
 -- The gate's pieces can stream in after the state: draw them as they arrive.
-for _, tag in { "WorldGateGlow", "WorldGatePortal", "WorldGateLabel", "WorldGateProjection" } do
+for _, tag in { "WorldGateGlow", "WorldGatePortal", "WorldGateLabel", "WorldGateProjection", "GuardianLabel" } do
     CollectionService:GetInstanceAddedSignal(tag):Connect(function()
         task.defer(drawWorld)
     end)
