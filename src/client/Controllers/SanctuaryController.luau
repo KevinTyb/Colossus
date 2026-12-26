@@ -2,7 +2,8 @@
 
 --[[
     The sanctuary on this screen (M4, docs 18-Echo.md): its own morning instead of the valley's
-    sky, the clouds under it, the crystal, the wall that shifts, and Echo asleep behind it.
+    sky, the clouds under it, the crystal, the wall that shifts, and Echo asleep behind it
+    until you wake it (EchoAwakening).
 
     Everything that depends on what you have done is built here and not on the server, because
     each player has their own: the wall stands as far open as the songs you have played back.
@@ -19,7 +20,10 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EchoScenes = require(Shared:WaitForChild("Config"):WaitForChild("EchoScenes"))
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
+local QuestItemSet = require(Shared:WaitForChild("QuestItems"):WaitForChild("QuestItemSet"))
+local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItems"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sanctuary = require(Shared:WaitForChild("World"):WaitForChild("Sanctuary"))
 local SanctuarySongs = require(Shared:WaitForChild("Config"):WaitForChild("SanctuarySongs"))
@@ -28,7 +32,8 @@ local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local BlackScreen = require(script.Parent.BlackScreen)
 local Cinematic = require(script.Parent.Cinematic)
 local CrystalSong = require(script.Parent.CrystalSong)
-local EchoAsleep = require(script.Parent.EchoAsleep)
+local EchoAwakening = require(script.Parent.EchoAwakening)
+local EchoBody = require(script.Parent.EchoBody)
 local MusicController = require(script.Parent.MusicController)
 local PlayerControls = require(script.Parent.PlayerControls)
 local SanctuaryCrystal = require(script.Parent.SanctuaryCrystal)
@@ -39,6 +44,7 @@ local StateController = require(script.Parent.StateController)
 local WeatherController = require(script.Parent.WeatherController)
 
 local hex = Color3.fromHex
+local AWAKE_FLAG: PlayerFlags.FlagId = "EchoAwake"
 local SONG_FLAGS: { PlayerFlags.FlagId } = { "SanctuarySong1", "SanctuarySong2", "SanctuarySong3" }
 
 -- The first hour of a morning that never gets any later.
@@ -53,6 +59,19 @@ local MORNING: WeatherController.Look = {
     haze = 2,
     clock = 6.7,
 }
+-- The same place before dawn, for a picture drawn in light.
+local BEFORE_DAWN: WeatherController.Look = {
+    brightness = 0.5,
+    exposure = -0.3,
+    ambient = hex("#38345A"),
+    outdoor = hex("#454270"),
+    atmosphereColor = hex("#565086"),
+    decay = hex("#3A3468"),
+    density = 0.34,
+    haze = 2.2,
+    clock = 5.8,
+}
+local KEY: QuestItems.QuestItemId = "AncientAccessKey"
 -- How long a song's stones take to turn, and the doorway to open.
 local TURN_SECONDS, OPEN_SECONDS = 5, 4.5
 -- The crystal hums its next song to itself when you are this near, this often.
@@ -72,7 +91,9 @@ type Here = {
     sky: SanctuarySky.Sky,
     crystal: SanctuaryCrystal.Crystal,
     wall: SanctuaryWall.Wall,
-    echo: EchoAsleep.Echo,
+    -- Echo, its feet on its perch; gone once you have woken it.
+    echo: EchoBody.Body?,
+    perch: CFrame,
     prompt: ProximityPrompt,
     -- How far each song has worked on the wall, and how far the doorway is open.
     played: { number },
@@ -84,6 +105,9 @@ type Here = {
 local here: Here? = nil
 local songRemote: RemoteEvent? = nil
 local playing = false
+-- While Echo wakes, and how far the morning has gone back for its message.
+local waking = false
+local dimmed = 0
 -- Whether this player has looked round it since they joined.
 local seen = false
 
@@ -127,7 +151,30 @@ local function settled(place: Here): boolean
 end
 
 local function look(): WeatherController.Look
-    return MORNING
+    local k = dimmed
+    if k <= 0 then
+        return MORNING
+    end
+    local a, b = MORNING, BEFORE_DAWN
+    local function between(from: number, to: number): number
+        return from + (to - from) * k
+    end
+    return {
+        brightness = between(a.brightness, b.brightness),
+        exposure = between(a.exposure, b.exposure),
+        ambient = a.ambient:Lerp(b.ambient, k),
+        outdoor = a.outdoor:Lerp(b.outdoor, k),
+        atmosphereColor = a.atmosphereColor:Lerp(b.atmosphereColor, k),
+        decay = a.decay:Lerp(b.decay, k),
+        density = between(a.density, b.density),
+        haze = between(a.haze, b.haze),
+        clock = between(a.clock or 6.7, b.clock or 6.7),
+    }
+end
+
+local function awake(): boolean
+    local state = StateController.get()
+    return state ~= nil and state.flags[AWAKE_FLAG] == true
 end
 
 local function enter(floor: CFrame): Here
@@ -135,8 +182,9 @@ local function enter(floor: CFrame): Here
     local crystal = SanctuaryCrystal.build(floor, sky.folder)
     local wall = SanctuaryWall.build(floor, sky.folder)
     -- Facing the doorway.
-    local perch = floor * CFrame.new(0, 0, Sanctuary.EchoZ) * CFrame.Angles(0, math.pi, 0)
-    local echo = EchoAsleep.build(perch, sky.folder)
+    local under = floor * CFrame.new(0, 0, Sanctuary.EchoZ) * CFrame.Angles(0, math.pi, 0)
+    local perch = EchoBody.perch(under, sky.folder)
+    local echo = if awake() then nil else EchoBody.build(sky.folder)
     local holder = Instance.new("Part")
     holder.Name = "CrystalPrompt"
     holder.Anchored = true
@@ -172,6 +220,7 @@ local function enter(floor: CFrame): Here
         crystal = crystal,
         wall = wall,
         echo = echo,
+        perch = perch,
         prompt = prompt,
         played = played,
         opened = opened,
@@ -180,7 +229,7 @@ local function enter(floor: CFrame): Here
     }
     prompt.Triggered:Connect(function()
         local remote = songRemote
-        if playing or remote == nil then
+        if playing or waking or remote == nil then
             return
         end
         playing = true
@@ -272,12 +321,47 @@ local function hum(place: Here, root: BasePart)
     end)
 end
 
+-- The owl on its perch: something to look at, or to wind up once you have the key.
 local function offerEcho(there: boolean)
     local mark = tagged("SanctuaryEcho")
     local prompt = if mark ~= nil then mark:FindFirstChildOfClass("ProximityPrompt") else nil
-    if prompt ~= nil and prompt.Enabled ~= there then
+    if prompt == nil then
+        return
+    end
+    if prompt.Enabled ~= there then
         prompt.Enabled = there
     end
+    local state = StateController.get()
+    local action = if state ~= nil and QuestItemSet.has(state.questItems, KEY) then "Wind it up" else "Look closer"
+    if prompt.ActionText ~= action then
+        prompt.ActionText = action
+    end
+end
+
+-- The server says that you have wound it up.
+local function wake()
+    local place = here
+    if place == nil or waking then
+        return
+    end
+    waking = true
+    -- (In case the news that it is awake has come first, and it has left its perch.)
+    local echo = place.echo or EchoBody.build(place.sky.folder)
+    place.echo = echo
+    place.prompt.Enabled = false
+    EchoAwakening.play({
+        floor = place.floor,
+        crystal = place.crystal,
+        echo = echo,
+        perch = place.perch,
+        parent = place.sky.folder,
+        dim = function(share: number)
+            dimmed = share
+        end,
+    })
+    dimmed = 0
+    waking = false
+    place.prompt.Enabled = true
 end
 
 local function update(dt: number)
@@ -301,9 +385,18 @@ local function update(dt: number)
     here = place
     updateWall(place, dt)
     SanctuaryCrystal.update(place.crystal, dt)
-    EchoAsleep.update(place.echo)
+    local echo = place.echo
+    if echo ~= nil and not waking then
+        if awake() then
+            -- It is with you now.
+            EchoBody.destroy(echo)
+            place.echo = nil
+        else
+            EchoBody.place(echo, place.perch, EchoScenes.asleep(os.clock()))
+        end
+    end
     hum(place, root)
-    offerEcho(place.opened >= 1)
+    offerEcho(place.opened >= 1 and place.echo ~= nil and not waking)
     local camera = workspace.CurrentCamera
     if camera ~= nil then
         SanctuarySky.follow(place.sky, camera.CFrame.Position, floor.Position.Y)
@@ -362,6 +455,8 @@ function SanctuaryController.start(remotes: Folder)
         elseif kind == "Arrived" then
             arrive()
             PlayerControls.setEnabled(true)
+        elseif kind == "Wake" then
+            wake()
         elseif kind == "Left" then
             -- A moment for the valley's sky to be back.
             task.wait(0.4)

@@ -482,6 +482,23 @@ Sfx.sanctuary = table.freeze({
     opened = sound(LEVEL_UP, 0.7, 0.72, { pitchJitter = 0, minDistance = 80, maxDistance = 600 }),
 })
 
+--[[
+    Echo (client EchoAwakening, EchoFollow): it only ever makes owl noises. Stand-ins until its
+    own recordings are chosen.
+]]
+Sfx.echo = table.freeze({
+    -- What it says when you talk to it: something else every time.
+    hello = sound(XP_BELL, 0.5, 1.5, { pitchJitter = 0.3, minDistance = 14, maxDistance = 90, cut = 0.5 }),
+    hoot = sound(XP_BELL, 0.5, 1.2, { pitchJitter = 0, minDistance = 20, maxDistance = 160, cut = 0.6 }),
+    -- Its works: the key and its joints, its ticking, and its loose parts.
+    click = sound(METAL_CLANG, 0.3, 1.9, { pitchJitter = 0.05, minDistance = 14, maxDistance = 90, cut = 0.3 }),
+    tick = sound(METAL_CLANG, 0.1, 2.6, { pitchJitter = 0.03, minDistance = 12, maxDistance = 60, cut = 0.12 }),
+    rattle = sound(CHAIN_RUNNING, 0.25, 1.9, { pitchJitter = 0.1, minDistance = 14, maxDistance = 90, cut = 0.6 }),
+    -- Its wings: opening, and each beat.
+    feathers = sound(WING_BEAT, 0.3, 1.7, { pitchJitter = 0.1, minDistance = 14, maxDistance = 100, cut = 0.5 }),
+    flap = sound(WING_BEAT, 0.16, 2, { pitchJitter = 0.12, minDistance = 14, maxDistance = 90, cut = 0.35 }),
+})
+
 -- What climbs to the strike that shows the hand, and is cut off just before it: how long it
 -- climbs for (seconds, as played). It is loudest just before that, and then it stops.
 Sfx.wardenRiser = table.freeze({ sound = everywhere(THUNDER_REVERSED, 1.2, 1), seconds = 8.45 })

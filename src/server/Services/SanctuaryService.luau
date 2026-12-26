@@ -10,10 +10,16 @@
     they send it here, and this checks that they stand at the crystal, that it is the next song
     for them, and that it really is the song. After the third the wall is open for them.
 
+    Behind it is Echo. Whoever holds the feather key can wind it up, and then it is theirs for
+    good: it wakes on their own screen (client EchoAwakening), and everybody sees it follow them
+    (the attribute "Echo" on the player, client EchoFollow).
+
     Studio aids (Workspace attributes):
     - TestSanctuary: tick it to go straight there; it unticks itself.
-    - ReplaySanctuary: every visit begins from nothing: no songs played, the wall closed. (The
-      stairs of light come up again too.)
+    - ReplaySanctuary: every visit begins from nothing: no songs played, the wall closed, Echo
+      asleep. (The stairs of light come up again too.)
+    - TestEcho: tick it to have the key and all the songs done, and go straight there: only the
+      winding up is left. It unticks itself.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -38,7 +44,10 @@ local WardenService = require(script.Parent.WardenService)
 local BEATEN_FLAG: PlayerFlags.FlagId = "WardenDefeated"
 local VISITED_FLAG: PlayerFlags.FlagId = "SanctuaryVisited"
 local SONG_FLAGS: { PlayerFlags.FlagId } = { "SanctuarySong1", "SanctuarySong2", "SanctuarySong3" }
+local AWAKE_FLAG: PlayerFlags.FlagId = "EchoAwake"
 local KEY: QuestItems.QuestItemId = "AncientAccessKey"
+-- Set on a player whose Echo is awake, for every screen to see.
+local ECHO_ATTRIBUTE = "Echo"
 
 local GATE_DISTANCE = 14
 local LOOK_DISTANCE = 10
@@ -97,6 +106,8 @@ function SanctuaryService.enter(player: Player)
     end
     if replays() then
         data.Flags[VISITED_FLAG] = nil
+        data.Flags[AWAKE_FLAG] = nil
+        player:SetAttribute(ECHO_ATTRIBUTE, nil)
         for _, flag: PlayerFlags.FlagId in SONG_FLAGS do
             data.Flags[flag] = nil
         end
@@ -145,23 +156,25 @@ local function onSong(player: Player, index: unknown, notes: unknown)
     PlayerDataService.replicate(player)
 end
 
--- The owl on its perch: there is no waking it yet.
-local function look(player: Player, mark: BasePart)
+-- The owl on its perch: the key winds it up.
+local function windUp(player: Player, mark: BasePart)
     local data = PlayerDataService.getData(player)
     if data == nil or Proximity.distanceTo(player, mark) > LOOK_DISTANCE + 2 then
         return
     end
-    if songsPlayed(data.Flags) < #SONG_FLAGS then
+    if songsPlayed(data.Flags) < #SONG_FLAGS or data.Flags[AWAKE_FLAG] == true then
         return
     end
-    PlayerDataService.notify(player, "A brass owl, fast asleep. Somebody has mended it, more than once.", "Info")
-    PlayerDataService.notify(
-        player,
-        if QuestItemSet.has(data.QuestItems, KEY)
-            then "In its back is a keyhole shaped like a feather. You have a key like that."
-            else "In its back is a keyhole shaped like a feather.",
-        "Info"
-    )
+    if not QuestItemSet.has(data.QuestItems, KEY) then
+        PlayerDataService.notify(player, "A brass owl, fast asleep. Somebody has mended it, more than once.", "Info")
+        PlayerDataService.notify(player, "In its back is a keyhole shaped like a feather.", "Info")
+        return
+    end
+    -- (The scene first, so that it is under way when the owl is no longer asleep.)
+    Net.event(Remotes.Sanctuary):FireClient(player, "Wake")
+    data.Flags[AWAKE_FLAG] = true
+    player:SetAttribute(ECHO_ATTRIBUTE, true)
+    PlayerDataService.replicate(player)
 end
 
 type Prompt = {
@@ -197,7 +210,7 @@ local PROMPTS: { Prompt } = {
             end
         end,
     },
-    { tag = "SanctuaryEcho", action = "Look closer", object = "The owl", distance = LOOK_DISTANCE, does = look },
+    { tag = "SanctuaryEcho", action = "Look closer", object = "The owl", distance = LOOK_DISTANCE, does = windUp },
 }
 
 local function setUp(prompt: Prompt, instance: Instance)
@@ -237,8 +250,8 @@ local function watchStudioAids()
     if not RunService:IsStudio() then
         return
     end
-    local ENTER, REPLAY = "TestSanctuary", "ReplaySanctuary"
-    for _, name in { ENTER, REPLAY } do
+    local ENTER, REPLAY, ECHO = "TestSanctuary", "ReplaySanctuary", "TestEcho"
+    for _, name in { ENTER, REPLAY, ECHO } do
         if workspace:GetAttribute(name) == nil then
             workspace:SetAttribute(name, false)
         end
@@ -249,6 +262,28 @@ local function watchStudioAids()
         end
         workspace:SetAttribute(ENTER, false)
         for _, player in Players:GetPlayers() do
+            SanctuaryService.enter(player)
+        end
+    end)
+    workspace:GetAttributeChangedSignal(ECHO):Connect(function()
+        if workspace:GetAttribute(ECHO) ~= true then
+            return
+        end
+        workspace:SetAttribute(ECHO, false)
+        -- (Or the way in would undo it all again.)
+        workspace:SetAttribute(REPLAY, false)
+        for _, player in Players:GetPlayers() do
+            local data = PlayerDataService.getData(player)
+            if data == nil then
+                continue
+            end
+            data.Flags[AWAKE_FLAG] = nil
+            player:SetAttribute(ECHO_ATTRIBUTE, nil)
+            for _, flag: PlayerFlags.FlagId in SONG_FLAGS do
+                data.Flags[flag] = true
+            end
+            QuestItemSet.grant(data.QuestItems, KEY)
+            PlayerDataService.replicate(player)
             SanctuaryService.enter(player)
         end
     end)
@@ -264,6 +299,11 @@ function SanctuaryService.start()
         end)
     end
     Net.event(Remotes.SanctuarySong).OnServerEvent:Connect(onSong)
+    PlayerDataService.onLoaded(function(player: Player, data)
+        if data.Flags[AWAKE_FLAG] == true then
+            player:SetAttribute(ECHO_ATTRIBUTE, true)
+        end
+    end)
     Players.PlayerRemoving:Connect(function(player: Player)
         sentTo[player] = nil
         playedAt[player] = nil

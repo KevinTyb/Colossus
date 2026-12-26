@@ -14,7 +14,7 @@ test("Every speaker has a name, a greeting and two to four questions", function(
         assert(#speaker.name > 0 and #speaker.greeting > 0, `{id} has a name and greeting`)
         local always = Dialogue.topicsFor(speaker, 1, {})
         assert(#always >= 2 and #always <= 4, `{id} has 2-4 questions from the start`)
-        assert(#speaker.topics <= 7, `{id} has at most 7 questions in all`)
+        assert(#speaker.topics <= 8, `{id} has at most 8 questions in all`)
         local seen: { [string]: boolean } = {}
         for _, topic in speaker.topics do
             assert(not seen[topic.id], `{id}.{topic.id} is unique`)

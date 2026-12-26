@@ -55,6 +55,8 @@ export type FlagId =
     | "SanctuarySong1"
     | "SanctuarySong2"
     | "SanctuarySong3"
+    -- They have wound Echo up: it is awake, and follows them.
+    | "EchoAwake"
 
 export type Flags = { [FlagId]: boolean }
 
@@ -86,6 +88,7 @@ local ids: { FlagId } = {
     "SanctuarySong1",
     "SanctuarySong2",
     "SanctuarySong3",
+    "EchoAwake",
 }
 table.freeze(ids)
 

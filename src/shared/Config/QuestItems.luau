@@ -38,7 +38,7 @@ local definitions: { [QuestItemId]: QuestItemDefinition } = {
         description = "The Guardian's heart. It holds a sliver of the light that was taken.",
         hint = "The Gate Lion guards it in the Undercroft beneath the temple.",
     }),
-    -- Kept for Echo's secret quest (M6): nothing in M4 uses it up.
+    -- It winds up Echo (server SanctuaryService), and is not used up.
     AncientAccessKey = define({
         id = "AncientAccessKey",
         displayName = "Ancient Access Key",
