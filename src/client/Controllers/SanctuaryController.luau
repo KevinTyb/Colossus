@@ -21,6 +21,7 @@ local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local EchoScenes = require(Shared:WaitForChild("Config"):WaitForChild("EchoScenes"))
+local FeatherWall = require(Shared:WaitForChild("World"):WaitForChild("FeatherWall"))
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local QuestItemSet = require(Shared:WaitForChild("QuestItems"):WaitForChild("QuestItemSet"))
 local QuestItems = require(Shared:WaitForChild("Config"):WaitForChild("QuestItems"))
@@ -39,6 +40,7 @@ local PlayerControls = require(script.Parent.PlayerControls)
 local SanctuaryCrystal = require(script.Parent.SanctuaryCrystal)
 local SanctuarySky = require(script.Parent.SanctuarySky)
 local SanctuaryWall = require(script.Parent.SanctuaryWall)
+local SanctuaryWater = require(script.Parent.SanctuaryWater)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local StateController = require(script.Parent.StateController)
 local WeatherController = require(script.Parent.WeatherController)
@@ -72,8 +74,8 @@ local BEFORE_DAWN: WeatherController.Look = {
     clock = 5.8,
 }
 local KEY: QuestItems.QuestItemId = "AncientAccessKey"
--- How long a song's stones take to turn, and the doorway to open.
-local TURN_SECONDS, OPEN_SECONDS = 5, 4.5
+-- How much of the last song's part of the wall has to be over for you to see through it.
+local SEEN_THROUGH = 0.6
 -- The crystal hums its next song to itself when you are this near, this often.
 local HUM_DISTANCE, HUM_SECONDS = 34, 16
 local PLAY_DISTANCE = 15
@@ -95,9 +97,8 @@ type Here = {
     echo: EchoBody.Body?,
     perch: CFrame,
     prompt: ProximityPrompt,
-    -- How far each song has worked on the wall, and how far the doorway is open.
+    -- How far each song has worked on the wall.
     played: { number },
-    opened: number,
     reverb: Enum.ReverbType,
     humAt: number,
 }
@@ -143,11 +144,11 @@ end
 local function settled(place: Here): boolean
     local count = songsPlayed()
     for i, share in place.played do
-        if i <= count and share < 1 then
+        if i <= count and share < (if i == #SONG_FLAGS then SEEN_THROUGH else 1) then
             return false
         end
     end
-    return count < #SONG_FLAGS or place.opened > 0.35
+    return true
 end
 
 local function look(): WeatherController.Look
@@ -181,6 +182,7 @@ local function enter(floor: CFrame): Here
     local sky = SanctuarySky.build(floor)
     local crystal = SanctuaryCrystal.build(floor, sky.folder)
     local wall = SanctuaryWall.build(floor, sky.folder)
+    SanctuaryWater.build(floor, sky.folder)
     -- Facing the doorway.
     local under = floor * CFrame.new(0, 0, Sanctuary.EchoZ) * CFrame.Angles(0, math.pi, 0)
     local perch = EchoBody.perch(under, sky.folder)
@@ -207,8 +209,7 @@ local function enter(floor: CFrame): Here
     for i in SONG_FLAGS do
         played[i] = if i <= count then 1 else 0
     end
-    local opened = if count == #SONG_FLAGS then 1 else 0
-    SanctuaryWall.update(wall, played, opened, true)
+    SanctuaryWall.update(wall, played, true)
     local reverb = SoundService.AmbientReverb
     SoundService.AmbientReverb = Enum.ReverbType.Auditorium
     WeatherController.setRealm(look)
@@ -223,7 +224,6 @@ local function enter(floor: CFrame): Here
         perch = perch,
         prompt = prompt,
         played = played,
-        opened = opened,
         reverb = reverb,
         humAt = os.clock() + LOOK_SECONDS,
     }
@@ -268,31 +268,23 @@ local function leave(place: Here)
     SanctuarySky.destroy(place.sky)
 end
 
--- The stones follow the songs, one song after another, and then the doorway opens.
+-- The wall follows the songs, one after another; the last one opens the doorway.
 local function updateWall(place: Here, dt: number)
     local count = songsPlayed()
-    local moved = false
     for i in SONG_FLAGS do
         local share = place.played[i]
         if i <= count and share < 1 then
             if share == 0 then
-                SoundPlayer.play(Sfx.sanctuary.shift, place.wall.origin.Position)
+                local at = place.wall.origin.Position
+                SoundPlayer.play(Sfx.sanctuary.shift, at)
+                if i == #SONG_FLAGS then
+                    SoundPlayer.play(Sfx.sanctuary.opened, at)
+                end
             end
-            place.played[i] = math.min(share + dt / TURN_SECONDS, 1)
-            moved = true
-            break
+            place.played[i] = math.min(share + dt / FeatherWall.seconds[i], 1)
+            SanctuaryWall.update(place.wall, place.played)
+            return
         end
-    end
-    if not moved and count == #SONG_FLAGS and place.opened < 1 then
-        if place.opened == 0 then
-            SoundPlayer.play(Sfx.sanctuary.opened, place.wall.origin.Position)
-            SoundPlayer.play(Sfx.sanctuary.shift, place.wall.origin.Position)
-        end
-        place.opened = math.min(place.opened + dt / OPEN_SECONDS, 1)
-        moved = true
-    end
-    if moved then
-        SanctuaryWall.update(place.wall, place.played, place.opened)
     end
 end
 
@@ -396,7 +388,7 @@ local function update(dt: number)
         end
     end
     hum(place, root)
-    offerEcho(place.opened >= 1 and place.echo ~= nil and not waking)
+    offerEcho(place.played[#SONG_FLAGS] >= 1 and place.echo ~= nil and not waking)
     local camera = workspace.CurrentCamera
     if camera ~= nil then
         SanctuarySky.follow(place.sky, camera.CFrame.Position, floor.Position.Y)

@@ -21,8 +21,10 @@ HeavenStairs.Rise = 1
 HeavenStairs.Width = 14
 -- Steps to each straight piece of what you really walk on, under the ones you see.
 HeavenStairs.PerRamp = 5
--- The flat part at the top, and how high above it the way on is.
+-- How long the flat part at the top is, and how far along it the gate stands. It is one step
+-- higher than the last.
 HeavenStairs.Landing = 18
+HeavenStairs.GateAt = 12.6
 
 -- The curve: part of a ring this wide, this far round, from here.
 local RADIUS = 100
@@ -73,15 +75,17 @@ function HeavenStairs.ramp(index: number): (Place, Place)
     return along((index - 1) * share), along(math.min(index * share, 1))
 end
 
--- The middle of the flat part at the top, and the gate of light at its far end.
-function HeavenStairs.landing(): (Place, Place)
+-- The middle of the flat part at the top, the gate of light further along it, and the edge of it
+-- where the stairs arrive.
+function HeavenStairs.landing(): (Place, Place, Place)
     local top = along(1)
+    top.y += HeavenStairs.Rise
     -- Straight on from the last step.
     local ahead = -TURN
     local function on(studs: number): Place
         return { x = top.x - math.sin(ahead) * studs, y = top.y, z = top.z - math.cos(ahead) * studs, yaw = ahead }
     end
-    return on(HeavenStairs.Landing / 2), on(HeavenStairs.Landing - 4)
+    return on(HeavenStairs.Landing / 2), on(HeavenStairs.GateAt), on(0)
 end
 
 local function smooth(from: number, to: number, x: number): number

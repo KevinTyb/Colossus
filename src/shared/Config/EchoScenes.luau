@@ -23,7 +23,7 @@ local EchoScenes = {}
 
 -- The top of its perch, and of the crystal's tallest blade (studs over the floor).
 EchoScenes.PerchHigh = 4.4
-EchoScenes.CrystalHigh = Sanctuary.DaisY + 12
+EchoScenes.CrystalHigh = Sanctuary.CrystalHigh
 
 -- Seconds into the scene.
 local marks = {

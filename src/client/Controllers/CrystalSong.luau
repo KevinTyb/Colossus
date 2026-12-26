@@ -54,7 +54,8 @@ export type Place = {
     settled: () -> boolean,
 }
 
-type Key = { button: TextButton, strokes: { Frame }, color: Color3 }
+-- `struck`: the colour of its sign while it sounds.
+type Key = { button: TextButton, strokes: { Frame }, color: Color3, struck: Color3 }
 type Panel = {
     gui: ScreenGui,
     keys: { Key },
@@ -191,7 +192,9 @@ local function build(onNote: (number) -> (), onAgain: () -> ()): Panel
                 onNote(i)
             end
         end)
-        table.insert(keys, { button = button, strokes = strokes, color = color })
+        local pale = math.min(color.R, color.G, color.B) > 0.7
+        local key: Key = { button = button, strokes = strokes, color = color, struck = if pale then INK else PARCHMENT }
+        table.insert(keys, key)
     end
     return { gui = gui, keys = keys, status = status, again = again, dots = dots }
 end
@@ -246,6 +249,8 @@ function CrystalSong.play(place: Place)
     end
     local front = from(Vector3.new(0, 9, 22), Vector3.new(0, 4.6, 0))
     local toWall = from(Vector3.new(25, 13, -4), Vector3.new(-1, 12, -40))
+    -- (For the last song, where you can see through the doorway: round the crystal, not through.)
+    local toOpening = from(Vector3.new(17, 9, -9), Vector3.new(0, 9.5, -41))
     local toDoor = from(Vector3.new(2.4, 6.6, -44), Vector3.new(0, 5.2, -53))
     local before = shot.camera.FieldOfView
     shot.camera.FieldOfView = FIELD_OF_VIEW
@@ -292,7 +297,7 @@ function CrystalSong.play(place: Place)
         local key = panel.keys[note]
         key.button.BackgroundColor3 = key.color
         for _, stroke in key.strokes do
-            stroke.BackgroundColor3 = PARCHMENT
+            stroke.BackgroundColor3 = key.struck
         end
         task.delay(0.3, function()
             key.button.BackgroundColor3 = INK
@@ -360,11 +365,11 @@ function CrystalSong.play(place: Place)
     -- What the song did to the wall. False once the player has stepped away.
     local function watchWall(last: boolean): boolean
         panel.gui.Enabled = false
-        shot:tween(toWall, 1.4)
+        shot:tween(if last then toOpening else toWall, 1.4)
         if not shot:wait(1.6) then
             return false
         end
-        -- (The stones take a moment to begin.)
+        -- (The feathers take a moment to begin.)
         while not place.settled() do
             if not shot:wait(0.1) then
                 return false

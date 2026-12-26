@@ -6,17 +6,18 @@
     (Config/SanctuarySongs). A blade that is struck sounds, lights up and dies away. Playing
     songs on it is CrystalSong.
 
-    Plain blocks for now: the cut one is being made in Blender.
+    The cut crystal is in SanctuaryKit; without it, it is made of blocks.
 ]]
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Sanctuary = require(Shared:WaitForChild("World"):WaitForChild("Sanctuary"))
 local SanctuarySongs = require(Shared:WaitForChild("Config"):WaitForChild("SanctuarySongs"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
+local ArtKit = require(script.Parent.ArtKit)
+local SanctuaryKit = require(script.Parent.SanctuaryKit)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 
 -- How long a struck blade takes to go dark again.
@@ -24,9 +25,12 @@ local RINGS_SECONDS = 1.1
 -- How much light is in it when nobody plays, and how much is left when it has been dimmed.
 local IDLE, DIMMED = 0.22, 0.02
 local DIM_SECONDS = 1.6
--- Half as big as a blade's sign.
-local SIGN = 0.95
-local PALE = Color3.fromHex("#FBF3E6")
+local PALE, SIGN_STONE = Color3.fromHex("#FBF3E6"), Color3.fromHex("#4A434E")
+-- The art's pieces: a blade's outside, the light in it, its sign, and the stone it stands in.
+local BLADE, CORE, SIGN, FOOT = "Blade_", "Core_", "Sign_", "CrystalFoot"
+-- What you bump into, and how clear a blade is.
+local SOLID = Vector3.new(15, 12, 2.2)
+local CLEAR = 0.38
 
 type Blade = {
     -- What of it can be touched, and what of it lights up.
@@ -35,6 +39,7 @@ type Blade = {
     sign: { BasePart },
     lamp: PointLight,
     color: Color3,
+    rest: Color3,
     lit: number,
 }
 
@@ -69,67 +74,112 @@ local function neon(name: string, size: Vector3, at: CFrame, color: Color3, pare
     return made
 end
 
+-- What one blade is made of, before it can sound.
+type Made = { body: { BasePart }, core: BasePart, sign: { BasePart } }
+
+local function fromBlocks(blade: SanctuarySongs.Blade, floor: CFrame, folder: Folder): Made
+    local color, rest = Color3.fromHex(blade.color), Color3.fromHex(blade.rest)
+    -- Rooted in the steps, leaning out from the middle one.
+    local root = floor
+        * CFrame.new(blade.x, SanctuarySongs.BladeFoot, 0.1)
+        * CFrame.Angles(0, 0, math.rad(blade.lean))
+        * CFrame.Angles(0, math.rad(blade.turn) + math.pi / 4, 0)
+    local high = blade.height
+    -- (On its edge: a square this wide is as wide as the blade from corner to corner.)
+    local wide = blade.width / 1.42
+    local body: { BasePart } = {}
+    local from = 0
+    for i, share in { 0.66, 0.2, 0.14 } do
+        local across = wide * (1 - 0.3 * (i - 1))
+        local size = Vector3.new(across, high * share, across)
+        table.insert(body, part("Blade", size, root * CFrame.new(0, from + size.Y / 2, 0), rest, folder))
+        from += size.Y
+    end
+    local core = neon(
+        "BladeCore",
+        Vector3.new(wide * 0.32, high * 0.84, wide * 0.32),
+        root * CFrame.new(0, high * 0.44, 0),
+        color,
+        folder
+    )
+    -- Its sign, in light, on a stone in front of it.
+    local where, half = SanctuarySongs.Sign, SanctuarySongs.Sign.half
+    local face = floor * CFrame.new(blade.signX, where.y, where.z) * CFrame.Angles(math.rad(where.tilt), 0, 0)
+    part("SignStone", Vector3.new(half * 2.8, half * 2.8, 0.4), face * CFrame.new(0, 0, -0.24), SIGN_STONE, folder)
+    local sign: { BasePart } = {}
+    for _, stroke in blade.sign do
+        local a = Vector3.new(stroke[1], stroke[2], 0) * half
+        local b = Vector3.new(stroke[3], stroke[4], 0) * half
+        local way = b - a
+        local lies = CFrame.new(a:Lerp(b, 0.5)) * CFrame.Angles(0, 0, math.atan2(way.Y, way.X))
+        table.insert(sign, neon("BladeSign", Vector3.new(way.Magnitude + 0.1, 0.13, 0.1), face * lies, color, folder))
+    end
+    return { body = body, core = core, sign = sign }
+end
+
+local function fromArt(kit: ArtKit.Kit, index: number, floor: CFrame, folder: Folder): Made
+    local function place(name: string): BasePart
+        local piece, rest = ArtKit.copy(kit, name, folder)
+        piece.CFrame = floor * rest
+        return piece
+    end
+    local core, sign = place(`{CORE}{index}{SanctuaryKit.Glow}`), place(`{SIGN}{index}{SanctuaryKit.Glow}`)
+    local color = Color3.fromHex(SanctuarySongs.blades[index].color)
+    SanctuaryKit.glowing(core, color)
+    SanctuaryKit.glowing(sign, color)
+    local body = place(`{BLADE}{index}`)
+    body.Material = Enum.Material.SmoothPlastic
+    body.CastShadow = false
+    return { body = { body }, core = core, sign = { sign } }
+end
+
+local function read(): ArtKit.Kit?
+    local wanted: { string } = { FOOT }
+    for i in SanctuarySongs.blades do
+        table.insert(wanted, `{BLADE}{i}`)
+        table.insert(wanted, `{CORE}{i}{SanctuaryKit.Glow}`)
+        table.insert(wanted, `{SIGN}{i}{SanctuaryKit.Glow}`)
+    end
+    return SanctuaryKit.read(wanted)
+end
+
 -- `floor` is its place on the floor.
 function SanctuaryCrystal.build(floor: CFrame, parent: Instance): Crystal
     local folder = Instance.new("Folder")
     folder.Name = "SanctuaryCrystal"
     folder.Parent = parent
-    local top = floor * CFrame.new(0, Sanctuary.DaisY, 0)
+    local kit = read()
+    if kit ~= nil then
+        local foot, rest = ArtKit.copy(kit, FOOT, folder)
+        foot.CFrame = floor * rest
+    end
     local blades: { Blade } = {}
-    local middle = (#SanctuarySongs.blades + 1) / 2
     for i, blade in SanctuarySongs.blades do
-        local color = Color3.fromHex(blade.color)
-        local tint = PALE:Lerp(color, 0.45)
-        -- Rooted in the dais, leaning out from the middle one.
-        local root = top * CFrame.new((i - middle) * 1.25, -0.6, 0) * CFrame.Angles(0, 0, -math.rad(blade.lean))
-        local edgeOn = CFrame.Angles(0, math.pi / 4, 0)
-        local high = blade.height + 0.6
-        local lower, upper = high * 0.76, high * 0.24
-        local body: { BasePart } = {
-            part("Blade", Vector3.new(1.35, lower, 1.35), root * CFrame.new(0, lower / 2, 0) * edgeOn, tint, folder),
-            part(
-                "BladeTip",
-                Vector3.new(0.8, upper, 0.8),
-                root * CFrame.new(0, lower + upper / 2, 0) * edgeOn,
-                tint,
-                folder
-            ),
-        }
-        for _, piece in body do
-            piece.Transparency = 0.42
+        local made = if kit ~= nil then fromArt(kit, i, floor, folder) else fromBlocks(blade, floor, folder)
+        for _, piece in made.body do
+            piece.Transparency = CLEAR
             piece.Reflectance = 0.08
             piece.CanQuery = true
         end
-        local core = neon(
-            "BladeCore",
-            Vector3.new(0.5, high * 0.86, 0.5),
-            root * CFrame.new(0, high * 0.45, 0) * edgeOn,
-            color,
-            folder
-        )
+        local color = Color3.fromHex(blade.color)
         local lamp = Instance.new("PointLight")
         lamp.Color = color
         lamp.Range = 22
         lamp.Brightness = 0
         lamp.Shadows = false
-        lamp.Parent = core
-        -- Its sign, in light, on the side you see from the walk.
-        local sign: { BasePart } = {}
-        local face = root * CFrame.new(0, high * 0.42, 1.15)
-        for _, stroke in blade.sign do
-            local a = Vector3.new(stroke[1], stroke[2], 0) * SIGN
-            local b = Vector3.new(stroke[3], stroke[4], 0) * SIGN
-            local way = b - a
-            local lies = CFrame.new(a:Lerp(b, 0.5)) * CFrame.Angles(0, 0, math.atan2(way.Y, way.X))
-            table.insert(
-                sign,
-                neon("BladeSign", Vector3.new(way.Magnitude + 0.14, 0.16, 0.1), face * lies, color, folder)
-            )
-        end
-        local made: Blade = { body = body, core = core, sign = sign, lamp = lamp, color = color, lit = 0 }
-        table.insert(blades, made)
+        lamp.Parent = made.core
+        local done: Blade = {
+            body = made.body,
+            core = made.core,
+            sign = made.sign,
+            lamp = lamp,
+            color = color,
+            rest = Color3.fromHex(blade.rest),
+            lit = 0,
+        }
+        table.insert(blades, done)
     end
-    local solid = part("CrystalSolid", Vector3.new(8, 11, 2.4), top * CFrame.new(0, 5.5, 0), PALE, folder)
+    local solid = part("CrystalSolid", SOLID, floor * CFrame.new(0, SOLID.Y / 2, 0), PALE, folder)
     solid.Transparency = 1
     solid.CanCollide = true
     return { folder = folder, blades = blades, dimmedAt = -math.huge }
@@ -183,7 +233,7 @@ function SanctuaryCrystal.update(crystal: Crystal, dt: number)
             stroke.Color = blade.color:Lerp(Color3.new(1, 1, 1), 0.6 * blade.lit)
         end
         for _, piece in blade.body do
-            piece.Color = PALE:Lerp(blade.color, 0.3 + 0.6 * k)
+            piece.Color = blade.rest:Lerp(blade.color, k):Lerp(Color3.new(1, 1, 1), 0.25 * blade.lit)
         end
         blade.lamp.Brightness = 3.2 * k
     end

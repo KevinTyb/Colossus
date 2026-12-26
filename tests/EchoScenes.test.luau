@@ -2,6 +2,7 @@
 
 local EchoMoves = require("../src/shared/World/EchoMoves")
 local EchoScenes = require("../src/shared/Config/EchoScenes")
+local FeatherWall = require("../src/shared/World/FeatherWall")
 local LightPictures = require("../src/shared/World/LightPictures")
 local Sanctuary = require("../src/shared/World/Sanctuary")
 local TestHelpers = require("./TestHelpers")
@@ -147,12 +148,12 @@ test("It flies out through the doorway, and down onto the crystal", function()
     assert(x == 0 and y == EchoScenes.PerchHigh and z == Sanctuary.EchoZ, "from its perch")
     x, y, z = EchoScenes.flight(1)
     assert(math.abs(x) + math.abs(z) + math.abs(y - EchoScenes.CrystalHigh) < 1e-6, "to the top of the crystal")
-    local wide, high = Sanctuary.door()
+    local wide, high = FeatherWall.Door.wide, FeatherWall.Door.sides
     local seconds = marks.lands - marks.flies
     local lx, ly, lz = EchoScenes.flight(0)
     for i = 1, 600 do
         x, y, z = EchoScenes.flight(i / 600)
-        -- (Its wings are 3 studs across; the stones that slid aside are thick.)
+        -- (Its wings are 3 studs across; the wall's upper feathers hang out in front of it.)
         if z < Sanctuary.WallZ + 5 then
             assert(math.abs(x) < wide / 2 - 2.5 and y > 2 and y < high - 2.5, `clear of the doorway at {x}, {y}, {z}`)
         end

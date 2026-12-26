@@ -48,8 +48,11 @@ test("What you walk on follows the steps, all the way up", function()
         assert(apart(before, from) < 0.001 and math.abs(before.y - from.y) < 0.001, `piece {index} joins on`)
     end
     local _, top = HeavenStairs.ramp(count)
-    local landing = HeavenStairs.landing()
-    assertEqual(top.y, landing.y, "to the flat part at the top")
+    local middle, gate, edge = HeavenStairs.landing()
+    assertEqual(edge.y, top.y + HeavenStairs.Rise, "one step up to the flat part at the top")
+    assertEqual(edge.y, HeavenStairs.step(HeavenStairs.Steps).y + HeavenStairs.Rise, "higher than the last step")
+    assert(apart(top, edge) < 0.001, "which begins where they end")
+    assert(apart(edge, gate) > apart(edge, middle) and apart(edge, gate) < HeavenStairs.Landing, "the gate is on it")
 end)
 
 test("The way up points up the stairs", function()
