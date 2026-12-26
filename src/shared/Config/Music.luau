@@ -168,10 +168,10 @@ local playlists: { [PlaylistId]: Playlist } = {
     WardenGone = playlist(0.4, {
         { id = "rbxassetid://9044559241", name = "In Commemoration of a Fallen Lover (a capella)" },
     }, true),
-    -- The sanctuary: that voice goes up the stairs with you. A stand-in until Kevin has picked
-    -- the place its own music.
-    Sanctuary = playlist(0.35, {
-        { id = "rbxassetid://9044559241", name = "In Commemoration of a Fallen Lover (a capella)" },
+    -- The sanctuary: Kevin's pick (26 Dec 2026), celesta, harps and soaring strings
+    -- (APMOfficial). The same piece without its melody is 9045934037.
+    Sanctuary = playlist(0.4, {
+        { id = "rbxassetid://9045933593", name = "The Night Sky" },
     }, true),
 }
 table.freeze(playlists)
