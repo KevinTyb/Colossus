@@ -6,6 +6,7 @@
     shoulder onto them, shows their greeting, and lists the questions you can ask, with
     Farewell last. Asked questions grey out but can be asked again. Each question asked
     is saved (Remotes.DialogueAsked), so a moment's reaction leads the list only once.
+    A question can be about something you carry: you hold it up while they answer.
 
     The speaker's face is the part an ObjectValue child named "Face" points at, else the
     top of the tagged part.
@@ -22,6 +23,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 
 local Cinematic = require(script.Parent.Cinematic)
+local HeldHead = require(script.Parent.HeldHead)
 local PlayerControls = require(script.Parent.PlayerControls)
 local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
@@ -298,7 +300,11 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
             memory[topic.id] = true
             askedRemote:FireServer(id, topic.id)
         end
+        if topic.shows == "WardensHead" then
+            HeldHead.raise()
+        end
         sayLines(shot, panel, topic.answer)
+        HeldHead.lower()
     end
 
     screen:Destroy()

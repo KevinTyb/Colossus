@@ -15,6 +15,7 @@
 ]]
 
 local PlayerFlags = require("./PlayerFlags")
+local QuestItems = require("./QuestItems")
 
 export type DialogueId = "Tinker" | "Groundskeeper"
 
@@ -26,6 +27,8 @@ export type Topic = {
     -- Shown one after another; tap to go on.
     answer: { string },
     requires: Requirement?,
+    -- What you hold up to them while they answer.
+    shows: QuestItems.QuestItemId?,
 }
 
 export type LaterGreeting = { requires: Requirement, text: string }
@@ -59,6 +62,10 @@ local speakers: { [DialogueId]: Speaker } = {
             {
                 requires = { flag = "GuardianAwakened" } :: Requirement,
                 text = "You felt that? The whole valley did. Every lamp in the Camp lit itself at once.",
+            },
+            {
+                requires = { flag = "WardenHeadTaken" } :: Requirement,
+                text = "The storm over the temple has gone. First clear sky I've seen up there. What's that you're carrying?",
             },
         },
         topics = {
@@ -118,6 +125,18 @@ local speakers: { [DialogueId]: Speaker } = {
                     "It won't let anyone through yet. I tried. I'd thank you not to tell anyone that I tried.",
                 },
             },
+            {
+                id = "WardensHead",
+                question = "This was the Warden.",
+                requires = { flag = "WardenHeadTaken" } :: Requirement,
+                shows = "WardensHead",
+                answer = {
+                    "Put that down. No. Hold it up. Turn it to the light. ...Oh.",
+                    "See the stitching, along the hem of the hood? Three over, one under. That's a Restorer's robe. They sewed their own.",
+                    "All my life he was the thing at the top of the stair. And there's only a man in here. He looks tired.",
+                    "Nobody wakes up a Warden, friend. Somebody told him to stand at that door. I'd like to know who never came back to tell him he could stop.",
+                },
+            },
         },
     },
     Groundskeeper = {
@@ -132,6 +151,10 @@ local speakers: { [DialogueId]: Speaker } = {
             {
                 requires = { flag = "GuardianAwakened" } :: Requirement,
                 text = "He is awake. I heard him in the roots, like thunder a long way under the ground.",
+            },
+            {
+                requires = { flag = "WardenHeadTaken" } :: Requirement,
+                text = "You smell of rain and old stone, small mender. You have been to the top of the temple.",
             },
         },
         firstGreeting = {
@@ -196,6 +219,19 @@ local speakers: { [DialogueId]: Speaker } = {
                     "Go carefully, small mender. Something at the top of the temple felt him wake as well.",
                 },
             },
+            {
+                id = "WardensHead",
+                question = "Do you know this face?",
+                requires = { flag = "WardenHeadTaken" } :: Requirement,
+                shows = "WardensHead",
+                answer = {
+                    "...I know him. He used to sit with me in the evenings, when the lanterns were lit.",
+                    "He asked me once if a light is afraid of going out. I had no answer. I had never thought to be afraid.",
+                    "They set him to watch the hand, so that the rest of them could sleep. When it closed, it closed on him first.",
+                    "What you fought was only what it left. Let him rest now. He has been awake for so very long.",
+                    "And listen, small mender. Something little got out when he fell. I heard wings, up by the temple. They were not his.",
+                },
+            },
         },
     },
 }
@@ -258,6 +294,21 @@ function Dialogue.offered(
         end
     end
     return if waiting then fresh else all
+end
+
+-- Whether everyone who could be shown this quest item has been, by what has been `asked`
+-- (saved, see askedKey), and who hasn't: their names, in order.
+function Dialogue.unshown(item: QuestItems.QuestItemId, asked: Asked): { string }
+    local names: { string } = {}
+    for _, id: DialogueId in order do
+        local speaker = speakers[id]
+        for _, topic in speaker.topics do
+            if topic.shows == item and asked[Dialogue.askedKey(id, topic.id)] ~= true then
+                table.insert(names, speaker.name)
+            end
+        end
+    end
+    return names
 end
 
 -- What the speaker says first, for this player.

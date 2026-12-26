@@ -6,7 +6,7 @@
     and they do not count against storage capacity.
 ]]
 
-export type QuestItemId = "GroundskeeperCore" | "ControlBlueprint" | "GuardianCore" | "AncientAccessKey"
+export type QuestItemId = "GroundskeeperCore" | "ControlBlueprint" | "GuardianCore" | "AncientAccessKey" | "WardensHead"
 
 export type QuestItemDefinition = {
     id: QuestItemId,
@@ -44,6 +44,13 @@ local definitions: { [QuestItemId]: QuestItemDefinition } = {
         displayName = "Ancient Access Key",
         description = "A brass key shaped like a feather, cold to the touch. Some door, somewhere, still waits for it.",
         hint = "It lies in the temple's study, beside the Control Blueprint.",
+    }),
+    -- A keepsake: nothing uses it up.
+    WardensHead = define({
+        id = "WardensHead",
+        displayName = "The Warden's Head",
+        description = "All that the chains left of him: his head in its torn hood, turned to stone. Somebody in the valley may know the face.",
+        hint = "It lies where he fell, on the field behind the Vault door.",
     }),
 }
 

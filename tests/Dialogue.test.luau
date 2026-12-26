@@ -14,7 +14,7 @@ test("Every speaker has a name, a greeting and two to four questions", function(
         assert(#speaker.name > 0 and #speaker.greeting > 0, `{id} has a name and greeting`)
         local always = Dialogue.topicsFor(speaker, 1, {})
         assert(#always >= 2 and #always <= 4, `{id} has 2-4 questions from the start`)
-        assert(#speaker.topics <= 6, `{id} has at most 6 questions in all`)
+        assert(#speaker.topics <= 7, `{id} has at most 7 questions in all`)
         local seen: { [string]: boolean } = {}
         for _, topic in speaker.topics do
             assert(not seen[topic.id], `{id}.{topic.id} is unique`)
@@ -63,6 +63,37 @@ test("The Tinker and the Groundskeeper speak of the Guardian once he wakes", fun
         assertEqual(after, before + 1, `{id} has one more question`)
         local greeting = Dialogue.greetingFor(speaker, 3, { SeenBladeAwakening = true, GuardianAwakened = true })
         assert(string.find(greeting, "awake") ~= nil or string.find(greeting, "felt") ~= nil, `{id}: {greeting}`)
+    end
+end)
+
+test("The Warden's head can be shown to the Tinker and the Groundskeeper, once each", function()
+    local flags = { GuardianAwakened = true, WardenDefeated = true, WardenHeadTaken = true }
+    local asked: Dialogue.Asked = {}
+    assertEqual(table.concat(Dialogue.unshown("WardensHead", asked), ", "), "The Tinker, The Groundskeeper", "both")
+    for _, id: Dialogue.DialogueId in Dialogue.order do
+        local speaker = Dialogue.get(id)
+        local shows: Dialogue.Topic? = nil
+        for _, topic in Dialogue.topicsFor(speaker, 3, flags) do
+            if topic.shows == "WardensHead" then
+                shows = topic
+            end
+        end
+        assert(shows ~= nil, `{id} can be shown it`)
+        assertEqual(
+            #Dialogue.offered(speaker, 3, flags, { [shows.id] = true, Gate = true, GuardianAwake = true }) > 2,
+            true,
+            "then the full list"
+        )
+        asked[Dialogue.askedKey(id, shows.id)] = true
+        assert(
+            Dialogue.greetingFor(speaker, 3, flags) ~= Dialogue.greetingFor(speaker, 3, { GuardianAwakened = true }),
+            id
+        )
+    end
+    assertEqual(#Dialogue.unshown("WardensHead", asked), 0, "nobody left")
+    -- Without it, nobody speaks of it.
+    for _, topic in Dialogue.topicsFor(Dialogue.get("Tinker"), 3, { WardenDefeated = true }) do
+        assert(topic.shows == nil, "not taken yet")
     end
 end)
 

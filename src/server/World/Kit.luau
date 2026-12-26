@@ -59,6 +59,12 @@ function Kit.size(kitName: string, propName: string): Vector3?
     return if prop ~= nil then prop.Size else nil
 end
 
+-- Where the middle of the prop is from its pivot, or nil.
+function Kit.middle(kitName: string, propName: string): Vector3?
+    local prop = findProp(kitName, propName)
+    return if prop ~= nil then -prop.PivotOffset.Position else nil
+end
+
 --[[
     Places a copy of the prop with its bottom centre at `ground` (a CFrame whose
     position is on the ground; its rotation turns the prop). `scale` stretches the

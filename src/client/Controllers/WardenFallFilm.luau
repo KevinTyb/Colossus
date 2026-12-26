@@ -140,30 +140,55 @@ function WardenFallFilm.play(
             local k = smooth(marks.chains, marks.fingers, t)
             at = CFrame.lookAt(you(4, 3.4, -9 - k * 2), field(0, 17 + k * 4, 0))
         elseif t < marks.turn + 0.25 then
-            -- All of the hand, moving.
+            -- All of the hand, moving behind him.
             local k = smooth(marks.fingers, marks.turn, t)
             at = CFrame.lookAt(field(-12 + k * 4, 3.5, -58 + k * 6), field(0, 62 + k * 16, 60))
             fov = FIELD_OF_VIEW + 8
-        elseif t < marks.drag + 0.35 then
+        elseif t < marks.stone + 0.35 then
             -- His hand held out to you.
-            local k = smooth(marks.turn + 0.25, marks.drag, t)
+            local k = smooth(marks.turn + 0.25, marks.stone, t)
             at = CFrame.lookAt(field(-12.5 + k * 2.5, 13 + k * 0.8, -20 + k * 2.4), field(0.2, 16.6, -3.4))
             fov = 54
+        elseif t < marks.stone + 3.6 then
+            -- Low, at the hem of his robe: the stone, coming up.
+            local k = smooth(marks.stone + 0.35, marks.stone + 3.6, t)
+            at = CFrame.lookAt(field(9.5 - k * 2, 2 + k * 2.6, -13.5 - k * 2), field(0, 3 + k * 9.5, 0))
+            fov = 58
+        elseif t < marks.stoned - 2.3 then
+            -- Over him from the side, as it takes his arms.
+            local k = smooth(marks.stone + 3.6, marks.stoned - 2.3, t)
+            at = CFrame.lookAt(field(-14 + k * 3, 18.5, -15.5 + k), field(0.4, 15.2 + k * 1.4, -3.4))
+            fov = 56
+        elseif t < marks.strain - 0.1 then
+            -- His face, as the last light in it goes, and there is nothing to hear.
+            local k = smooth(marks.stoned - 2.3, marks.strain, t)
+            at = CFrame.lookAt(field(-2.6 + k * 1.8, 20.4, -17.5 + k * 3.6), field(0, 21, -2.4))
+            fov = 40
+        elseif t < marks.neck + 0.12 then
+            -- All of him, from low down, and the hand over him: they pull him apart.
+            local k = smooth(marks.strain, marks.neck, t)
+            at = CFrame.lookAt(field(15 - k * 4, 3, -27 + k * 2), field(0, 14 + k * 3, 0))
+            fov = 62
+        elseif t < marks.rests + 0.35 then
+            -- Down on the stone, where his head comes to you.
+            local k = smooth(marks.neck + 0.12, marks.rests, t)
+            local head = WardenFall.headAt(act)
+            local low = spot * Vector3.new(places.head.x, 2.2, places.head.z)
+            at = CFrame.lookAt(field(5.4 - k * 0.8, 1.9, -18 + k * 1.2), low:Lerp(head, 0.75))
+            fov = 56 - 8 * k
         elseif t < marks.black + 0.05 then
-            -- Up and up, from where you stand.
-            local k = smooth(marks.drag + 0.35, marks.drag + 1.2, t)
-            local aim = field(0, 14, 0):Lerp(him(t, 0, 12, 0), k)
-            at = CFrame.lookAt(you(-3.4, 3, -5), aim)
-            fov = FIELD_OF_VIEW - 6 * k
-        elseif t < marks.lands - 1 then
-            -- The empty field in the first light, and something small coming down in it.
-            local k = smooth(marks.dawn, marks.lands, t)
-            at = CFrame.lookAt(field(-7 + k * 3, 4.2, -46 + k * 10), field(0, 26 - k * 17, 10))
+            -- Past it, up, to where the rest of him has gone.
+            local k = smooth(marks.rests + 0.35, marks.close, t)
+            at = CFrame.lookAt(field(5.6 - k * 0.6, 1.3, -17.6), field(-2, 24 + k * 40, 60))
+            fov = FIELD_OF_VIEW + 6
         elseif t < marks.light + 1.25 then
-            -- It lies there.
-            local k = smooth(marks.lands - 1, marks.light + 1.25, t)
-            at = CFrame.lookAt(field(-5 + k * 0.8, 2.6 + k * 0.6, -12.5 + k * 1.2), field(0.6, 1.8 + 2.2 * k, -5))
-            fov = 52
+            -- It lies there in the first light, in all that empty field.
+            local k = smooth(marks.dawn, marks.light + 1.25, t)
+            at = CFrame.lookAt(
+                field(9.5 - k * 3, 4.8 - k * 1.7, -21 + k * 3.6),
+                field(places.head.x, 3.4 - k * 1.2, places.head.z)
+            )
+            fov = 60 - 10 * k
         else
             -- And the light goes past you, and on.
             local since = smooth(marks.light + 1.25, scene.seconds - 0.8, t)

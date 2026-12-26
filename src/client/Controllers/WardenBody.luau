@@ -108,7 +108,7 @@ export type Extra = { reach: { [string]: Reach }, turn: { [string]: CFrame } }
 
 -- One piece of the art: which joint (its place in WardenRig.Joints) carries it, and
 -- where it sits from there.
-type Piece = { part: BasePart, name: string, joint: number, rest: CFrame, size: Vector3, grown: number }
+export type Piece = { part: BasePart, name: string, joint: number, rest: CFrame, size: Vector3, grown: number }
 
 type Rig = {
     parts: { BasePart },
@@ -574,6 +574,19 @@ end
 local function hoodLocal(i: number, open: number): CFrame
     local step = if open < 0.5 then 1 else 2
     return HEADS[step][i]:Lerp(HEADS[step + 1][i], open * 2 - (step - 1))
+end
+
+-- Where a piece of his head sits from the joint that carries all of it (Cowl), with his hood
+-- torn open.
+function WardenBody.onHead(piece: Piece): CFrame
+    local at = piece.rest
+    local i: number? = piece.joint
+    while i ~= nil and JOINTS[i].name ~= "Cowl" do
+        at = (if HOOD[i] ~= nil then hoodLocal(i, 1) else localOf(JOINTS[i])) * at
+        local parent = JOINTS[i].parent
+        i = if parent ~= nil then INDEX[parent] else nil
+    end
+    return at
 end
 
 -- How far the hem of a robe panel is lifted by the way he goes.

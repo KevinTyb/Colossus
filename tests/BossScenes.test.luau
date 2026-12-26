@@ -21,7 +21,7 @@ local scenes: { { name: string, scene: Bosses.Scene, by: number } } = {
     { name = "spare", scene = definition.spare, by = definition.spare.marks.banner },
     { name = "the Warden's intro", scene = WardenScenes.intro, by = WardenScenes.intro.seconds },
     { name = "the Warden's change", scene = WardenScenes.change, by = WardenScenes.change.seconds },
-    { name = "the Warden's end", scene = WardenScenes.fall, by = WardenScenes.fall.marks.drag },
+    { name = "the Warden's end", scene = WardenScenes.fall, by = WardenScenes.fall.marks.crumble },
 }
 
 test("Every line is given time to be said in full before the next one", function()
@@ -133,12 +133,16 @@ test("The Warden's end runs in order", function()
         "look",
         "turn",
         "reach",
-        "drag",
+        "stone",
+        "stoned",
+        "strain",
+        "arms",
+        "legs",
+        "neck",
+        "rests",
         "close",
         "black",
         "dawn",
-        "hood",
-        "lands",
         "light",
     }
     for i = 2, #order do
@@ -149,9 +153,11 @@ test("The Warden's end runs in order", function()
         local line = fall.lines[i]
         return line.at + Voices.spokenSeconds(line.text, line.speaker, line.style)
     end
-    -- He won't have it until his wings go, and begs with his hand held out.
+    -- He won't have it until his wings go; and after that he says nothing (Kevin, 26 Dec 2026).
+    assert(#fall.lines == 1, "one line")
     assert(fall.lines[1].at > marks.land and ends(1) <= marks.crumble, "said before his wings go")
-    assert(fall.lines[2].at > marks.reach and ends(2) <= marks.drag, "said with his hand held out")
+    -- The stone comes up him slowly, and he stands still in it before he is pulled apart.
+    assert(marks.stoned - marks.stone >= 6 and marks.strain - marks.stoned >= 1, "slowly")
     assert(marks.set >= WardenScenes.cut.out, "black before anyone is moved")
 end)
 

@@ -363,7 +363,9 @@ for _, p in game.ServerStorage.Art.WardenArena:GetDescendants() do if p:IsA("Mes
 for _, p in game.ReplicatedStorage.Art.Warden:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
 ```
 
-The scene below plays once for each player: after that only its end does, before the fight (Step 9). To see it all again, tick `ReplayWardenIntro` on Workspace. It also lets you fight him again once you have beaten him.
+The scene below plays in full the first time you go in each time you play. Coming back after a fall, only its end does, before the fight (Step 9). To see it all again, tick `ReplayWardenIntro` on Workspace. It also lets you fight him again once you have beaten him.
+
+The importer turns the whole arena half round. The game turns it back by itself, so there is nothing to do about that, whichever way it came in.
 
 **Quick way in (Studio):** press Play, select Workspace in the Explorer, and tick `TestWardenArena` under Attributes. `TestWardenProgress` is how far the fight has gone, from 0 to 1: at 0 the sky is still, up to 0.5 is phase 1 with the clouds beginning to flash, 0.5 starts phase 2's storm, and 1 is its height. **The real way in:** beat the Gate Lion, reach level 8, climb the spiral stair and use "Enter the Vault" at the door.
 
@@ -381,6 +383,7 @@ The scene below plays once for each player: after that only its end does, before
 - [ ] The storm (progress 0.5 and up): the first four strikes show the kneeling giant, the columns, the statues behind the door, then four "towers". The fifth shows the whole hand over you, chained finger to finger. After that, strikes and flashes in the clouds take turns, faster towards 1.
 - [ ] Each flash is one flash that fades, never a flicker, with thunder just after.
 - [ ] The field feels vast, and the fingers don't look human.
+- [ ] The Vault door stands behind you as you come in, shut, with a teal line of light down its middle. You can't walk through it, its posts or the stone over it, and "Leave the Vault" shows right at it.
 - [ ] With the art in: the fingers are behind him and the columns to your right as you walk in, the dead giant to your left. Nothing floats, flickers or is missing (the Output window names any missing piece).
 - [ ] You can't fall off or walk past the field's edge.
 - [ ] "Leave the Vault" at the door puts you back at the top of the spiral stair, and the valley's own sky is back. Dying in there also brings the normal sky back at the Camp.
@@ -404,7 +407,7 @@ Nothing to import. Go in as in Step 8: the fight starts as soon as his scene end
 - [ ] One of the fingers over his face opens for each eighth of his health, with a crack of bone, and the next one works itself loose before it goes. His eyes show more each time.
 - [ ] The clouds flash more as he weakens (Step 8), and the wind picks up.
 - [ ] His bar runs out: the scene of Step 10 plays, then phase 2 (Step 11).
-- [ ] Falling in the fight wakes you at the Camp, and the next time you go in he has all his health again. That time only the end of his scene plays: on his knee, his head lifting, his eyes, "Kneel.".
+- [ ] Falling in the fight wakes you at the Camp, and the next time you go in he has all his health again. That time (until you leave the game) only the end of his scene plays: on his knee, his head lifting, his eyes, "Kneel.".
 - [ ] With a friend: he goes for whoever is nearest, his bar grows as they join, and one of you falling doesn't end it for the other.
 - [ ] The sounds (ProSoundEffects, picked from descriptions, not heard yet; `Sfx.warden` in `src/shared/Config/Sfx.luau`): his blade scrapes as he draws back, and sometimes he breathes in. Each cut is a heavy swing with steel ringing after it, and no two in a row are the same recording. The chains groan before they burst up, the cleave crashes into the stone, and he whispers when he vanishes. Your own blade thuds when it lands on him.
 - [ ] The music: "Angels" as you walk in and for his entrance, then "Cry" (your pick) from the moment the fight begins. It drops almost to silence for a few seconds about half a minute in, then builds again.
@@ -470,24 +473,44 @@ His wings, torn hood and swords come with the import in Step 10. Without it he f
 
 ## Step 12: the Warden's end
 
-"The hand closes", about 35 seconds. Nothing to import: it uses the arena's fingers (Step 8) and his second form (Step 10). Without his second form it's his scythe that bursts and he has no wings to lose; the rest plays the same. Without the arena's art the fingers don't move.
+About 44 seconds. He turns to stone and the chains pull him apart, all but his head.
 
-**Quick way in (Studio):** get to phase 2, then set `TestWardenProgress` on Workspace to 1. To see it again, tick `ReplayWardenIntro`, leave the field and go back in.
+**To import (his stone head, and the stone he turns to; the scene also works without it):**
+
+1. Import `~/Documents/WardenStone/WardenStone.fbx` to **ReplicatedStorage**.Art, next to `Warden`, and make sure the folder is called `WardenStone`. Without it he turns to plain slate, and the head is made of his own pieces.
+2. Run this once in the command bar:
+
+```lua
+for _, p in game.ReplicatedStorage.Art.WardenStone:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
+**Quick way in (Studio):** tick `ReplayWardenIntro`, get to phase 2, then set `TestWardenProgress` on Workspace to 1. To see it again, leave the field and go back in.
 
 - [ ] "Mephisto" stops dead with your last blow. The screen blinks to black and opens on him in the air with his swords crossed. Light runs through them, and both burst into black glass.
-- [ ] He drops onto the stone on his feet, bent over. He never kneels. He straightens up and looks down at you: "No. I do not end."
-- [ ] From behind him: his six wings fall off one after another, the lightning in each one going out. Each piece lands flat with a thud, lies there, then goes to dust.
+- [ ] He drops onto the stone on his feet, bent over. He never kneels. He straightens up and looks down at you: "No. I do not end." That is the last thing he says.
+- [ ] From behind him: his six wings fall off one after another, the lightning in each one going out for good. Each piece lands flat with a thud, lies there, then goes to dust.
 - [ ] The wind drops until it is silent. One woman begins to sing, softly.
-- [ ] The great chains come out of the dark by themselves and take hold of him. This time none of them came because he called.
-- [ ] The whole hand can be seen, and its fingers begin to move, each in its own time. He turns his back on you to look up at it, then turns round to you fast.
-- [ ] He leans down and holds his open hand out to you: "Please..."
-- [ ] The chains drag him off his feet, slowly at first and then very fast, up to where the fingers meet over him. Black.
-- [ ] Morning: the clouds are open and the light is low and warm. The hand has gone with him, and only the ruins stand round the field. His empty hood drifts down like a leaf and comes to lie on the stone.
-- [ ] A small warm light rises out of it, floats past you and on towards the door. The camera comes back behind you and you can move.
-- [ ] "THE WARDEN IS NO MORE" shows across the screen, 800 XP in orbs comes out of the hood, and the way out opens.
-- [ ] Skip works at any point: no subtitle, chain or black screen is left behind. If everybody skips, it goes straight to the morning.
-- [ ] He stays beaten: leave and come back, and the field is quiet from the first moment, with the morning light, his hood on the stone, no scene and no storm. (With `ReplayWardenIntro` ticked he fights you again.)
-- [ ] With a friend who hasn't beaten him: when they come in he is back, the storm gathers again, his hood is gone from the stone, and you can fight him together.
+- [ ] Four great chains come out of the dark by themselves and take hold of him: by both arms, his waist and his back.
+- [ ] The whole hand can be seen behind him, and its fingers begin to move. He looks over his shoulder at it, then turns back to you, fast, and holds out his hand. He says nothing.
+- [ ] Stone creeps up him from the hem of his robe, slowly (about seven and a half seconds). He looks down at it, then up again, only at you. It takes his legs, his chest, his arms down to the fingertips, and his hood last. He moves less and less, and nothing on him jumps.
+- [ ] Close to his hood: the lightning in it wells up once more and goes out, and there is a man's face in there, in stone. Then nothing moves for a moment.
+- [ ] The chains pull tight, and he cracks. They tear off his right arms, then his left, then his legs; he swings from the last chain, and it takes the rest of him. It all goes up into the dark. No blood, no dust that stays: it is stone.
+- [ ] His head falls in its hood, bounces twice, rocks and lies still with the face towards you. The eight fingers break off it as it lands and go to dust.
+- [ ] The fingers of the hand shut over the sky. Black.
+- [ ] Morning: the clouds are open and the light is low and warm. The hand is gone, only the ruins stand round the field, and his head lies on the stone. A small warm light rises out of it, floats past you and on towards the door. The camera comes back behind you and you can move.
+- [ ] "THE WARDEN IS NO MORE" shows across the screen, 800 XP in orbs comes out, and the way out opens.
+- [ ] Skip works at any point: no subtitle, chain, stone or black screen is left behind. If everybody skips, it goes straight to the morning, with his head on the stone.
+- [ ] He stays beaten: leave and come back, and the field is quiet from the first moment, with the morning light, no scene and no storm. (With `ReplayWardenIntro` ticked he fights you again.)
+- [ ] With a friend who hasn't beaten him: when they come in he is back, the storm gathers again, his head is gone from the stone, and you can fight him together.
 - [ ] A friend who fell just before the end gets the 800 XP too, where they wake.
 - [ ] With reduced motion on, the shakes and flashes are softer.
-- [ ] The voice (`WardenGone`) and the sounds haven't been heard yet: tell me what doesn't fit.
+- [ ] The voice (`WardenGone`) and the sounds of the stone haven't been heard yet: tell me what doesn't fit.
+
+**His head**
+
+- [ ] If you had already beaten him before this update, go in without `ReplayWardenIntro`: his head is lying there for you.
+- [ ] Walk up to it: "Take, The Warden's Head". Hold the button. You hold it up by its hood in your left hand for a few seconds, it is gone from the stone, and "The Warden's Head" is in your storage list with the other quest items. You can only take it once.
+- [ ] The objective says to take it, then to show it to the Tinker and the Groundskeeper, then only to the one who hasn't seen it.
+- [ ] The Tinker: a new greeting, and "This was the Warden." comes first. You hold the head up while they talk, and it turns slowly so you see the face too. It doesn't go through your body, and your arm comes down when they finish.
+- [ ] The Groundskeeper: "Do you know this face?", the same way.
+- [ ] After that you can ask both of them about it again whenever you like, and you keep the head.
