@@ -1,9 +1,9 @@
 --!strict
 
 --[[
-    What Echo does for whoever has woken it (GDD v2, "Abilities"), as it is told to the player:
-    on a card once, and in the Journal. The rules are in Gathering/MaterialInsight,
-    World/EchoSense and Config/Writings.
+    What Echo gives whoever has woken it (GDD v2, "Abilities"), as it is told to the player: on
+    a card once, and in the Journal. The rules are in Gathering/MaterialInsight,
+    World/EchoSense, Config/Writings and Config/SwordLooks.
 ]]
 
 export type Gift = { name: string, line: string }
@@ -20,6 +20,10 @@ local gifts: { Gift } = {
     table.freeze({
         name = "Lost Knowledge",
         line = "Somebody wrote in light on the ground of this valley. With Echo beside you, you can read it.",
+    }),
+    table.freeze({
+        name = "The folded wings",
+        line = "A sword of brass and mended crystal. Put it on, or your own, in your Journal, under Echo.",
     }),
 }
 

@@ -136,6 +136,8 @@ local Remotes = {
     ReadWriting = "ReadWriting",
     -- Client -> server: the player chose the title they wear (choice: string, Titles.Choice).
     WearTitle = "WearTitle",
+    -- Client -> server: the player chose the look of their sword (id: string, SwordLooks).
+    WearBlade = "WearBlade",
 }
 
 return table.freeze(Remotes)

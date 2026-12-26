@@ -12,6 +12,7 @@ local MaterialInsight = require("../src/shared/Gathering/MaterialInsight")
 local OldWriting = require("../src/shared/World/OldWriting")
 local PlayerFlags = require("../src/shared/Config/PlayerFlags")
 local ResourceNodes = require("../src/shared/Config/ResourceNodes")
+local SwordLooks = require("../src/shared/Config/SwordLooks")
 local TestHelpers = require("./TestHelpers")
 local Titles = require("../src/shared/Progression/Titles")
 local Wearing = require("../src/shared/PlayerData/Wearing")
@@ -187,8 +188,23 @@ test("What they wear is cleaned on load", function()
     assertEqual((Wearing.sanitize({ title = "Memories", hat = "big" }) :: any).hat, nil, "only what we know")
 end)
 
-test("Echo's three gifts are told in a line each", function()
-    assertEqual(#EchoGifts.all, 3, "three")
+test("The look of the sword: their own until they choose, and only what they have earned", function()
+    assertEqual(SwordLooks.worn(nil, AWAKE).id, "Own" :: any, "not chosen")
+    assertEqual(SwordLooks.worn("Echo", {}).id, "Own" :: any, "without Echo")
+    assertEqual(SwordLooks.worn("Echo", AWAKE).id, "Echo" :: any, "Echo's")
+    assertEqual(SwordLooks.worn("Own", AWAKE).id, "Own" :: any, "and back")
+    assertEqual(SwordLooks.isLookId("Excalibur"), false, "unknown")
+    assertEqual(Wearing.sanitize({ blade = "Echo" }).blade, "Echo" :: any, "saved")
+    assertEqual(Wearing.sanitize({ blade = "Excalibur" }).blade, nil, "nonsense isn't")
+    for _, look in SwordLooks.all do
+        for _, hex in { look.aura or "#FFFFFF", look.glow or "#FFFFFF", look.second or "#FFFFFF" } do
+            assert(string.match(hex, "^#%x%x%x%x%x%x$") ~= nil, `{look.id}: {hex}`)
+        end
+    end
+end)
+
+test("Echo's gifts are told in a line each", function()
+    assertEqual(#EchoGifts.all, 4, "three abilities and a sword")
     for _, gift in EchoGifts.all do
         assert(#gift.name > 0 and #gift.line > 0 and #gift.line <= 110, `{gift.name}: {#gift.line} letters`)
     end

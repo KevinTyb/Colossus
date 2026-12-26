@@ -8,15 +8,19 @@
 
     Every player also carries the Restorer's Pick (PickMesh) for mining. Whichever of
     the sword and the pick isn't in the hand hangs on the back (ToolConfig, HeldTool).
+
+    The sword has the look its owner chose in the Journal (Config/SwordLooks).
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gauntlets = require(ReplicatedStorage.Shared.Config.Gauntlets)
+local Levels = require(ReplicatedStorage.Shared.Config.Levels)
 local PlayerFlags = require(ReplicatedStorage.Shared.Config.PlayerFlags)
 local Progression = require(ReplicatedStorage.Shared.Progression.Progression)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local SwordLooks = require(ReplicatedStorage.Shared.Config.SwordLooks)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 
 local GauntletMesh = require(script.Parent.GauntletMesh)
@@ -41,6 +45,12 @@ end
 local SWORD_HOLSTER: SwordMesh.Holster = {
     part = "UpperTorso",
     offset = holsterAt(Vector3.new(0.6, 0.8, 0.72), Vector3.new(-0.45, -1, 0)),
+}
+-- The same, lying flat against the back (SwordLooks: `flat`).
+local FLAT_HOLSTER: SwordMesh.Holster = {
+    part = "UpperTorso",
+    offset = holsterAt(Vector3.new(0.6, 0.8, 0.78), Vector3.new(-0.45, -1, 0)),
+    flat = true,
 }
 local PICK_HOLSTER: SwordMesh.Holster = {
     part = "UpperTorso",
@@ -127,7 +137,7 @@ local function weldedPart(
     return part
 end
 
-local function equip(player: Player, tier: number, level: number, fused: boolean)
+local function equip(player: Player, tier: number, level: number, fused: boolean, look: SwordLooks.Look)
     local character = player.Character
     if character == nil then
         return
@@ -149,6 +159,7 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
             and existing:GetAttribute("WantedStyle") == style
             and (style ~= "Sword" or existing:GetAttribute("Holstered") == holstered)
             and (style ~= "Sword" or existing:GetAttribute("AuraFused") == fused)
+            and (style ~= "Sword" or existing:GetAttribute("Look") == look.id)
         if sameLook then
             if style == "Sword" then
                 existing:SetAttribute("AuraLevel", level)
@@ -165,8 +176,11 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
     -- Art problems must never break equipping: fall back to the placeholder.
     local ok, built
     if style == "Sword" then
-        ok, built =
-            pcall(SwordMesh.build, swordTier(tier), level, character, fused, if holstered then SWORD_HOLSTER else nil)
+        ok, built = pcall(SwordMesh.build, swordTier(tier), level, character, {
+            fused = fused,
+            holster = if not holstered then nil elseif look.flat then FLAT_HOLSTER else SWORD_HOLSTER,
+            look = look,
+        })
     else
         ok, built = pcall(GauntletMesh.build, tier, character)
     end
@@ -183,12 +197,13 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
         mesh:SetAttribute("WantedStyle", style)
         if style == "Sword" then
             mesh:SetAttribute("AuraFused", fused)
+            mesh:SetAttribute("Look", look.id)
         end
         mesh.Parent = character
         return
     end
 
-    local look = LOOKS[tier] or LOOKS[1]
+    local plain = LOOKS[tier] or LOOKS[1]
     local model = Instance.new("Model")
     model.Name = GAUNTLET_NAME
     model:SetAttribute("Tier", tier)
@@ -197,15 +212,23 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
     -- What was asked for, so a sword whose art failed isn't rebuilt every refresh.
     model:SetAttribute("WantedStyle", style)
     model:SetAttribute("AuraFused", fused)
+    model:SetAttribute("Look", look.id)
     model:SetAttribute("Holstered", holstered)
 
-    weldedPart("Body", look.size, look.body, CFrame.new(0, -0.15, 0), hand, model)
-    weldedPart("Gauge", Vector3.new(0.5, 0.5, 0.15), look.trim, CFrame.new(0, 0, -look.size.Z / 2 - 0.05), hand, model)
+    weldedPart("Body", plain.size, plain.body, CFrame.new(0, -0.15, 0), hand, model)
+    weldedPart(
+        "Gauge",
+        Vector3.new(0.5, 0.5, 0.15),
+        plain.trim,
+        CFrame.new(0, 0, -plain.size.Z / 2 - 0.05),
+        hand,
+        model
+    )
     local vial = weldedPart(
         "Vial",
-        Vector3.new(0.35, look.size.Y * 0.8, 0.35),
-        look.vial,
-        CFrame.new(look.size.X / 2 + 0.1, 0, 0),
+        Vector3.new(0.35, plain.size.Y * 0.8, 0.35),
+        plain.vial,
+        CFrame.new(plain.size.X / 2 + 0.1, 0, 0),
         hand,
         model
     )
@@ -242,12 +265,14 @@ function GauntletService.refresh(player: Player)
         if character ~= nil then
             equipPick(character)
         end
-        equip(
-            player,
-            data.GauntletTier,
-            Progression.levelForXp(data.Xp),
-            data.Flags["SeenBladeAwakening" :: PlayerFlags.FlagId] == true
-        )
+        local level = Progression.levelForXp(data.Xp)
+        local fused = data.Flags["SeenBladeAwakening" :: PlayerFlags.FlagId] == true
+        if level >= Levels.MaxLevel and not fused and data.Wearing.blade ~= nil then
+            -- Their own blade is about to awaken, so that is the one in their hand.
+            data.Wearing.blade = nil
+            PlayerDataService.replicate(player)
+        end
+        equip(player, data.GauntletTier, level, fused, SwordLooks.worn(data.Wearing.blade, data.Flags))
     end
 end
 
@@ -276,7 +301,21 @@ local function watch(player: Player)
     end
 end
 
+local function onWearBlade(player: Player, id: unknown)
+    local data = PlayerDataService.getData(player)
+    if data == nil or not SwordLooks.isLookId(id) then
+        return
+    end
+    local look: SwordLooks.LookId = id :: any
+    if SwordLooks.isEarned(look, data.Flags) and data.Wearing.blade ~= look then
+        data.Wearing.blade = look
+        PlayerDataService.replicate(player)
+        GauntletService.refresh(player)
+    end
+end
+
 function GauntletService.start()
+    Net.event(Remotes.WearBlade).OnServerEvent:Connect(onWearBlade)
     Net.event(Remotes.SwapTool).OnServerEvent:Connect(function(player: Player, tool: unknown)
         if ToolConfig.isHeldTool(tool) then
             GauntletService.hold(player, tool :: ToolConfig.HeldTool)

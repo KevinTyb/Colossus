@@ -10,7 +10,8 @@
     At the top level, after the blade has awakened (flag SeenBladeAwakening, or the sword's
     AuraFused attribute for other players), a dark copy of the spiral turns the other
     way through the red one. The awakening cutscene drives that fusion in by hand with
-    setSurge and setFuse.
+    setSurge and setFuse. (A sword with another look has other colours: its attributes
+    AuraColor and SecondColor.)
 
     Your own sword follows your level live; other players' swords use the level the
     server stamped on them (AuraLevel). Everything here is local: joint Transforms,
@@ -139,7 +140,8 @@ local function makeDark(aura: Aura, sword: Instance)
         child:Destroy()
     end
     dark.Name = "AuraSpiralDark"
-    dark.Color = Color3.fromHex(SwordConfig.DarkColorHex)
+    local second = sword:GetAttribute("SecondColor")
+    dark.Color = if typeof(second) == "Color3" then second else Color3.fromHex(SwordConfig.DarkColorHex)
     dark.Material = Enum.Material.Neon
     dark.Transparency = 1
     dark.CastShadow = false

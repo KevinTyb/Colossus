@@ -8,8 +8,8 @@
     with where to look and a hint. A find shows a short card, and once a discovery is
     in the Journal its Examine prompt is hidden for this player.
 
-    Once Echo is awake it has a second page: the titles you have earned (tap the one you want
-    to wear), what Echo does for you, and the old writing that only Echo can read, with the
+    Once Echo is awake it has a second page: the titles you have earned and the looks of your
+    sword (tap the one you want to wear), what Echo does for you, and the old writing that only Echo can read, with the
     last Restorer's letter at the end of it.
 ]]
 
@@ -27,6 +27,7 @@ local EchoGifts = require(Shared:WaitForChild("Config"):WaitForChild("EchoGifts"
 local Journal = require(Shared:WaitForChild("Discoveries"):WaitForChild("Journal"))
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
+local SwordLooks = require(Shared:WaitForChild("Config"):WaitForChild("SwordLooks"))
 local Titles = require(Shared:WaitForChild("Progression"):WaitForChild("Titles"))
 local Writings = require(Shared:WaitForChild("Config"):WaitForChild("Writings"))
 
@@ -60,6 +61,7 @@ local page: Page = "Discoveries"
 local pageBar: Frame? = nil
 local pageButtons: { [string]: TextButton } = {}
 local wearTitle: RemoteEvent? = nil
+local wearBlade: RemoteEvent? = nil
 
 local function corner(parent: Instance, radius: number)
     local c = Instance.new("UICorner")
@@ -119,8 +121,8 @@ local function box(order: number, isFound: boolean, gap: number?): Frame
     return entry
 end
 
--- A title to wear, or none: the one you wear is filled in.
-local function titleButton(parent: Instance, order: number, name: string, isWorn: boolean, choice: Titles.Choice)
+-- Something to wear, such as a title: what you wear is filled in.
+local function choiceButton(parent: Instance, order: number, label: string, isWorn: boolean, choose: () -> ())
     local button = Instance.new("TextButton")
     button.LayoutOrder = order
     button.Size = UDim2.new(1, 0, 0, 34)
@@ -128,7 +130,7 @@ local function titleButton(parent: Instance, order: number, name: string, isWorn
     button.TextColor3 = if isWorn then PARCHMENT else INK
     button.Font = Enum.Font.GothamBold
     button.TextSize = 15
-    button.Text = if isWorn and choice ~= "None" then `{name}  ·  worn` else name
+    button.Text = label
     corner(button, 8)
     local edge = Instance.new("UIStroke")
     edge.Color = BRASS
@@ -137,10 +139,22 @@ local function titleButton(parent: Instance, order: number, name: string, isWorn
     edge.Parent = button
     button.Parent = parent
     button.Activated:Connect(function()
-        if wearTitle ~= nil and not isWorn then
-            wearTitle:FireServer(choice)
+        if not isWorn then
+            choose()
         end
     end)
+end
+
+local function chooseTitle(choice: Titles.Choice)
+    if wearTitle ~= nil then
+        wearTitle:FireServer(choice)
+    end
+end
+
+local function chooseBlade(choice: SwordLooks.LookId)
+    if wearBlade ~= nil then
+        wearBlade:FireServer(choice)
+    end
 end
 
 -- The page about Echo.
@@ -150,13 +164,32 @@ local function renderEcho(content: Instance, state: Remotes.StateSnapshot)
     text(titles, "Your titles", 17, true, INK, 1)
     text(titles, "Other players see the one you wear over your name.", 13, false, BRASS, 2)
     for i, title in Titles.earned(state.flags, state.discoveries) do
-        titleButton(titles, 2 + i, title.name, worn ~= nil and worn.id == title.id, title.id)
+        local isWorn = worn ~= nil and worn.id == title.id
+        choiceButton(titles, 2 + i, if isWorn then `{title.name}  ·  worn` else title.name, isWorn, function()
+            chooseTitle(title.id)
+        end)
     end
-    titleButton(titles, 90, "No title", worn == nil, "None")
+    choiceButton(titles, 90, "No title", worn == nil, function()
+        chooseTitle("None")
+    end)
     titles.Parent = content
 
-    local gifts = box(2, true)
-    text(gifts, "What Echo does for you", 17, true, INK, 1)
+    local blade = SwordLooks.worn(state.wearing.blade, state.flags)
+    local blades = box(2, true, 7)
+    text(blades, "Your sword", 17, true, INK, 1)
+    text(blades, blade.line, 13, false, BRASS, 2)
+    for i, look in SwordLooks.all do
+        if SwordLooks.isEarned(look.id, state.flags) then
+            local isWorn = look.id == blade.id
+            choiceButton(blades, 2 + i, if isWorn then `{look.name}  ·  worn` else look.name, isWorn, function()
+                chooseBlade(look.id)
+            end)
+        end
+    end
+    blades.Parent = content
+
+    local gifts = box(3, true)
+    text(gifts, "What Echo gives you", 17, true, INK, 1)
     for i, gift in EchoGifts.all do
         text(gifts, gift.name, 14, true, BRASS, i * 2)
         text(gifts, gift.line, 14, false, INK, i * 2 + 1)
@@ -495,6 +528,7 @@ function JournalController.start(remotes: Folder)
     end)
 
     wearTitle = remotes:WaitForChild(Remotes.WearTitle) :: RemoteEvent
+    wearBlade = remotes:WaitForChild(Remotes.WearBlade) :: RemoteEvent
     local discovered = remotes:WaitForChild(Remotes.Discovered) :: RemoteEvent
     discovered.OnClientEvent:Connect(function(id: unknown, xp: unknown, completed: unknown)
         if Discoveries.isDiscoveryId(id) and type(xp) == "number" then
