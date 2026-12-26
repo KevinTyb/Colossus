@@ -477,7 +477,7 @@ About 44 seconds. He turns to stone and the chains pull him apart, all but his h
 
 **To import (his stone head, and the stone he turns to; the scene also works without it):**
 
-1. Import `~/Documents/WardenStone/WardenStone.fbx` to **ReplicatedStorage**.Art, next to `Warden`, and make sure the folder is called `WardenStone`. Without it he turns to plain slate, and the head is made of his own pieces.
+1. Import `~/Documents/WardenStone/WardenStone.fbx` to **ReplicatedStorage**.Art, next to `Warden`, and make sure the folder is called `WardenStone`. Without it he turns to plain slate, and the head is made of his own pieces, with no real face in it.
 2. Run this once in the command bar:
 
 ```lua
@@ -489,13 +489,14 @@ for _, p in game.ReplicatedStorage.Art.WardenStone:GetDescendants() do if p:IsA(
 - [ ] "Mephisto" stops dead with your last blow. The screen blinks to black and opens on him in the air with his swords crossed. Light runs through them, and both burst into black glass.
 - [ ] He drops onto the stone on his feet, bent over. He never kneels. He straightens up and looks down at you: "No. I do not end." That is the last thing he says.
 - [ ] From behind him: his six wings fall off one after another, the lightning in each one going out for good. Each piece lands flat with a thud, lies there, then goes to dust.
+- [ ] The two hands he held up beside his head sink down as the wings go.
 - [ ] The wind drops until it is silent. One woman begins to sing, softly.
 - [ ] Four great chains come out of the dark by themselves and take hold of him: by both arms, his waist and his back.
-- [ ] The whole hand can be seen behind him, and its fingers begin to move. He looks over his shoulder at it, then turns back to you, fast, and holds out his hand. He says nothing.
+- [ ] The whole hand can be seen behind him, and its fingers begin to move. He looks over his shoulder at it, then turns back to you, fast, and holds out one of his free hands, open, palm up. He says nothing.
 - [ ] Stone creeps up him from the hem of his robe, slowly (about seven and a half seconds). He looks down at it, then up again, only at you. It takes his legs, his chest, his arms down to the fingertips, and his hood last. He moves less and less, and nothing on him jumps.
-- [ ] Close to his hood: the lightning in it wells up once more and goes out, and there is a man's face in there, in stone. Then nothing moves for a moment.
+- [ ] Close to his hood: the lightning in it wells up once more and goes out, and there is a man's face in there, in stone, with his eyes shut. His hood and the fingers on it don't jump as the face appears. Then nothing moves for a moment.
 - [ ] The chains pull tight, and he cracks. They tear off his right arms, then his left, then his legs; he swings from the last chain, and it takes the rest of him. It all goes up into the dark. No blood, no dust that stays: it is stone.
-- [ ] His head falls in its hood, bounces twice, rocks and lies still with the face towards you. The eight fingers break off it as it lands and go to dust.
+- [ ] His head falls in its hood, bounces twice, rocks and lies still with the face towards you. The loose fingers break off it as it lands and go to dust; three stay, still holding his hood.
 - [ ] The fingers of the hand shut over the sky. Black.
 - [ ] Morning: the clouds are open and the light is low and warm. The hand is gone, only the ruins stand round the field, and his head lies on the stone. A small warm light rises out of it, floats past you and on towards the door. The camera comes back behind you and you can move.
 - [ ] "THE WARDEN IS NO MORE" shows across the screen, 800 XP in orbs comes out, and the way out opens.

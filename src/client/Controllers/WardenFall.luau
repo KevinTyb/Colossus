@@ -188,8 +188,7 @@ end
 -- What was him goes: the statue, or as much as there is of it.
 local function clearStatue(act: Act)
     for _, block in act.statue do
-        block.part:Destroy()
-        block.source.LocalTransparencyModifier = act.body.faded
+        WardenStone.release(block, act.body.faded)
     end
     act.statue = {}
 end
@@ -401,8 +400,8 @@ local function handTo(at: Vector3, way: Vector3, palm: Vector3): CFrame
     return CFrame.fromMatrix(at, y:Cross(z), y, z)
 end
 
--- With nothing left to hold, his arms hang; then the chains have them. His left is drawn out
--- and back, and his right he holds out to you all the same, palm up.
+-- With nothing left to hold, his arms hang; then the chains have them, and draw them out and
+-- back. But he has others: one of those he holds out to you, open, palm up.
 local function arms(ground: CFrame, t: number, reaches: Reaches)
     local much = smooth(marks.burst + 0.2, marks.land + 0.5, t)
     if much <= 0 then
@@ -422,10 +421,23 @@ local function arms(ground: CFrame, t: number, reaches: Reaches)
         )
         local pulled =
             handTo(Vector3.new(out * 5, 10.1, 1.5), Vector3.new(out * 0.5, -0.8, 0.25), Vector3.new(-out * 0.6, 0, -1))
-        local goal = hangs:Lerp(pulled, caught)
-        if name == "ArmR" then
+        reaches[name] = {
+            to = ground * hangs:Lerp(pulled, caught),
+            pole = ground:VectorToWorldSpace(Vector3.new(out * 0.7, -0.5, 0.6)),
+            much = much,
+        }
+    end
+    -- (The pair he holds up beside his head sinks as his wings go.)
+    local sinks = smooth(marks.crumble, marks.crumbled, t)
+    for name, out in { Arm2R = 1, Arm2L = -1 } :: { [string]: number } do
+        local goal = handTo(
+            Vector3.new(out * 3.1, 10 + 0.1 * math.sin(t * 1.2 - out) * alive, -2.4),
+            Vector3.new(out * 0.1, -1, -0.2),
+            Vector3.new(-out, 0, -0.4)
+        )
+        if name == "Arm2R" then
             local held = handTo(
-                Vector3.new(1.5, 13.6 + 0.4 * further + shiver, -8.4 - 0.4 * further),
+                Vector3.new(1.7, 13.4 + 0.4 * further + shiver, -7.6 - 0.4 * further),
                 Vector3.new(-0.12, -0.1, -1),
                 Vector3.new(0, 1, 0)
             )
@@ -433,8 +445,8 @@ local function arms(ground: CFrame, t: number, reaches: Reaches)
         end
         reaches[name] = {
             to = ground * goal,
-            pole = ground:VectorToWorldSpace(Vector3.new(out * 0.7, -0.5, 0.6)),
-            much = much,
+            pole = ground:VectorToWorldSpace(Vector3.new(out * 0.7, -0.6, 0.4)),
+            much = sinks,
         }
     end
 end
@@ -641,14 +653,14 @@ local function turnToStone(act: Act, t: number): { Vector3 }
     local still = act.still
     if t < marks.stoned then
         for _, block in blocks do
-            block.part.CFrame = block.source.CFrame
+            block.part.CFrame = WardenStone.at(block)
         end
         return hooks
     elseif still == nil then
         -- He is as he will be now.
         local places: { CFrame } = {}
         for i, block in blocks do
-            places[i] = block.source.CFrame
+            places[i] = WardenStone.at(block)
         end
         local made = {
             places = places,
