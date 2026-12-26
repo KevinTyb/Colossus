@@ -257,4 +257,22 @@ test("Once the Guardian wakes, the tracker points to the Warden's Vault from lev
     assert(string.find(objective.title, "Vault") ~= nil, `Title: {objective.title}`)
 end)
 
+test("Once the Warden is beaten: his head, then whom to show it to, then the valley", function()
+    local state = guardianRepaired(true)
+    state.xp = 1e6
+    local beaten: PlayerFlags.FlagId, taken: PlayerFlags.FlagId = "WardenDefeated", "WardenHeadTaken"
+    state.flags[beaten] = true
+    local objective = Objectives.next(state)
+    assertEqual(objective.id, "FindQuestItem" :: Objectives.ObjectiveId, "take it")
+    state.flags[taken] = true
+    objective = Objectives.next(state)
+    assert(string.find(objective.detail, "the Tinker and the Groundskeeper", 1, true) ~= nil, objective.detail)
+    state.asked = { ["Tinker/WardensHead"] = true }
+    objective = Objectives.next(state)
+    assert(string.find(objective.detail, "to the Groundskeeper.", 1, true) ~= nil, objective.detail)
+    state.asked = { ["Tinker/WardensHead"] = true, ["Groundskeeper/WardensHead"] = true }
+    objective = Objectives.next(state)
+    assertEqual(objective.title, "Explore the valley", "then nothing in particular")
+end)
+
 TestHelpers.finish("Objectives")

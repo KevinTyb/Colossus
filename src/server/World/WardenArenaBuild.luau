@@ -18,6 +18,7 @@
     - "WardenEntry": where a player comes in, facing the field.
     - "WardenExit": the Vault door's prompt, on the way out.
     - "WardenSpot": where the Warden lands, facing the door.
+    - "WardenHead": where his head lies once he is beaten (WardenHeadService).
     - "WardenScenery": what the lightning shows, with a Side (WardenArena.Sides) and
       FromStrike, the first strike that may show it. Only looked at: no collision.
 ]]
@@ -25,6 +26,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local WardenScenes = require(ReplicatedStorage.Shared.Config.WardenScenes)
 local WardenArena = require(ReplicatedStorage.Shared.World.WardenArena)
 
 local Build = require(script.Parent.Build)
@@ -147,13 +149,39 @@ local function buildWalls(folder: Instance)
     end
 end
 
+-- What you bump into at the art's door (measured): its posts, the shut leaves between them,
+-- the lintel over them and the low step they stand on.
+type Block = { size: Vector3, at: Vector3 }
+local DOOR_BLOCKS: { Block } = {
+    { size = Vector3.new(6, 24, 4.6), at = Vector3.new(-7.9, 11, 0) },
+    { size = Vector3.new(6, 24, 4.6), at = Vector3.new(7.9, 11, 0) },
+    { size = Vector3.new(10.6, 21.6, 2.1), at = Vector3.new(0, 11.2, 0) },
+    { size = Vector3.new(21.2, 7.8, 5.6), at = Vector3.new(0, 25.9, 0) },
+    { size = Vector3.new(16.4, 1.2, 6.6), at = Vector3.new(0, 0.07, 0) },
+}
+
 -- The Vault door, standing alone out in the field, with ground on every side of it.
--- With the art in, these blocks are only what you bump into.
+-- With the art in, only blocks to bump into and the light in its seam.
 local function buildDoor(folder: Instance, hidden: boolean)
     local at = origin * CFrame.new(0, 0, WardenArena.DoorZ)
-    local blocks: { Part } = {}
+    local function lit(parent: Instance)
+        local light = Instance.new("PointLight")
+        light.Color = Palette.CoreTeal
+        light.Range = 22
+        light.Brightness = 0.8
+        light.Parent = parent
+    end
+    local prompt = invisible("WardenExit", Vector3.new(6, 6, 1), at * CFrame.new(0, 4, -1.6), folder, false)
+    CollectionService:AddTag(prompt, "WardenExit")
+    if hidden then
+        for _, block in DOOR_BLOCKS do
+            invisible("WardenDoorBlock", block.size, at * CFrame.new(block.at), folder, true)
+        end
+        lit(invisible("WardenDoorLight", Vector3.one, at * CFrame.new(0, 11, -2.4), folder, false))
+        return
+    end
     for _, x in { -7.5, 7.5 } do
-        local post = Build.part(
+        Build.part(
             "VV_Warden_DoorPost",
             Vector3.new(4, 22, 4),
             at * CFrame.new(x, 11, 0),
@@ -161,9 +189,8 @@ local function buildDoor(folder: Instance, hidden: boolean)
             folder,
             { material = Enum.Material.Slate }
         )
-        table.insert(blocks, post)
     end
-    local lintel = Build.part(
+    Build.part(
         "VV_Warden_DoorLintel",
         Vector3.new(21, 4, 4.6),
         at * CFrame.new(0, 24, 0),
@@ -171,7 +198,7 @@ local function buildDoor(folder: Instance, hidden: boolean)
         folder,
         { material = Enum.Material.Slate }
     )
-    local leaf = Build.part(
+    Build.part(
         "VV_Warden_Door",
         Vector3.new(11, 22, 1.6),
         at * CFrame.new(0, 11, 0),
@@ -187,22 +214,7 @@ local function buildDoor(folder: Instance, hidden: boolean)
         folder,
         { material = Enum.Material.Neon, canCollide = false, castShadow = false }
     )
-    local light = Instance.new("PointLight")
-    light.Color = Palette.CoreTeal
-    light.Range = 22
-    light.Brightness = 0.8
-    light.Parent = seam
-    table.insert(blocks, lintel)
-    table.insert(blocks, leaf)
-    table.insert(blocks, seam)
-    if hidden then
-        for _, block in blocks do
-            block.Transparency = 1
-            block.CastShadow = false
-        end
-    end
-    local prompt = invisible("WardenExit", Vector3.new(6, 6, 1), at * CFrame.new(0, 4, -1.6), folder, false)
-    CollectionService:AddTag(prompt, "WardenExit")
+    lit(seam)
 end
 
 -- A finger's joint: how long it is, and how far it bends from the last one: `tilt` over
@@ -575,14 +587,13 @@ local function buildMarks(folder: Instance)
         invisible("WardenEntry", Vector3.new(1, 1, 1), origin * CFrame.new(0, 3, WardenArena.EntryZ), folder, false)
     CollectionService:AddTag(entry, "WardenEntry")
     -- Facing the door (+Z).
-    local spot = invisible(
-        "WardenSpot",
-        Vector3.new(1, 1, 1),
-        origin * CFrame.new(0, 0, WardenArena.WardenZ) * CFrame.Angles(0, math.pi, 0),
-        folder,
-        false
-    )
+    local facing = origin * CFrame.new(0, 0, WardenArena.WardenZ) * CFrame.Angles(0, math.pi, 0)
+    local spot = invisible("WardenSpot", Vector3.new(1, 1, 1), facing, folder, false)
     CollectionService:AddTag(spot, "WardenSpot")
+    -- Where his head lies once he is beaten: whoever has beaten him can take it.
+    local lies = WardenScenes.places.head
+    local head = invisible("WardenHead", Vector3.new(4, 3, 4), facing * CFrame.new(lies.x, 2, lies.z), folder, false)
+    CollectionService:AddTag(head, "WardenHead")
 end
 
 -- Each piece of the art, and for what only the lightning shows, its side and the first
@@ -627,6 +638,9 @@ local ART: { ArtPiece } = {
 -- The art is only looked at: the ground is one flat unseen slab under your feet, so
 -- nobody catches a foot on a crack in the stone.
 local function placeArt(folder: Instance)
+    -- The importer can turn the whole kit half round. Its door says so: it belongs at +Z.
+    local door = Kit.middle(KIT, PREFIX .. "Door")
+    local at = if door ~= nil and door.Z < 0 then origin * CFrame.Angles(0, math.pi, 0) else origin
     invisible(
         "WardenGround",
         Vector3.new(GROUND_HALF * 2, 24, GROUND_HALF * 2),
@@ -636,7 +650,7 @@ local function placeArt(folder: Instance)
     )
     for _, piece in ART do
         local name = PREFIX .. piece.name
-        local part = Kit.place(KIT, name, name, origin, nil, folder)
+        local part = Kit.place(KIT, name, name, at, nil, folder)
         if part == nil then
             warn(`The {KIT} kit has no {name}: import it again.`)
             continue
@@ -649,7 +663,7 @@ local function placeArt(folder: Instance)
             markScenery(part, piece.side, piece.from or 1)
         end
     end
-    local glow = Kit.place(KIT, PREFIX .. "Door_Glow", PREFIX .. "Door_Glow", origin, nil, folder)
+    local glow = Kit.place(KIT, PREFIX .. "Door_Glow", PREFIX .. "Door_Glow", at, nil, folder)
     if glow ~= nil then
         glow.CanCollide = false
         glow.CanQuery = false

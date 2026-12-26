@@ -13,6 +13,7 @@
 local Archive = require("../World/Archive")
 local Temple = require("../World/Temple")
 local Colossi = require("../Config/Colossi")
+local Dialogue = require("../Config/Dialogue")
 local Inventory = require("../Inventory/Inventory")
 local Items = require("../Config/Items")
 local PlayerFlags = require("../Config/PlayerFlags")
@@ -46,6 +47,8 @@ export type ObjectiveState = {
     restoration: Restoration.RestorationState,
     flags: PlayerFlags.Flags,
     xp: number,
+    -- What the player has asked whom (Config/Dialogue).
+    asked: Dialogue.Asked?,
 }
 
 local COLOSSUS: Colossi.ColossusId = "Groundskeeper"
@@ -152,12 +155,9 @@ local function hasFlag(state: ObjectiveState, flag: PlayerFlags.FlagId): boolean
 end
 
 --[[
-    The Guardian's seven systems: a repair the player can make now comes first, then
-    the next system in GUARDIAN_ORDER (craft, gather or find what it needs).
-]]
---[[
     After the Guardian wakes (the end of the main story): the Warden's Vault, at the top
-    of the temple's spiral stair, which opens at level 8. It is optional.
+    of the temple's spiral stair, which opens at level 8. It is optional. Once he is beaten,
+    his head: to take, and to show to those who may know it.
 ]]
 local function afterGuardian(state: ObjectiveState): Objective
     if not Temple.vaultOpen(state.xp) then
@@ -167,6 +167,30 @@ local function afterGuardian(state: ObjectiveState): Objective
             detail = "The Guardian is awake. Something stirs at the top of the temple's spiral stair, and it will not open to you yet.",
         }
     end
+    local head: QuestItems.QuestItemId = "WardensHead"
+    if hasFlag(state, "WardenDefeated") then
+        if not hasFlag(state, "WardenHeadTaken") then
+            return {
+                id = "FindQuestItem",
+                title = "Take the Warden's head",
+                detail = "It lies where he fell, on the field behind the Vault door.",
+            }
+        end
+        local names = Dialogue.unshown(head, state.asked or {})
+        if #names > 0 then
+            local whom = string.gsub(table.concat(names, " and "), "The ", "the ")
+            return {
+                id = "Explore",
+                title = "Show the Warden's head",
+                detail = `Someone in the valley may know the face. Show it to {whom}.`,
+            }
+        end
+        return {
+            id = "Explore",
+            title = "Explore the valley",
+            detail = "The storm over the temple is gone, and the Warden with it. Something small got out when he fell.",
+        }
+    end
     return {
         id = "Explore",
         title = "Climb to the Warden's Vault",
@@ -174,6 +198,10 @@ local function afterGuardian(state: ObjectiveState): Objective
     }
 end
 
+--[[
+    The Guardian's seven systems: a repair the player can make now comes first, then
+    the next system in GUARDIAN_ORDER (craft, gather or find what it needs).
+]]
 local function towardsGuardian(state: ObjectiveState): Objective
     local where = "at its post on the walkway round the Guardian's feet"
     if Restoration.isAwakened(state.restoration, GUARDIAN) then

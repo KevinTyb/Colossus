@@ -123,12 +123,13 @@ local CHANGE: Bosses.Scene = {
 }
 table.freeze(CHANGE)
 
--- His second bar is empty (docs 17-Warden-Defeat.md, "The hand closes"). His swords burst
--- and he lands on his feet: he doesn't kneel now either. His wings fall off him, the chains
--- he called come for him by themselves, and the fingers begin to move. He begs, as he said
--- you would. Then the hand has him, and it is morning.
+-- His second bar is empty (Kevin, 25 and 26 Dec 2026). His swords burst and he lands on his
+-- feet: he doesn't kneel now either. His wings fall off him, and the chains he once called
+-- take hold of him by themselves. He holds his hand out to you and says nothing, while he
+-- turns to stone from the feet up, as the giants once did. Then the chains pull the statue
+-- apart, until only his head is left, in its hood, and it is morning.
 local FALL: Bosses.Scene = {
-    seconds = 35.5,
+    seconds = 44.5,
     marks = table.freeze({
         -- As in his change: everyone is put in their places behind a blink of black.
         set = 0.45,
@@ -145,20 +146,26 @@ local FALL: Bosses.Scene = {
         chains = 11,
         hooked = 12.4,
         fingers = 13.2,
-        -- He looks up at it, turns back to you, and holds out his hand.
+        -- He looks over his shoulder at it, turns back to you, and holds out his hand.
         look = 13.9,
         turn = 16,
-        reach = 17,
-        drag = 20.2,
-        -- They have him: black.
-        close = 23.4,
-        black = 23.9,
-        -- The clouds open on the morning, and his empty hood comes down.
-        dawn = 25,
-        hood = 26,
-        lands = 30.2,
-        -- The light that was in it.
-        light = 31,
+        reach = 16.8,
+        -- The stone, from his feet to the light in his hood, which goes out last.
+        stone = 18,
+        stoned = 25.6,
+        -- Nothing moves. Then the chains pull tight, and it cracks.
+        strain = 27.2,
+        -- They have his arms, his legs, and the rest of him. His head falls, and lies there.
+        arms = 29,
+        legs = 30.8,
+        neck = 32.4,
+        rests = 34.2,
+        -- The hand shuts on what it has: black.
+        close = 35.3,
+        black = 35.7,
+        -- The clouds open on the morning, and the light that was in him leaves.
+        dawn = 36.9,
+        light = 39.6,
     }),
     lines = table.freeze({
         table.freeze({
@@ -167,19 +174,19 @@ local FALL: Bosses.Scene = {
             speaker = "Warden",
             seconds = 3.6,
         }),
-        table.freeze({
-            at = 17.7,
-            text = "Please...",
-            speaker = "Warden",
-            seconds = 2.4,
-        }),
     }),
 }
 table.freeze(FALL)
 
 -- Where the players are put for them: this far in front of him, side by side, this far apart.
 -- And where it leaves him: hanging this high in the air, this far behind where he stood.
-local PLACES = table.freeze({ back = 19, apart = 8, aloft = table.freeze({ up = 20, back = 24 }) })
+local PLACES = table.freeze({
+    back = 19,
+    apart = 8,
+    aloft = table.freeze({ up = 20, back = 24 }),
+    -- Where his head comes to lie, from his spot (he faces -Z).
+    head = table.freeze({ x = 1.2, z = -6 }),
+})
 
 -- Going through the Vault door: the screen fades to black, stays black while the door
 -- shuts behind you, then the field comes up out of the dark as the scene begins.

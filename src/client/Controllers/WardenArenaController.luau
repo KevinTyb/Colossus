@@ -15,7 +15,7 @@
     Once he is beaten (WardenFall) the storm dies away: the clouds open on an early
     morning, and what stands round the field shows in it, but the hand has gone with him.
     It stays so for whoever has beaten him, until somebody who hasn't comes in and wakes
-    him.
+    him. His stone head lies there until they take it (server WardenHeadService).
 
     Being on the field at all is what turns this on, so dying or leaving always brings
     the valley's sky back. The server (WardenService) moves the player behind the black
@@ -39,6 +39,7 @@ local Temple = require(Shared:WaitForChild("World"):WaitForChild("Temple"))
 local WardenArena = require(Shared:WaitForChild("World"):WaitForChild("WardenArena"))
 
 local AreaController = require(script.Parent.AreaController)
+local HeldHead = require(script.Parent.HeldHead)
 local MusicController = require(script.Parent.MusicController)
 local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -54,12 +55,15 @@ local WardenHand = require(script.Parent.WardenHand)
 local WardenIntro = require(script.Parent.WardenIntro)
 local WardenSky = require(script.Parent.WardenSky)
 local WardenSoundscape = require(script.Parent.WardenSoundscape)
+local WardenStone = require(script.Parent.WardenStone)
 local WardenWind = require(script.Parent.WardenWind)
 local WeatherController = require(script.Parent.WeatherController)
 
 local hex = Color3.fromHex
-local MET_FLAG: PlayerFlags.FlagId = "WardenMet"
 local BEATEN_FLAG: PlayerFlags.FlagId = "WardenDefeated"
+local TAKEN_FLAG: PlayerFlags.FlagId = "WardenHeadTaken"
+-- How long you hold his head up as you take it.
+local HELD_UP_SECONDS = 4
 
 -- Phase 1: only what is near you, and him.
 local DARK: WeatherController.Look = {
@@ -689,11 +693,43 @@ local function endFall()
     end
 end
 
+local function offerHead(there: boolean)
+    local mark = tagged("WardenHead")
+    local prompt = if mark ~= nil then mark:FindFirstChildOfClass("ProximityPrompt") else nil
+    if prompt ~= nil and prompt.Enabled ~= there then
+        prompt.Enabled = there
+    end
+end
+
+-- His head on the stone, for whoever has beaten him and hasn't taken it: only they see it, and
+-- only they are asked.
+local headLies = false
+local function showHead(spot: CFrame, beaten: boolean)
+    local place, state = sky, StateController.get()
+    local there = beaten and state ~= nil and state.flags[TAKEN_FLAG] ~= true
+    if headLies and beaten and not there then
+        -- They have just taken it.
+        HeldHead.raise()
+        task.delay(HELD_UP_SECONDS, HeldHead.lower)
+        SoundPlayer.play(Sfx.warden.grind, spot.Position, 0.6)
+    end
+    headLies = there
+    if place ~= nil then
+        if there then
+            WardenStone.lay(place.folder, spot)
+        else
+            WardenStone.clear(place.folder)
+        end
+    end
+    offerHead(there)
+end
+
 -- In his fight, or before it: standing in the field, breathing, closed in phase 1 and
 -- open in phase 2.
 local function updateWarden(box: BasePart, dt: number)
     local body, spot = warden, tagged("WardenSpot")
     if body == nil or spot == nil then
+        offerHead(false)
         return
     end
     local model = wardenModel()
@@ -716,9 +752,7 @@ local function updateWarden(box: BasePart, dt: number)
         elseif ending then
             endFall()
         end
-        if place ~= nil then
-            WardenFall.takeHood(place.folder)
-        end
+        showHead(spot.CFrame, false)
         sing(if model:GetAttribute("Phase") == 2 then "WardenNightmare" else "WardenDuel")
         -- As loud as it should be, wherever the scene was skipped.
         MusicController.level(1, 2)
@@ -739,13 +773,11 @@ local function updateWarden(box: BasePart, dt: number)
         WardenBody.wear(body, WardenBody.FirstForm)
     end
     actor, dark = nil, 0
-    -- Beaten, there is only his hood.
-    local place = sky
-    WardenBody.fade(body, if beatenHere() then 1 else 0)
-    if beatenHere() then
-        if place ~= nil then
-            WardenFall.leaveHood(body, spot.CFrame, place.folder)
-        end
+    -- Beaten, there is only his head, until it is taken.
+    local beaten = beatenHere()
+    WardenBody.fade(body, if beaten then 1 else 0)
+    showHead(spot.CFrame, beaten)
+    if beaten then
         return
     end
     local step = dt / OPEN_SECONDS
@@ -803,14 +835,13 @@ local function update(dt: number)
     end
 end
 
--- The full scene is only for whoever hasn't met him; the end of it for the rest. In
--- Studio, tick the Workspace attribute ReplayWardenIntro to see it all again (and to fight
--- him again).
+-- The full scene plays the first time you go in each time you play; coming back after a
+-- fall, only the end of it. In Studio, tick the Workspace attribute ReplayWardenIntro to see
+-- it all again (and to fight him again).
+local introSeen = false
 local function introFrom(): number
-    local state = StateController.get()
-    local met = state ~= nil and state.flags[MET_FLAG] == true
     local replay = RunService:IsStudio() and workspace:GetAttribute("ReplayWardenIntro") == true
-    return if met and not replay then WardenScenes.intro.marks.again else 0
+    return if introSeen and not replay then WardenScenes.intro.marks.again else 0
 end
 
 local function arrive(ready: RemoteEvent)
@@ -839,6 +870,8 @@ local function arrive(ready: RemoteEvent)
         body = WardenBody.build(place.folder)
         fade(false)
     else
+        local from = introFrom()
+        introSeen = true
         body = WardenIntro.play(character, entry.CFrame, spot.CFrame, place.folder, {
             reveal = function()
                 fade(false)
@@ -847,7 +880,7 @@ local function arrive(ready: RemoteEvent)
                 WardenSky.kindle(place, place.centre:PointToObjectSpace(at), softness())
             end,
             light = lightField,
-        }, introFrom())
+        }, from)
     end
     -- Unless they left, or fell, in the middle of it.
     if sky == place then
