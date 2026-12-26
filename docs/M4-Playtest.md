@@ -646,7 +646,7 @@ No art to import for this step.
 
 **The card and the title**
 
-- [ ] A moment after Echo has woken and you can move again, a dark card says "Keeper of Lost Knowledge" and what Echo does for you, in three short pieces. "Go on" closes it, and it comes only once.
+- [ ] A moment after Echo has woken and you can move again, a dark card says "Keeper of Lost Knowledge" and what Echo gives you, in four short pieces. "Go on" closes it, and it comes only once.
 - [ ] The Journal (J) now has two pages, "Discoveries" and "Echo". On Echo's page you can choose the title you wear, or none.
 - [ ] A friend sees your title in gold over your head, and it changes when you choose another one. You don't see your own.
 
@@ -672,3 +672,21 @@ No art to import for this step.
 - [ ] Are the words right for the valley? Tell me which line you would change.
 
 The seven places (skip this list if you want to find them yourself): in front of the Restorer's Lodge in the Camp, on the path to the Groundskeeper, by the old rails in the Quarry, beside the Luminous Heart in the hidden chamber of the Caverns, in front of the altar in the Sentinel Ruins, on the boards in front of the Guardian, and at the top of the temple's spiral stair.
+
+## Step 17: the folded wings
+
+Your pick for Echo's own sword: brass and mended crystal, with folded wings and the owl's face on the guard.
+
+**To import:**
+
+1. Import `~/Documents/Sword_Echo/Sword_Echo.fbx` to **ServerStorage**.Art, next to `Sword_T3`, and make sure it is called `Sword_Echo`. Without it, the choice is there but your own blade stays in your hand.
+
+**Quick way in:** tick `TestEchoGifts`, as in Step 16. Then open the Journal (J), page "Echo", and choose "The folded wings" under "Your sword".
+
+- [ ] The sword changes in your hand at once. The owl's good eye glows, and with the later swords the cracked one does too.
+- [ ] Its aura is pale teal instead of red, and turns and grows with your level like the red one. Once your blade has awakened, a golden strand turns the other way through it.
+- [ ] Every attack works as before, with trails in its own colour: the three swings, the charged one, and the dive.
+- [ ] Take the pick out (2): the sword lies flat on your back. It doesn't cut into you, and it doesn't get in Echo's way.
+- [ ] Choose your own blade again: it is as it was. Your choice is still there after you leave and rejoin.
+- [ ] A friend sees the sword you chose.
+- [ ] If you wear it when you reach level 10, your own blade comes back to your hand to awaken. After that you can choose again.

@@ -17,12 +17,17 @@
     spiral that glow brighter with the player's level; the spiral is
     joined with a Motor6D named "AuraSpin" so each client can spin it round the blade
     (SwordAuraController). Returns nil if the tier has no art or the character no hand.
+
+    Two swords replace the tier's own: the awakened blade (level 10, Sword_T3, pieces SW3_*) and
+    any look the player has chosen to wear (Config/SwordLooks, such as Sword_Echo, pieces
+    SWE_*). Both are sized to the tier's sword, whatever scale they were imported at.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local SwordConfig = require(ReplicatedStorage.Shared.Config.SwordConfig)
+local SwordLooks = require(ReplicatedStorage.Shared.Config.SwordLooks)
 
 local SwordMesh = {}
 
@@ -32,79 +37,111 @@ local DARK_GEM = Color3.fromHex("#2B3A3E")
 local REQUIRED = { "Blade", "Guard", "Seams", "Gem1", "Gem2", "Gem3" }
 local OPTIONAL = { "Aura", "AuraSpiral" }
 
--- The template for a sword tier, if its art has been imported into this place, and
--- the tier that art is (a lower tier's art stands in until the higher one is imported).
-function SwordMesh.template(tier: number): (Model?, number)
-    local art = ServerStorage:FindFirstChild("Art")
-    for candidate = tier, 1, -1 do
-        local template = if art ~= nil then art:FindFirstChild(`Sword_T{candidate}`) else nil
-        if template ~= nil and template:IsA("Model") then
-            return template, candidate
-        end
-    end
-    return nil, tier
+-- A sword as imported: its model, and what the names of its pieces start with.
+export type Art = { model: Model, prefix: string }
+
+local function artNamed(name: string, prefix: string): Art?
+    local folder = ServerStorage:FindFirstChild("Art")
+    local model = if folder ~= nil then folder:FindFirstChild(name) else nil
+    return if model ~= nil and model:IsA("Model") then { model = model, prefix = prefix } else nil
 end
 
-local function findPart(template: Model, name: string): BasePart?
-    local found = template:FindFirstChild(name, true)
+-- The art for a sword tier, if it has been imported into this place (a lower tier's art
+-- stands in until the higher one is imported).
+function SwordMesh.template(tier: number): Art?
+    for candidate = tier, 1, -1 do
+        local art = artNamed(`Sword_T{candidate}`, `SW{candidate}`)
+        if art ~= nil then
+            return art
+        end
+    end
+    return nil
+end
+
+local function findPart(art: Art, piece: string): BasePart?
+    local found = art.model:FindFirstChild(`{art.prefix}_{piece}`, true)
     if found ~= nil and found:IsA("BasePart") then
         return found
     end
     return nil
 end
 
+-- The awakened blade is a touch longer than the tier's own.
+local AWAKENED_LENGTH = 1.12
+
+-- What a sword is built with, besides its tier and its owner's level.
+export type Options = {
+    -- Whether the blade has awakened (level 10, after the cutscene).
+    fused: boolean?,
+    -- Where it hangs, if it isn't in the hand.
+    holster: Holster?,
+    -- The look its owner wears; their own blade if left out.
+    look: SwordLooks.Look?,
+}
+
 --[[
     Clones the tier's sword into the character's right hand. `level` sets how strong the
     aura starts (clients keep it up to date for their own player). Returns the Model
     (not yet parented) or nil.
 ]]
-local AWAKENED_LENGTH = 1.12
-
-function SwordMesh.build(swordTier: number, level: number, character: Model, fused: boolean?, holster: Holster?): Model?
-    local template, tier = SwordMesh.template(swordTier)
-    local referenceLength = if template ~= nil then SwordMesh.lengthOf(template, tier) else nil
-    -- The awakened blade (level 10, after the blade awakening) has its own art, when
-    -- imported: Sword_T3, with parts named SW3_*.
-    local awakenedArt = if fused then SwordMesh.awakenedTemplate() else nil
-    if awakenedArt ~= nil then
-        template, tier = awakenedArt, 3
+function SwordMesh.build(swordTier: number, level: number, character: Model, options: Options): Model?
+    local fused, holster = options.fused == true, options.holster
+    local tierArt = SwordMesh.template(swordTier)
+    local referenceLength = if tierArt ~= nil then SwordMesh.lengthOf(tierArt) else nil
+    local look: SwordLooks.Look? = options.look
+    local lookArt = if look ~= nil and look.art ~= nil then artNamed(look.art.model, look.art.prefix) else nil
+    if lookArt == nil then
+        -- (Or its art hasn't been imported yet: their own blade it is.)
+        look = nil
     end
+    local instead = lookArt or (if fused then artNamed("Sword_T3", "SW3") else nil)
+    local template = instead or tierArt
     if template == nil then
         return nil
     end
+    local auraColor = Color3.fromHex(if look ~= nil and look.aura ~= nil then look.aura else SwordConfig.AuraColorHex)
+    local second = Color3.fromHex(if look ~= nil and look.second ~= nil then look.second else SwordConfig.DarkColorHex)
     local gripHolder = SwordMesh.gripFor(character, holster)
     if gripHolder == nil then
         return nil
     end
     local hand: BasePart = gripHolder
-    local blade = findPart(template, `SW{tier}_Blade`)
+    local blade = findPart(template, "Blade")
     if blade == nil then
-        warn(`[SwordMesh] Sword_T{tier} is missing SW{tier}_Blade`)
+        warn(`[SwordMesh] {template.model.Name} is missing {template.prefix}_Blade`)
         return nil
     end
     local grip = blade:GetPivot().Position
-    local tipMarker = findPart(template, `SW{tier}_AuraTip`)
+    local tipMarker = findPart(template, "AuraTip")
     local toward = (if tipMarker ~= nil then tipMarker.Position else blade.Position) - grip
     local templateGrip = CFrame.new(grip) * SwordMesh.alignment(toward)
+    local guard = findPart(template, "Guard")
+    if holster ~= nil and holster.flat and guard ~= nil then
+        local across = SwordMesh.across(templateGrip, guard)
+        if across.X < across.Y then
+            templateGrip *= CFrame.Angles(0, 0, math.pi / 2)
+        end
+    end
     -- Art can come in at any import scale, so a replacement blade is sized to the
-    -- regular sword's length (times AWAKENED_LENGTH, a touch longer and more menacing).
+    -- regular sword's length (and once awakened, a touch longer and more menacing).
     local scale = 1
-    local ownLength = if awakenedArt ~= nil then SwordMesh.lengthOf(template, tier) else nil
+    local ownLength = if instead ~= nil then SwordMesh.lengthOf(instead) else nil
     if referenceLength ~= nil and ownLength ~= nil and ownLength > 0.01 then
-        scale = referenceLength * AWAKENED_LENGTH / ownLength
+        scale = referenceLength * (if fused then AWAKENED_LENGTH else 1) / ownLength
     end
     local model = Instance.new("Model")
     hand.Parent = model
     model:SetAttribute("Holstered", holster ~= nil)
     model:SetAttribute("AuraLevel", level)
-    model:SetAttribute("AuraColor", Color3.fromHex(SwordConfig.AuraColorHex))
+    model:SetAttribute("AuraColor", auraColor)
+    model:SetAttribute("SecondColor", second)
 
     local placed: { [string]: BasePart } = {}
     local function place(suffix: string, required: boolean): BasePart?
-        local source = findPart(template, `SW{tier}_{suffix}`)
+        local source = findPart(template, suffix)
         if source == nil then
             if required then
-                warn(`[SwordMesh] Sword_T{tier} is missing SW{tier}_{suffix}`)
+                warn(`[SwordMesh] {template.model.Name} is missing {template.prefix}_{suffix}`)
             end
             return nil
         end
@@ -155,8 +192,9 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
     end
 
     -- The awakened blade turns menacing: its seams and gems burn ember red, a red glow
-    -- hugs the blade, it lights its surroundings and sheds dark embers.
-    local glow = if fused then Color3.fromHex(SwordConfig.AuraColorHex) else TEAL
+    -- hugs the blade, it lights its surroundings and sheds dark embers. (Another look keeps
+    -- its own light, and sheds that.)
+    local glow = if look ~= nil and look.glow ~= nil then Color3.fromHex(look.glow) elseif fused then auraColor else TEAL
     local seams = placed.Seams
     seams.Material = Enum.Material.Neon
     seams.Color = glow
@@ -169,20 +207,20 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, fus
         gem.CastShadow = false
     end
     if fused then
-        SwordMesh.dressAwakened(placed.Blade, hand, model)
+        SwordMesh.dressAwakened(placed.Blade, hand, model, auraColor, second)
     end
     local stage = SwordConfig.stage(level)
     local aura: BasePart? = placed.Aura
     if aura ~= nil then
         aura.Material = Enum.Material.Neon
-        aura.Color = Color3.fromHex(SwordConfig.AuraColorHex)
+        aura.Color = auraColor
         aura.CastShadow = false
         aura.Transparency = stage.shell
     end
     local spiral: BasePart? = placed.AuraSpiral
     if spiral ~= nil then
         spiral.Material = Enum.Material.Neon
-        spiral.Color = Color3.fromHex(SwordConfig.AuraColorHex)
+        spiral.Color = auraColor
         spiral.CastShadow = false
         spiral.Transparency = stage.spiral
         -- Spun round the grip's Z axis (the blade's axis) by each client.
@@ -199,9 +237,10 @@ end
 
 --[[
     Where a weapon sits when it isn't in use: a part of the body and an offset from it,
-    in that part's space. The weapon's grip goes there instead of in the right hand.
+    in that part's space. The weapon's grip goes there instead of in the right hand. `flat`
+    turns a sword so that its thin side faces the grip's +Y, however its art is made.
 ]]
-export type Holster = { part: string, offset: CFrame }
+export type Holster = { part: string, offset: CFrame, flat: boolean? }
 
 --[[
     An invisible "Grip" part at the weapon's grip, welded to the right hand or to its
@@ -231,31 +270,34 @@ function SwordMesh.gripFor(character: Model, holster: Holster?): BasePart?
     return grip
 end
 
+-- How big a piece of the art is along the axes of its grip.
+function SwordMesh.across(grip: CFrame, piece: BasePart): Vector3
+    local turned, size = grip:ToObjectSpace(piece.CFrame), piece.Size
+    local x, y, z = turned.XVector * size.X, turned.YVector * size.Y, turned.ZVector * size.Z
+    return Vector3.new(
+        math.abs(x.X) + math.abs(y.X) + math.abs(z.X),
+        math.abs(x.Y) + math.abs(y.Y) + math.abs(z.Y),
+        math.abs(x.Z) + math.abs(y.Z) + math.abs(z.Z)
+    )
+end
+
 -- Grip-to-tip length of a sword template (AuraTip marker, else the blade's middle x2).
-function SwordMesh.lengthOf(template: Model, tier: number): number?
-    local blade = findPart(template, `SW{tier}_Blade`)
+function SwordMesh.lengthOf(art: Art): number?
+    local blade = findPart(art, "Blade")
     if blade == nil then
         return nil
     end
     local grip = blade:GetPivot().Position
-    local tip = findPart(template, `SW{tier}_AuraTip`)
+    local tip = findPart(art, "AuraTip")
     if tip ~= nil then
         return (tip.Position - grip).Magnitude
     end
     return (blade.Position - grip).Magnitude * 2
 end
 
--- The awakened blade's own art (ServerStorage.Art.Sword_T3), if imported.
-function SwordMesh.awakenedTemplate(): Model?
-    local art = ServerStorage:FindFirstChild("Art")
-    local template = if art ~= nil then art:FindFirstChild("Sword_T3") else nil
-    return if template ~= nil and template:IsA("Model") then template else nil
-end
-
--- The awakened blade's extras: a red glow shell just round the blade, a light, and
--- dark embers drifting off it.
-function SwordMesh.dressAwakened(blade: BasePart, hand: BasePart, model: Model)
-    local red = Color3.fromHex(SwordConfig.AuraColorHex)
+-- The awakened blade's extras: a glow shell just round the blade, a light, and embers drifting
+-- off it that go from the first colour to the second (red to dark, on their own blade).
+function SwordMesh.dressAwakened(blade: BasePart, hand: BasePart, model: Model, color: Color3, second: Color3)
     local edge = blade:Clone()
     for _, child in edge:GetChildren() do
         child:Destroy()
@@ -264,7 +306,7 @@ function SwordMesh.dressAwakened(blade: BasePart, hand: BasePart, model: Model)
     edge.Size = blade.Size * 1.05
     edge.CFrame = blade.CFrame
     edge.Material = Enum.Material.Neon
-    edge.Color = red
+    edge.Color = color
     edge.Transparency = 0.8
     edge.CastShadow = false
     local weld = Instance.new("WeldConstraint")
@@ -275,7 +317,7 @@ function SwordMesh.dressAwakened(blade: BasePart, hand: BasePart, model: Model)
 
     local light = Instance.new("PointLight")
     light.Name = "AwakenedGlow"
-    light.Color = red
+    light.Color = color
     light.Range = 9
     light.Brightness = 1.3
     light.Shadows = false
@@ -284,8 +326,8 @@ function SwordMesh.dressAwakened(blade: BasePart, hand: BasePart, model: Model)
     local embers = Instance.new("ParticleEmitter")
     embers.Name = "AwakenedEmbers"
     embers.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, red),
-        ColorSequenceKeypoint.new(1, Color3.fromHex(SwordConfig.DarkColorHex)),
+        ColorSequenceKeypoint.new(0, color),
+        ColorSequenceKeypoint.new(1, second),
     })
     embers.LightEmission = 0.6
     embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(1, 0) })

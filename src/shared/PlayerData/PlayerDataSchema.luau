@@ -13,7 +13,7 @@
        the Caverns shaft and visited areas are flags, which version 2 already had.
     4. Dialogue questions asked (so a speaker's reaction to a moment comes first only
        once, ever). Older saves start with none asked.
-    5. What the player has chosen to wear (their title). Older saves have chosen nothing.
+    5. What the player has chosen to wear (their title, their sword's look). Older saves have chosen nothing.
 ]]
 
 local Colossi = require("../Config/Colossi")

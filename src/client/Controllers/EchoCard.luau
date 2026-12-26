@@ -8,9 +8,12 @@
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+
+local HudLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ui"):WaitForChild("HudLayout"))
 
 local UiScale = require(script.Parent.UiScale)
 
@@ -19,6 +22,9 @@ local PARCHMENT = Color3.fromHex("#F4EBD8")
 local GOLD = Color3.fromHex("#E8C27A")
 local PALE = Color3.fromHex("#9FF5E6")
 local WIDTH = 600
+-- Above the bottom of the screen by this much, and where the screen is lower than that (phones,
+-- in the card's own pixels), by less, so that a long card fits.
+local ABOVE, LOW_SCREEN, ABOVE_LOW = 96, 640, 28
 -- Letters written out in a second, and the pause between two lines (seconds).
 local WRITES, PAUSE = 46, 0.35
 local FADE = 0.35
@@ -82,6 +88,16 @@ local function garamond(italic: boolean): Font
     )
 end
 
+local function above(): number
+    local camera = workspace.CurrentCamera
+    if camera == nil then
+        return ABOVE
+    end
+    local view = camera.ViewportSize
+    local high = view.Y / HudLayout.compute(view.X, view.Y).scale
+    return if high < LOW_SCREEN then ABOVE_LOW else ABOVE
+end
+
 function EchoCard.close()
     local now = open
     if now == nil then
@@ -115,7 +131,7 @@ function EchoCard.show(what: Card)
     local card = Instance.new("Frame")
     card.Name = "Card"
     card.AnchorPoint = Vector2.new(0.5, 1)
-    card.Position = UDim2.new(0.5, 0, 1, -96)
+    card.Position = UDim2.new(0.5, 0, 1, -above())
     card.Size = UDim2.fromOffset(WIDTH, 0)
     card.AutomaticSize = Enum.AutomaticSize.Y
     card.BackgroundColor3 = INK
