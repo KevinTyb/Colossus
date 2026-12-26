@@ -50,7 +50,8 @@ local HALF_WIDTH = 215
 
 local PromptController = {}
 
-local gui: ScreenGui? = nil
+-- The ones that float beside things have a screen of their own, which nothing scales.
+local boards: ScreenGui? = nil
 local column: Frame? = nil
 local shown: { [ProximityPrompt]: Shown } = {}
 
@@ -172,11 +173,13 @@ end
 -- Beside the thing itself, for keys and gamepads. A click on it works too.
 local function floating(prompt: ProximityPrompt, kind: InputKind.Kind): Shown?
     local parent = prompt.Parent
-    local screen = gui
-    if parent == nil or screen == nil then
+    if parent == nil or boards == nil then
         return nil
     end
-    local at: Instance? = if parent:IsA("Model") then parent.PrimaryPart else parent
+    local at: Instance? = parent
+    if parent:IsA("Model") then
+        at = parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)
+    end
     if at == nil then
         return nil
     end
@@ -189,10 +192,9 @@ local function floating(prompt: ProximityPrompt, kind: InputKind.Kind): Shown?
     board.Active = true
     board.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     board.Enabled = not Screens.isCovered()
-    local scale = Instance.new("UIScale")
-    scale.Scale = UiScale.now()
-    scale.Parent = board
-    board.Size = UDim2.fromOffset(460 * scale.Scale, 100 * scale.Scale)
+    -- Made at its right size at once: a UIScale in here can make the words vanish.
+    local k = UiScale.now()
+    board.Size = UDim2.fromOffset(460 * k, 100 * k)
     -- The middle of the stone is where the prompt is, and the words run to the right of it.
     board.SizeOffset = Vector2.new(0.5 - 45 / 460 + prompt.UIOffset.X / 460, prompt.UIOffset.Y / 100)
 
@@ -202,31 +204,31 @@ local function floating(prompt: ProximityPrompt, kind: InputKind.Kind): Shown?
     row.AutoButtonColor = false
     row.Selectable = false
     row.AnchorPoint = Vector2.new(0, 0.5)
-    row.Position = UDim2.fromOffset(24, 50)
-    row.AutomaticSize = Enum.AutomaticSize.X
-    row.Size = UDim2.fromOffset(0, 46)
-    Look.smoke(row, "Streak", 34, 10, 1)
+    row.Position = UDim2.fromOffset(24 * k, 50 * k)
+    row.Size = UDim2.fromOffset(0, 46 * k)
+    Look.smoke(row, "Streak", 34 * k, 10 * k, k)
     local inner = Look.holder("Inner", row)
     inner.AutomaticSize = Enum.AutomaticSize.X
     inner.Size = UDim2.fromScale(0, 1)
-    Look.list(inner, 11, true)
+    Look.list(inner, 11 * k, true)
+    Look.follow(row, inner, "X")
     local stone: GuiObject
     if kind == "Gamepad" then
         local image = Instance.new("ImageLabel")
         image.BackgroundTransparency = 1
-        image.Size = UDim2.fromOffset(42, 42)
+        image.Size = UDim2.fromOffset(42 * k, 42 * k)
         image.Image = UserInputService:GetImageForKeyCode(prompt.GamepadKeyCode)
         stone = image
     else
-        stone = Look.cap(nil, keyName(prompt.KeyboardKeyCode), 42)
+        stone = Look.cap(nil, keyName(prompt.KeyboardKeyCode), 42 * k)
     end
     stone.LayoutOrder = 1
     stone.Parent = inner
     local light = risingLight(stone)
-    local connections = words(inner, prompt, 1, "Hold")
+    local connections = words(inner, prompt, k, "Hold")
     table.insert(connections, holdsWhilePressed(row, prompt))
     row.Parent = board
-    board.Parent = screen
+    board.Parent = boards
     appear(row)
     return { root = board, light = light, connections = connections, filling = nil }
 end
@@ -242,7 +244,6 @@ local function pressable(prompt: ProximityPrompt): Shown?
     button.BackgroundTransparency = 1
     button.AutoButtonColor = false
     button.Selectable = false
-    button.AutomaticSize = Enum.AutomaticSize.X
     button.Size = UDim2.fromOffset(0, 92)
     button.Parent = parent
     Look.smoke(button, "Streak", 50, 8, 1.35)
@@ -250,6 +251,7 @@ local function pressable(prompt: ProximityPrompt): Shown?
     inner.AutomaticSize = Enum.AutomaticSize.X
     inner.Size = UDim2.fromScale(0, 1)
     Look.list(inner, 14, true)
+    Look.follow(button, inner, "X")
     local stone = Look.diamond("Stone", 88, ICONS[prompt.ActionText] or "IconMark")
     stone.LayoutOrder = 1
     -- The button around it takes the finger.
@@ -324,7 +326,12 @@ function PromptController.start()
     screen.DisplayOrder = 3
     screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
     Screens.add(screen)
-    gui = screen
+    local floats = Instance.new("ScreenGui")
+    floats.Name = "FloatingPrompts"
+    floats.ResetOnSpawn = false
+    floats.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    floats.Parent = Players.LocalPlayer.PlayerGui
+    boards = floats
 
     local frame = Look.holder("Column", screen)
     frame.AnchorPoint = Vector2.new(0.5, 1)

@@ -384,11 +384,11 @@ local function showFind(id: Discoveries.DiscoveryId, xp: number, completed: bool
     card.AnchorPoint = Vector2.new(0.5, 0)
     card.Position = UDim2.new(0.5, 0, 0, 84)
     card.Size = UDim2.fromOffset(460, 0)
-    card.AutomaticSize = Enum.AutomaticSize.Y
     Look.smoke(card, "Smoke", 70, 36, 1.2)
     local inner = Look.holder("Words", card)
     inner.Size = UDim2.fromScale(1, 0)
     inner.AutomaticSize = Enum.AutomaticSize.Y
+    Look.follow(card, inner, "Y")
     Look.list(inner, 3).HorizontalAlignment = Enum.HorizontalAlignment.Center
     local middle = Enum.TextXAlignment.Center
     Look.icon(inner, "GemOn", 40, 1)

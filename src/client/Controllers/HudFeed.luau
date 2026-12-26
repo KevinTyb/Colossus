@@ -43,11 +43,11 @@ local function line(parent: Frame, name: string, order: number, height: number):
     local outer = Look.holder(name, parent)
     outer.LayoutOrder = order
     outer.Size = UDim2.fromOffset(0, height * letters)
-    outer.AutomaticSize = Enum.AutomaticSize.X
     local inner = Look.holder("Words", outer)
     inner.Size = UDim2.fromScale(0, 1)
     inner.AutomaticSize = Enum.AutomaticSize.X
     Look.list(inner, 9 * letters, true)
+    Look.follow(outer, inner, "X")
     Look.smoke(outer, "Streak", 56 * letters, 7 * letters, letters)
     return outer, inner
 end

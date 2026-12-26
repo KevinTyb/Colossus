@@ -170,6 +170,7 @@ local function paintNextStep()
     words.Size = UDim2.fromScale(1, 0)
     words.AutomaticSize = Enum.AutomaticSize.Y
     Look.list(words, 5)
+    Look.follow(holder, words, "Y")
     Look.smoke(holder, "Smoke", 52, 36, 1)
 
     local objective = Objectives.next(state)
@@ -230,7 +231,6 @@ local function buildNextStep(parent: ScreenGui)
     holder.Selectable = false
     holder.Active = layout.compact
     holder.AnchorPoint = Vector2.new(1, 0)
-    holder.AutomaticSize = Enum.AutomaticSize.Y
     if layout.portrait then
         holder.Position = UDim2.new(1, -24, 0, 104)
         holder.Size = UDim2.new(1, -48, 0, 0)

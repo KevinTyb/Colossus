@@ -152,6 +152,25 @@ function Look.holder(name: string, parent: Instance?): Frame
     return holder
 end
 
+--[[
+    Keeps `outer` as wide ("X") or as high ("Y") as the `words` in it. Used where there is also
+    something in `outer` that is sized by it, like the smoke: AutomaticSize can't work out two
+    sizes that wait for each other.
+]]
+function Look.follow(outer: GuiObject, words: GuiObject, axis: "X" | "Y")
+    local function fit()
+        local layer = outer:FindFirstAncestorWhichIsA("LayerCollector")
+        local scale = if layer ~= nil then layer:FindFirstChildOfClass("UIScale") else nil
+        local by = if scale ~= nil then math.max(scale.Scale, 0.01) else 1
+        local size, now = words.AbsoluteSize / by, outer.Size
+        outer.Size = if axis == "X"
+            then UDim2.new(UDim.new(0, math.ceil(size.X)), now.Y)
+            else UDim2.new(now.X, UDim.new(0, math.ceil(size.Y)))
+    end
+    words:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    fit()
+end
+
 -- Dark smoke with soft edges, behind words over the world: a cloud, or a streak behind a single
 -- line. It reaches `x` and `y` past its parent.
 function Look.smoke(parent: GuiObject, name: "Smoke" | "Streak", x: number, y: number, corner: number?): ImageLabel
@@ -174,7 +193,8 @@ function Look.text(parent: Instance?, value: string, kind: TextKind, options: Te
     label.FontFace = if isTitle then TITLE else BODY
     label.TextSize = size
     label.TextColor3 = want.color or COLOURS[kind]
-    label.RichText = true
+    -- Only where a word needs it: rich text can vanish where a UIScale makes it bigger.
+    label.RichText = string.find(value, "</", 1, true) ~= nil
     label.Text = value
     label.LayoutOrder = want.order or 0
     if want.fits then
