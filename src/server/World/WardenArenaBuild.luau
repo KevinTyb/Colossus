@@ -19,6 +19,7 @@
     - "WardenExit": the Vault door's prompt, on the way out.
     - "WardenSpot": where the Warden lands, facing the door.
     - "WardenHead": where his head lies once he is beaten (WardenHeadService).
+    - "SanctuaryDoor": the gate at the top of the stairs of light (SanctuaryService).
     - "WardenScenery": what the lightning shows, with a Side (WardenArena.Sides) and
       FromStrike, the first strike that may show it. Only looked at: no collision.
 ]]
@@ -27,6 +28,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WardenScenes = require(ReplicatedStorage.Shared.Config.WardenScenes)
+local HeavenStairs = require(ReplicatedStorage.Shared.World.HeavenStairs)
 local WardenArena = require(ReplicatedStorage.Shared.World.WardenArena)
 
 local Build = require(script.Parent.Build)
@@ -594,6 +596,17 @@ local function buildMarks(folder: Instance)
     local lies = WardenScenes.places.head
     local head = invisible("WardenHead", Vector3.new(4, 3, 4), facing * CFrame.new(lies.x, 2, lies.z), folder, false)
     CollectionService:AddTag(head, "WardenHead")
+    -- The gate at the top of the stairs of light, which each player's own screen draws
+    -- (client StairsOfLight): whoever has beaten him is asked there (SanctuaryService).
+    local _, gate = HeavenStairs.landing()
+    local way = invisible(
+        "SanctuaryDoor",
+        Vector3.new(8, 8, 2),
+        origin * CFrame.new(gate.x, gate.y + 4, gate.z) * CFrame.Angles(0, gate.yaw, 0),
+        folder,
+        false
+    )
+    CollectionService:AddTag(way, "SanctuaryDoor")
 end
 
 -- Each piece of the art, and for what only the lightning shows, its side and the first

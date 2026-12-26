@@ -49,6 +49,12 @@ export type FlagId =
     -- They have taken his head from the field (it is a quest item too), to show to whoever
     -- might know it.
     | "WardenHeadTaken"
+    -- They have been up the stairs of light, and played back each of the crystal's songs
+    -- there. After the third the wall has opened, and Echo is found.
+    | "SanctuaryVisited"
+    | "SanctuarySong1"
+    | "SanctuarySong2"
+    | "SanctuarySong3"
 
 export type Flags = { [FlagId]: boolean }
 
@@ -76,6 +82,10 @@ local ids: { FlagId } = {
     "WardenMet",
     "WardenDefeated",
     "WardenHeadTaken",
+    "SanctuaryVisited",
+    "SanctuarySong1",
+    "SanctuarySong2",
+    "SanctuarySong3",
 }
 table.freeze(ids)
 

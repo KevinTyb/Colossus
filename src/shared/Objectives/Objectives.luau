@@ -68,6 +68,9 @@ local SOURCES: { [Items.ItemId]: string } = {
     CircuitFragment = "salvage in the Sentinel Ruins",
 }
 
+-- The songs of the sanctuary's crystal (Config/SanctuarySongs).
+local SONGS: { PlayerFlags.FlagId } = { "SanctuarySong1", "SanctuarySong2", "SanctuarySong3" }
+
 local Objectives = {}
 
 local function progressText(cost: { [Items.ItemId]: number }, items: Inventory.Items): (string, { Items.ItemId })
@@ -157,7 +160,8 @@ end
 --[[
     After the Guardian wakes (the end of the main story): the Warden's Vault, at the top
     of the temple's spiral stair, which opens at level 8. It is optional. Once he is beaten,
-    his head: to take, and to show to those who may know it.
+    his head, to take; the stairs of light, and the songs at the top of them; and those who may
+    know whose head it is.
 ]]
 local function afterGuardian(state: ObjectiveState): Objective
     if not Temple.vaultOpen(state.xp) then
@@ -176,6 +180,24 @@ local function afterGuardian(state: ObjectiveState): Objective
                 detail = "It lies where he fell, on the field behind the Vault door.",
             }
         end
+        if not hasFlag(state, "SanctuaryVisited") then
+            return {
+                id = "Explore",
+                title = "Climb the stairs of light",
+                detail = "They begin where he stood, on the field behind the Vault door, and go up into the clouds.",
+            }
+        end
+        local songs = 0
+        for _, song: PlayerFlags.FlagId in SONGS do
+            songs += if hasFlag(state, song) then 1 else 0
+        end
+        if songs < #SONGS then
+            return {
+                id = "Explore",
+                title = `Play the crystal's songs ({songs}/{#SONGS})`,
+                detail = "In the sanctuary, at the top of the stairs of light. Listen, then play each one back.",
+            }
+        end
         local names = Dialogue.unshown(head, state.asked or {})
         if #names > 0 then
             local whom = string.gsub(table.concat(names, " and "), "The ", "the ")
@@ -188,7 +210,7 @@ local function afterGuardian(state: ObjectiveState): Objective
         return {
             id = "Explore",
             title = "Explore the valley",
-            detail = "The storm over the temple is gone, and the Warden with it. Something small got out when he fell.",
+            detail = "The Warden is gone. In the sanctuary an owl of brass sleeps, with a keyhole in its back.",
         }
     end
     return {

@@ -15,11 +15,12 @@
     Once he is beaten (WardenFall) the storm dies away: the clouds open on an early
     morning, and what stands round the field shows in it, but the hand has gone with him.
     It stays so for whoever has beaten him, until somebody who hasn't comes in and wakes
-    him. His stone head lies there until they take it (server WardenHeadService).
+    him. His stone head lies there until they take it (server WardenHeadService), and the
+    stairs of light that came out of his end lead up into the sky (StairsOfLight).
 
     Being on the field at all is what turns this on, so dying or leaving always brings
-    the valley's sky back. The server (WardenService) moves the player behind the black
-    screen drawn here.
+    the valley's sky back. The server (WardenService) moves the player behind a black
+    screen.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,7 +28,6 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
@@ -35,14 +35,17 @@ local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFl
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFight"))
 local WardenScenes = require(Shared:WaitForChild("Config"):WaitForChild("WardenScenes"))
+local HeavenStairs = require(Shared:WaitForChild("World"):WaitForChild("HeavenStairs"))
 local Temple = require(Shared:WaitForChild("World"):WaitForChild("Temple"))
 local WardenArena = require(Shared:WaitForChild("World"):WaitForChild("WardenArena"))
 
 local AreaController = require(script.Parent.AreaController)
+local BlackScreen = require(script.Parent.BlackScreen)
 local HeldHead = require(script.Parent.HeldHead)
 local MusicController = require(script.Parent.MusicController)
 local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
+local StairsOfLight = require(script.Parent.StairsOfLight)
 local StateController = require(script.Parent.StateController)
 local WardenActor = require(script.Parent.WardenActor)
 local WardenBody = require(script.Parent.WardenBody)
@@ -62,6 +65,7 @@ local WeatherController = require(script.Parent.WeatherController)
 local hex = Color3.fromHex
 local BEATEN_FLAG: PlayerFlags.FlagId = "WardenDefeated"
 local TAKEN_FLAG: PlayerFlags.FlagId = "WardenHeadTaken"
+local VISITED_FLAG: PlayerFlags.FlagId = "SanctuaryVisited"
 -- How long you hold his head up as you take it.
 local HELD_UP_SECONDS = 4
 
@@ -174,6 +178,10 @@ local REVEAL: WardenArena.Flash = {
     heading = 0,
     gap = 0,
 }
+-- The stairs of light: how long they take to grow for somebody who beat him another day (from
+-- this long after they arrive), and how high up them you are out of reach of the field.
+local STAIRS_SECONDS, STAIRS_WAIT = 8, 1.5
+local STAIRS_CLEAR = 8
 -- How long to wait for the field to be there before the intro.
 local ARRIVE_SECONDS = 6
 
@@ -186,7 +194,7 @@ type Piece = { side: number, from: number, shown: number, hand: boolean, hangs: 
 type Coming = { flash: WardenArena.Flash, at: number }
 
 local pieces: { [BasePart]: Piece } = {}
-local black: Frame? = nil
+local fade = BlackScreen.fade
 local inside = false
 local stormBlend = 0
 -- How far the field is lit by his fall, in the intro.
@@ -227,6 +235,13 @@ local singing: Song? = nil
 -- How far the storm has died away (0 to 1), for good.
 local calm = 0
 local beatenHere: () -> boolean
+-- Whether his end has played since you came in (he doesn't get up again until you have left).
+local endedHere = false
+-- The stairs of light, how far they have grown (or his end says they have), and since when he
+-- has been gone.
+local stairs: StairsOfLight.Stairs? = nil
+local risen, rising = 0, 0
+local goneSince: number? = nil
 local shownAll = 0
 -- And how many of the hand's fingers it has shown so far, one after another.
 local woken = 0
@@ -380,6 +395,9 @@ local function leaveField()
         sing(nil)
         calm = 0
         scape = nil
+        -- (The stairs were in the sky's folder too.)
+        stairs, risen, rising, goneSince = nil, 0, 0, nil
+        endedHere = false
     end
     if lamp ~= nil then
         lamp:Destroy()
@@ -466,7 +484,7 @@ end
 
 -- He is gone for this player (nobody has woken him since).
 beatenHere = function(): boolean
-    if RunService:IsStudio() and workspace:GetAttribute("ReplayWardenIntro") == true then
+    if RunService:IsStudio() and workspace:GetAttribute("ReplayWardenIntro") == true and not endedHere then
         return false
     end
     local state = StateController.get()
@@ -488,17 +506,6 @@ local function updateCalm(dt: number)
     end
 end
 
-local function fade(toBlack: boolean, over: number?)
-    local frame = black
-    if frame ~= nil then
-        local fades = WardenScenes.fade
-        local seconds = over or if toBlack then fades.out else fades.back
-        TweenService:Create(frame, TweenInfo.new(seconds, Enum.EasingStyle.Sine), {
-            BackgroundTransparency = if toBlack then 0 else 1,
-        }):Play()
-    end
-end
-
 local function lightField(k: number)
     falling = k * (if GuiService.ReducedMotionEnabled then 0.7 else 1)
 end
@@ -508,7 +515,13 @@ local function showField(k: number)
 end
 
 -- What his scenes do to the field.
-local FALL_FIELD: WardenFall.Field = { light = lightField, show = showField }
+local FALL_FIELD: WardenFall.Field = {
+    light = lightField,
+    show = showField,
+    stairs = function(k: number)
+        rising = k
+    end,
+}
 local CHANGE_FIELD: WardenChange.Field = {
     kindle = function(at: Vector3)
         local place = sky
@@ -684,6 +697,7 @@ local function endFall()
         WardenFall.destroy(act)
     end
     fallen, ending, lull = nil, false, 0
+    endedHere = true
     local place = sky
     if calm < 1 and place ~= nil and beatenHere() then
         fade(true, 0)
@@ -693,8 +707,9 @@ local function endFall()
     end
 end
 
-local function offerHead(there: boolean)
-    local mark = tagged("WardenHead")
+-- Whether this player is asked by the prompt on the mark with this tag.
+local function offer(tag: string, there: boolean)
+    local mark = tagged(tag)
     local prompt = if mark ~= nil then mark:FindFirstChildOfClass("ProximityPrompt") else nil
     if prompt ~= nil and prompt.Enabled ~= there then
         prompt.Enabled = there
@@ -721,7 +736,50 @@ local function showHead(spot: CFrame, beaten: boolean)
             WardenStone.clear(place.folder)
         end
     end
-    offerHead(there)
+    offer("WardenHead", there)
+end
+
+-- The stairs of light: they grow out of his end; for whoever beat him another day and hasn't
+-- been up them, once they are back; and after that they are simply there.
+local function updateStairs(spot: CFrame, root: BasePart, dt: number)
+    local place = sky
+    local origin = StairsOfLight.originOf(spot)
+    local quietly = false
+    if fallen ~= nil then
+        risen, goneSince = rising, nil
+    elseif beatenHere() then
+        local since = goneSince or os.clock()
+        goneSince = since
+        local state = StateController.get()
+        local been = state ~= nil and state.flags[VISITED_FLAG] == true
+        if been or endedHere then
+            -- (His end may have been skipped.)
+            quietly = risen < 1
+            risen = 1
+        elseif os.clock() - since > STAIRS_WAIT then
+            risen = math.min(risen + dt / STAIRS_SECONDS, 1)
+        end
+    elseif risen < 1 or origin:PointToObjectSpace(root.Position).Y < STAIRS_CLEAR then
+        -- Somebody has woken him: they go, unless you are on them.
+        risen, goneSince = 0, nil
+    end
+    local there = stairs
+    if risen <= 0 or place == nil then
+        if there ~= nil then
+            StairsOfLight.destroy(there)
+            stairs = nil
+        end
+        offer("SanctuaryDoor", false)
+        return
+    end
+    if there == nil then
+        there = StairsOfLight.build(origin, place.folder)
+        stairs = there
+    end
+    if there ~= nil then
+        StairsOfLight.grow(there, if fallen ~= nil then risen else HeavenStairs.growth(risen), quietly)
+    end
+    offer("SanctuaryDoor", risen >= 1 and fallen == nil)
 end
 
 -- In his fight, or before it: standing in the field, breathing, closed in phase 1 and
@@ -729,7 +787,7 @@ end
 local function updateWarden(box: BasePart, dt: number)
     local body, spot = warden, tagged("WardenSpot")
     if body == nil or spot == nil then
-        offerHead(false)
+        offer("WardenHead", false)
         return
     end
     local model = wardenModel()
@@ -810,6 +868,10 @@ local function update(dt: number)
     updateStorm(box, dt)
     updateCalm(dt)
     updateWarden(box, dt)
+    local spot = tagged("WardenSpot")
+    if warden ~= nil and spot ~= nil then
+        updateStairs(spot.CFrame, root, dt)
+    end
     showPieces()
     carryLamp(root)
     local camera = workspace.CurrentCamera
@@ -890,25 +952,7 @@ local function arrive(ready: RemoteEvent)
     end
 end
 
-local function buildBlack()
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "WardenFade"
-    gui.IgnoreGuiInset = true
-    gui.ResetOnSpawn = false
-    -- Over everything, the scene's bars too.
-    gui.DisplayOrder = 30
-    gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.fromScale(1, 1)
-    frame.BackgroundColor3 = Color3.new(0, 0, 0)
-    frame.BackgroundTransparency = 1
-    frame.BorderSizePixel = 0
-    frame.Parent = gui
-    black = frame
-end
-
 function WardenArenaController.start(remotes: Folder)
-    buildBlack()
     AreaController.onChanged(function(area)
         local state = StateController.get()
         if area == "Complex" and state ~= nil and Temple.vaultDoorOpens(state.flags) then

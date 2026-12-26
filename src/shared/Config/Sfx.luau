@@ -463,6 +463,25 @@ Sfx.warden = table.freeze({
     landing = scene(FIRE_LANDING, 1, 0.9, nil, 0.12),
 })
 
+--[[
+    The stairs of light and the sanctuary (client StairsOfLight, SanctuaryController): the
+    crystal's note, which each blade plays at its own pitch, and stone moving. Stand-ins from
+    the sounds above until the crystal has a voice of its own.
+]]
+Sfx.sanctuary = table.freeze({
+    note = sound(XP_BELL, 0.7, 0.72, { pitchJitter = 0, minDistance = 60, maxDistance = 400 }),
+    -- The same, softly, as the stairs come out of the light.
+    stair = sound(XP_BELL, 0.4, 0.72, { pitchJitter = 0, minDistance = 120, maxDistance = 900 }),
+    -- Not the right one: the note chokes.
+    wrong = sound(XP_BELL, 0.5, 0.34, { pitchJitter = 0, minDistance = 60, maxDistance = 400, cut = 0.5 }),
+    -- The stones of the wall: one coming loose, one settling, and all of it moving.
+    loosen = sound(ROCK_CRACK, 0.5, 0.55, { pitchJitter = 0.1, minDistance = 50, maxDistance = 400, cut = 1.4 }),
+    settle = sound(DEEP_IMPACT, 0.45, 0.8, { pitchJitter = 0.08, minDistance = 50, maxDistance = 400, cut = 1.2 }),
+    shift = sound(HOLLOW_RUMBLE, 0.8, 0.9, { pitchJitter = 0, minDistance = 60, maxDistance = 500 }),
+    -- The doorway is open.
+    opened = sound(LEVEL_UP, 0.7, 0.72, { pitchJitter = 0, minDistance = 80, maxDistance = 600 }),
+})
+
 -- What climbs to the strike that shows the hand, and is cut off just before it: how long it
 -- climbs for (seconds, as played). It is loudest just before that, and then it stops.
 Sfx.wardenRiser = table.freeze({ sound = everywhere(THUNDER_REVERSED, 1.2, 1), seconds = 8.45 })

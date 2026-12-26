@@ -9,7 +9,8 @@
     you, and says nothing; and he turns to stone from the feet up, as the giants did in the
     Stilling, until the light in his hood goes out and there is a face in there. Then the
     chains pull the statue apart. All that is left is his head, in its hood, on the stone;
-    and when morning comes a small light leaves it.
+    and when morning comes a small light leaves it. It leads the stairs of light up into the
+    sky (StairsOfLight draws them).
 
     All of it follows from the scene's time (Config/WardenScenes.fall), like WardenChange.
     The cameras and his words are WardenFallFilm; the stone is WardenStone.
@@ -18,13 +19,16 @@
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local HeavenStairs = require(Shared:WaitForChild("World"):WaitForChild("HeavenStairs"))
 local Sfx = require(Config:WaitForChild("Sfx"))
 local WardenScenes = require(Config:WaitForChild("WardenScenes"))
 
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local SkyParts = require(script.Parent.SkyParts)
 local SoundPlayer = require(script.Parent.SoundPlayer)
+local StairsOfLight = require(script.Parent.StairsOfLight)
 local WardenBody = require(script.Parent.WardenBody)
 local WardenGreatChains = require(script.Parent.WardenGreatChains)
 local WardenHand = require(script.Parent.WardenHand)
@@ -113,6 +117,8 @@ export type Field = {
     -- How much of what stands round it is shown, all at once, 0 to 1. (But not the chains
     -- between the fingers: they have come for him.)
     show: (k: number) -> (),
+    -- How far the stairs of light have grown, 0 to 1.
+    stairs: (k: number) -> (),
 }
 
 export type Act = {
@@ -336,18 +342,32 @@ local function letFall(act: Act, t: number)
     end
 end
 
--- The first light that was ever put out: up out of his hood, round you, and on.
+-- How far the stairs have grown.
+function WardenFall.stairs(t: number): number
+    return HeavenStairs.growth((t - marks.stairs) / (marks.risen - marks.stairs))
+end
+
+-- How far ahead of the stairs it goes (a share of the way), and how high over them.
+local LEADS, LEADS_HIGH = 0.06, 5
+
+-- The first light that was ever put out: up out of his hood, to you, back to where he stood,
+-- and up, with the stairs behind it, to the gate at the top of them.
 local function lightAt(spot: CFrame, t: number): CFrame
     local since = t - marks.light
     local lift = smooth(0, 1.3, since)
-    local pass = smooth(1.1, 3, since)
-    local on = smooth(2.7, 4.6, since)
+    local pass = smooth(1.1, 2.9, since)
+    local on = smooth(2.9, marks.stairs - marks.light, since)
     local lies = WardenScenes.places.head
     local at = Vector3.new(lies.x, 1.6 + 4.6 * lift, lies.z)
         :Lerp(Vector3.new(3.4, 5.2, -WardenScenes.places.back + 1), pass)
-        :Lerp(Vector3.new(-9, 13, -46), on)
     local drift = Vector3.new(0.5 * math.sin(since * 1.7), 0.35 * math.sin(since * 2.3), 0.5 * math.cos(since * 1.9))
-    return spot * CFrame.new(at + drift * lift)
+    local free = spot * (at + drift * lift)
+    if on <= 0 then
+        return CFrame.new(free)
+    end
+    local up = WardenFall.stairs(t)
+    local lead = StairsOfLight.at(StairsOfLight.originOf(spot), up + LEADS * smooth(0, 0.1, up)).Position
+    return CFrame.new(free:Lerp(lead + Vector3.new(0, LEADS_HIGH, 0) + drift * 0.6, on))
 end
 
 local function soulLeaves(act: Act, t: number)
@@ -985,6 +1005,7 @@ function WardenFall.update(act: Act, t: number): CFrame
     local shown = hold(marks.fingers - 0.3, marks.fingers + 1.2, marks.close, marks.black, t)
     act.field.light(if gone then 0 else 0.4 + 0.3 * shown)
     act.field.show(0.62 * shown)
+    act.field.stairs(WardenFall.stairs(t))
 
     act.last = t
     return ground

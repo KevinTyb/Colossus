@@ -6,7 +6,7 @@
     way back out.
 
     Going through the door fades the player's screen to black (Remotes.WardenVault),
-    moves them, and tells their client they've arrived, which plays the intro. Nobody
+    moves them (Travel), and tells their client they've arrived, which plays the intro. Nobody
     can fall off the field: whoever gets past its unseen walls is put back.
 
     The storm over the field grows with the fight: this runs its flashes
@@ -29,15 +29,11 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Remotes = require(Shared.Net.Remotes)
 local WardenArena = require(Shared.World.WardenArena)
-local WardenScenes = require(Shared.Config.WardenScenes)
 
 local Net = require(script.Parent.Net)
 local Proximity = require(script.Parent.Proximity)
+local Travel = require(script.Parent.Travel)
 
--- The screen is black by now, so the move is never seen.
-local FADE_SECONDS = WardenScenes.fade.out + 0.15
--- How long to wait for the ground at the other end to be sent (with streaming on).
-local STREAM_SECONDS = 4
 local EXIT_DISTANCE = 14
 local WATCH_SECONDS = 0.5
 -- How far past the field's walls, or under its floor, before a player is put back.
@@ -49,7 +45,6 @@ local STILL_SECONDS = 0.5
 
 local WardenService = {}
 
-local travelling: { [Player]: boolean } = {}
 -- The door out, and whether it may be used now.
 local exits: { ProximityPrompt } = {}
 local exitOpen = true
@@ -87,44 +82,6 @@ local function sendField(player: Player, send: boolean)
     end
 end
 
-local function livingRoot(player: Player): BasePart?
-    local character = player.Character
-    local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
-    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
-    if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
-        return nil
-    end
-    return root
-end
-
--- Moves the player behind a black screen: `leaving` and `arrived` are what their client
--- is told before and after.
-local function travel(player: Player, destination: CFrame, leaving: string, arrived: string)
-    if travelling[player] then
-        return
-    end
-    travelling[player] = true
-    local event = Net.event(Remotes.WardenVault)
-    event:FireClient(player, leaving)
-    task.delay(FADE_SECONDS, function()
-        pcall(function()
-            player:RequestStreamAroundAsync(destination.Position, STREAM_SECONDS)
-        end)
-        travelling[player] = nil
-        if player.Parent == nil then
-            return
-        end
-        local character = player.Character
-        if livingRoot(player) == nil or character == nil then
-            -- They fell while the screen went black: they wake at the Camp.
-            event:FireClient(player, "Left")
-            return
-        end
-        character:PivotTo(destination)
-        event:FireClient(player, arrived)
-    end)
-end
-
 -- Through the Vault door, onto the field (ArchiveService has checked they may).
 function WardenService.enter(player: Player)
     local entry = tagged("WardenEntry")
@@ -132,21 +89,25 @@ function WardenService.enter(player: Player)
         return
     end
     sendField(player, true)
-    -- Side by side, so two players never arrive in the same spot.
-    local side = (player.UserId % 5 - 2) * 3
-    travel(player, entry.CFrame * CFrame.new(side, 0, 0), "Enter", "Arrived")
+    Travel.go(player, Travel.beside(player, entry.CFrame), Net.event(Remotes.WardenVault), "Enter", "Arrived")
 end
 
--- Back out, to the chamber in front of the Vault door.
-function WardenService.leave(player: Player)
+-- Back to the chamber in front of the Vault door, from the field or from the sanctuary:
+-- `event` is the remote their client hears of it on.
+function WardenService.toTemple(player: Player, event: RemoteEvent)
     local door = tagged("WardenVaultDoor")
     if door == nil then
         -- No temple in this place (its kit isn't imported): back to the Camp.
-        Net.event(Remotes.WardenVault):FireClient(player, "Left")
+        event:FireClient(player, "Left")
         player:LoadCharacterAsync()
         return
     end
-    travel(player, door.CFrame * CFrame.new(0, 0, -5), "Leave", "Left")
+    Travel.go(player, door.CFrame * CFrame.new(0, 0, -5), event, "Leave", "Left")
+end
+
+-- Back out through it.
+function WardenService.leave(player: Player)
+    WardenService.toTemple(player, Net.event(Remotes.WardenVault))
 end
 
 local function setUpExit(instance: Instance)
@@ -180,9 +141,9 @@ local function keepInside()
         return
     end
     for _, player in Players:GetPlayers() do
-        local root = livingRoot(player)
+        local root = Travel.livingRoot(player)
         local character = player.Character
-        if root == nil or character == nil or travelling[player] then
+        if root == nil or character == nil or Travel.isTravelling(player) then
             continue
         end
         local position = root.Position
@@ -244,7 +205,7 @@ end
 local function playersOnField(): { Player }
     local found: { Player } = {}
     for _, player in Players:GetPlayers() do
-        local root = livingRoot(player)
+        local root = Travel.livingRoot(player)
         if root ~= nil and WardenArena.contains(root.Position.X, root.Position.Y, root.Position.Z) then
             table.insert(found, player)
         end
@@ -326,7 +287,6 @@ function WardenService.start()
     end
     CollectionService:GetInstanceAddedSignal("WardenExit"):Connect(setUpExit)
     Players.PlayerRemoving:Connect(function(player: Player)
-        travelling[player] = nil
         fieldSentTo[player] = nil
     end)
     task.spawn(function()

@@ -127,9 +127,10 @@ table.freeze(CHANGE)
 -- feet: he doesn't kneel now either. His wings fall off him, and the chains he once called
 -- take hold of him by themselves. He holds his hand out to you and says nothing, while he
 -- turns to stone from the feet up, as the giants once did. Then the chains pull the statue
--- apart, until only his head is left, in its hood, and it is morning.
+-- apart, until only his head is left, in its hood, and it is morning. A small light leaves
+-- it, and where it goes, stairs come out of it, up into the sky (World/HeavenStairs).
 local FALL: Bosses.Scene = {
-    seconds = 44.5,
+    seconds = 54,
     marks = table.freeze({
         -- As in his change: everyone is put in their places behind a blink of black.
         set = 0.45,
@@ -166,6 +167,9 @@ local FALL: Bosses.Scene = {
         -- The clouds open on the morning, and the light that was in him leaves.
         dawn = 36.9,
         light = 39.6,
+        -- It goes to where he stood, and up, and the stairs grow under it, step by step.
+        stairs = 44.4,
+        risen = 51.6,
     }),
     lines = table.freeze({
         table.freeze({

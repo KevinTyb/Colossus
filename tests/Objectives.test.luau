@@ -257,7 +257,7 @@ test("Once the Guardian wakes, the tracker points to the Warden's Vault from lev
     assert(string.find(objective.title, "Vault") ~= nil, `Title: {objective.title}`)
 end)
 
-test("Once the Warden is beaten: his head, then whom to show it to, then the valley", function()
+test("Once the Warden is beaten: his head, the stairs, the songs, whom to show it to, then the valley", function()
     local state = guardianRepaired(true)
     state.xp = 1e6
     local beaten: PlayerFlags.FlagId, taken: PlayerFlags.FlagId = "WardenDefeated", "WardenHeadTaken"
@@ -265,6 +265,16 @@ test("Once the Warden is beaten: his head, then whom to show it to, then the val
     local objective = Objectives.next(state)
     assertEqual(objective.id, "FindQuestItem" :: Objectives.ObjectiveId, "take it")
     state.flags[taken] = true
+    objective = Objectives.next(state)
+    assertEqual(objective.title, "Climb the stairs of light", "up")
+    local visited: PlayerFlags.FlagId = "SanctuaryVisited"
+    state.flags[visited] = true
+    local songs: { PlayerFlags.FlagId } = { "SanctuarySong1", "SanctuarySong2", "SanctuarySong3" }
+    for i, song: PlayerFlags.FlagId in songs do
+        objective = Objectives.next(state)
+        assertEqual(objective.title, `Play the crystal's songs ({i - 1}/3)`, `before song {i}`)
+        state.flags[song] = true
+    end
     objective = Objectives.next(state)
     assert(string.find(objective.detail, "the Tinker and the Groundskeeper", 1, true) ~= nil, objective.detail)
     state.asked = { ["Tinker/WardensHead"] = true }
