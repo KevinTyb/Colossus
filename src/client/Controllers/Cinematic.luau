@@ -18,11 +18,12 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local InputKind = require(script.Parent.InputKind)
+local Look = require(script.Parent.Look)
 local PlaceLabels = require(script.Parent.PlaceLabels)
 local Screens = require(script.Parent.Screens)
+local UiScale = require(script.Parent.UiScale)
 
-local INK = Color3.fromHex("#2B2A33")
-local PARCHMENT = Color3.fromHex("#F4EBD8")
 local BAR_SCALE = 0.11
 
 export type Shot = {
@@ -32,6 +33,8 @@ export type Shot = {
     follow: (self: Shot, update: (elapsed: number) -> CFrame) -> (),
     wait: (self: Shot, seconds: number) -> boolean,
     caption: (self: Shot, text: string?) -> (),
+    -- Puts other words on the Skip button.
+    nameSkip: (self: Shot, words: string) -> (),
     gui: ScreenGui,
     finish: (self: Shot) -> (),
 }
@@ -78,32 +81,24 @@ function Cinematic.begin(skipOnAnyInput: boolean?): Shot?
     bar(gui, true)
     bar(gui, false)
 
-    local captionLabel = Instance.new("TextLabel")
+    local scale = UiScale.now()
+    local captionLabel = Look.text(gui, "", "Name", {
+        size = 26 * scale,
+        align = Enum.TextXAlignment.Center,
+    })
     captionLabel.Name = "Caption"
-    captionLabel.BackgroundTransparency = 1
+    captionLabel.AutomaticSize = Enum.AutomaticSize.None
     captionLabel.AnchorPoint = Vector2.new(0.5, 0.5)
     captionLabel.Position = UDim2.fromScale(0.5, 1 - BAR_SCALE / 2)
-    captionLabel.Size = UDim2.fromScale(0.8, BAR_SCALE * 0.6)
-    captionLabel.Font = Enum.Font.FredokaOne
-    captionLabel.TextScaled = true
-    captionLabel.TextColor3 = PARCHMENT
+    captionLabel.Size = UDim2.fromScale(0.8, BAR_SCALE)
     captionLabel.TextTransparency = 1
-    captionLabel.Text = ""
-    captionLabel.Parent = gui
 
-    local skip = Instance.new("TextButton")
-    skip.Name = "Skip"
+    local isTouch = InputKind.get() == "Touch"
+    local skip = Look.key("Skip", "Skip", "Stone", (if isTouch then 26 else 18) * scale, 0.8 * scale)
     skip.AnchorPoint = Vector2.new(1, 0.5)
     skip.Position = UDim2.new(1, -20, BAR_SCALE / 2, 0)
-    skip.Size = UDim2.fromOffset(90, 34)
-    skip.BackgroundColor3 = PARCHMENT
-    skip.TextColor3 = INK
-    skip.Font = Enum.Font.GothamBold
-    skip.TextSize = 16
-    skip.Text = "Skip"
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = skip
+    skip.Size = UDim2.fromOffset((if isTouch then 130 else 92) * scale, (if isTouch then 60 else 40) * scale)
+    skip.Selectable = false
     skip.Parent = gui
 
     local previousType = camera.CameraType
@@ -210,6 +205,14 @@ function Cinematic.begin(skipOnAnyInput: boolean?): Shot?
             captionLabel.TextTransparency = 1
             TweenService:Create(captionLabel, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
         end
+    end
+
+    function shot.nameSkip(_self: Shot, words: string)
+        local label = skip:FindFirstChild("Label")
+        if label ~= nil and label:IsA("TextLabel") then
+            label.Text = words
+        end
+        skip.Size += UDim2.fromOffset(math.max(#words - 5, 0) * 9 * scale, 0)
     end
 
     function shot.finish(_self: Shot)

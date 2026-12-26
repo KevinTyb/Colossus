@@ -7,8 +7,8 @@
 
 local Players = game:GetService("Players")
 
-local GOLD = Color3.fromHex("#E8C27A")
-local INK = Color3.fromHex("#2B2A33")
+local Look = require(script.Parent.Look)
+
 local ATTRIBUTE = "Title"
 local TAG_NAME = "TitleTag"
 -- Seen from this near (studs), and this high over the head.
@@ -40,16 +40,7 @@ local function refresh(player: Player)
         made.StudsOffsetWorldSpace = Vector3.new(0, HIGH, 0)
         made.MaxDistance = SEEN
         made.LightInfluence = 0
-        local label = Instance.new("TextLabel")
-        label.Name = "Text"
-        label.BackgroundTransparency = 1
-        label.Size = UDim2.fromScale(1, 1)
-        label.Font = Enum.Font.GothamBold
-        label.TextSize = 14
-        label.TextColor3 = GOLD
-        label.TextStrokeColor3 = INK
-        label.TextStrokeTransparency = 0.35
-        label.Parent = made
+        Look.floating(made, "", 18, Look.Brass)
         made.Parent = head
         gui = made
     end

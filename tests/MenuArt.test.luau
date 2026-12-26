@@ -1,9 +1,11 @@
 --!strict
 
+local Dialogue = require("../src/shared/Config/Dialogue")
 local ItemNotes = require("../src/shared/Config/ItemNotes")
 local Items = require("../src/shared/Config/Items")
 local MenuLayout = require("../src/shared/Ui/MenuLayout")
 local QuestItems = require("../src/shared/Config/QuestItems")
+local TalkLayout = require("../src/shared/Ui/TalkLayout")
 local TestHelpers = require("./TestHelpers")
 local TouchPlaces = require("../src/shared/Ui/TouchPlaces")
 local UiArt = require("../src/shared/Config/UiArt")
@@ -153,6 +155,36 @@ test("The button for the thing you stand by covers no other", function()
             local left = screen.width - fromRight + place.x - place.size / 2
             local top = fromBottom - place.y + place.size / 2
             assert(x + half <= left + 0.01 or up >= top, `clear of {id} on {screen.name}`)
+        end
+    end
+end)
+
+test("A talk leaves the speaker in sight, with every question they have", function()
+    for _, id: Dialogue.DialogueId in Dialogue.order do
+        local count = #Dialogue.get(id).topics + 1
+        for _, screen in screens do
+            local fit = TalkLayout.compute(screen.width, screen.height, count)
+            local tall = (fit.height + fit.foot) * fit.scale
+            -- On phones someone with every question open takes most of the screen.
+            local most = if screen.height <= 320 then 0.93 else 0.82
+            assert(tall <= screen.height * most, `{id} on {screen.name}: {math.round(tall)} of {screen.height}`)
+            assert(fit.width * fit.scale <= screen.width, `{id} fits {screen.name} sideways`)
+            assert(fit.rowHeight * fit.scale >= 27, `{screen.name}: a line big enough to press`)
+        end
+    end
+end)
+
+test("What people say fits the room for it", function()
+    for _, id: Dialogue.DialogueId in Dialogue.order do
+        for _, screen in screens do
+            local fit = TalkLayout.compute(screen.width, screen.height, 4)
+            -- A letter is about 0.34 of its size wide in Garamond, which Look draws 1.2 times as big.
+            local room = fit.width / (21 * fit.letters * 1.2 * 0.34) * fit.saidLines * 0.93
+            for _, topic in Dialogue.get(id).topics do
+                for _, said in topic.answer do
+                    assert(#said <= room, `on {screen.name} {id} says too much at once: {said}`)
+                end
+            end
         end
     end
 end)

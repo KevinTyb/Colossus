@@ -138,7 +138,7 @@ local Recipes = {}
 Recipes.tabs = table.freeze({
     table.freeze({ id = "Parts" :: RecipeTab, title = "Parts" }),
     table.freeze({ id = "Materials" :: RecipeTab, title = "Materials" }),
-    table.freeze({ id = "Forge" :: RecipeTab, title = "Forge" }),
+    table.freeze({ id = "Forge" :: RecipeTab, title = "Blade" }),
 })
 
 function Recipes.tabOf(recipe: RecipeDefinition): RecipeTab

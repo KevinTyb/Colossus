@@ -4,7 +4,8 @@
     Talking to the valley's people (Config/Dialogue). Anything tagged "DialogueNpc" with
     a DialogueId attribute gets a Talk prompt. Talking turns the camera over your
     shoulder onto them, shows their greeting, and lists the questions you can ask, with
-    Farewell last. Asked questions grey out but can be asked again. Each question asked
+    Farewell last (a click, the number of the line, or A on a gamepad picks one). Asked
+    questions grey out but can be asked again. Each question asked
     is saved (Remotes.DialogueAsked), so a moment's reaction leads the list only once.
     A question can be about something you carry: you hold it up while they answer.
 
@@ -13,6 +14,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -21,16 +23,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Dialogue = require(Shared:WaitForChild("Config"):WaitForChild("Dialogue"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
+local TalkLayout = require(Shared:WaitForChild("Ui"):WaitForChild("TalkLayout"))
 
 local Cinematic = require(script.Parent.Cinematic)
 local HeldHead = require(script.Parent.HeldHead)
+local InputKind = require(script.Parent.InputKind)
+local Look = require(script.Parent.Look)
 local PlayerControls = require(script.Parent.PlayerControls)
 local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
 
-local INK = Color3.fromHex("#1E1A16")
-local PARCHMENT = Color3.fromHex("#F4EBD8")
-local BRASS = Color3.fromHex("#D9A441")
 local TALK_DISTANCE = 14
 -- Letters per second for the typed-out lines.
 local TYPE_SPEED = 55
@@ -67,106 +69,149 @@ local function framing(root: BasePart, face: Vector3): CFrame
 end
 
 type Panel = {
-    frame: Frame,
     line: TextLabel,
     options: Frame,
     hint: TextLabel,
+    fit: TalkLayout.TalkLayout,
 }
 
+-- A choice, and the key that picks it.
+type Option = { button: ImageButton, pick: () -> () }
+
+local KEYS: { [Enum.KeyCode]: number } = {
+    [Enum.KeyCode.One] = 1,
+    [Enum.KeyCode.Two] = 2,
+    [Enum.KeyCode.Three] = 3,
+    [Enum.KeyCode.Four] = 4,
+    [Enum.KeyCode.Five] = 5,
+    [Enum.KeyCode.Six] = 6,
+    [Enum.KeyCode.Seven] = 7,
+    [Enum.KeyCode.Eight] = 8,
+    [Enum.KeyCode.Nine] = 9,
+    [Enum.KeyCode.Zero] = 10,
+}
+
+-- Their name on a stone plate, what they say, and the questions, over smoke that rises from
+-- the bottom of the screen.
 local function buildPanel(parent: ScreenGui, speakerName: string, optionCount: number): Panel
-    -- Tall enough for every question plus Farewell.
-    local optionsHeight = math.max(124, (optionCount + 1) * 31)
-    local height = 118 + optionsHeight + 8
-    local frame = Instance.new("Frame")
-    frame.Name = "Dialogue"
+    local camera = workspace.CurrentCamera
+    local view = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 720)
+    local fit = TalkLayout.compute(view.X, view.Y, optionCount + 1)
+    local k = fit.letters
+
+    local smoke = Instance.new("Frame")
+    smoke.Name = "Smoke"
+    smoke.BorderSizePixel = 0
+    smoke.BackgroundColor3 = Look.Smoke
+    smoke.AnchorPoint = Vector2.new(0, 1)
+    smoke.Position = UDim2.fromScale(0, 1)
+    smoke.Size = UDim2.new(1, 0, 0, fit.foot + fit.height + 130)
+    local rises = Instance.new("UIGradient")
+    rises.Rotation = 90
+    rises.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.3, 0.42),
+        NumberSequenceKeypoint.new(1, 0.12),
+    })
+    rises.Parent = smoke
+    smoke.Parent = parent
+
+    local frame = Look.holder("Dialogue", parent)
     frame.AnchorPoint = Vector2.new(0.5, 1)
-    frame.Position = UDim2.new(0.5, 0, 0.89, -8)
-    frame.Size = UDim2.fromOffset(640, height)
-    frame.BackgroundColor3 = INK
-    frame.BackgroundTransparency = 0.12
-    frame.Parent = parent
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 14)
-    corner.Parent = frame
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = BRASS
-    stroke.Thickness = 1.5
-    stroke.Parent = frame
-    local size = Instance.new("UISizeConstraint")
-    size.MaxSize = Vector2.new(640, height)
-    size.Parent = frame
+    frame.Position = UDim2.new(0.5, 0, 1, -fit.foot)
+    frame.Size = UDim2.fromOffset(fit.width, fit.height)
+    frame.ZIndex = 2
 
-    local name = Instance.new("TextLabel")
-    name.BackgroundTransparency = 1
-    name.Position = UDim2.fromOffset(20, 10)
-    name.Size = UDim2.new(1, -40, 0, 24)
-    name.Font = Enum.Font.FredokaOne
-    name.TextSize = 22
-    name.TextColor3 = BRASS
-    name.TextXAlignment = Enum.TextXAlignment.Left
-    name.Text = speakerName
-    name.Parent = frame
+    local plateHeight = TalkLayout.PlateHeight * k
+    local plate = Instance.new("ImageLabel")
+    plate.Name = "Name"
+    Look.paint(plate, "NamePlate", 0.7 * k)
+    plate.Size = UDim2.fromOffset(120, plateHeight)
+    plate.Parent = frame
+    local name = Look.text(plate, speakerName, "Title", { size = 21 * k, fits = true })
+    name.AnchorPoint = Vector2.new(0.5, 0.5)
+    name.Position = UDim2.fromScale(0.5, 0.46)
+    name:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        plate.Size = UDim2.fromOffset(name.AbsoluteSize.X / fit.scale + 44 * k, plateHeight)
+    end)
+    local rule = Look.rule(frame, 0)
+    rule.Position = UDim2.fromOffset(0, plateHeight + 2)
 
-    local line = Instance.new("TextLabel")
+    local top = plateHeight + TalkLayout.RuleHeight
+    local line = Look.text(frame, "", "Body", { size = 21 * k, edged = true })
     line.Name = "Line"
-    line.BackgroundTransparency = 1
-    line.Position = UDim2.fromOffset(20, 38)
-    line.Size = UDim2.new(1, -40, 0, 78)
-    line.Font = Enum.Font.Gotham
-    line.TextSize = 18
-    line.TextWrapped = true
-    line.TextColor3 = PARCHMENT
-    line.TextXAlignment = Enum.TextXAlignment.Left
+    line.AutomaticSize = Enum.AutomaticSize.None
+    line.Position = UDim2.fromOffset(4, top)
+    line.Size = UDim2.new(1, -8, 0, fit.saidHeight)
     line.TextYAlignment = Enum.TextYAlignment.Top
-    line.Text = ""
-    line.Parent = frame
 
-    local hint = Instance.new("TextLabel")
+    local hint = Look.text(frame, "", "Quiet", { size = 17 * k, edged = true })
     hint.Name = "Hint"
-    hint.BackgroundTransparency = 1
-    hint.AnchorPoint = Vector2.new(1, 1)
-    hint.Position = UDim2.new(1, -18, 1, -10)
-    hint.Size = UDim2.fromOffset(200, 18)
-    hint.Font = Enum.Font.GothamMedium
-    hint.TextSize = 14
-    hint.TextColor3 = PARCHMENT
-    hint.TextTransparency = 0.4
-    hint.TextXAlignment = Enum.TextXAlignment.Right
-    hint.Text = if UserInputService.TouchEnabled then "Tap to continue" else "Click to continue"
+    hint.Position = UDim2.fromOffset(4, top + fit.saidHeight + 4)
+    local kind: InputKind.Kind = InputKind.get()
+    hint.Text = if kind == "Touch"
+        then "Tap to go on"
+        elseif kind == "Gamepad" then "Press A to go on"
+        else "Click to go on"
     hint.Visible = false
-    hint.Parent = frame
 
-    local options = Instance.new("Frame")
-    options.Name = "Options"
-    options.BackgroundTransparency = 1
-    options.Position = UDim2.fromOffset(20, 118)
-    options.Size = UDim2.new(1, -40, 0, optionsHeight)
-    options.Parent = frame
-    local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 5)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Parent = options
-
-    return { frame = frame, line = line, options = options, hint = hint }
+    local options = Look.holder("Options", frame)
+    options.Position = UDim2.fromOffset(0, top + fit.saidHeight)
+    options.Size = UDim2.new(1, 0, 0, fit.askHeight)
+    return { line = line, options = options, hint = hint, fit = fit }
 end
 
-local function optionButton(parent: Frame, text: string, order: number, greyed: boolean): TextButton
-    local button = Instance.new("TextButton")
-    button.LayoutOrder = order
-    button.Size = UDim2.new(1, 0, 0, 26)
-    button.BackgroundColor3 = PARCHMENT
-    button.BackgroundTransparency = 0.88
-    button.AutoButtonColor = true
-    button.Font = Enum.Font.GothamMedium
-    button.TextSize = 17
-    button.TextColor3 = if greyed then Color3.fromHex("#9A9286") else PARCHMENT
-    button.TextXAlignment = Enum.TextXAlignment.Left
-    button.Text = `  {text}`
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
-    corner.Parent = button
-    button.Parent = parent
-    return button
+-- One question under what they said. `place` is which one it is, from 1.
+local function optionButton(panel: Panel, text: string, place: number, isAsked: boolean, pick: () -> ()): Option
+    local fit = panel.fit
+    local k = fit.letters
+    local rows = math.floor(fit.askHeight / fit.rowHeight + 0.5)
+    local column, row = (place - 1) // rows, (place - 1) % rows
+    local button = Instance.new("ImageButton")
+    button.Name = "Option"
+    button.BackgroundTransparency = 1
+    button.AutoButtonColor = false
+    button.Position = UDim2.new(column / fit.columns, column * 12, 0, row * fit.rowHeight)
+    button.Size = UDim2.new(1 / fit.columns, if fit.columns > 1 then -12 else 0, 0, fit.rowHeight)
+    local glow = Look.glow(button)
+    Look.hairline(button, Look.Ink, 0.72)
+    local start = 30 * k
+    local kind: InputKind.Kind = InputKind.get()
+    if kind == "Keyboard" and place <= 10 then
+        local number = Look.text(button, tostring(place % 10), "Body", { size = 18 * k, color = Look.Brass })
+        number.AutomaticSize = Enum.AutomaticSize.None
+        number.Position = UDim2.fromOffset(10, 0)
+        number.Size = UDim2.new(0, start - 10, 1, 0)
+        number.ZIndex = 2
+    else
+        local mark = Look.icon(button, if isAsked then "IconMarkOpen" else "IconMark", 13 * k)
+        mark.AnchorPoint = Vector2.new(0, 0.5)
+        mark.Position = UDim2.new(0, 8, 0.5, 0)
+        mark.ZIndex = 2
+    end
+    local label = Look.text(button, text, "Body", {
+        size = 19 * k,
+        color = if isAsked then Look.Quiet else nil,
+        edged = true,
+    })
+    label.AutomaticSize = Enum.AutomaticSize.None
+    label.TextWrapped = false
+    label.Position = UDim2.fromOffset(start, 0)
+    label.Size = UDim2.new(1, -start, 1, 0)
+    label.ZIndex = 2
+    for _, begins in { button.MouseEnter, button.SelectionGained } :: { RBXScriptSignal } do
+        begins:Connect(function()
+            glow.Visible = true
+        end)
+    end
+    for _, ends in { button.MouseLeave, button.SelectionLost } :: { RBXScriptSignal } do
+        ends:Connect(function()
+            glow.Visible = false
+        end)
+    end
+    button.Activated:Connect(pick)
+    button.Parent = panel.options
+    return { button = button, pick = pick }
 end
 
 -- Types a line out; a tap during typing shows it all at once. Then waits for a tap.
@@ -232,6 +277,7 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
         return
     end
     talking = true
+    shot:nameSkip("Leave")
     local speaker = Dialogue.get(id)
     local home = shot.camera.CFrame
     PlayerControls.setEnabled(false)
@@ -243,6 +289,8 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
     local screen = Instance.new("ScreenGui")
     screen.Name = "DialoguePanel"
     screen.ResetOnSpawn = false
+    screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    screen.IgnoreGuiInset = true
     screen.DisplayOrder = 21
     screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
     UiScale.attach(screen)
@@ -271,26 +319,35 @@ function DialogueController.talk(id: Dialogue.DialogueId, waking: boolean?)
         -- The questions, asked ones greyed, then Farewell.
         local chosen: Dialogue.Topic? = nil
         local leaving = false
-        local buttons: { TextButton } = {}
+        local list: { Option } = {}
         -- A new moment's questions come first, on their own (Dialogue.offered).
         local offered = Dialogue.offered(speaker, tier, flags, memory)
         for i, topic in offered do
-            local button = optionButton(panel.options, topic.question, i, memory[topic.id] == true)
-            button.Activated:Connect(function()
+            local option = optionButton(panel, topic.question, i, memory[topic.id] == true, function()
                 chosen = topic
             end)
-            table.insert(buttons, button)
+            table.insert(list, option)
         end
-        local farewell = optionButton(panel.options, "Farewell.", #offered + 1, false)
-        farewell.Activated:Connect(function()
+        local farewell = optionButton(panel, "Farewell.", #offered + 1, false, function()
             leaving = true
         end)
-        table.insert(buttons, farewell)
+        table.insert(list, farewell)
+        if InputKind.get() == "Gamepad" then
+            GuiService.SelectedObject = list[1].button
+        end
+        local keys = UserInputService.InputBegan:Connect(function(input: InputObject)
+            local option: Option? = list[KEYS[input.KeyCode] or 0]
+            if option ~= nil and UserInputService:GetFocusedTextBox() == nil then
+                option.pick()
+            end
+        end)
         while chosen == nil and not leaving and not shot.skipped do
             task.wait()
         end
-        for _, button in buttons do
-            button:Destroy()
+        keys:Disconnect()
+        GuiService.SelectedObject = nil
+        for _, option in list do
+            option.button:Destroy()
         end
         local topic = chosen
         if leaving or topic == nil then

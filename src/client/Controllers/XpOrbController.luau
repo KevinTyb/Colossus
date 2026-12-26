@@ -16,11 +16,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local XpOrbs = require(Shared:WaitForChild("Combat"):WaitForChild("XpOrbs"))
 
+local Look = require(script.Parent.Look)
+local UiScale = require(script.Parent.UiScale)
 local XpSounds = require(script.Parent.XpSounds)
 
 -- Warm gold: XP is the player's own progress, not ancient (teal) energy.
 local GOLD = Color3.fromHex("#FFC94D")
-local INK = Color3.fromHex("#2B2A33")
 local FLY_SPEED = 40
 local LIFETIME = XpOrbs.LifetimeSeconds - 5
 
@@ -81,20 +82,11 @@ local function popText(position: Vector3, value: number)
     anchor.CFrame = CFrame.new(position)
     anchor.Parent = folder
     local billboard = Instance.new("BillboardGui")
-    billboard.Size = UDim2.fromOffset(90, 28)
+    billboard.Size = UDim2.fromOffset(140, 40)
     billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.5, 0)
     billboard.AlwaysOnTop = true
     billboard.Parent = anchor
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.fromScale(1, 1)
-    label.BackgroundTransparency = 1
-    label.Font = Enum.Font.FredokaOne
-    label.TextSize = 20
-    label.TextColor3 = GOLD
-    label.TextStrokeColor3 = INK
-    label.TextStrokeTransparency = 0
-    label.Text = `+{value} XP`
-    label.Parent = billboard
+    local label = Look.floating(billboard, `+{value} XP`, 24 * UiScale.now(), Look.Brass)
     TweenService:Create(billboard, TweenInfo.new(0.7), { StudsOffsetWorldSpace = Vector3.new(0, 4.5, 0) }):Play()
     TweenService:Create(label, TweenInfo.new(0.7), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
     task.delay(0.75, function()

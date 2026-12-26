@@ -26,7 +26,7 @@ local FADE_SECONDS = 0.35
 local HudFeed = {}
 
 -- Where the lines are over a boss's bar, from the bottom of the screen.
-local OVER_BOSS = 96
+local OVER_BOSS = 104
 
 local holder: Frame? = nil
 local base = 34

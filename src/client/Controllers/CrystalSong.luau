@@ -20,13 +20,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SanctuarySongs = require(Shared:WaitForChild("Config"):WaitForChild("SanctuarySongs"))
 
 local Cinematic = require(script.Parent.Cinematic)
+local Look = require(script.Parent.Look)
 local PlayerControls = require(script.Parent.PlayerControls)
 local SanctuaryCrystal = require(script.Parent.SanctuaryCrystal)
 local UiScale = require(script.Parent.UiScale)
 
-local INK = Color3.fromHex("#2A2430")
-local PARCHMENT = Color3.fromHex("#F9F1E2")
-local GOLD = Color3.fromHex("#E3B75E")
 local KEYS = {
     Enum.KeyCode.One,
     Enum.KeyCode.Two,
@@ -54,13 +52,13 @@ export type Place = {
     settled: () -> boolean,
 }
 
--- `struck`: the colour of its sign while it sounds.
-type Key = { button: TextButton, strokes: { Frame }, color: Color3, struck: Color3 }
+-- `glow`: a light in the note's colour, over the stone while it sounds.
+type Key = { button: ImageButton, strokes: { Frame }, color: Color3, glow: Frame }
 type Panel = {
     gui: ScreenGui,
     keys: { Key },
     status: TextLabel,
-    again: TextButton,
+    again: ImageButton,
     dots: Frame,
 }
 
@@ -95,92 +93,61 @@ local function build(onNote: (number) -> (), onAgain: () -> ()): Panel
     gui.Name = "CrystalSong"
     gui.ResetOnSpawn = false
     gui.DisplayOrder = 21
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
     UiScale.attach(gui)
 
     local count = #SanctuarySongs.blades
     local wide = count * BUTTON + (count - 1) * BUTTON_GAP
-    local frame = Instance.new("Frame")
+    local frame = Look.holder("Song", gui)
     frame.AnchorPoint = Vector2.new(0.5, 1)
     frame.Position = UDim2.new(0.5, 0, 0.89, -10)
-    frame.Size = UDim2.fromOffset(wide, BUTTON + 66)
-    frame.BackgroundTransparency = 1
-    frame.Parent = gui
+    frame.Size = UDim2.fromOffset(wide, BUTTON + 70)
+    Look.smoke(frame, "Smoke", 44, 26)
 
-    local status = Instance.new("TextLabel")
+    local status = Look.text(frame, "", "Title", { size = 26, color = Look.Ink, edged = true })
     status.Name = "Status"
-    status.BackgroundTransparency = 1
-    status.Size = UDim2.new(1, -150, 0, 32)
-    status.Font = Enum.Font.FredokaOne
-    status.TextSize = 24
-    status.TextColor3 = PARCHMENT
-    status.TextXAlignment = Enum.TextXAlignment.Left
-    status.Text = ""
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = INK
-    stroke.Thickness = 2
-    stroke.Transparency = 0.25
-    stroke.Parent = status
-    status.Parent = frame
+    status.AutomaticSize = Enum.AutomaticSize.None
+    status.TextWrapped = false
+    status.Size = UDim2.new(1, -160, 0, 34)
 
-    local again = Instance.new("TextButton")
-    again.Name = "Again"
+    local again = Look.key("Again", "Hear it again", "Stone", 18, 0.8)
     again.AnchorPoint = Vector2.new(1, 0)
-    again.Position = UDim2.fromScale(1, 0)
-    again.Size = UDim2.fromOffset(140, 32)
-    again.BackgroundColor3 = PARCHMENT
-    again.TextColor3 = INK
-    again.Font = Enum.Font.GothamBold
-    again.TextSize = 16
-    again.Text = "Hear it again"
+    again.Position = UDim2.fromOffset(wide, -4)
+    again.Size = UDim2.fromOffset(150, 42)
     again.Parent = frame
-    rounded(again, 8)
     again.Activated:Connect(onAgain)
 
     -- How many notes of the song you have right.
-    local dots = Instance.new("Frame")
-    dots.Name = "Notes"
-    dots.BackgroundTransparency = 1
-    dots.Position = UDim2.fromOffset(2, 40)
-    dots.Size = UDim2.new(1, 0, 0, 14)
-    dots.Parent = frame
-    local layout = Instance.new("UIListLayout")
-    layout.FillDirection = Enum.FillDirection.Horizontal
-    layout.Padding = UDim.new(0, 8)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Parent = dots
+    local dots = Look.holder("Notes", frame)
+    dots.Position = UDim2.fromOffset(0, 40)
+    dots.Size = UDim2.new(1, -160, 0, 18)
+    Look.list(dots, 6, true)
 
     local keys: { Key } = {}
     for i, blade in SanctuarySongs.blades do
         local color = Color3.fromHex(blade.color)
-        local button = Instance.new("TextButton")
-        button.Name = `Blade{i}`
-        button.Position = UDim2.fromOffset((i - 1) * (BUTTON + BUTTON_GAP), 62)
+        local button = Look.key(`Blade{i}`, "", "Stone", 16)
+        button.Position = UDim2.fromOffset((i - 1) * (BUTTON + BUTTON_GAP), 70)
         button.Size = UDim2.fromOffset(BUTTON, BUTTON)
-        button.BackgroundColor3 = INK
-        button.BackgroundTransparency = 0.15
-        button.AutoButtonColor = false
-        button.Text = ""
         button.Parent = frame
-        rounded(button, 12)
-        local edge = Instance.new("UIStroke")
-        edge.Color = color
-        edge.Thickness = 2.5
-        edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        edge.Parent = button
-        local strokes = drawSign(button, blade.sign, 44, color)
-        local number = Instance.new("TextLabel")
-        number.BackgroundTransparency = 1
-        number.AnchorPoint = Vector2.new(0.5, 1)
-        number.Position = UDim2.new(0.5, 0, 1, -4)
-        number.Size = UDim2.fromOffset(BUTTON, 18)
-        number.Font = Enum.Font.GothamBold
-        number.TextSize = 14
-        number.TextColor3 = PARCHMENT
-        number.TextTransparency = 0.25
-        number.Text = tostring(i)
+        local glow = Instance.new("Frame")
+        glow.Name = "Glow"
+        glow.BorderSizePixel = 0
+        glow.BackgroundColor3 = color
+        glow.BackgroundTransparency = 1
+        glow.Position = UDim2.fromOffset(9, 8)
+        glow.Size = UDim2.new(1, -18, 1, -18)
+        glow.Parent = button
+        local signs = Look.holder("Sign", button)
+        signs.Size = UDim2.fromScale(1, 1)
+        signs.ZIndex = 2
+        local strokes = drawSign(signs, blade.sign, 44, color)
+        local number = Look.text(button, tostring(i), "Quiet", { size = 16, align = Enum.TextXAlignment.Center })
+        number.AnchorPoint = Vector2.new(0, 1)
+        number.Position = UDim2.new(0, 0, 1, -8)
+        number.ZIndex = 2
         number.Visible = UserInputService.KeyboardEnabled
-        number.Parent = button
         -- On the press, not the release: a note has to come when you play it.
         button.InputBegan:Connect(function(input: InputObject)
             local kind = input.UserInputType
@@ -192,8 +159,7 @@ local function build(onNote: (number) -> (), onAgain: () -> ()): Panel
                 onNote(i)
             end
         end)
-        local pale = math.min(color.R, color.G, color.B) > 0.7
-        local key: Key = { button = button, strokes = strokes, color = color, struck = if pale then INK else PARCHMENT }
+        local key: Key = { button = button, strokes = strokes, color = color, glow = glow }
         table.insert(keys, key)
     end
     return { gui = gui, keys = keys, status = status, again = again, dots = dots }
@@ -201,19 +167,12 @@ end
 
 local function showNotes(panel: Panel, right: number, all: number)
     for _, child in panel.dots:GetChildren() do
-        if child:IsA("Frame") then
+        if child:IsA("ImageLabel") then
             child:Destroy()
         end
     end
     for i = 1, all do
-        local dot = Instance.new("Frame")
-        dot.LayoutOrder = i
-        dot.Size = UDim2.fromOffset(26, 8)
-        dot.BorderSizePixel = 0
-        dot.BackgroundColor3 = if i <= right then GOLD else INK
-        dot.BackgroundTransparency = if i <= right then 0 else 0.45
-        dot.Parent = panel.dots
-        rounded(dot, 3)
+        Look.icon(panel.dots, if i <= right then "IconMark" else "IconMarkOpen", 18, i)
     end
 end
 
@@ -238,11 +197,7 @@ function CrystalSong.play(place: Place)
     end
     PlayerControls.setEnabled(false)
     hideCharacters(true)
-    local leave = shot.gui:FindFirstChild("Skip")
-    if leave ~= nil and leave:IsA("TextButton") then
-        leave.Text = "Step away"
-        leave.Size = UDim2.fromOffset(120, 34)
-    end
+    shot:nameSkip("Step away")
     local crystal, floor = place.crystal, place.floor
     local function from(eye: Vector3, at: Vector3): CFrame
         return CFrame.lookAt(floor * eye, floor * at)
@@ -295,12 +250,12 @@ function CrystalSong.play(place: Place)
     local function sound(note: number)
         SanctuaryCrystal.strike(crystal, note)
         local key = panel.keys[note]
-        key.button.BackgroundColor3 = key.color
+        key.glow.BackgroundTransparency = 0.25
         for _, stroke in key.strokes do
-            stroke.BackgroundColor3 = key.struck
+            stroke.BackgroundColor3 = Look.Smoke
         end
         task.delay(0.3, function()
-            key.button.BackgroundColor3 = INK
+            key.glow.BackgroundTransparency = 1
             for _, stroke in key.strokes do
                 stroke.BackgroundColor3 = key.color
             end

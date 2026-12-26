@@ -40,18 +40,18 @@ local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFi
 
 local Cinematic = require(script.Parent.Cinematic)
 local LockOnController = require(script.Parent.LockOnController)
+local Look = require(script.Parent.Look)
 local PlayerControls = require(script.Parent.PlayerControls)
 local PunchAnimation = require(script.Parent.PunchAnimation)
 local SprintController = require(script.Parent.SprintController)
 local StateController = require(script.Parent.StateController)
 local ToolController = require(script.Parent.ToolController)
 local TouchButtons = require(script.Parent.TouchButtons)
+local UiScale = require(script.Parent.UiScale)
 local SwordAnimation = require(script.Parent.SwordAnimation)
 
 local ACTION = "Strike"
 local PARCHMENT = Color3.fromHex("#F4EBD8")
-local INK = Color3.fromHex("#2B2A33")
-local HURT = Color3.fromHex("#C9553F")
 
 local CombatController = {}
 
@@ -426,20 +426,11 @@ end
 
 local function floatingNumber(adornee: BasePart, amount: number)
     local billboard = Instance.new("BillboardGui")
-    billboard.Size = UDim2.fromOffset(80, 30)
+    billboard.Size = UDim2.fromOffset(120, 44)
     billboard.StudsOffsetWorldSpace = Vector3.new(math.random(-10, 10) / 10, 3, 0)
     billboard.AlwaysOnTop = true
     billboard.Adornee = adornee
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.fromScale(1, 1)
-    label.BackgroundTransparency = 1
-    label.Font = Enum.Font.FredokaOne
-    label.TextSize = 24
-    label.TextColor3 = PARCHMENT
-    label.TextStrokeColor3 = INK
-    label.TextStrokeTransparency = 0
-    label.Text = `-{amount}`
-    label.Parent = billboard
+    local label = Look.floating(billboard, `-{amount}`, 28 * UiScale.now(), Look.Ink)
     billboard.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
     TweenService:Create(
         billboard,
@@ -468,9 +459,9 @@ end
 type Nameplate = { label: TextLabel, level: number, name: string }
 
 local THREAT_COLORS: { [string]: Color3 } = {
-    Easy = Color3.fromHex("#8CCB5E"),
-    Even = PARCHMENT,
-    Hard = Color3.fromHex("#FF6B57"),
+    Easy = Color3.fromHex("#A6DB7C"),
+    Even = Look.Ink,
+    Hard = Color3.fromHex("#FF7A62"),
 }
 
 local nameplates: { [Model]: Nameplate } = {}
@@ -482,7 +473,7 @@ end
 
 local function paintNameplate(plate: Nameplate)
     local threat = Enemies.threat(plate.level, playerLevel())
-    plate.label.Text = `Lv {plate.level}  {plate.name}`
+    plate.label.Text = plate.name
     plate.label.TextColor3 = THREAT_COLORS[threat]
 end
 
@@ -500,11 +491,13 @@ local function setUpEnemy(instance: Instance)
         return
     end
 
-    -- Nameplate: level and name, coloured by how hard the fight is for this player,
-    -- with the health bar underneath once the enemy is hurt.
+    -- Nameplate: the level on a small stone and the name, coloured by how hard the fight is
+    -- for this player, with the health bar underneath once the enemy is hurt.
+    local k = math.max(UiScale.now(), 0.8)
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "Nameplate"
-    billboard.Size = UDim2.fromOffset(150, 34)
+    billboard.Size = UDim2.fromOffset(260 * k, 46 * k)
+    billboard.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     -- Just above the top of the body, and drawn over it, so big enemies never hide it.
     local top = model:GetAttribute("TopOffset")
     local above = if type(top) == "number" then math.max(top, root.Size.Y / 2) else root.Size.Y / 2 + 4
@@ -512,39 +505,29 @@ local function setUpEnemy(instance: Instance)
     billboard.AlwaysOnTop = true
     billboard.MaxDistance = 70
     billboard.Adornee = root
-    local nameLabel = Instance.new("TextLabel")
-    nameLabel.Name = "Name"
-    nameLabel.BackgroundTransparency = 1
-    nameLabel.Size = UDim2.new(1, 0, 0, 20)
-    nameLabel.Font = Enum.Font.FredokaOne
-    nameLabel.TextSize = 16
-    nameLabel.TextStrokeColor3 = INK
-    nameLabel.TextStrokeTransparency = 0.2
-    nameLabel.Parent = billboard
-    local track = Instance.new("Frame")
+    local levelSign = model:GetAttribute("Level")
+    local level = if type(levelSign) == "number" then levelSign else 1
+    local row = Look.holder("Row", billboard)
+    row.Size = UDim2.new(1, 0, 0, 32 * k)
+    Look.list(row, 4 * k, true).HorizontalAlignment = Enum.HorizontalAlignment.Center
+    Look.cap(row, tostring(level), 32 * k, 1)
+    local nameLabel = Look.text(row, "", "Name", { size = 18 * k, order = 2, fits = true, edged = true })
+    local track, fill = Look.bar(billboard, "Health", 6 * k, Look.Health)
     track.AnchorPoint = Vector2.new(0.5, 0)
-    track.Position = UDim2.new(0.5, 0, 0, 24)
-    track.Size = UDim2.fromOffset(70, 8)
-    track.BackgroundColor3 = INK
-    track.BorderSizePixel = 0
+    track.Position = UDim2.new(0.5, 0, 0, 36 * k)
+    track.Size = UDim2.fromOffset(104 * k, 6 * k)
     track.Visible = false
-    track.Parent = billboard
-    local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(1, 1)
-    fill.BackgroundColor3 = HURT
-    fill.BorderSizePixel = 0
-    fill.Parent = track
     billboard.Parent = model
     -- A boss has its bar at the bottom of the screen instead (BossController).
     if model:GetAttribute("Boss") == true then
         billboard.Enabled = false
     end
 
-    local level = model:GetAttribute("Level")
     local displayName = model:GetAttribute("DisplayName")
     local plate: Nameplate = {
         label = nameLabel,
-        level = if type(level) == "number" then level else 1,
+        level = level,
         name = if type(displayName) == "string" then displayName else model.Name,
     }
     nameplates[model] = plate

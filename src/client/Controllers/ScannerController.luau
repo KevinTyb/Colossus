@@ -31,8 +31,11 @@ local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Pro
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 local ScannerConfig = require(Config:WaitForChild("ScannerConfig"))
 
+local Look = require(script.Parent.Look)
+local Screens = require(script.Parent.Screens)
 local StateController = require(script.Parent.StateController)
 local TouchButtons = require(script.Parent.TouchButtons)
+local UiScale = require(script.Parent.UiScale)
 
 type StateSnapshot = Remotes.StateSnapshot
 type Kind = "Resource" | "Component" | "QuestItem" | "Landmark" | "Discovery"
@@ -43,7 +46,6 @@ local ACTION = "Scan"
 local TEAL = Color3.fromHex("#3EF2D0")
 local BRASS = Color3.fromHex("#E8C27A")
 local WHITE = Color3.fromHex("#F4EBD8")
-local INK = Color3.fromHex("#2B2A33")
 local GOLD = Color3.fromHex("#FFD86B")
 local KIND_COLOURS: { [Kind]: Color3 } = {
     Resource = TEAL,
@@ -232,38 +234,28 @@ local function clearHighlights()
     end
 end
 
+-- One line about something the scan found: a mark in its colour, what it is, how far, and more.
 local function showCard(container: Frame, entry: Found, order: number)
-    local card = Instance.new("Frame")
+    local card = Look.holder("Found", container)
     card.LayoutOrder = order
-    card.Size = UDim2.fromOffset(300, 0)
-    card.AutomaticSize = Enum.AutomaticSize.Y
-    card.BackgroundColor3 = INK
-    card.BackgroundTransparency = 0.15
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = card
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = KIND_COLOURS[entry.kind]
-    stroke.Thickness = 2
-    stroke.Parent = card
-    local padding = Instance.new("UIPadding")
-    for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-        (padding :: any)[side] = UDim.new(0, 8)
-    end
-    padding.Parent = card
-    local text = Instance.new("TextLabel")
-    text.BackgroundTransparency = 1
-    text.Size = UDim2.fromScale(1, 0)
-    text.AutomaticSize = Enum.AutomaticSize.Y
-    text.TextWrapped = true
-    text.RichText = true
-    text.TextXAlignment = Enum.TextXAlignment.Left
-    text.Font = Enum.Font.GothamMedium
-    text.TextSize = 14
-    text.TextColor3 = WHITE
-    text.Text = `<b>{entry.title}</b>  <font color="#8A8377">{math.floor(entry.distance)} studs</font>\n{entry.detail}`
-    text.Parent = card
-    card.Parent = container
+    card.Size = UDim2.fromScale(1, 0)
+    Look.smoke(card, "Smoke", 34, 16, 0.6)
+    local words = Look.holder("Words", card)
+    words.Position = UDim2.fromOffset(24, 0)
+    words.Size = UDim2.new(1, -24, 0, 0)
+    words.AutomaticSize = Enum.AutomaticSize.Y
+    Look.list(words, 0)
+    Look.follow(card, words, "Y")
+    -- Teal for what the valley holds, brass for what somebody made.
+    local isPlain = entry.kind == "Resource" or entry.kind == "Landmark"
+    local mark = Look.icon(card, if isPlain then "IconMark" else "Gem", if isPlain then 14 else 34)
+    mark.AnchorPoint = Vector2.new(0.5, 0.5)
+    mark.Position = UDim2.fromOffset(9, 13)
+    local far = `<font color="#{Look.Quiet:ToHex()}">{math.floor(entry.distance)} studs</font>`
+    Look.text(words, `{entry.title}  {far}`, "Name", { size = 19, order = 1, edged = true })
+    Look.text(words, entry.detail, "Quiet", { size = 16, order = 2, edged = true })
+    Look.fade(card, 0, 0)
+    Look.fade(card, 1, 0.25)
 end
 
 -- Draws highlights and cards for what's in range. Runs again if new state arrives during a scan.
@@ -356,19 +348,15 @@ local function buildCards()
     local gui = Instance.new("ScreenGui")
     gui.Name = "ScannerCards"
     gui.ResetOnSpawn = false
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-    local frame = Instance.new("Frame")
-    frame.Name = "Cards"
-    frame.BackgroundTransparency = 1
-    frame.AnchorPoint = Vector2.new(0, 1)
-    frame.Position = UDim2.new(0, 16, 1, -24)
-    frame.Size = UDim2.fromOffset(300, 260)
-    frame.Parent = gui
-    local layout = Instance.new("UIListLayout")
-    layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-    layout.Padding = UDim.new(0, 6)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Parent = frame
+    Screens.add(gui)
+    UiScale.attach(gui)
+    -- Under your health, where nothing else is.
+    local frame = Look.holder("Cards", gui)
+    frame.Position = UDim2.fromOffset(20, 124)
+    frame.Size = UDim2.fromOffset(330, 300)
+    Look.list(frame, 14)
     cards = frame
 end
 

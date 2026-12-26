@@ -30,6 +30,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Colossi = require(Shared:WaitForChild("Config"):WaitForChild("Colossi"))
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
+local UiArt = require(Shared:WaitForChild("Config"):WaitForChild("UiArt"))
 
 local AwakeningCinematic = require(script.Parent.AwakeningCinematic)
 local Cinematic = require(script.Parent.Cinematic)
@@ -42,7 +43,6 @@ local TEAL_DEEP = Color3.fromHex("#12A89A")
 local DARK = Color3.fromHex("#2E3A3F")
 local PARCHMENT = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
-local BRASS = Color3.fromHex("#C8963E")
 local MOSS = Color3.fromHex("#5E7F3A")
 local STONE = Color3.fromHex("#8C8478")
 local WATER = Color3.fromHex("#CFE8F0")
@@ -721,7 +721,7 @@ local function gateLine(scene: Scene, gui: ScreenGui, text: string, row: number)
     label.AnchorPoint = Vector2.new(0.5, 0)
     label.Position = UDim2.fromScale(0.5, 0.14 + row * 0.07)
     label.Size = UDim2.fromScale(0.8, 0.055)
-    label.Font = Enum.Font.GothamBold
+    label.FontFace = Font.new(UiArt.TitleFont)
     label.TextScaled = true
     label.TextColor3 = if row == 3 then PARCHMENT else TEAL
     label.TextStrokeColor3 = INK
@@ -745,36 +745,10 @@ local function rewardCard(gui: ScreenGui)
             table.insert(parts, `{amount} {Items.get(itemId).displayName}`)
         end
     end
-    local card = Instance.new("Frame")
-    card.AnchorPoint = Vector2.new(0.5, 0.5)
-    card.Position = UDim2.fromScale(0.5, 0.45)
-    card.Size = UDim2.fromOffset(0, 0)
-    card.BackgroundColor3 = PARCHMENT
-    card.Parent = gui
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 14)
-    corner.Parent = card
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = BRASS
-    stroke.Thickness = 4
-    stroke.Parent = card
-    local function line(text: string, y: number, height: number, font: Enum.Font, color: Color3)
-        local label = Instance.new("TextLabel")
-        label.BackgroundTransparency = 1
-        label.Position = UDim2.fromScale(0.06, y)
-        label.Size = UDim2.fromScale(0.88, height)
-        label.Font = font
-        label.TextScaled = true
-        label.TextColor3 = color
-        label.Text = text
-        label.Parent = card
-    end
-    line("The Guardian has awakened", 0.1, 0.3, Enum.Font.FredokaOne, INK)
-    line(table.concat(parts, "  ·  "), 0.5, 0.2, Enum.Font.GothamMedium, INK)
-    line("The way north is found. It is not yet open.", 0.74, 0.16, Enum.Font.GothamMedium, BRASS)
-    TweenService:Create(card, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Size = UDim2.fromOffset(460, 150),
-    }):Play()
+    AwakeningCinematic.award(gui, {
+        title = "The Guardian has awakened",
+        under = { table.concat(parts, "  ·  "), "The way north is found. It is not yet open." },
+    })
 end
 
 -- The World Gate's own pieces, found by tag (only with the CampExtras art).
