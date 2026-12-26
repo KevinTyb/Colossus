@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Build = require(script.Parent.Build)
 local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
+local UiArt = require(ReplicatedStorage.Shared.Config.UiArt)
 local TrailPath = require(ReplicatedStorage.Shared.World.TrailPath)
 
 local Trails = {}
@@ -247,7 +248,7 @@ local function signText(board: BasePart, text: string)
         label.BackgroundTransparency = 1
         label.Text = text
         label.TextScaled = true
-        label.Font = Enum.Font.FredokaOne
+        label.FontFace = Font.new(UiArt.TitleFont)
         label.TextColor3 = Palette.Plaster
         label.TextStrokeColor3 = Palette.Ink
         label.TextStrokeTransparency = 0.4

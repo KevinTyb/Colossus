@@ -30,16 +30,19 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
+local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
 local Voices = require(Shared:WaitForChild("Config"):WaitForChild("Voices"))
 local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFight"))
 local SwordPoses = require(Shared:WaitForChild("Combat"):WaitForChild("SwordPoses"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
+local UiArt = require(Shared:WaitForChild("Config"):WaitForChild("UiArt"))
 
 local BossScenes = require(script.Parent.BossScenes)
 local BossVoice = require(script.Parent.BossVoice)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local HudFeed = require(script.Parent.HudFeed)
+local Look = require(script.Parent.Look)
 local MusicController = require(script.Parent.MusicController)
 local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -50,14 +53,11 @@ local PARCHMENT = Color3.fromHex("#F4EBD8")
 local INK = Color3.fromHex("#2B2A33")
 local BLOOD = Color3.fromHex("#9E2436")
 local TRAIL = Color3.fromHex("#D9B46A")
-local FRAME = Color3.fromHex("#6B5A3A")
-local MUTED = Color3.fromHex("#C9BFA8")
 -- The Warden's words: a pale corrupted pink with a solid dark edge, readable over his
 -- smoke.
 local WARDEN = Color3.fromHex("#F4A3B8")
 local GATEKEEPER = Color3.fromHex("#A8EEE2")
 local LION = Color3.fromHex("#E9DCC0")
-local GOLD = Color3.fromHex("#E2C47E")
 -- How long a spoken line stays up once it has been said.
 local HOLD = 0.8
 
@@ -75,7 +75,7 @@ local BossController = {}
 
 type Bar = {
     gui: ScreenGui,
-    group: CanvasGroup,
+    group: Frame,
     track: Frame,
     name: TextLabel,
     title: TextLabel,
@@ -141,7 +141,7 @@ local function setNotches(track: Frame, places: { number })
         notch.AnchorPoint = Vector2.new(0.5, 0.5)
         notch.Position = UDim2.fromScale(at, 0.5)
         notch.Size = UDim2.new(0, 2, 1, 6)
-        notch.BackgroundColor3 = FRAME
+        notch.BackgroundColor3 = Look.Brass
         notch.BorderSizePixel = 0
         notch.ZIndex = 4
         notch.Parent = track
@@ -152,54 +152,47 @@ local function isWarden(model: Model): boolean
     return model:GetAttribute("BossId") == WardenFight.Id
 end
 
+local function viewport(): Vector2
+    local camera = workspace.CurrentCamera
+    return if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 720)
+end
+
 local function build(): Bar
     local gui = Instance.new("ScreenGui")
     gui.Name = "BossBar"
     gui.ResetOnSpawn = false
     gui.IgnoreGuiInset = true
     gui.DisplayOrder = 6
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-    UiScale.attach(gui)
 
-    -- The bar: name and title over a long, plain, square-ended bar.
-    local group = Instance.new("CanvasGroup")
-    group.Name = "Boss"
-    group.AnchorPoint = Vector2.new(0.5, 1)
-    group.Position = UDim2.new(0.5, 0, 1, -22)
-    group.Size = UDim2.new(0.62, 0, 0, 46)
-    group.BackgroundTransparency = 1
-    group.GroupTransparency = 1
+    -- The bar: name and title over a long, plain, square-ended bar, all on a breath of smoke.
+    local group = Look.holder("Boss", gui)
+    group.AnchorPoint = Vector2.new(0.5, 0)
     group.Visible = false
-    group.Parent = gui
-    local limit = Instance.new("UISizeConstraint")
-    limit.MinSize = Vector2.new(300, 46)
-    limit.MaxSize = Vector2.new(780, 46)
-    limit.Parent = group
-
-    local name = textLabel("Name", group, 24, PARCHMENT, false)
-    name.Position = UDim2.fromOffset(2, 0)
-    name.Size = UDim2.new(0.62, 0, 0, 28)
-    name.TextXAlignment = Enum.TextXAlignment.Left
-    stroke(name, 1.5, 0.2)
-    local title = textLabel("Title", group, 17, MUTED, true)
+    Look.smoke(group, "Smoke", 46, 26)
+    UiScale.attach(gui, function()
+        local view = viewport()
+        local place = HudLayout.bossBar(view.X, view.Y)
+        group.Position = UDim2.fromOffset(place.x, place.y)
+        group.Size = UDim2.fromOffset(place.width, HudLayout.BossBarHeight)
+    end)
+    local name = Look.text(group, "", "Name", { size = 26, edged = true })
+    name.Size = UDim2.fromScale(0.6, 0)
+    local title = Look.text(group, "", "Quiet", { size = 18, align = Enum.TextXAlignment.Right, edged = true })
+    title.FontFace = garamond(true)
     title.AnchorPoint = Vector2.new(1, 0)
-    title.Position = UDim2.new(1, -2, 0, 6)
-    title.Size = UDim2.new(0.5, 0, 0, 22)
-    title.TextXAlignment = Enum.TextXAlignment.Right
-    stroke(title, 1, 0.4)
+    title.Position = UDim2.new(1, 0, 0, 5)
+    title.Size = UDim2.fromScale(0.5, 0)
 
-    local track = Instance.new("Frame")
-    track.Name = "Track"
-    track.Position = UDim2.fromOffset(0, 32)
-    track.Size = UDim2.new(1, 0, 0, 10)
-    track.BackgroundColor3 = INK
-    track.BackgroundTransparency = 0.15
-    track.BorderSizePixel = 0
-    track.Parent = group
-    local edge = Instance.new("UIStroke")
-    edge.Color = FRAME
-    edge.Thickness = 1.5
-    edge.Parent = track
+    local track, fill = Look.bar(group, "Track", 11, BLOOD)
+    track.Position = UDim2.fromOffset(0, 35)
+    fill.Size = UDim2.fromScale(1, 1)
+    fill.ZIndex = 3
+    local sheen = Instance.new("UIGradient")
+    sheen.Rotation = 90
+    sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150))
+    sheen.Parent = fill
     local trail = Instance.new("Frame")
     trail.Name = "Trail"
     trail.Size = UDim2.fromScale(1, 1)
@@ -207,36 +200,28 @@ local function build(): Bar
     trail.BorderSizePixel = 0
     trail.ZIndex = 2
     trail.Parent = track
-    local fill = Instance.new("Frame")
-    fill.Name = "Fill"
-    fill.Size = UDim2.fromScale(1, 1)
-    fill.BackgroundColor3 = BLOOD
-    fill.BorderSizePixel = 0
-    fill.ZIndex = 3
-    fill.Parent = track
-    local sheen = Instance.new("UIGradient")
-    sheen.Rotation = 90
-    sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150))
-    sheen.Parent = fill
 
     -- Spoken lines, low in the middle of the screen. The echo sits just behind the
     -- knight's lines, so his voice looks doubled, as if it comes from far inside.
     local echo = textLabel("Echo", gui, 26, GATEKEEPER, true)
     echo.AnchorPoint = Vector2.new(0.5, 0.5)
     echo.Position = UDim2.new(0.5, 3, 0.72, 2)
-    echo.Size = UDim2.new(0.8, 0, 0, 40)
+    echo.Size = UDim2.new(0.86, 0, 0, 120)
+    echo.TextWrapped = true
     echo.TextTransparency = 1
     local subtitle = textLabel("Subtitle", gui, 28, PARCHMENT, false)
     subtitle.AnchorPoint = Vector2.new(0.5, 0.5)
     subtitle.Position = UDim2.fromScale(0.5, 0.72)
-    subtitle.Size = UDim2.new(0.8, 0, 0, 40)
+    subtitle.Size = UDim2.new(0.86, 0, 0, 120)
+    subtitle.TextWrapped = true
     subtitle.TextTransparency = 1
     stroke(subtitle, 1.5, 1)
 
     local notice = textLabel("Notice", gui, 24, PARCHMENT, true)
     notice.AnchorPoint = Vector2.new(0.5, 0.5)
     notice.Position = UDim2.fromScale(0.5, 0.64)
-    notice.Size = UDim2.new(0.8, 0, 0, 34)
+    notice.Size = UDim2.new(0.86, 0, 0, 90)
+    notice.TextWrapped = true
     notice.TextTransparency = 1
     stroke(notice, 1.5, 1)
 
@@ -258,7 +243,8 @@ local function build(): Bar
         NumberSequenceKeypoint.new(1, 1),
     })
     bandFade.Parent = band
-    local banner = textLabel("Banner", gui, 52, GOLD, false)
+    local banner = textLabel("Banner", gui, 52, Look.Brass, false)
+    banner.FontFace = Font.new(UiArt.TitleFont)
     banner.AnchorPoint = Vector2.new(0.5, 0.5)
     banner.Position = UDim2.fromScale(0.5, 0.45)
     banner.Size = UDim2.new(1, 0, 0, 70)
@@ -365,9 +351,12 @@ local function showBar(model: Model)
     end
     table.insert(connections, model:GetAttributeChangedSignal("Health"):Connect(onHealth))
     table.insert(connections, model:GetAttributeChangedSignal("MaxHealth"):Connect(onHealth))
-    ui.group.Visible = true
+    if not ui.group.Visible then
+        Look.fade(ui.group, 0, 0)
+        ui.group.Visible = true
+    end
     HudFeed.setBossBar(true)
-    TweenService:Create(ui.group, TweenInfo.new(1.2), { GroupTransparency = 0 }):Play()
+    Look.fade(ui.group, 1, 1.2)
 end
 
 local function hideBar(delay: number)
@@ -381,14 +370,13 @@ local function hideBar(delay: number)
         if mine ~= shown then
             return
         end
-        local tween = TweenService:Create(ui.group, TweenInfo.new(1.5), { GroupTransparency = 1 })
-        tween.Completed:Connect(function()
+        Look.fade(ui.group, 0, 1.5)
+        task.delay(1.5, function()
             if mine == shown then
                 ui.group.Visible = false
                 HudFeed.setBossBar(false)
             end
         end)
-        tween:Play()
     end)
 end
 
@@ -633,10 +621,12 @@ local function showBanner(model: Model)
     local display = model:GetAttribute("DisplayName")
     local name = if type(display) == "string" then display else "The foe"
     ui.banner.Text = `{string.upper(name)} IS {if isWarden(model) then "NO MORE" else "AT REST"}`
-    ui.banner.TextSize = 52
+    local view = viewport()
+    local letters = HudLayout.bannerLetters(view.X, view.Y, #ui.banner.Text)
+    ui.banner.TextSize = letters
     fadeText(ui.banner, 0, 1.2)
     TweenService:Create(ui.bannerBand, TweenInfo.new(1.2), { BackgroundTransparency = 0 }):Play()
-    TweenService:Create(ui.banner, TweenInfo.new(5, Enum.EasingStyle.Linear), { TextSize = 56 }):Play()
+    TweenService:Create(ui.banner, TweenInfo.new(5, Enum.EasingStyle.Linear), { TextSize = letters * 1.07 }):Play()
     task.delay(4.5, function()
         fadeText(ui.banner, 1, 1.5)
         TweenService:Create(ui.bannerBand, TweenInfo.new(1.5), { BackgroundTransparency = 1 }):Play()

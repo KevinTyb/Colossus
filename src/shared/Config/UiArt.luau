@@ -72,6 +72,8 @@ export type Sprite = {
 local UiArt = {}
 
 UiArt.Sheet = "rbxassetid://92378491949908"
+-- The letters of names and titles. (Everything longer is in Garamond.)
+UiArt.TitleFont = "rbxasset://fonts/families/Balthazar.json"
 -- The sheet is drawn at this many times its size on screen.
 UiArt.Detail = 2
 UiArt.SheetSize = 1024

@@ -17,11 +17,10 @@ local TweenService = game:GetService("TweenService")
 local Gauntlets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Gauntlets"))
 
 local Cinematic = require(script.Parent.Cinematic)
+local Look = require(script.Parent.Look)
+local UiScale = require(script.Parent.UiScale)
 
 local CORE_TEAL = Color3.fromHex("#3EF2D0")
-local PARCHMENT = Color3.fromHex("#F4EBD8")
-local INK = Color3.fromHex("#2B2A33")
-local BRASS = Color3.fromHex("#C8963E")
 
 local RISE_STUDS = 4
 local ORBIT_DISTANCE = 44
@@ -105,41 +104,13 @@ local function moveVertically(clone: Model, base: CFrame, studs: number, seconds
     tween:Play()
 end
 
-local function showAward(gui: ScreenGui, tier: number)
-    local gauntlet = Gauntlets.get(tier)
-    local card = Instance.new("Frame")
-    card.Name = "Award"
-    card.AnchorPoint = Vector2.new(0.5, 0.5)
-    card.Position = UDim2.fromScale(0.5, 0.45)
-    card.Size = UDim2.fromOffset(0, 0)
-    card.BackgroundColor3 = PARCHMENT
-    card.Parent = gui
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 14)
-    corner.Parent = card
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = BRASS
-    stroke.Thickness = 4
-    stroke.Parent = card
-
-    local function line(text: string, y: number, height: number, font: Enum.Font, color: Color3)
-        local label = Instance.new("TextLabel")
-        label.BackgroundTransparency = 1
-        label.Position = UDim2.fromScale(0.06, y)
-        label.Size = UDim2.fromScale(0.88, height)
-        label.Font = font
-        label.TextScaled = true
-        label.TextColor3 = color
-        label.Text = text
-        label.Parent = card
-    end
-    line("Relic granted", 0.08, 0.18, Enum.Font.GothamBold, BRASS)
-    line(gauntlet.displayName, 0.3, 0.32, Enum.Font.FredokaOne, INK)
-    line(`Hits {gauntlet.damage}  ·  Mining power {gauntlet.miningPower}x`, 0.68, 0.2, Enum.Font.GothamMedium, INK)
-
-    TweenService:Create(card, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Size = UDim2.fromOffset(380, 150),
-    }):Play()
+-- What a scene gives you, said large. (Shared with GuardianAwakening.)
+function AwakeningCinematic.award(gui: ScreenGui, words: Look.BannerWords)
+    local banner = Look.banner(gui, words, UiScale.now() * 1.1, "GemOn")
+    banner.AnchorPoint = Vector2.new(0.5, 0.5)
+    banner.Position = UDim2.fromScale(0.5, 0.45)
+    Look.fade(banner, 0, 0)
+    Look.fade(banner, 1, 0.8)
 end
 
 -- For other awakening scenes (GuardianAwakening): the same untagged, non-colliding copy,
@@ -208,7 +179,12 @@ function AwakeningCinematic.play(root: Model, options: Options)
     local awardTier = options.awardTier
     if ok and awardTier ~= nil then
         shot:caption(nil)
-        showAward(shot.gui, awardTier)
+        local gauntlet = Gauntlets.get(awardTier)
+        AwakeningCinematic.award(shot.gui, {
+            over = "Relic granted",
+            title = gauntlet.displayName,
+            under = { `Hits {gauntlet.damage}  ·  Mining power {gauntlet.miningPower}x` },
+        })
         ok = shot:wait(2.8)
     end
     if ok then

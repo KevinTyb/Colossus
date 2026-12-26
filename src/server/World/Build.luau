@@ -8,6 +8,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local UiArt = require(ReplicatedStorage.Shared.Config.UiArt)
 local SlabCut = require(ReplicatedStorage.Shared.World.SlabCut)
 
 local Build = {}
@@ -221,7 +222,7 @@ function Build.label(text: string, subtitle: string, position: Vector3, parent: 
     local title = Instance.new("TextLabel")
     title.BackgroundTransparency = 1
     title.Size = UDim2.fromScale(1, 0.6)
-    title.Font = Enum.Font.FredokaOne
+    title.FontFace = Font.new(UiArt.TitleFont)
     title.TextScaled = true
     title.TextColor3 = Color3.fromHex("#F4EBD8")
     title.TextStrokeColor3 = Color3.fromHex("#2B2A33")
@@ -233,7 +234,7 @@ function Build.label(text: string, subtitle: string, position: Vector3, parent: 
     sub.BackgroundTransparency = 1
     sub.Position = UDim2.fromScale(0, 0.6)
     sub.Size = UDim2.fromScale(1, 0.4)
-    sub.Font = Enum.Font.GothamMedium
+    sub.Font = Enum.Font.Garamond
     sub.TextScaled = true
     sub.TextColor3 = Color3.fromHex("#F4EBD8")
     sub.TextStrokeColor3 = Color3.fromHex("#2B2A33")

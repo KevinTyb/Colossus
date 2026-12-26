@@ -34,6 +34,7 @@ local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
 local SanctuaryBuild = require(script.Parent.SanctuaryBuild)
 local Stream = require(script.Parent.Stream)
+local UiArt = require(ReplicatedStorage.Shared.Config.UiArt)
 local TrailPath = require(ReplicatedStorage.Shared.World.TrailPath)
 local Trails = require(script.Parent.Trails)
 local ValleyFloor = require(script.Parent.ValleyFloor)
@@ -558,7 +559,7 @@ local function gateway(ground: CFrame, text: string, parent: Instance)
         label.BackgroundTransparency = 1
         label.Text = text
         label.TextScaled = true
-        label.Font = Enum.Font.FredokaOne
+        label.FontFace = Font.new(UiArt.TitleFont)
         label.TextColor3 = Palette.Plaster
         label.TextStrokeColor3 = Palette.Ink
         label.TextStrokeTransparency = 0.4

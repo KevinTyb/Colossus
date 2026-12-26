@@ -693,7 +693,7 @@ Your pick for Echo's own sword: brass and mended crystal, with folded wings and 
 
 ## Step 18: the new menus, part one
 
-Your pick, "the mix, with more light": menus are dark smoke inside one glowing line, and only the things you press are stone. This part is the screen while you play, and the Journal. The Forge, talking, health bars over machines and place names still have their old look, and come next.
+Your pick, "the mix, with more light": menus are dark smoke inside one glowing line, and only the things you press are stone. This part is the screen while you play, and the Journal. Step 19 has the rest.
 
 **To import:** nothing more. The one picture with every frame, stone and icon, `UiSheet.png`, is uploaded, and its number is in `src/shared/Config/UiArt.luau`.
 
@@ -731,3 +731,41 @@ If you see plain dark boxes with no icons, the picture may still be waiting for 
 - [ ] Your five buttons sit round the jump button, and one thumb reaches them all. None lies over another.
 - [ ] The button for the thing you stand by is low in the middle. Press and hold it to mine.
 - [ ] The Journal fills the screen, the letters are easy to read, and the lists follow your finger.
+
+## Step 19: the new menus, part two
+
+Everything that was left: the Forge, talking, health bars, names, cards and scenes. There is nothing to import, because it all uses the picture from Step 18.
+
+**The Forge**
+
+- [ ] Walk up to the Restorer's Forge and open it. On the left is everything it makes, and beside each thing whether it is ready, or what is in the way.
+- [ ] On the right is what it needs out of what you have, what it is, and what it's good for. Too little of something is red.
+- [ ] "Make it" makes one and stays open, so you can make the next. Walk away and it closes.
+- [ ] The blade is there too. Once it is reforged, the list says "Yours".
+
+**Talking**
+
+- [ ] Talk to the Tinker: the name is on a small stone, and the words lie on smoke that rises from the bottom. You can see both of you.
+- [ ] Every question has a number. Press the number, or click it. Questions you have asked are greyed.
+- [ ] A click shows the whole line at once. "Leave" at the top right ends the talk.
+- [ ] With many questions they stand in two columns, and none is cut off.
+
+**Names and health bars**
+
+- [ ] Walk into another area: its name shows for a few seconds over a line of light, and fades.
+- [ ] Machines carry their level on a small stone with their name beside it. The name is green when they are easy for you and red when they are hard. Once hurt, a thin health bar shows under it.
+- [ ] The names of places in the valley, and the words on the signposts, have the new letters.
+- [ ] Scan (Q): what you found shows on the left under your health, not in boxes at the bottom.
+- [ ] The Lion and the Warden: the bar low on the screen lies on smoke, and doesn't touch the stones in the corner.
+
+**Cards and scenes**
+
+- [ ] Old writing with Echo beside you: the card is smoke inside a line of light, and "Go on" is on its last line.
+- [ ] "Remember" at the Restorer's Lodge is a menu like the Forge. "Live it again" plays the scene.
+- [ ] The crystal in the sanctuary: the five signs are on stones, and a stone lights up in its colour when it sounds. The notes you have right are small diamonds.
+- [ ] When a machine wakes, what you were given is said in large letters instead of on a paper card.
+
+**On a phone**
+
+- [ ] A boss's bar is at the top, beside your own health, because your thumbs are at the bottom.
+- [ ] Talk to the Tinker, open the Forge, and read a card: nothing is cut off, and it is easy to read.

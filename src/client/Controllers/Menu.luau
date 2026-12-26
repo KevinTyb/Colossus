@@ -34,6 +34,8 @@ export type Row = {
     -- A note that small screens can do without.
     isAside: boolean?,
     isDim: boolean?,
+    -- The name of the whole list, over everything else.
+    isTitle: boolean?,
 }
 
 -- What a page is written with, from the top down.
@@ -92,22 +94,6 @@ end
 local function put(target: GuiObject, box: MenuLayout.Box)
     target.Position = UDim2.fromOffset(box.x, box.y)
     target.Size = UDim2.fromOffset(box.width, box.height)
-end
-
--- A line that runs out to one side, like light on an edge.
-local function hairline(parent: Instance, color: Color3, clear: number): Frame
-    local line = Instance.new("Frame")
-    line.Name = "Hairline"
-    line.BorderSizePixel = 0
-    line.BackgroundColor3 = color
-    line.AnchorPoint = Vector2.new(0, 1)
-    line.Position = UDim2.fromScale(0, 1)
-    line.Size = UDim2.new(1, 0, 0, 1)
-    local runsOut = Instance.new("UIGradient")
-    runsOut.Transparency = NumberSequence.new(clear, 1)
-    runsOut.Parent = line
-    line.Parent = parent
-    return line
 end
 
 local function scroller(parent: Instance, name: string): ScrollingFrame
@@ -295,6 +281,10 @@ function Menu.new(name: string, tabs: () -> { Tab }, contentOf: (string) -> Cont
         local k = if isSmall then 1.35 else 1
         local id = row.id
         if id == nil then
+            if row.isTitle then
+                Look.text(parent, row.name, "Title", { size = 28 * k, order = order, color = Look.Ink })
+                return
+            end
             local heading = Look.text(parent, row.name, "Name", { size = 19 * k, order = order, color = Look.Brass })
             heading.Size = UDim2.new(1, 0, 0, 32 * k)
             heading.TextYAlignment = Enum.TextYAlignment.Bottom
@@ -307,23 +297,8 @@ function Menu.new(name: string, tabs: () -> { Tab }, contentOf: (string) -> Cont
         button.AutoButtonColor = false
         button.LayoutOrder = order
         button.Size = UDim2.new(1, -8, 0, if isSmall then 62 else 46)
-        local glow = Instance.new("Frame")
-        glow.Name = "Chosen"
-        glow.BorderSizePixel = 0
-        glow.BackgroundColor3 = Look.Light
-        glow.Size = UDim2.fromScale(1, 1)
-        glow.Visible = false
-        local runsOut = Instance.new("UIGradient")
-        runsOut.Transparency = NumberSequence.new(0.7, 1)
-        runsOut.Parent = glow
-        local edge = Instance.new("Frame")
-        edge.Name = "Edge"
-        edge.BorderSizePixel = 0
-        edge.BackgroundColor3 = Look.Light
-        edge.Size = UDim2.new(0, 2, 1, 0)
-        edge.Parent = glow
-        glow.Parent = button
-        hairline(button, Look.Ink, 0.72)
+        Look.glow(button)
+        Look.hairline(button, Look.Ink, 0.72)
 
         local size = if row.icon == "IconMark" or row.icon == "IconMarkOpen" then 15 * k else 32 * k
         local start = 8
@@ -552,10 +527,17 @@ function Menu.new(name: string, tabs: () -> { Tab }, contentOf: (string) -> Cont
             return
         end
         local at = page.CanvasPosition
+        local selected = GuiService.SelectedObject
+        local onFoot = selected ~= nil and foot ~= nil and selected:IsDescendantOf(foot)
         drawTabs()
         draw()
         page.CanvasPosition = at
-        selectForGamepad()
+        local button = if onFoot and foot ~= nil then foot:FindFirstChildWhichIsA("ImageButton") else nil
+        if button ~= nil then
+            GuiService.SelectedObject = button
+        else
+            selectForGamepad()
+        end
     end
 
     function menu.close()

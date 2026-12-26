@@ -42,7 +42,7 @@ Look.Bad = Color3.fromHex("#FF9D7D")
 Look.Health = Color3.fromHex("#C4503A")
 Look.Smoke = Color3.fromHex("#0A0B0C")
 
-local TITLE = Font.new("rbxasset://fonts/families/Balthazar.json")
+local TITLE = Font.new(UiArt.TitleFont)
 local BODY = Font.fromEnum(Enum.Font.Garamond)
 -- This Garamond draws small letters for its size, so its lines are asked for a little larger.
 local BODY_SIZE = 1.2
@@ -217,6 +217,22 @@ function Look.text(parent: Instance?, value: string, kind: TextKind, options: Te
     return label
 end
 
+-- A few big letters over the world (a number, a title), filling the billboard they are in.
+function Look.floating(board: BillboardGui, value: string, size: number, color: Color3): TextLabel
+    local label = Instance.new("TextLabel")
+    label.Name = "Text"
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.fromScale(1, 1)
+    label.FontFace = TITLE
+    label.TextSize = math.round(size)
+    label.TextColor3 = color
+    label.TextStrokeColor3 = Look.Smoke
+    label.TextStrokeTransparency = 0.25
+    label.Text = value
+    label.Parent = board
+    return label
+end
+
 -- A piece or an icon at its own shape. Without the sheet an icon keeps its room but shows nothing.
 function Look.icon(parent: Instance?, name: SpriteName, size: number, order: number?): ImageLabel
     local icon = Instance.new("ImageLabel")
@@ -248,6 +264,97 @@ function Look.rule(parent: Instance?, order: number): Frame
     gem.AnchorPoint = Vector2.new(0.5, 0.5)
     gem.Position = UDim2.new(0, 6, 0.5, 0)
     return rule
+end
+
+-- A line that runs out to one side, like light on an edge.
+function Look.hairline(parent: Instance, color: Color3, clear: number): Frame
+    local line = Instance.new("Frame")
+    line.Name = "Hairline"
+    line.BorderSizePixel = 0
+    line.BackgroundColor3 = color
+    line.AnchorPoint = Vector2.new(0, 1)
+    line.Position = UDim2.fromScale(0, 1)
+    line.Size = UDim2.new(1, 0, 0, 1)
+    local runsOut = Instance.new("UIGradient")
+    runsOut.Transparency = NumberSequence.new(clear, 1)
+    runsOut.Parent = line
+    line.Parent = parent
+    return line
+end
+
+-- The teal light behind a chosen line, brightest at its left edge. Hidden until it is chosen.
+function Look.glow(parent: Instance): Frame
+    local glow = Instance.new("Frame")
+    glow.Name = "Chosen"
+    glow.BorderSizePixel = 0
+    glow.BackgroundColor3 = Look.Light
+    glow.Size = UDim2.fromScale(1, 1)
+    glow.Visible = false
+    local runsOut = Instance.new("UIGradient")
+    runsOut.Transparency = NumberSequence.new(0.7, 1)
+    runsOut.Parent = glow
+    local edge = Instance.new("Frame")
+    edge.Name = "Edge"
+    edge.BorderSizePixel = 0
+    edge.BackgroundColor3 = Look.Light
+    edge.Size = UDim2.new(0, 2, 1, 0)
+    edge.Parent = glow
+    glow.Parent = parent
+    return glow
+end
+
+-- A gem in the middle with a line of light running out to both sides, under a big name.
+function Look.divider(parent: Instance?, order: number, gem: ("Gem" | "GemOn")?, scale: number?): Frame
+    local k = scale or 1
+    local divider = Look.holder("Divider", parent)
+    divider.Size = UDim2.new(1, 0, 0, 14 * k)
+    divider.LayoutOrder = order
+    local line = Instance.new("Frame")
+    line.Name = "Line"
+    line.BorderSizePixel = 0
+    line.BackgroundColor3 = if gem == "GemOn" then Look.Light else Look.Brass
+    line.AnchorPoint = Vector2.new(0, 0.5)
+    line.Position = UDim2.fromScale(0, 0.5)
+    line.Size = UDim2.new(1, 0, 0, 1)
+    local runsOut = Instance.new("UIGradient")
+    runsOut.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.5, 0),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+    runsOut.Parent = line
+    line.Parent = divider
+    local light = Look.icon(divider, gem or "Gem", 34 * k)
+    light.AnchorPoint = Vector2.new(0.5, 0.5)
+    light.Position = UDim2.fromScale(0.5, 0.5)
+    return divider
+end
+
+export type BannerWords = { over: string?, title: string, under: { string } }
+
+--[[
+    A big name in the middle of the screen: a word over it, the name, a line of light, and what
+    is said of it, on a breath of smoke. Its place is the caller's. `k` makes it all bigger or
+    smaller, where nothing else does.
+]]
+function Look.banner(parent: Instance?, words: BannerWords, k: number, gem: ("Gem" | "GemOn")?): Frame
+    local banner = Look.holder("Banner", parent)
+    local over = words.over
+    banner.Size = UDim2.fromOffset(560 * k, (76 + #words.under * 28 + (if over ~= nil then 26 else 0)) * k)
+    Look.smoke(banner, "Smoke", 70 * k, 34 * k, 1.4 * k)
+    local holder = Look.holder("Words", banner)
+    holder.Size = UDim2.fromScale(1, 1)
+    Look.list(holder, 2 * k).HorizontalAlignment = Enum.HorizontalAlignment.Center
+    local middle = Enum.TextXAlignment.Center
+    if over ~= nil then
+        Look.text(holder, over, "Body", { size = 19 * k, order = 1, align = middle, edged = true, color = Look.Light })
+    end
+    Look.text(holder, words.title, "Title", { size = 44 * k, order = 2, align = middle, edged = true })
+    Look.divider(holder, 3, gem, k)
+    for i, line in words.under do
+        Look.text(holder, line, "Body", { size = 20 * k, order = 3 + i, align = middle, edged = true })
+    end
+    return banner
 end
 
 -- A thin bar with a fine brass edge. Returns the bar and what fills it.
