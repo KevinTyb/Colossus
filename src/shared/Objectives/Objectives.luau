@@ -22,6 +22,7 @@ local QuestItemSet = require("../QuestItems/QuestItemSet")
 local QuestItems = require("../Config/QuestItems")
 local Recipes = require("../Config/Recipes")
 local Restoration = require("../Restoration/Restoration")
+local Writings = require("../Config/Writings")
 
 export type ObjectiveId =
     "Scan"
@@ -220,6 +221,22 @@ local function afterGuardian(state: ObjectiveState): Objective
                 id = "Explore",
                 title = "Show the Warden's head",
                 detail = `Someone in the valley may know the face. Show it to {whom}.`,
+            }
+        end
+        -- The old writing that only Echo can read, and her letter at the end of it.
+        local letter: PlayerFlags.FlagId = "WritingLetter"
+        if not hasFlag(state, letter) then
+            if Writings.isLetterOpen(state.flags) then
+                return {
+                    id = "Explore",
+                    title = "Go back to where Echo slept",
+                    detail = "One more thing is written there, on the floor of the small room in the sanctuary.",
+                }
+            end
+            return {
+                id = "Explore",
+                title = `Follow Echo's light ({Writings.count(state.flags)}/{Writings.total})`,
+                detail = "Somebody wrote in light on the ground of this valley. Echo hoots when it feels some near by.",
             }
         end
         return {

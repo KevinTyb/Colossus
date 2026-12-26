@@ -27,6 +27,8 @@ export type Topic = {
     -- Shown one after another; tap to go on.
     answer: { string },
     requires: Requirement?,
+    -- Not asked any more once this has happened.
+    ends: PlayerFlags.FlagId?,
     -- What you hold up to them while they answer.
     shows: QuestItems.QuestItemId?,
 }
@@ -101,6 +103,8 @@ local speakers: { [DialogueId]: Speaker } = {
                 id = "Relic",
                 question = "The Groundskeeper gave me this blade.",
                 requires = { minTier = 2 } :: Requirement,
+                -- (By then they have read who left it there.)
+                ends = "WritingLetter" :: PlayerFlags.FlagId,
                 answer = {
                     "Gave it to you? Put it in your hand, of his own will? Let me see. Gently, now.",
                     "That's a Restorer's Blade. A real one. I've only ever seen them drawn in the margins of their notes.",
@@ -150,6 +154,17 @@ local speakers: { [DialogueId]: Speaker } = {
                     "Somebody loved you very much, and wasn't much of a smith.",
                     "There's a bird drawn on the last page of every notebook they left. I always thought somebody was bored.",
                     "...It's humming. I know that one. My grandmother sang it to the pots. She never would say where she had it from.",
+                },
+            },
+            {
+                id = "Letter",
+                question = "The last Restorer left a letter.",
+                requires = { flag = "WritingLetter" } :: Requirement,
+                answer = {
+                    "Read it to me. Slowly, now. My eyes aren't what they were.",
+                    "...\"I am sorry about the spoon.\" Ha. All my life I've wondered who they were, and she's sorry about the spoon.",
+                    "When my people first came down this road, there was soup on the stove. My grandmother always swore that it was warm.",
+                    "North, then. I'll oil the hinges on that gate. If it has hinges. You never know who might want to come home.",
                 },
             },
         },
@@ -203,6 +218,7 @@ local speakers: { [DialogueId]: Speaker } = {
             {
                 id = "WhatNow",
                 question = "What should I do now?",
+                ends = "GuardianAwakened" :: PlayerFlags.FlagId,
                 answer = {
                     "The Guardian sleeps in the Basin. He was the first of us, and the strongest.",
                     "If anything in this valley remembers what happened, it is him. Wake him, if you can.",
@@ -262,6 +278,17 @@ local speakers: { [DialogueId]: Speaker } = {
                     "See how it tips its head at you. It did that with her. It is waiting for you to say something kind.",
                 },
             },
+            {
+                id = "Letter",
+                question = "I found her letter.",
+                requires = { flag = "WritingLetter" } :: Requirement,
+                answer = {
+                    "So she did go after them. I thought as much. She never could leave a thing half mended.",
+                    "She told me about the weather, that last night. All of it, the wind and the clouds. She thought that I could not hear.",
+                    "I heard every word, small mender. I could not lift so much as a leaf to say so.",
+                    "If she went north, then somewhere past that gate there was once somebody who knew how to mend an owl. I would like to believe that there still is.",
+                },
+            },
         },
     },
 }
@@ -292,7 +319,9 @@ end
 function Dialogue.topicsFor(speaker: Speaker, tier: number, flags: PlayerFlags.Flags): { Topic }
     local shown = {}
     for _, topic in speaker.topics do
-        if Dialogue.meets(topic.requires, tier, flags) then
+        local ends: PlayerFlags.FlagId? = topic.ends
+        local over = ends ~= nil and flags[ends] == true
+        if Dialogue.meets(topic.requires, tier, flags) and not over then
             table.insert(shown, topic)
         end
     end

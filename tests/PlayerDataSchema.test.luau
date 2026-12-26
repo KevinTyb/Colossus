@@ -84,6 +84,13 @@ test("sanitize drops unknown and false flags and bad XP", function()
     assertEqual(flags.ScannerTutorialDone, true, "good flag kept")
 end)
 
+test("What the player wears is kept, and older saves have chosen nothing", function()
+    assertEqual(PlayerDataSchema.sanitize({ SchemaVersion = 4 }).Wearing.title, nil, "older save")
+    local kept = PlayerDataSchema.sanitize({ SchemaVersion = 5, Wearing = { title = "None" } })
+    assertEqual(kept.Wearing.title :: any, "None", "their choice")
+    assertEqual(PlayerDataSchema.template().Wearing.title, nil, "new player")
+end)
+
 test("A version 1 save gets XP for its restoration", function()
     -- ProfileStore's Reconcile fills Xp = 0 from the template, but leaves SchemaVersion at 1.
     local data = PlayerDataSchema.sanitize({

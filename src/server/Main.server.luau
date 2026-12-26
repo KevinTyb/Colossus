@@ -24,6 +24,7 @@ local WardenFightService = require(Services.WardenFightService)
 local WardenHeadService = require(Services.WardenHeadService)
 local WardenService = require(Services.WardenService)
 local WorldService = require(Services.WorldService)
+local WritingService = require(Services.WritingService)
 local XpOrbService = require(Services.XpOrbService)
 
 -- Order matters: remotes first, then the world, then the services that use both.
@@ -45,6 +46,7 @@ WardenHeadService.start()
 WardenService.start()
 WardenFightService.start()
 SanctuaryService.start()
+WritingService.start()
 CombatService.start()
 AreaService.start()
 

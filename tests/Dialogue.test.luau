@@ -2,6 +2,7 @@
 
 local Colossi = require("../src/shared/Config/Colossi")
 local Dialogue = require("../src/shared/Config/Dialogue")
+local PlayerFlags = require("../src/shared/Config/PlayerFlags")
 local TestHelpers = require("./TestHelpers")
 
 local test = TestHelpers.test
@@ -14,7 +15,11 @@ test("Every speaker has a name, a greeting and two to four questions", function(
         assert(#speaker.name > 0 and #speaker.greeting > 0, `{id} has a name and greeting`)
         local always = Dialogue.topicsFor(speaker, 1, {})
         assert(#always >= 2 and #always <= 4, `{id} has 2-4 questions from the start`)
-        assert(#speaker.topics <= 8, `{id} has at most 8 questions in all`)
+        local everything: PlayerFlags.Flags = {}
+        for _, flag: PlayerFlags.FlagId in PlayerFlags.ids do
+            everything[flag] = true
+        end
+        assert(#Dialogue.topicsFor(speaker, 3, everything) <= 8, `{id} has at most 8 questions at the end`)
         local seen: { [string]: boolean } = {}
         for _, topic in speaker.topics do
             assert(not seen[topic.id], `{id}.{topic.id} is unique`)
@@ -58,9 +63,19 @@ end)
 test("The Tinker and the Groundskeeper speak of the Guardian once he wakes", function()
     for _, id in { "Tinker", "Groundskeeper" } do
         local speaker = Dialogue.get(id :: Dialogue.DialogueId)
-        local before = #Dialogue.topicsFor(speaker, 3, { SeenBladeAwakening = true })
-        local after = #Dialogue.topicsFor(speaker, 3, { SeenBladeAwakening = true, GuardianAwakened = true })
-        assertEqual(after, before + 1, `{id} has one more question`)
+        local function asks(flags: PlayerFlags.Flags, wanted: string): boolean
+            for _, topic in Dialogue.topicsFor(speaker, 3, flags) do
+                if topic.id == wanted then
+                    return true
+                end
+            end
+            return false
+        end
+        local before: PlayerFlags.Flags = { SeenBladeAwakening = true }
+        local after: PlayerFlags.Flags = { SeenBladeAwakening = true, GuardianAwakened = true }
+        local new = if id == "Tinker" then "Gate" else "GuardianAwake"
+        assert(asks(after, new) and not asks(before, new), `{id} can be asked about him`)
+        assert(not asks(after, "WhatNow"), "nobody is told to wake him any more")
         local greeting = Dialogue.greetingFor(speaker, 3, { SeenBladeAwakening = true, GuardianAwakened = true })
         assert(string.find(greeting, "awake") ~= nil or string.find(greeting, "felt") ~= nil, `{id}: {greeting}`)
     end

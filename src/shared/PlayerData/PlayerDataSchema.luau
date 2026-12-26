@@ -13,6 +13,7 @@
        the Caverns shaft and visited areas are flags, which version 2 already had.
     4. Dialogue questions asked (so a speaker's reaction to a moment comes first only
        once, ever). Older saves start with none asked.
+    5. What the player has chosen to wear (their title). Older saves have chosen nothing.
 ]]
 
 local Colossi = require("../Config/Colossi")
@@ -24,6 +25,7 @@ local PlayerFlags = require("../Config/PlayerFlags")
 local Progression = require("../Progression/Progression")
 local QuestItemSet = require("../QuestItems/QuestItemSet")
 local Restoration = require("../Restoration/Restoration")
+local Wearing = require("./Wearing")
 
 export type PlayerData = {
     SchemaVersion: number,
@@ -35,9 +37,10 @@ export type PlayerData = {
     Flags: PlayerFlags.Flags,
     Discoveries: Journal.Found,
     Asked: Dialogue.Asked,
+    Wearing: Wearing.Wearing,
 }
 
-local CURRENT_VERSION = 4
+local CURRENT_VERSION = 5
 
 local PlayerDataSchema = {}
 
@@ -55,6 +58,7 @@ function PlayerDataSchema.template(): PlayerData
         Flags = {},
         Discoveries = Journal.new(),
         Asked = {},
+        Wearing = Wearing.new(),
     }
 end
 
@@ -106,6 +110,7 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.Flags = PlayerFlags.sanitize(source.Flags)
     data.Discoveries = Journal.sanitize(source.Discoveries)
     data.Asked = Dialogue.sanitizeAsked(source.Asked)
+    data.Wearing = Wearing.sanitize(source.Wearing)
 
     -- Version 1 had no XP: credit what the player already restored.
     local version = source.SchemaVersion

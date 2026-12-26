@@ -14,6 +14,7 @@
     - "SanctuaryEntry": where a player opens their eyes, facing the crystal.
     - "SanctuaryExit": the gate behind them, back down to the temple.
     - "SanctuaryEcho": the perch in the room behind the wall.
+    - "EchoWriting": her letter, on the floor before it (World/EchoWritings).
 
     What each player's own screen draws and moves (client SanctuaryController): the crystal,
     the feathers of the wall, Echo, the clouds, and the light on the water. This leaves room
@@ -28,6 +29,7 @@ local Plan = require(ReplicatedStorage.Shared.World.SanctuaryPlan)
 local Sanctuary = require(ReplicatedStorage.Shared.World.Sanctuary)
 
 local Build = require(script.Parent.Build)
+local EchoWritings = require(script.Parent.EchoWritings)
 local Kit = require(script.Parent.Kit)
 
 local KIT = "Sanctuary"
@@ -605,6 +607,7 @@ local function buildMarks(site: Site)
     mark(site, "SanctuaryEntry", Vector3.one, CFrame.new(0, 3.2, Sanctuary.ArriveZ))
     mark(site, "SanctuaryExit", Vector3.new(9, 12, 1.5), CFrame.new(0, 6, Sanctuary.GateZ))
     mark(site, "SanctuaryEcho", Vector3.new(3, 6, 3), CFrame.new(0, 3, Sanctuary.EchoZ))
+    EchoWritings.place("Letter", origin * CFrame.new(0, 0, Sanctuary.EchoZ + 4), site.folder, 1.15)
 end
 
 local function isWall(name: string): boolean

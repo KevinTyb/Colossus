@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Build = require(script.Parent.Build)
 local Caverns = require(script.Parent.Caverns)
 local DiscoveryProps = require(script.Parent.DiscoveryProps)
+local EchoWritings = require(script.Parent.EchoWritings)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local ArchiveInterior = require(script.Parent.ArchiveInterior)
 local TempleBuild = require(script.Parent.TempleBuild)
@@ -1267,6 +1268,8 @@ local function buildCamp(world: Instance)
             memories.CanQuery = false
             memories.CanTouch = false
             CollectionService:AddTag(memories, "LodgeMemories")
+            -- (Read as you walk up to the door.)
+            EchoWritings.place("Camp", facing * CFrame.new(0, 0, -22) * TURN_ROUND, camp)
         end
         if Kit.place(CAMP_KIT, houseName, houseName, facing * TURN_ROUND, nil, camp) ~= nil then
             continue
@@ -1817,6 +1820,8 @@ local function buildGrove(world: Instance)
     local dais = Kit.place(KEEPER_DAIS, "VV_Grove_KeeperDais_A", "VV_Grove_KeeperDais", facing, nil, grove)
     local keeper = Groundskeeper.build(if dais ~= nil then facing + Vector3.new(0, 0.4, 0) else facing, grove)
     buildNursery(facing, grove)
+    -- On the path between his garden's gate and him.
+    EchoWritings.place("Grove", facing * CFrame.new(0, 0, 30), grove)
     -- The repair plinth 12 studs in front of him (where his repair and awaken prompts
     -- are): each socket lights teal once its part of him is repaired.
     local plinthAt = facing * CFrame.new(0, 0, 12)
@@ -2921,13 +2926,21 @@ local function buildDiscoveries(world: Instance)
     DiscoveryProps.place("MiningInsignia", at(QUARRY + Vector3.new(-68, 0, 74), -60), folder)
     -- Set into the foot of the Quarry's east cliff, face towards the pit (-X).
     DiscoveryProps.place("FossilisedFragment", at(QUARRY + Vector3.new(94, 0, 62), -90), folder)
-    DiscoveryProps.place("LuminousHeart", at(Caverns.hiddenChamberCentre(QUARRY)), folder)
+    local heart = Caverns.hiddenChamberCentre(QUARRY)
+    DiscoveryProps.place("LuminousHeart", at(heart), folder)
     -- The Directive tablet stands on the Ruins kit's altar when there is one (a touch
     -- above its top, so the two surfaces don't flicker).
     local directive = at(RUINS + DIRECTIVE_OFFSET + Vector3.new(0, 0.35, 0), DIRECTIVE_TURN)
     local altarTop = RuinsKit.altar(directive, folder)
     local standOn = if altarTop ~= nil then altarTop + 0.03 else -0.35
     DiscoveryProps.place("OriginalDirective", directive + Vector3.new(0, standOn, 0), folder)
+    -- The old writing that only Echo can read (the rest is in the Camp, the Grove, the temple
+    -- and the sanctuary): by the Quarry's rails, beside the Heart, before the altar, and on
+    -- the boards at the Guardian's feet.
+    EchoWritings.place("Quarry", at(QUARRY + Vector3.new(-76, 0, -70)), folder)
+    EchoWritings.place("Caverns", at(heart + Vector3.new(-9, -2, 2)), folder)
+    EchoWritings.place("Ruins", directive * CFrame.new(0, 0, 11), folder)
+    EchoWritings.place("Basin", at(BASIN + Vector3.new(0, GuardianRepairs.DeckTop, 20)), folder)
     -- On the east end of the front walkway, where he would always see it (it stood in
     -- the open water before 24 Dec 2026).
     DiscoveryProps.place("FirstRestorersEmblem", at(BASIN + Vector3.new(40, GuardianRepairs.DeckTop, 22), 200), folder)

@@ -57,6 +57,18 @@ export type FlagId =
     | "SanctuarySong3"
     -- They have wound Echo up: it is awake, and follows them.
     | "EchoAwake"
+    -- The card that says what Echo does for them has been shown.
+    | "SeenEchoGifts"
+    -- The old writing that only Echo can read (Config/Writings): each piece they have read,
+    -- and the letter at the end of it.
+    | "WritingCamp"
+    | "WritingGrove"
+    | "WritingQuarry"
+    | "WritingCaverns"
+    | "WritingRuins"
+    | "WritingBasin"
+    | "WritingTemple"
+    | "WritingLetter"
 
 export type Flags = { [FlagId]: boolean }
 
@@ -89,6 +101,15 @@ local ids: { FlagId } = {
     "SanctuarySong2",
     "SanctuarySong3",
     "EchoAwake",
+    "SeenEchoGifts",
+    "WritingCamp",
+    "WritingGrove",
+    "WritingQuarry",
+    "WritingCaverns",
+    "WritingRuins",
+    "WritingBasin",
+    "WritingTemple",
+    "WritingLetter",
 }
 table.freeze(ids)
 
@@ -104,6 +125,7 @@ local clientSettable: { [string]: boolean } = {
     SeenGroundskeeperAwakening = true,
     -- The server also checks the player is at the top level (PlayerDataService).
     SeenBladeAwakening = true,
+    SeenEchoGifts = true,
 }
 table.freeze(clientSettable)
 

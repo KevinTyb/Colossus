@@ -5,7 +5,8 @@
     behind you, and when you stop it comes down and sits on it, looking about.
 
     Kevin's calls (26 Dec 2026): it occasionally tilts its head, and you can interact with it,
-    but it only makes owl noises and nothing more.
+    but it only makes owl noises and nothing more. And when it feels something hidden near by
+    (client EchoFinds) it looks that way, hoots, and sends a small light there.
 
     Every player whose Echo is awake has the attribute "Echo", set by the server
     (SanctuaryService), and every screen draws every owl for itself: nothing about how it moves
@@ -24,6 +25,7 @@ local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
 local Cinematic = require(script.Parent.Cinematic)
 local EchoBody = require(script.Parent.EchoBody)
+local EchoLight = require(script.Parent.EchoLight)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 
 local ATTRIBUTE = "Echo"
@@ -43,6 +45,8 @@ local TURNS = 7
 -- What it does when you talk to it: it looks at you, tips its head, and holds.
 local TIPS_AFTER, HOLDS_LOOK, SNAP = 0.4, 2.6, 0.2
 local SAYS_AFTER, ASK_AGAIN = 0.55, 0.9
+-- When it feels something, it looks there for this long, and sends its light this long after.
+local POINTS, LIGHT_AFTER = 2.4, 0.45
 -- Nearer to the camera than this it would only be in the way.
 local TOO_NEAR = 1.7
 -- The prompt shows this long after it has sat down, and only the first few times.
@@ -68,6 +72,10 @@ type Bird = {
     greetedAt: number,
     greeted: number,
     said: boolean,
+    -- What it feels, since when, and whether its light is on the way there.
+    feels: Vector3?,
+    feltAt: number,
+    sent: boolean,
 }
 
 local birds: { [Player]: Bird } = {}
@@ -135,6 +143,9 @@ local function add(player: Player, at: Vector3, facing: number): Bird
         greetedAt = -math.huge,
         greeted = 0,
         said = true,
+        feels = nil,
+        feltAt = -math.huge,
+        sent = true,
     }
     birds[player] = bird
     return bird
@@ -229,6 +240,18 @@ local function update(player: Player, dt: number)
         pose.head = EchoMoves.blend(pose.head, { yaw = 0, pitch = 0, roll = 0 }, 0.6)
     end
     pose.head = EchoMoves.blend(pose.head, lookOf(bird, workspace:GetServerTimeNow() % 100000, feet), sat)
+    local feels, felt = bird.feels, now - bird.feltAt
+    if feels ~= nil and felt < POINTS + SNAP then
+        local to = feet:PointToObjectSpace(feels)
+        local there = EchoMoves.at(to.X, to.Y - 1.2, to.Z)
+        pose.head = EchoMoves.blend(pose.head, there, smooth(felt / SNAP) * (1 - smooth((felt - POINTS) / SNAP)))
+        -- Its light comes up as it does.
+        pose.core = math.max(pose.core, 1 + 1.2 * math.sin(math.pi * math.clamp(felt / POINTS, 0, 1)))
+        if not bird.sent and felt > LIGHT_AFTER then
+            bird.sent = true
+            EchoLight.send(bird.echo.core.Position, feels)
+        end
+    end
     if not bird.said and now - bird.greetedAt > SAYS_AFTER then
         bird.said = true
         SoundPlayer.play(Sfx.echo.hello, bird.echo.core)
@@ -250,6 +273,16 @@ function EchoFollow.greet()
     bird.greetedAt = os.clock()
     bird.greeted += 1
     bird.said = false
+end
+
+-- Your owl feels something hidden there: it looks that way, hoots, and sends a light.
+function EchoFollow.feel(at: Vector3)
+    local bird = birds[Players.LocalPlayer]
+    if bird == nil then
+        return
+    end
+    bird.feels, bird.feltAt, bird.sent = at, os.clock(), false
+    SoundPlayer.play(Sfx.echo.hoot, bird.echo.core, 0.6)
 end
 
 -- Yours is already sitting on your shoulder (at the end of the scene that woke it).
