@@ -520,7 +520,7 @@ for _, p in game.ReplicatedStorage.Art.WardenStone:GetDescendants() do if p:IsA(
 
 The way to Echo. Without the art of Step 15 everything here is made of plain blocks, and it all still works.
 
-**Quick ways in (Studio, Workspace attributes):** tick `TestSanctuary` to go straight to the sanctuary. With `ReplaySanctuary` ticked every visit starts from nothing: no songs played, the wall closed.
+**Quick ways in (Studio, Workspace attributes):** press Play, select Workspace in the Explorer, and tick `TestSanctuary` under Attributes to go straight to the sanctuary. (To always start there, add it yourself before you press Play: Properties > Attributes > +, a boolean called `TestSanctuary`, ticked.) With `ReplaySanctuary` ticked every visit starts from nothing: no songs played, the wall closed.
 
 **The stairs**
 
