@@ -160,8 +160,8 @@ end
 --[[
     After the Guardian wakes (the end of the main story): the Warden's Vault, at the top
     of the temple's spiral stair, which opens at level 8. It is optional. Once he is beaten,
-    his head, to take; the stairs of light, and the songs at the top of them; and those who may
-    know whose head it is.
+    his head, to take; the stairs of light, the songs at the top of them, and Echo to wind up;
+    and those who may know whose head it is.
 ]]
 local function afterGuardian(state: ObjectiveState): Objective
     if not Temple.vaultOpen(state.xp) then
@@ -198,6 +198,21 @@ local function afterGuardian(state: ObjectiveState): Objective
                 detail = "In the sanctuary, at the top of the stairs of light. Listen, then play each one back.",
             }
         end
+        if not hasFlag(state, "EchoAwake") then
+            local key: QuestItems.QuestItemId = "AncientAccessKey"
+            if not QuestItemSet.has(state.questItems, key) then
+                return {
+                    id = "FindQuestItem",
+                    title = "Find a key like a feather",
+                    detail = QuestItems.get(key).hint,
+                }
+            end
+            return {
+                id = "Explore",
+                title = "Wind up the owl",
+                detail = "It sleeps behind the wall in the sanctuary, with a keyhole like a feather in its back.",
+            }
+        end
         local names = Dialogue.unshown(head, state.asked or {})
         if #names > 0 then
             local whom = string.gsub(table.concat(names, " and "), "The ", "the ")
@@ -210,7 +225,7 @@ local function afterGuardian(state: ObjectiveState): Objective
         return {
             id = "Explore",
             title = "Explore the valley",
-            detail = "The Warden is gone. In the sanctuary an owl of brass sleeps, with a keyhole in its back.",
+            detail = "The Warden is gone, and Echo is awake. The gate to the Shattered Desert will not open yet.",
         }
     end
     return {

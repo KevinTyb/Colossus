@@ -5,13 +5,14 @@
     you take it from the field, and as you show it to somebody (DialogueController). It hangs
     from your fist and turns slowly, from them to you and back.
 
-    Like SwordAnimation, your arm's pose is added to its joints after the Animator has written
-    them, so it goes on top of standing or walking. R15 only; other rigs hold it at their side.
+    Your arm's pose is added on top of standing or walking (ArmPose). R15 only; other rigs hold
+    it at their side.
 ]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local ArmPose = require(script.Parent.ArmPose)
 local WardenStone = require(script.Parent.WardenStone)
 
 -- How big it is in your hand, next to how big it was on him.
@@ -26,9 +27,6 @@ local TURNS, TURN_RATE = 2.3, 0.75
 
 local HeldHead = {}
 
--- A character joint: a Motor6D or an AnimationConstraint, both of which have Transform.
-type Joint = any
-
 type Held = {
     character: Model,
     hand: BasePart,
@@ -36,8 +34,8 @@ type Held = {
     head: WardenStone.Head,
     -- How far it reaches up from where it hung on him.
     top: number,
-    shoulder: Joint?,
-    elbow: Joint?,
+    shoulder: ArmPose.Joint?,
+    elbow: ArmPose.Joint?,
     since: number,
     -- How far up your arm is (0 to 1), and whether it's coming down.
     raised: number,
@@ -46,40 +44,13 @@ type Held = {
 
 local held: Held? = nil
 
--- What this last added to each joint, so it comes off again when the Animator didn't rewrite
--- that joint this frame (otherwise the pose would pile up).
-local applied: { [Joint]: { set: CFrame, extra: CFrame } } = setmetatable({}, { __mode = "k" }) :: any
-
-local function add(joint: Joint?, extra: CFrame)
-    if joint == nil then
-        return
-    end
-    local current: CFrame = joint.Transform
-    local last = applied[joint]
-    if last ~= nil and current:FuzzyEq(last.set, 1e-4) then
-        current *= last.extra:Inverse()
-    end
-    local set = current * extra
-    joint.Transform = set
-    applied[joint] = { set = set, extra = extra }
-end
-
-local function jointIn(character: Model, part: string, name: string): Joint?
-    local limb = character:FindFirstChild(part)
-    local found = if limb ~= nil then limb:FindFirstChild(name) else nil
-    if found ~= nil and (found:IsA("Motor6D") or found:IsA("AnimationConstraint")) then
-        return found
-    end
-    return nil
-end
-
 local function drop()
     local now = held
     if now ~= nil then
         held = nil
         now.head.model:Destroy()
-        add(now.shoulder, CFrame.new())
-        add(now.elbow, CFrame.new())
+        ArmPose.add(now.shoulder, CFrame.new())
+        ArmPose.add(now.elbow, CFrame.new())
     end
 end
 
@@ -102,8 +73,11 @@ local function poseArm(dt: number)
         return
     end
     local k = smooth(now.raised)
-    add(now.shoulder, CFrame.Angles(0, 0, -math.rad(ARM_OUT) * k) * CFrame.Angles(math.rad(ARM_PITCH) * k, 0, 0))
-    add(now.elbow, CFrame.Angles(math.rad(ELBOW) * k, 0, 0))
+    ArmPose.add(
+        now.shoulder,
+        CFrame.Angles(0, 0, -math.rad(ARM_OUT) * k) * CFrame.Angles(math.rad(ARM_PITCH) * k, 0, 0)
+    )
+    ArmPose.add(now.elbow, CFrame.Angles(math.rad(ELBOW) * k, 0, 0))
 end
 
 local function hang()
@@ -143,8 +117,8 @@ function HeldHead.raise()
         root = root,
         head = head,
         top = WardenStone.height(head, CFrame.Angles(math.pi, 0, 0)),
-        shoulder = jointIn(character, "LeftUpperArm", "LeftShoulder"),
-        elbow = jointIn(character, "LeftLowerArm", "LeftElbow"),
+        shoulder = ArmPose.joint(character, "LeftUpperArm", "LeftShoulder"),
+        elbow = ArmPose.joint(character, "LeftLowerArm", "LeftElbow"),
         since = os.clock(),
         raised = 0,
         lowering = false,

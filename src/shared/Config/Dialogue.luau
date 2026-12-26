@@ -67,6 +67,10 @@ local speakers: { [DialogueId]: Speaker } = {
                 requires = { flag = "WardenHeadTaken" } :: Requirement,
                 text = "The storm over the temple has gone. First clear sky I've seen up there. What's that you're carrying?",
             },
+            {
+                requires = { flag = "EchoAwake" } :: Requirement,
+                text = "Morning. There's an owl on your shoulder, friend. It's ticking.",
+            },
         },
         topics = {
             {
@@ -137,6 +141,17 @@ local speakers: { [DialogueId]: Speaker } = {
                     "Nobody wakes up a Warden, friend. Somebody told him to stand at that door. I'd like to know who never came back to tell him he could stop.",
                 },
             },
+            {
+                id = "Echo",
+                question = "This is Echo.",
+                requires = { flag = "EchoAwake" } :: Requirement,
+                answer = {
+                    "Well. Hello, little one. Who mended you? That's a spoon handle in your wing. That's half a kettle.",
+                    "Somebody loved you very much, and wasn't much of a smith.",
+                    "There's a bird drawn on the last page of every notebook they left. I always thought somebody was bored.",
+                    "...It's humming. I know that one. My grandmother sang it to the pots. She never would say where she had it from.",
+                },
+            },
         },
     },
     Groundskeeper = {
@@ -155,6 +170,10 @@ local speakers: { [DialogueId]: Speaker } = {
             {
                 requires = { flag = "WardenHeadTaken" } :: Requirement,
                 text = "You smell of rain and old stone, small mender. You have been to the top of the temple.",
+            },
+            {
+                requires = { flag = "EchoAwake" } :: Requirement,
+                text = "Hush. ...There. Those are the wings I heard.",
             },
         },
         firstGreeting = {
@@ -230,6 +249,17 @@ local speakers: { [DialogueId]: Speaker } = {
                     "They set him to watch the hand, so that the rest of them could sleep. When it closed, it closed on him first.",
                     "What you fought was only what it left. Let him rest now. He has been awake for so very long.",
                     "And listen, small mender. Something little got out when he fell. I heard wings, up by the temple. They were not his.",
+                },
+            },
+            {
+                id = "Echo",
+                question = "This is Echo.",
+                requires = { flag = "EchoAwake" } :: Requirement,
+                answer = {
+                    "I know it. It used to ride on her shoulder. The last of them, whose blade you carry.",
+                    "The night she left the blade at my feet, her shoulder was empty. I saw that. I did not ask.",
+                    "She wound it every evening, and it sang, and she hummed along. Never quite the right notes.",
+                    "See how it tips its head at you. It did that with her. It is waiting for you to say something kind.",
                 },
             },
         },

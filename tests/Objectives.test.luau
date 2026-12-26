@@ -275,6 +275,14 @@ test("Once the Warden is beaten: his head, the stairs, the songs, whom to show i
         assertEqual(objective.title, `Play the crystal's songs ({i - 1}/3)`, `before song {i}`)
         state.flags[song] = true
     end
+    -- The owl: the key first, if they have never picked it up.
+    objective = Objectives.next(state)
+    assertEqual(objective.title, "Find a key like a feather", "the key")
+    QuestItemSet.grant(state.questItems, "AncientAccessKey")
+    objective = Objectives.next(state)
+    assertEqual(objective.title, "Wind up the owl", "and the owl")
+    local awake: PlayerFlags.FlagId = "EchoAwake"
+    state.flags[awake] = true
     objective = Objectives.next(state)
     assert(string.find(objective.detail, "the Tinker and the Groundskeeper", 1, true) ~= nil, objective.detail)
     state.asked = { ["Tinker/WardensHead"] = true }

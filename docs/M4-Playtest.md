@@ -543,7 +543,7 @@ The way to Echo. Everything here is still plain blocks: the real stairs, sanctua
 - [ ] After the first song the camera turns to the wall: the outer stones slide out, turn, and settle back, and the lines on them light up. After the second song (five notes) the next ones do.
 - [ ] The third song has seven notes: the first song and then the second, run together. After it the golden lines make two wings round a doorway, and the last four stones slide away to the sides.
 - [ ] The camera goes to the doorway: a small dusty room, and an owl asleep on a perch.
-- [ ] Walk in and "Look closer": it tells you about the keyhole in its back. Waking the owl comes in the next steps.
+- [ ] Walk in and "Look closer": it tells you about the keyhole in its back. Waking the owl is Step 14.
 - [ ] After that the crystal lets you play whatever you like.
 - [ ] The arch behind you takes you back to the temple. Going up again, the wall is still open.
 - [ ] The objective follows: the stairs, the songs (0/3 to 3/3), then showing the Warden's head.
@@ -552,3 +552,35 @@ The way to Echo. Everything here is still plain blocks: the real stairs, sanctua
 - [ ] The music is "Angels are Listening", your pick. Is it loud enough, and does it drop out of the way while you play the crystal?
 - [ ] The sounds are still stand-ins: the crystal uses the XP bell.
 - [ ] How hard are the songs? The notes and speeds are in `src/shared/Config/SanctuarySongs.luau`.
+
+## Step 14: Echo wakes, and comes with you
+
+Moment 4. The owl is still a stand-in made of blocks, with the broken look you picked: the cracked right eye, the mended feathers and the iron leg. The real one is being made in Blender and will take its place without changing how it moves.
+
+**Quick way in (Studio, Workspace attribute):** tick `TestEcho` to go straight to the sleeping owl, with the wall open and the feather key in your bag. Tick it again whenever you want to see the scene again.
+
+**The scene (about 69 seconds)**
+
+- [ ] Without the Ancient Access Key the owl only offers "Look closer". With it, "Wind it up".
+- [ ] Your left hand puts the feather key in its back and turns it three times, with a click each time and a little dust.
+- [ ] Nothing happens. Then it ticks, slowly and then faster, and the light in its chest comes on. The left eye opens, then the right one sticks and comes free. The right eye is cracked.
+- [ ] It tips its head at you one way, then the other, with a soft hoot.
+- [ ] Its wings open a third at a time. The mended one sticks and it has to tug at it.
+- [ ] It flies out over your head, round the court, and lands on the crystal. The camera keeps it in sight and never goes through a stone.
+- [ ] It sings the crystal's old song. The morning goes back to before dawn, and the crystal draws "There were two hands" in light: one picture for each line, no voice.
+- [ ] Can you tell what each picture is? Is there time to read each line?
+- [ ] The morning comes back, it flies down to your left shoulder, looks at your face, and tips its head.
+- [ ] Skip it at any point: it is on your shoulder and you can move.
+
+**Echo with you**
+
+- [ ] Walk, sprint and jump: it flies beside you and a little behind. Stand still for two seconds: it comes down on your left shoulder.
+- [ ] Now and then it tips its head, looks round, or blinks. Is that often enough, or too often?
+- [ ] "Talk to it" (H, D-pad down, or tap the owl on a phone) while it is on your shoulder: it answers with owl noises and a tilt of its head, and never with words.
+- [ ] The "Talk to it" prompt shows for a few seconds the first times it lands, and then stays out of your way.
+- [ ] It never gets in the way of the camera, your sword, or the pick.
+- [ ] Take it to the Tinker and to the Groundskeeper: each has something new to say, "This is Echo."
+- [ ] It is with you in the valley, the Quarry, the Undercroft and the temple, and it is still there after you leave and rejoin.
+- [ ] A friend sees your Echo, and you see theirs.
+- [ ] The objective follows: find a key like a feather, wind up the owl, then showing the Warden's head.
+- [ ] The owl's noises, the clockwork and the wings are stand-ins. You will get choices.
