@@ -122,6 +122,13 @@ local Remotes = {
     -- Client -> server: this player has seen (or skipped) the Warden's arrival and can
     -- move again, so he may fight them.
     WardenReady = "WardenReady",
+    -- Server -> client: to the sanctuary and back (kind: string). Kinds: "Enter" and "Leave"
+    -- (the screen fades to black, then the server moves them), "Arrived" (they stand in the
+    -- sanctuary) and "Left" (they are somewhere else: the screen comes back).
+    Sanctuary = "Sanctuary",
+    -- Client -> server: the player played one of the crystal's songs back (song: number,
+    -- notes: { number }). The server checks where they stand, which song is next, and the notes.
+    SanctuarySong = "SanctuarySong",
 }
 
 return table.freeze(Remotes)

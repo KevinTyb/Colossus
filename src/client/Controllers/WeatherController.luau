@@ -493,15 +493,20 @@ local function updateStarCloud(visible: number, t: number)
     end
 end
 
+local ELSEWHERE = { "WardenNight", "SanctuaryAir", "Sanctuary" }
+
 -- Lights in the world (lanterns, braziers, crystals), not on characters, and not the
 -- Caverns' own pulsing ones (AmbientController drives those).
 local function trackLight(instance: Instance)
     if not instance:IsA("Light") or groundLights[instance] ~= nil or instance.Name == "ChargeGlow" then
         return
     end
-    -- The Warden and the scenes on his field light themselves (WardenArenaController).
-    if instance:FindFirstAncestor("WardenNight") ~= nil then
-        return
+    -- The Warden's field and the sanctuary light themselves (WardenArenaController,
+    -- SanctuaryController): the valley's day is nothing to them.
+    for _, elsewhere in ELSEWHERE do
+        if instance:FindFirstAncestor(elsewhere) ~= nil then
+            return
+        end
     end
     local holder = instance.Parent
     if holder == nil or not holder:IsA("BasePart") then

@@ -31,6 +31,7 @@ local MeadowFinds = require(script.Parent.MeadowFinds)
 local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
+local SanctuaryBuild = require(script.Parent.SanctuaryBuild)
 local Stream = require(script.Parent.Stream)
 local TrailPath = require(ReplicatedStorage.Shared.World.TrailPath)
 local Trails = require(script.Parent.Trails)
@@ -2968,6 +2969,7 @@ function Greybox.build(parent: Instance): Folder
     buildAlloySeams(world)
     buildMeadows(world, corridors)
     WardenArenaBuild.build(world)
+    SanctuaryBuild.build(world)
     return world
 end
 

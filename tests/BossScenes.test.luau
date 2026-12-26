@@ -144,11 +144,14 @@ test("The Warden's end runs in order", function()
         "black",
         "dawn",
         "light",
+        "stairs",
+        "risen",
     }
     for i = 2, #order do
         assert(marks[order[i - 1]] < marks[order[i]], `{order[i - 1]} comes before {order[i]}`)
     end
-    assert(marks.light + 3 < fall.seconds, "time for the light to go by")
+    assert(marks.stairs - marks.light >= 4, "time for the light to go by")
+    assert(marks.risen - marks.stairs >= 6 and marks.risen + 1.5 < fall.seconds, "the stairs take their time")
     local function ends(i: number): number
         local line = fall.lines[i]
         return line.at + Voices.spokenSeconds(line.text, line.speaker, line.style)

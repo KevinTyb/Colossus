@@ -63,6 +63,8 @@ local XpOrbService = require(script.Parent.XpOrbService)
 local change, ending = WardenScenes.change, WardenScenes.fall
 local MET_FLAG: PlayerFlags.FlagId = "WardenMet"
 local BEATEN_FLAG: PlayerFlags.FlagId = "WardenDefeated"
+-- This high over the field they can only be on the stairs of light.
+local STAIRS_CLEAR = 8
 
 -- The block that stands for him: a player's reach is measured to it.
 local ROOT_SIZE = Vector3.new(5, 14, 5)
@@ -103,6 +105,8 @@ local counted: { [number]: boolean } = {}
 local helped: { [Player]: boolean } = {}
 local onFieldSince: { [Player]: number } = {}
 local ready: { [Player]: boolean } = {}
+-- Who has just seen him end: he doesn't get up again for them until they have left the field.
+local doneWithHim: { [Player]: boolean } = {}
 local focus: Player? = nil
 local sweep: Sweep? = nil
 local blow: Blow? = nil
@@ -415,6 +419,9 @@ local function reset()
     local beaten = brain.mode == "Defeated"
     if beaten then
         reward()
+        for player in fighters do
+            doneWithHim[player] = true
+        end
     end
     for player in fighters do
         tell(player, "End", model, beaten)
@@ -484,13 +491,26 @@ local function leave(player: Player)
     end
 end
 
+local function hasBeaten(player: Player): boolean
+    local data = PlayerDataService.getData(player)
+    return data ~= nil and data.Flags[BEATEN_FLAG] == true
+end
+
+-- Whether they are on the stairs of light, above the field: whoever wakes him, it is nothing
+-- to do with them.
+local function onStairs(player: Player, root: BasePart): boolean
+    return root.Position.Y - spot.Position.Y > STAIRS_CLEAR and not fighters[player] and hasBeaten(player)
+end
+
 -- He is only there for somebody who hasn't beaten him.
 local function needsHim(player: Player): boolean
+    if doneWithHim[player] then
+        return false
+    end
     if RunService:IsStudio() and workspace:GetAttribute("ReplayWardenIntro") == true then
         return true
     end
-    local data = PlayerDataService.getData(player)
-    return data ~= nil and data.Flags[BEATEN_FLAG] ~= true
+    return PlayerDataService.getData(player) ~= nil and not hasBeaten(player)
 end
 
 local function updateFighters(now: number)
@@ -499,6 +519,7 @@ local function updateFighters(now: number)
         if root == nil or not onField(root) then
             onFieldSince[player] = nil
             ready[player] = nil
+            doneWithHim[player] = nil
             leave(player)
             continue
         end
@@ -507,7 +528,7 @@ local function updateFighters(now: number)
         local here = ready[player] or now - since > READY_SECONDS
         -- (Nobody joins him once he is down.)
         local wanted = brain.mode ~= "Defeated" and (brain.mode ~= "Dormant" or needsHim(player))
-        if here and wanted and not fighters[player] then
+        if here and wanted and not fighters[player] and not onStairs(player, root) then
             join(player)
         end
     end
@@ -1027,6 +1048,7 @@ function WardenFightService.start()
         skipped[player] = nil
         ready[player] = nil
         onFieldSince[player] = nil
+        doneWithHim[player] = nil
         if focus == player then
             focus = nil
         end

@@ -11,6 +11,7 @@
 ]]
 
 local PlayerFlags = require("../Config/PlayerFlags")
+local Sanctuary = require("./Sanctuary")
 local WardenArena = require("./WardenArena")
 
 export type AreaId =
@@ -24,6 +25,7 @@ export type AreaId =
     | "Vault"
     | "Undercroft"
     | "WardenArena"
+    | "Sanctuary"
 
 export type AreaDefinition = {
     id: AreaId,
@@ -141,11 +143,22 @@ local wardenArena = define({
     radius = WardenArena.Reach,
 })
 
+-- Up the stairs of light from there, and as far from the valley (Shared/World/Sanctuary).
+local sanctuary = define({
+    id = "Sanctuary",
+    displayName = "The Sanctuary",
+    subtitle = "Where the hand never reached",
+    x = Sanctuary.X,
+    z = Sanctuary.Z,
+    radius = Sanctuary.Reach,
+})
+
 local byId: { [AreaId]: AreaDefinition } = {
     Caverns = caverns,
     Vault = vault,
     Undercroft = undercroft,
     WardenArena = wardenArena,
+    Sanctuary = sanctuary,
 }
 for _, area in surface do
     byId[area.id] = area
@@ -172,6 +185,9 @@ end
 function Areas.at(x: number, y: number, z: number): AreaDefinition?
     if WardenArena.contains(x, y, z) then
         return wardenArena
+    end
+    if Sanctuary.contains(x, y, z) then
+        return sanctuary
     end
     if y < Areas.UndergroundY then
         -- The Undercroft first: its circle overlaps the old Archive's Vault landing.

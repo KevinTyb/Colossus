@@ -473,7 +473,7 @@ His wings, torn hood and swords come with the import in Step 10. Without it he f
 
 ## Step 12: the Warden's end
 
-About 44 seconds. He turns to stone and the chains pull him apart, all but his head.
+About 54 seconds. He turns to stone and the chains pull him apart, all but his head. Then the stairs of light come up out of it (Step 13).
 
 **To import (his stone head, and the stone he turns to; the scene also works without it):**
 
@@ -484,7 +484,7 @@ About 44 seconds. He turns to stone and the chains pull him apart, all but his h
 for _, p in game.ReplicatedStorage.Art.WardenStone:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
 ```
 
-**Quick way in (Studio):** tick `ReplayWardenIntro`, get to phase 2, then set `TestWardenProgress` on Workspace to 1. To see it again, leave the field and go back in.
+**Quick way in (Studio):** tick `ReplayWardenIntro`, get to phase 2, then set `TestWardenProgress` on Workspace to 1. He stays down until you leave the field, so you can climb the stairs. To see it again, leave and go back in.
 
 - [ ] "Mephisto" stops dead with your last blow. The screen blinks to black and opens on him in the air with his swords crossed. Light runs through them, and both burst into black glass.
 - [ ] He drops onto the stone on his feet, bent over. He never kneels. He straightens up and looks down at you: "No. I do not end." That is the last thing he says.
@@ -498,7 +498,7 @@ for _, p in game.ReplicatedStorage.Art.WardenStone:GetDescendants() do if p:IsA(
 - [ ] The chains pull tight, and he cracks. They tear off his right arms, then his left, then his legs; he swings from the last chain, and it takes the rest of him. It all goes up into the dark. No blood, no dust that stays: it is stone.
 - [ ] His head falls in its hood, bounces twice, rocks and lies still with the face towards you. The loose fingers break off it as it lands and go to dust; three stay, still holding his hood.
 - [ ] The fingers of the hand shut over the sky. Black.
-- [ ] Morning: the clouds are open and the light is low and warm. The hand is gone, only the ruins stand round the field, and his head lies on the stone. A small warm light rises out of it, floats past you and on towards the door. The camera comes back behind you and you can move.
+- [ ] Morning: the clouds are open and the light is low and warm. The hand is gone, only the ruins stand round the field, and his head lies on the stone. A small warm light rises out of it, comes to you, and goes back to where he stood. From there it leads the stairs up into the sky (Step 13). The camera comes back behind you and you can move.
 - [ ] "THE WARDEN IS NO MORE" shows across the screen, 800 XP in orbs comes out, and the way out opens.
 - [ ] Skip works at any point: no subtitle, chain, stone or black screen is left behind. If everybody skips, it goes straight to the morning, with his head on the stone.
 - [ ] He stays beaten: leave and come back, and the field is quiet from the first moment, with the morning light, no scene and no storm. (With `ReplayWardenIntro` ticked he fights you again.)
@@ -515,3 +515,39 @@ for _, p in game.ReplicatedStorage.Art.WardenStone:GetDescendants() do if p:IsA(
 - [ ] The Tinker: a new greeting, and "This was the Warden." comes first. You hold the head up while they talk, and it turns slowly so you see the face too. It doesn't go through your body, and your arm comes down when they finish.
 - [ ] The Groundskeeper: "Do you know this face?", the same way.
 - [ ] After that you can ask both of them about it again whenever you like, and you keep the head.
+
+## Step 13: the stairs of light, and the sanctuary
+
+The way to Echo. Everything here is still plain blocks: the real stairs, sanctuary, crystal, wall and owl are being made in Blender. What to judge now is how it plays.
+
+**Quick ways in (Studio, Workspace attributes):** tick `TestSanctuary` to go straight to the sanctuary. With `ReplaySanctuary` ticked every visit starts from nothing: no songs played, the wall closed.
+
+**The stairs**
+
+- [ ] At the end of the Warden's scene the light touches the stone where he stood, and steps with golden edges come out of it, one after another, up and round to the right until they reach the clouds. You hear a few soft bell notes as they come (they are the crystal's third song).
+- [ ] Skip the scene: the stairs are simply there.
+- [ ] If you beat him before this update, go through the Vault door (without `ReplayWardenIntro`): the stairs grow for you a moment after you arrive.
+- [ ] Walk, sprint and jump up them. Your feet stay on the steps, you don't catch on anything, and you can't fall off the sides. The camera doesn't jump.
+- [ ] Is the climb too long, too short, or right?
+- [ ] At the top there is a gate of light and "Visit the sanctuary?". The screen fades to black.
+- [ ] With a friend who hasn't beaten him: they don't see your stairs, and if they wake him while you are on the stairs, you can go on up.
+
+**The sanctuary**
+
+- [ ] The first time, the camera comes down over the whole place and ends behind you. Then "The Sanctuary" shows. It is a warm morning over a sea of clouds, with no wind and no rain, and nothing attacks you.
+- [ ] Come near the crystal: it plays a short song by itself now and then.
+- [ ] "Play the crystal": the camera goes in front of it. It plays four notes, and each blade lights up as it sounds.
+- [ ] Play them back: click or tap the blades, or the five buttons, or press 1 to 5. Your sword and pick don't swap.
+- [ ] A wrong note: a low, choked sound, the crystal goes dim, and it plays the song again. Nothing is lost.
+- [ ] "Hear it again" plays it again. "Step away" lets you go at any point, and it remembers the songs you have already played.
+- [ ] After the first song the camera turns to the wall: the outer stones slide out, turn, and settle back, and the lines on them light up. After the second song (five notes) the next ones do.
+- [ ] The third song has seven notes: the first song and then the second, run together. After it the golden lines make two wings round a doorway, and the last four stones slide away to the sides.
+- [ ] The camera goes to the doorway: a small dusty room, and an owl asleep on a perch.
+- [ ] Walk in and "Look closer": it tells you about the keyhole in its back. Waking the owl comes in the next steps.
+- [ ] After that the crystal lets you play whatever you like.
+- [ ] The arch behind you takes you back to the temple. Going up again, the wall is still open.
+- [ ] The objective follows: the stairs, the songs (0/3 to 3/3), then showing the Warden's head.
+- [ ] Leave and rejoin: the songs you played are still played.
+- [ ] On the phone: the five buttons are easy to hit, and the clouds run smoothly.
+- [ ] Sounds and music here are stand-ins: the crystal uses the XP bell, and the music is the voice from the Warden's end. You will get choices for both.
+- [ ] How hard are the songs? The notes and speeds are in `src/shared/Config/SanctuarySongs.luau`.

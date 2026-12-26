@@ -4,6 +4,7 @@ local Areas = require("../src/shared/World/Areas")
 local PlayerFlags = require("../src/shared/Config/PlayerFlags")
 local HeartPulse = require("../src/shared/World/HeartPulse")
 local Shaft = require("../src/shared/World/Shaft")
+local Sanctuary = require("../src/shared/World/Sanctuary")
 local TestHelpers = require("./TestHelpers")
 local WardenArena = require("../src/shared/World/WardenArena")
 
@@ -49,6 +50,13 @@ test("Through the Vault door is the Warden's field, far from everything else", f
     assertEqual(idAt(WardenArena.X, WardenArena.Y - 40, WardenArena.Z), "WardenArena", "just under it")
     for _, area in Areas.surface do
         assert(not WardenArena.contains(area.x, 0, area.z), `{area.id} is outside the Warden's night`)
+    end
+end)
+
+test("At the top of the stairs of light is the sanctuary", function()
+    assertEqual(idAt(Sanctuary.X, Sanctuary.Y + 3, Sanctuary.Z + Sanctuary.ArriveZ), "Sanctuary", "where you arrive")
+    for _, area in Areas.surface do
+        assert(not Sanctuary.contains(area.x, 0, area.z), `{area.id} is nowhere near it`)
     end
 end)
 

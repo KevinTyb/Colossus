@@ -189,17 +189,25 @@ function WardenFallFilm.play(
                 field(places.head.x, 3.4 - k * 1.2, places.head.z)
             )
             fov = 60 - 10 * k
-        else
-            -- And the light goes past you, and on.
-            local since = smooth(marks.light + 1.25, scene.seconds - 0.8, t)
-            local from = you(-7, 4.4, 9):Lerp(you(-5, 6, 12), since)
+        elseif t < marks.stairs + 0.2 then
+            -- The light comes to you, and goes back to where he stood.
+            local k = smooth(marks.light + 1.25, marks.stairs + 0.2, t)
             local goal = WardenFall.lightAt(act, t)
-            at = CFrame.lookAt(from, you(0, 3.6, 0):Lerp(goal, 0.35 + 0.5 * since))
-            -- Then back behind you.
-            local back = smooth(scene.seconds - 1.1, scene.seconds - 0.1, t)
-            if back > 0 then
-                at = at:Lerp(CFrame.lookAt(you(0, 7.5, -12.5), field(0, 6, 0)), back)
-            end
+            at = CFrame.lookAt(you(7 - k, 4.8, -8.5 - k * 3), field(0, 4, -8):Lerp(goal, 0.25 + 0.6 * k))
+        elseif t < marks.stairs + 2.7 then
+            -- Beside the first of the stairs, as they come out of it.
+            local k = smooth(marks.stairs + 0.2, marks.stairs + 2.7, t)
+            local goal = WardenFall.lightAt(act, t)
+            at = CFrame.lookAt(field(13 - k * 3, 2.6 + k * 2, 15 + k * 3), field(0, 3, 32):Lerp(goal, 0.3 + 0.6 * k))
+            fov = 66
+        else
+            -- All of them, from far down on the field, up into the clouds. Then back behind you.
+            local k = smooth(marks.stairs + 2.7, marks.risen + 0.6, t)
+            local goal = WardenFall.lightAt(act, t)
+            local wide = CFrame.lookAt(field(34 - k * 8, 7 + k * 9, -42 - k * 10), field(-46, 34, 80):Lerp(goal, 0.45))
+            local back = smooth(scene.seconds - 1.7, scene.seconds - 0.1, t)
+            at = wide:Lerp(CFrame.lookAt(you(0, 7.5, -12.5), field(-6, 14, 30)), back)
+            fov = 74 + (FIELD_OF_VIEW - 74) * back
         end
         shot.camera.FieldOfView = fov
         return at

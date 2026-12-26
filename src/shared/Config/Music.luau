@@ -35,6 +35,7 @@ export type PlaylistId =
     | "WardenRising"
     | "WardenNightmare"
     | "WardenGone"
+    | "Sanctuary"
 
 export type Track = {
     id: string,
@@ -167,6 +168,11 @@ local playlists: { [PlaylistId]: Playlist } = {
     WardenGone = playlist(0.4, {
         { id = "rbxassetid://9044559241", name = "In Commemoration of a Fallen Lover (a capella)" },
     }, true),
+    -- The sanctuary: that voice goes up the stairs with you. A stand-in until Kevin has picked
+    -- the place its own music.
+    Sanctuary = playlist(0.35, {
+        { id = "rbxassetid://9044559241", name = "In Commemoration of a Fallen Lover (a capella)" },
+    }, true),
 }
 table.freeze(playlists)
 
@@ -183,6 +189,7 @@ local byArea: { [Areas.AreaId]: PlaylistId } = {
     -- The Gate Lion's Undercroft: the Caverns' music until the fight has its own.
     Undercroft = "Caverns",
     WardenArena = "WardenVault",
+    Sanctuary = "Sanctuary",
 }
 table.freeze(byArea)
 
