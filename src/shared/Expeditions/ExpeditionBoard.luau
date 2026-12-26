@@ -1,11 +1,12 @@
 --!strict
 
 --[[
-    The rules of the expedition board (jobs: Config/Expeditions). Pure: tested in Lune.
+    The rules of the expeditions, which the Salvager in the Camp hands out (jobs:
+    Config/Expeditions). Pure: tested in Lune.
 
-    - Every day the board has one job of each kind. Which ones follows from the date alone, so
+    - Every day he has one job of each kind. Which ones follows from the date alone, so
       every player on every server has the same three, and each is in another place.
-    - A job is taken at the board, done in the valley, and paid at the board again.
+    - A job is taken from him, done in the valley, and paid by him.
     - A job you have taken can still be finished the day after. One that is finished waits for
       you as long as it takes.
     - One job of a kind at a time, and each day's job only once.
@@ -24,7 +25,7 @@ type Job = Expeditions.Job
 
 -- A job a player has taken, as saved.
 export type Taken = {
-    -- The job, and the day it was on the board.
+    -- The job, and the day it was on offer.
     id: string,
     day: number,
     count: number,
@@ -42,7 +43,7 @@ export type State = {
 
 export type Status = "New" | "Taken" | "Ready" | "Paid"
 
--- What hangs on the board for a player now.
+-- What the Salvager has for a player now.
 export type View = {
     job: Job,
     day: number,
@@ -90,7 +91,7 @@ end
 
 local round = makeRound()
 
--- The Colossus whose awakening opens the board: it hangs the jobs there.
+-- The Colossus whose awakening opens it: the Salvager sends nobody out while it sleeps.
 local OPENED_BY: Colossi.ColossusId = "Groundskeeper"
 local PYLONS: TemplateId = "Restore"
 
@@ -147,7 +148,7 @@ function ExpeditionBoard.spotsOn(entry: Job, day: number): { number }
     return chosen
 end
 
--- What hangs on the board for this player, of this kind.
+-- What he has for this player, of this kind.
 function ExpeditionBoard.view(state: State, id: TemplateId, today: number): View
     local taken: Taken? = state.jobs[id]
     if taken ~= nil then
@@ -207,7 +208,7 @@ function ExpeditionBoard.isOpen(state: State, id: TemplateId, spot: number, toda
     return table.find(ExpeditionBoard.spotsOn(entry, taken.day), spot) ~= nil
 end
 
--- Whether this pylon has been mended, by the job that hangs on the board now.
+-- Whether this pylon has been mended, by the job he has now.
 function ExpeditionBoard.isMended(state: State, area: Areas.AreaId, spot: number, today: number): boolean
     local view = ExpeditionBoard.view(state, PYLONS, today)
     local taken: Taken? = state.jobs[PYLONS]

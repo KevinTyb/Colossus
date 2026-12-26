@@ -790,9 +790,8 @@ Two things under **Attributes** of the Workspace help while testing (only there 
 
 **The board**
 
-- [ ] In the Camp, a board stands beside the door of the Expedition Hall. The board in the middle of the square is still the Guide.
+- [ ] (The board is gone: since Step 22 the Salvager hands out the jobs.) The board in the middle of the square is still the Guide.
 - [ ] Read it: three jobs, each in another place, with what each asks and pays. Below them is how many tokens you have.
-- [ ] Before the Groundskeeper is awake the board is empty, and says who used to hang the jobs there.
 - [ ] Take a job. It shows in the top right corner, with how far you are and where to go.
 - [ ] Finish it and go back: "Take your pay" gives tokens, materials and XP. The job then says "Paid" until tomorrow.
 
@@ -810,15 +809,15 @@ Two things under **Attributes** of the Workspace help while testing (only there 
 **Restore the Network**
 
 - [ ] Broken pylons stand in the Grove, the Quarry, by the Guardian's pool and outside the Ruins. Those of your job spark.
-- [ ] Mending one takes the materials the board says. With too few it tells you what is missing.
-- [ ] A mended pylon shines, and when the next one is mended too, the light runs across between them. It stays until other jobs hang there.
+- [ ] Mending one takes the materials the job says. With too few it tells you what is missing.
+- [ ] A mended pylon shines, and when the next one is mended too, the light runs across between them. It stays until there are other jobs.
 - [ ] No pylon stands in a path, in the water, or inside something else.
 
 **And after that**
 
 - [ ] Leave and come back: your jobs, what you found, and your tokens are still there.
 - [ ] Take a job, then set `TestExpeditionDay` one higher: you can still finish it. One more day, and it is gone.
-- [ ] On a phone: the board, its button and the lines in the corner are easy to read.
+- [ ] On a phone: the menu, its button and the lines in the corner are easy to read.
 
 ## Step 21: the Guardian's daily gift
 
@@ -858,3 +857,31 @@ for _, p in game.ServerStorage.Art.GuardianBowl:GetDescendants() do if p:IsA("Me
 
 - [ ] The sign over the Basin, and the words when you walk in, now say that the Guardian is awake.
 - [ ] Scan (Q) by the bowl: it says what it is.
+
+## Step 22: the Salvager
+
+He hands out the expeditions now, under his upturned boat in the Camp. The boat lies where the Expedition Hall stood, and the board beside its door is gone. Everything about the jobs themselves is as it was.
+
+1. Import `Documents/Salvager/Salvager.fbx` with the 3D Importer (Scale Unit: Stud) and put the folder into `ServerStorage.Art`. It must be called exactly `Salvager`. If the importer says "429", wait a minute and import again.
+2. Run this once in the command bar:
+
+```lua
+for _, p in game.ServerStorage.Art.Salvager:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = if p.Name == "VV_SV_Boat" then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Hull end end
+```
+
+Until it is imported, a boat and a man of plain blocks stand there, and everything works with them too.
+
+**The boat**
+
+- [ ] It lies on the left of the way north, open to the square, with nothing standing in it or in front of it. The road out to the Guardian is free.
+- [ ] You can't walk through the hull, the crates or the counter, and you don't get stuck.
+- [ ] In the evening the porthole and the lamps light up, and he can be seen at any time of the day.
+
+**The Salvager**
+
+- [ ] Walk up: he waves his brass arm and calls something out, which stands over his head for a few seconds. His head follows you.
+- [ ] Head and arm move without gaps at the neck and the elbow.
+- [ ] **Jobs** (E) opens the same menu as before, and **Talk** (T) lets you ask him about his boat, his arm, the Tinker and more. The two buttons don't cover each other, on a phone either.
+- [ ] Take a job and close the menu: he has a word about it. Come back when it is done and take your pay: he rings his bell.
+- [ ] In a save where the Groundskeeper still sleeps there are no jobs, and he says why.
+- [ ] With Echo awake, show it to him. (Then think of what the Tinker said about it.)

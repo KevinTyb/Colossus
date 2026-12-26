@@ -33,6 +33,7 @@ local NetworkPylons = require(script.Parent.NetworkPylons)
 local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
+local SalvagerBoat = require(script.Parent.SalvagerBoat)
 local SanctuaryBuild = require(script.Parent.SanctuaryBuild)
 local Stream = require(script.Parent.Stream)
 local UiArt = require(ReplicatedStorage.Shared.Config.UiArt)
@@ -77,6 +78,8 @@ local KEEPER_DAIS = "KeeperDais"
 -- The repair plinth in front of him (ServerStorage.Art.KeeperPlinth).
 local KEEPER_PLINTH = "KeeperPlinth"
 local CAMP_KIT = "CampKit"
+-- Where the Salvager's boat lies round the square: well clear of the lane out to the north.
+local BOAT_ANGLE, BOAT_RADIUS = 200, 60
 -- The Restorer's Forge-Bench (M4), replacing the Camp kit's workbench when imported.
 local FORGE_KIT = "ForgeKit"
 -- The Camp's well, kitchen garden and market stalls (M4), with block stand-ins until imported.
@@ -1074,8 +1077,8 @@ local function buildCampScatter(camp: Instance)
         Kit.place(CAMP_KIT, propName, propName, CFrame.new(CAMP + offset) * CFrame.Angles(0, i * 0.6, 0), nil, camp)
     end
     -- Wood, crates and a lean-to between the houses.
-    -- (The first keeps clear of the expedition board beside the Hall's door.)
-    for i, angle in { 219, 290, 330 } do
+    -- (The first keeps clear of the Salvager's boat.)
+    for i, angle in { 232, 290, 330 } do
         local spot = campRing(angle, 50)
         placeWayside(WAYSIDE[({ 1, 2, 5 })[i]], spot, (spot - CAMP).Unit, camp)
     end
@@ -1203,9 +1206,10 @@ local function paintCampGround()
         paintTerrain(spot, rng:NextNumber(6, 12), Enum.Material.Cobblestone)
     end
     -- Cobbles under and in front of every building, so nothing grows indoors.
-    for _, angle in { 150, 190, 230, 270, 310, 350, 30 } do
+    for _, angle in { 150, 230, 270, 310, 350, 30 } do
         paintTerrain(campRing(angle, 64), 13, Enum.Material.Cobblestone)
     end
+    paintTerrain(campRing(BOAT_ANGLE, BOAT_RADIUS), 17, Enum.Material.Cobblestone) -- the Salvager's boat
     paintTerrain(CAMP + Vector3.new(-30, 0, 70), 18, Enum.Material.Cobblestone) -- workshop
     paintTerrain(campRing(68, 62), 16, Enum.Material.Cobblestone) -- Tinker's Shop
     paintTerrain(campRing(128, 68), 15, Enum.Material.Cobblestone) -- World Gate
@@ -1217,11 +1221,10 @@ local function paintCampGround()
     end
 end
 
--- The Camp's three houses and their jobs (angles round the square, 0 = south).
+-- The Camp's two houses and their jobs (angles round the square, 0 = south).
 local CAMP_HOUSES = {
-    { angle = 190, name = "Expedition Hall", subtitle = "New jobs every day" },
-    { angle = 270, name = "Storehouse", subtitle = "Your stores, and room for more" },
-    { angle = 350, name = "Restorer's Lodge", subtitle = "Rest, and remember" },
+    { angle = 270, height = 18, variant = "C", name = "Storehouse", subtitle = "Your stores, and room for more" },
+    { angle = 350, height = 14, variant = "A", name = "Restorer's Lodge", subtitle = "Rest, and remember" },
 }
 
 local function buildCamp(world: Instance)
@@ -1244,32 +1247,18 @@ local function buildCamp(world: Instance)
         spawn.CanCollide = false
     end
 
-    -- Three houses round the square, each with a job (the north side stays open for the
-    -- view of the Guardian); the spaces between hold a well, a garden and market stalls.
-    for i, house in CAMP_HOUSES do
+    -- The houses round the square, each with a job (the north side stays open for the view of
+    -- the Guardian).
+    for _, house in CAMP_HOUSES do
         local angle = house.angle
         local radians = math.rad(angle)
         local x = CAMP.X + math.sin(radians) * 62
         local z = CAMP.Z + math.cos(radians) * 62
         local facing = CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(CAMP.X, 0, CAMP.Z))
-        local height = 14 + (i % 3) * 2
-        local variant = ({ "A", "B", "C" })[i % 3 + 1]
-        local houseName = `VV_Restorer_House_16_{variant}`
+        local height = house.height
+        local houseName = `VV_Restorer_House_16_{house.variant}`
         -- Kit houses include their roof and have the door on +Z, facing the square.
         Build.label(house.name, house.subtitle, Vector3.new(x, height + 8, z), camp, 110)
-        if house.name == "Expedition Hall" then
-            -- Its board, beside the door and turned a little towards the square.
-            local ground = facing * CFrame.new(8.5, 0, -10.5) * CFrame.Angles(0, math.rad(12), 0) * TURN_ROUND
-            local board = Kit.place(CAMP_KIT, "VV_Restorer_ExpeditionBoard", "ExpeditionBoard", ground, nil, camp)
-                or Build.part(
-                    "ExpeditionBoard",
-                    Vector3.new(8, 6, 1),
-                    ground * CFrame.new(0, 3, 0),
-                    Palette.Timber,
-                    camp
-                )
-            CollectionService:AddTag(board, "ExpeditionBoard")
-        end
         if house.name == "Restorer's Lodge" then
             -- In front of its door: "Remember" replays this player's awakenings (client
             -- MemoriesController).
@@ -1305,6 +1294,11 @@ local function buildCamp(world: Instance)
             camp
         )
     end
+
+    -- The Salvager's boat, open to the square: the expeditions.
+    local boatSpot = campRing(BOAT_ANGLE, BOAT_RADIUS)
+    SalvagerBoat.build(CFrame.lookAt(boatSpot, Vector3.new(CAMP.X, 0, CAMP.Z)) * TURN_ROUND, camp)
+    Build.label("The Salvager's Boat", "New jobs every day", boatSpot + Vector3.new(0, 24, 0), camp, 110)
 
     -- Workshop and a waterwheel on a small stream.
     local workshopSpot = Vector3.new(CAMP.X - 30, 0, CAMP.Z + 70)
@@ -1374,8 +1368,7 @@ local function buildCamp(world: Instance)
             camp
         )
     end
-    -- The notice board holds the Restorer's Guide (controls and basics). The expeditions hang
-    -- outside their own Hall.
+    -- The notice board holds the Restorer's Guide (controls and basics).
     CollectionService:AddTag(board :: BasePart, "GuideBoard")
 
     -- The crafting workbench, a few steps left of the spawn so new players pass it.

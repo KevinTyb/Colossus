@@ -35,6 +35,7 @@ local ICONS: { [string]: UiArt.SpriteName } = {
     Craft = "IconAncientAlloy",
     Repair = "IconMechanicalActuator",
     Read = "IconJournal",
+    Jobs = "IconJournal",
     Examine = "IconScan",
     Mend = "IconEnergyConduit",
     ["Pick up"] = "IconSatchel",

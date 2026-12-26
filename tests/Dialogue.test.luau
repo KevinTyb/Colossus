@@ -85,7 +85,8 @@ test("The Warden's head can be shown to the Tinker and the Groundskeeper, once e
     local flags = { GuardianAwakened = true, WardenDefeated = true, WardenHeadTaken = true }
     local asked: Dialogue.Asked = {}
     assertEqual(table.concat(Dialogue.unshown("WardensHead", asked), ", "), "The Tinker, The Groundskeeper", "both")
-    for _, id: Dialogue.DialogueId in Dialogue.order do
+    local both: { Dialogue.DialogueId } = { "Tinker", "Groundskeeper" }
+    for _, id: Dialogue.DialogueId in both do
         local speaker = Dialogue.get(id)
         local shows: Dialogue.Topic? = nil
         for _, topic in Dialogue.topicsFor(speaker, 3, flags) do
@@ -110,6 +111,14 @@ test("The Warden's head can be shown to the Tinker and the Groundskeeper, once e
     for _, topic in Dialogue.topicsFor(Dialogue.get("Tinker"), 3, { WardenDefeated = true }) do
         assert(topic.shows == nil, "not taken yet")
     end
+end)
+
+test("The Salvager has no work before the Groundskeeper is awake", function()
+    local salvager = Dialogue.get("Salvager")
+    assertEqual(salvager.requiresAwakened, nil, "he can be talked to from the start")
+    assert(string.find(Dialogue.greetingFor(salvager, 1, {}), "no work") ~= nil, "and says so")
+    -- (The Groundskeeper's gift is the second tier.)
+    assert(string.find(Dialogue.greetingFor(salvager, 2, {}), "three jobs") ~= nil, "then he has three jobs")
 end)
 
 test("Ids are checked", function()

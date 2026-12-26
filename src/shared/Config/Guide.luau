@@ -65,8 +65,8 @@ Guide.Sections = table.freeze({
     table.freeze({
         title = "Expeditions",
         lines = table.freeze({
-            "Once the Groundskeeper is awake, three jobs hang on the board outside the Expedition Hall. They change every day.",
-            "Take one, do it, and go back to the board for your pay.",
+            "Once the Groundskeeper is awake, the Salvager under the upturned boat in the Camp has three jobs for you. They change every day.",
+            "Take one, do it, and go back to him for your pay.",
             "Lost pieces glint in the ground, and the scanner finds them.",
             "A pylon that can be mended sparks. Bring what it needs.",
             "A job you have taken can still be finished the day after.",

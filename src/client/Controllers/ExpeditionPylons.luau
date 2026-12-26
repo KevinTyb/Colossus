@@ -4,7 +4,7 @@
     The old network's pylons, as this player sees them (server World/NetworkPylons builds them,
     broken and dark): those their job "Restore the Network" asks for spark, and can be mended.
     A mended one shines, and the light runs on to the next in the line. It stays so until
-    other jobs hang on the board. The server checks each repair (ExpeditionService).
+    there are other jobs. The server checks each repair (ExpeditionService).
 ]]
 
 local CollectionService = game:GetService("CollectionService")
