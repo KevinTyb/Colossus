@@ -102,13 +102,13 @@ local guardianComponents: { ComponentDefinition } = {
     defineComponent({
         id = "LegActuators",
         displayName = "Leg Actuators",
-        cost = { AncientAlloy = 6, Iron = 20 },
+        cost = { AncientAlloy = 6, MechanicalActuator = 2 },
         xp = 70,
     }),
     defineComponent({
         id = "ArmAssemblies",
         displayName = "Arm Assemblies",
-        cost = { AncientAlloy = 4, Copper = 20 },
+        cost = { AncientAlloy = 4, ConductiveWiring = 2 },
         xp = 70,
     }),
     defineComponent({

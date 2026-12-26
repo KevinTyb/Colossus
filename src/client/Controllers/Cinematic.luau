@@ -19,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local PlaceLabels = require(script.Parent.PlaceLabels)
+local Screens = require(script.Parent.Screens)
 
 local INK = Color3.fromHex("#2B2A33")
 local PARCHMENT = Color3.fromHex("#F4EBD8")
@@ -66,6 +67,7 @@ function Cinematic.begin(skipOnAnyInput: boolean?): Shot?
     end
     playing = true
     PlaceLabels.setHidden(true)
+    Screens.cover("Cinematic", true)
 
     local gui = Instance.new("ScreenGui")
     gui.Name = "Cinematic"
@@ -227,6 +229,7 @@ function Cinematic.begin(skipOnAnyInput: boolean?): Shot?
         gui:Destroy()
         PlaceLabels.setHidden(false)
         playing = false
+        Screens.cover("Cinematic", false)
     end
 
     return shot

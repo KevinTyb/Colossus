@@ -144,24 +144,16 @@ local function reward(enemy: Enemy)
         local data = if player.Parent ~= nil then PlayerDataService.getData(player) else nil
         if data ~= nil then
             local capacity = PlayerDataService.getCapacity(player)
-            local gained: { string } = {}
             local rolled = Drops.roll(enemy.definition.drops, function()
                 return random:NextNumber()
             end)
             for _, itemId: Items.ItemId in Items.order do
                 local amount = rolled[itemId]
                 if amount ~= nil then
-                    local added = Inventory.add(data.Inventory, itemId, amount, capacity)
-                    if added > 0 then
-                        table.insert(gained, `+{added} {Items.get(itemId).displayName}`)
-                    end
+                    Inventory.add(data.Inventory, itemId, amount, capacity)
                 end
             end
-            local text = `{enemy.definition.displayName} defeated`
-            if #gained > 0 then
-                text ..= `  {table.concat(gained, ", ")}`
-            end
-            PlayerDataService.notify(player, text, "Success")
+            PlayerDataService.notify(player, `{enemy.definition.displayName} defeated`, "Success")
             XpOrbService.drop(player, enemy.root.Position, enemy.definition.xp)
             PlayerDataService.replicate(player)
         end

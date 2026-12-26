@@ -14,10 +14,12 @@ export type Layout = {
 
 local HudLayout = {}
 
--- The screen size the HUD was designed at; smaller screens scale down from it.
+-- The screen size the HUD was designed at; other screens scale from it.
 HudLayout.DesignWidth = 1280
 HudLayout.DesignHeight = 720
 HudLayout.MinScale = 0.6
+-- Big screens draw it a little larger, so the letters stay easy to read.
+HudLayout.MaxScale = 1.25
 -- Below this width or height (in screen points) the storage starts collapsed.
 HudLayout.CompactWidth = 1100
 HudLayout.CompactHeight = 600
@@ -29,7 +31,7 @@ function HudLayout.compute(width: number, height: number): Layout
     local fit = if portrait
         then width / HudLayout.DesignHeight
         else math.min(width / HudLayout.DesignWidth, height / HudLayout.DesignHeight)
-    local scale = math.clamp(fit, HudLayout.MinScale, 1)
+    local scale = math.clamp(fit, HudLayout.MinScale, HudLayout.MaxScale)
     local compact = portrait or width < HudLayout.CompactWidth or height < HudLayout.CompactHeight
     return { scale = scale, compact = compact, portrait = portrait }
 end

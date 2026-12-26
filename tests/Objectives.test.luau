@@ -4,6 +4,7 @@ local Colossi = require("../src/shared/Config/Colossi")
 local Inventory = require("../src/shared/Inventory/Inventory")
 local Objectives = require("../src/shared/Objectives/Objectives")
 local PlayerFlags = require("../src/shared/Config/PlayerFlags")
+local Progression = require("../src/shared/Progression/Progression")
 local QuestItemSet = require("../src/shared/QuestItems/QuestItemSet")
 local Restoration = require("../src/shared/Restoration/Restoration")
 local TestHelpers = require("./TestHelpers")
@@ -72,7 +73,7 @@ test("The frame asks to gather, then to craft, then to repair", function()
     state.inventory = { Iron = 15, MechanicalScrap = 5 }
     local craft = Objectives.next(state)
     assertEqual(craft.id, "Craft" :: Objectives.ObjectiveId, "craft next")
-    assert(string.find(craft.detail, "workbench") ~= nil, "Points at the workbench")
+    assert(string.find(craft.detail, "Forge") ~= nil, "Points at the Forge")
 
     state.inventory = { ReinforcedFrame = 1 }
     assertEqual(idOf(state), "Repair", "repair last")
@@ -191,6 +192,18 @@ test("A Guardian system the player can pay for comes first", function()
     local objective = Objectives.next(state)
     assertEqual(objective.id, "Repair" :: Objectives.ObjectiveId, "repair")
     assert(string.find(objective.title, "Energy Conduits") ~= nil, `Title: {objective.title}`)
+end)
+
+test("The Guardian's arms ask for wiring, and say how to make it", function()
+    local state = atGuardian()
+    local GUARDIAN: Colossi.ColossusId = "Guardian"
+    state.xp = Progression.xpToReach(5)
+    state.restoration[GUARDIAN] = { restored = { Frame = true, LegActuators = true }, awakened = false }
+    state.inventory = { AncientAlloy = 4, Copper = 20 }
+    local objective = Objectives.next(state)
+    assertEqual(objective.title, "Craft Conductive Wiring", "one wiring is made of ten copper")
+    state.inventory = { AncientAlloy = 4, ConductiveWiring = 2 }
+    assertEqual(Objectives.next(state).id, "Repair" :: Objectives.ObjectiveId, "then the arms")
 end)
 
 test("Ancient Alloy below level 5 asks for a level", function()

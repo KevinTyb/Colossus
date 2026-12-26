@@ -189,10 +189,11 @@ end)
 -- Enough of everything for the Guardian's seven systems.
 local function guardianPlayer(): (Restoration.RestorationState, Inventory.Items, QuestItemSet.QuestItemSet)
     local items: Inventory.Items = {
-        Iron = 60,
+        Iron = 40,
         MechanicalScrap = 20,
         AncientAlloy = 10,
-        Copper = 20,
+        MechanicalActuator = 2,
+        ConductiveWiring = 2,
         AdvancedCircuit = 2,
         EnergyConduit = 3,
     }
