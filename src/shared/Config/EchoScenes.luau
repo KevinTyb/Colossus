@@ -37,13 +37,14 @@ local marks = {
     face = 6.2,
     ticks = 8.6,
     stirs = 10.2,
-    leftEye = 11.6,
-    -- The cracked one sticks halfway.
-    rightEye = 12.7,
-    rightFree = 13.6,
+    goodEye = 11.6,
+    -- The cracked one, its own left, sticks halfway.
+    crackedEye = 12.7,
+    crackedFree = 13.6,
     -- It sees you.
     tilts = table.freeze({ 14.7, 16.6 }),
-    -- The good wing, a third at a time; the mended one, which sticks; and then it doesn't.
+    -- The good wing, its right, a third at a time; the mended one, which sticks; and then
+    -- it doesn't.
     wings = table.freeze({ 19, 19.7, 20.4 }),
     mended = table.freeze({ 21.5, 22.1 }),
     tugs = table.freeze({ 22.8, 23.3 }),
@@ -128,9 +129,9 @@ local turns: { Turn } = {
     { at = marks.tilts[2], yaw = 8, pitch = 4, roll = 45 },
     { at = marks.wings[1] - 0.7, yaw = 0, pitch = 0, roll = 0 },
     -- At one wing, and at the other.
-    { at = marks.wings[2] - 0.2, yaw = 58, pitch = -4, roll = 0 },
-    { at = marks.mended[1] - 0.3, yaw = -62, pitch = -6, roll = 0 },
-    { at = marks.tugs[1] - 0.25, yaw = -58, pitch = -10, roll = 24 },
+    { at = marks.wings[2] - 0.2, yaw = -58, pitch = -4, roll = 0 },
+    { at = marks.mended[1] - 0.3, yaw = 62, pitch = -6, roll = 0 },
+    { at = marks.tugs[1] - 0.25, yaw = 58, pitch = -10, roll = -24 },
     { at = marks.free + 0.5, yaw = 0, pitch = 2, roll = 0 },
     -- On the crystal: down at the blades, and at you.
     { at = marks.lands + 0.5, yaw = 0, pitch = -16, roll = 0 },
@@ -181,17 +182,17 @@ function EchoScenes.pose(t: number): Pose
     -- Open for the last picture, which is of itself.
     local again = smooth(EchoScenes.lineAt(6) + 0.9, EchoScenes.lineAt(6) + 1.4, t)
         * (1 - smooth(EchoScenes.onYou, EchoScenes.onYou + 0.5, t))
-    local openL = steps(marks.wings, t, 1 / 3) * (1 - folded) + again
-    local openR = (steps(marks.mended, t, 0.24) + 0.12 * tug + 0.52 * smooth(marks.free, marks.free + 0.14, t))
+    local openR = steps(marks.wings, t, 1 / 3) * (1 - folded) + again
+    local openL = (steps(marks.mended, t, 0.24) + 0.12 * tug + 0.52 * smooth(marks.free, marks.free + 0.14, t))
             * (1 - folded)
         + again
     -- Its light: one blink as the key goes home, and then really.
     local blink = smooth(marks.turns[3] + marks.turn, marks.turns[3] + marks.turn + 0.15, t)
         * (1 - smooth(marks.turns[3] + marks.turn + 0.3, marks.turns[3] + marks.turn + 0.7, t))
     local core = math.max(0.5 * blink, 0.35 * smooth(marks.ticks, marks.stirs, t))
-        + 0.65 * smooth(marks.leftEye, marks.leftEye + 1, t)
+        + 0.65 * smooth(marks.goodEye, marks.goodEye + 1, t)
     -- It trembles as it starts, shakes the dust off, and pulls.
-    local shake = 0.45 * smooth(marks.ticks, marks.ticks + 0.6, t) * (1 - smooth(marks.leftEye, marks.leftEye + 0.5, t))
+    local shake = 0.45 * smooth(marks.ticks, marks.ticks + 0.6, t) * (1 - smooth(marks.goodEye, marks.goodEye + 0.5, t))
         + 0.55 * smooth(marks.stirs, marks.stirs + 0.1, t) * (1 - smooth(marks.stirs + 0.5, marks.stirs + 0.9, t))
         + 0.6 * tug
     for _, at in marks.turns do
@@ -204,10 +205,10 @@ function EchoScenes.pose(t: number): Pose
     return {
         head = headAt(t),
         -- Its head comes up in three jerks, as if on a ratchet.
-        sag = 1 - steps({ marks.stirs, marks.leftEye + 0.35, marks.rightFree + 0.3 }, t, 1 / 3),
-        lidL = smooth(marks.leftEye, marks.leftEye + 0.35, t),
-        lidR = 0.42 * smooth(marks.rightEye, marks.rightEye + 0.3, t)
-            + 0.58 * smooth(marks.rightFree, marks.rightFree + 0.1, t),
+        sag = 1 - steps({ marks.stirs, marks.goodEye + 0.35, marks.crackedFree + 0.3 }, t, 1 / 3),
+        lidL = 0.42 * smooth(marks.crackedEye, marks.crackedEye + 0.3, t)
+            + 0.58 * smooth(marks.crackedFree, marks.crackedFree + 0.1, t),
+        lidR = smooth(marks.goodEye, marks.goodEye + 0.35, t),
         openL = math.clamp(openL, 0, 1),
         openR = math.clamp(openR, 0, 1),
         flight = math.max(flying, over),

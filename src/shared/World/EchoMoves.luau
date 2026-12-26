@@ -60,11 +60,12 @@ function EchoMoves.within(look: Look): Look
     }
 end
 
--- A head tilt: a big one, to one side or the other.
+-- A head tilt, to one side or the other: 24 to 32 degrees, and once in a while right over.
 function EchoMoves.tilt(seed: number, index: number): Look
     local side = if chance(seed, index, 2) < 0.5 then -1 else 1
     local size = chance(seed, index, 3)
-    return { yaw = side * 8 * size, pitch = -4, roll = side * (25 + 20 * size) }
+    local far = if size > 0.88 then EchoMoves.MostRoll else 24 + 9 * size
+    return { yaw = side * 8 * size, pitch = -4, roll = side * far }
 end
 
 local function held(seed: number, index: number): Look

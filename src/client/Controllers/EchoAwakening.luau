@@ -15,7 +15,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local EchoMoves = require(Shared:WaitForChild("World"):WaitForChild("EchoMoves"))
 local EchoScenes = require(Shared:WaitForChild("Config"):WaitForChild("EchoScenes"))
 local Sanctuary = require(Shared:WaitForChild("World"):WaitForChild("Sanctuary"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
@@ -117,7 +116,7 @@ function EchoAwakening.play(place: Place)
     stage.Parent = place.parent
     -- Its own left and right, on its perch, are the other way round from the room's.
     local perch = place.perch
-    local key = EchoKey.take(EchoBody.keyhole(perch), stage)
+    local key = EchoKey.take(EchoBody.keyhole(echo, perch), stage)
     local message = EchoMessage.build(floor * CFrame.new(PICTURE), stage)
     local dust = dustOf(stage, perch)
     -- On the crystal it looks down the walk, at you.
@@ -225,13 +224,13 @@ function EchoAwakening.play(place: Place)
             dust:Emit(22)
             SoundPlayer.play(Sfx.echo.rattle, echo.core)
         end)
-        once("left", t, marks.leftEye, function()
+        once("good eye", t, marks.goodEye, function()
             click(1.5)
         end)
-        once("right", t, marks.rightEye, function()
+        once("cracked eye", t, marks.crackedEye, function()
             click(1.2)
         end)
-        once("free", t, marks.rightFree, function()
+        once("free", t, marks.crackedFree, function()
             click(1.7)
         end)
         for i, at in marks.tilts do
@@ -315,7 +314,7 @@ function EchoAwakening.play(place: Place)
         -- In the air, and on its way down to you, its wings are open.
         pose.openL = math.max(pose.openL, pose.flight)
         pose.openR = math.max(pose.openR, pose.flight)
-        EchoBody.place(echo, last, pose, { flap = EchoMoves.flap(beats) })
+        EchoBody.place(echo, last, pose, { beats = beats, much = 1 })
     end)
 
     -- The film.
@@ -351,10 +350,10 @@ function EchoAwakening.play(place: Place)
             at = from(Vector3.new(-0.5, 5.35, -49.7), Vector3.new(0, 5.4, -53))
             fov = 34
         elseif t < marks.flies + 0.25 then
-            -- Over your shoulder, as its wings open.
+            -- Past your shoulder, as its wings open.
             local k = smooth(marks.wings[1] - 0.5, marks.flies, t)
-            at = from(Vector3.new(1.4 - 0.7 * k, 6 + 0.2 * k, -46.2 - 0.6 * k), Vector3.new(-0.2, 5.4, -53))
-            fov = 48
+            at = from(Vector3.new(1.2 - 0.6 * k, 5.9 + 0.2 * k, -48.2 + 0.5 * k), Vector3.new(0, 5.3, -53))
+            fov = 44
         elseif t < marks.flies + OUTSIDE then
             -- Out through the doorway, and over your head.
             lookAfter(last.Position + Vector3.new(0, 0.8, 0), 17)

@@ -82,9 +82,9 @@ test("Everything in the scene comes in its order", function()
         marks.face,
         marks.ticks,
         marks.stirs,
-        marks.leftEye,
-        marks.rightEye,
-        marks.rightFree,
+        marks.goodEye,
+        marks.crackedEye,
+        marks.crackedFree,
         marks.tilts[1],
         marks.tilts[2],
         marks.wings[1],
@@ -113,12 +113,12 @@ test("It wakes: asleep, then one eye, then both, and both wings", function()
     local asleep = EchoScenes.pose(marks.face + 1)
     assertEqual(asleep.lidL + asleep.lidR + asleep.openL + asleep.openR + asleep.core, 0, "nothing happens")
     assertEqual(asleep.sag, 1, "its head is down")
-    local one = EchoScenes.pose(marks.rightEye)
-    assert(one.lidL > 0.99 and one.lidR == 0, "the good eye first")
-    local stuck = EchoScenes.pose(marks.rightFree)
-    assert(stuck.lidR > 0.3 and stuck.lidR < 0.5, "the cracked one sticks halfway")
+    local one = EchoScenes.pose(marks.crackedEye)
+    assert(one.lidR > 0.99 and one.lidL == 0, "the good eye first")
+    local stuck = EchoScenes.pose(marks.crackedFree)
+    assert(stuck.lidL > 0.3 and stuck.lidL < 0.5, "the cracked one sticks halfway")
     local before = EchoScenes.pose(marks.free - 0.05)
-    assert(before.openL > 0.99 and before.openR < 0.6, "the mended wing sticks")
+    assert(before.openR > 0.99 and before.openL < 0.6, "the mended wing sticks")
     local open = EchoScenes.pose(marks.flies - 0.1)
     assert(open.openL > 0.99 and open.openR > 0.99 and open.sag < 1e-6, "and then it is awake")
     local tipped = EchoScenes.pose(marks.tilts[2] + 1)

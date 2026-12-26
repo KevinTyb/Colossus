@@ -233,7 +233,7 @@ local function update(player: Player, dt: number)
         bird.said = true
         SoundPlayer.play(Sfx.echo.hello, bird.echo.core)
     end
-    EchoBody.place(bird.echo, feet, pose, { flap = EchoMoves.flap(bird.beats) * (1 - sat) })
+    EchoBody.place(bird.echo, feet, pose, { beats = bird.beats, much = 1 - sat })
 
     -- Out of the way of scenes, and of your eyes.
     local camera = workspace.CurrentCamera

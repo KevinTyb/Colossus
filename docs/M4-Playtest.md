@@ -563,7 +563,7 @@ Moment 4. The owl is still a stand-in made of blocks, with the broken look you p
 
 - [ ] Without the Ancient Access Key the owl only offers "Look closer". With it, "Wind it up".
 - [ ] Your left hand puts the feather key in its back and turns it three times, with a click each time and a little dust.
-- [ ] Nothing happens. Then it ticks, slowly and then faster, and the light in its chest comes on. The left eye opens, then the right one sticks and comes free. The right eye is cracked.
+- [ ] Nothing happens. Then it ticks, slowly and then faster, and the light in its chest comes on. One eye opens. Then the cracked one sticks halfway, and comes free.
 - [ ] It tips its head at you one way, then the other, with a soft hoot.
 - [ ] Its wings open a third at a time. The mended one sticks and it has to tug at it.
 - [ ] It flies out over your head, round the court, and lands on the crystal. The camera keeps it in sight and never goes through a stone.
