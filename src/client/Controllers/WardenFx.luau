@@ -120,6 +120,7 @@ end
 local function chains(field: Field, from: Vector3, seconds: number, lines: Lines)
     SoundPlayer.play(Sfx.warden.plant, from)
     SoundPlayer.play(Sfx.warden.rattle, from)
+    SoundPlayer.play(Sfx.warden.strain, from, 0.7)
     EnemyFxController.shake(0.35 * near(from, SHAKE_RANGE), seconds)
     EnemyFxController.dust(from, 16, 12, 2.4)
     for _, way in lines.ways do
@@ -174,24 +175,29 @@ local function smoke(at: Vector3, folder: Instance, count: number)
     end)
 end
 
--- By WardenFight.Kind.
-local STRIKE_SOUNDS: { [string]: Sfx.Sound? } = {
-    Reap = Sfx.warden.cut,
-    Glide = Sfx.warden.glide,
-    Rise = Sfx.warden.cut,
-    Hook = Sfx.warden.hook,
-    Butt = Sfx.warden.thrust,
-    Cleave = Sfx.warden.cleave,
+-- By WardenFight.Kind: all of them at once, the first the loudest.
+local STRIKE_SOUNDS: { [string]: { Sfx.Sound }? } = {
+    Reap = { Sfx.warden.cut, Sfx.warden.edge },
+    Glide = { Sfx.warden.glide },
+    Rise = { Sfx.warden.cut, Sfx.warden.edge },
+    Hook = { Sfx.warden.hook, Sfx.warden.cut },
+    Butt = { Sfx.warden.thrust, Sfx.warden.impact },
+    Cleave = { Sfx.warden.cleave, Sfx.warden.edge },
 }
+-- How loud each one after the first is, and how often he is heard to breathe in before an
+-- attack.
+local LAYER = 0.55
+local BREATHES = 0.4
 
 local function strike(field: Field, kind: string)
-    local swing = STRIKE_SOUNDS[kind]
-    if swing ~= nil then
-        SoundPlayer.play(swing, field.root)
+    local swing: { Sfx.Sound } = STRIKE_SOUNDS[kind] or {}
+    for i, sound in swing do
+        SoundPlayer.play(sound, field.root, if i == 1 then 1 else LAYER)
     end
     local floor = Vector3.new(field.root.Position.X, field.ground, field.root.Position.Z)
     if kind == "Vanish" then
         SoundPlayer.play(Sfx.warden.vanish, field.root)
+        SoundPlayer.play(Sfx.warden.whisper, field.root)
         smoke(floor, field.folder, 26)
     elseif kind == "Glide" then
         EnemyFxController.dust(floor, 14, 12, 2.2)
@@ -208,6 +214,10 @@ function WardenFx.play(field: Field, kind: unknown, position: unknown, seconds: 
         return
     elseif kind == "Tell" then
         SoundPlayer.play(Sfx.warden.draw, root, math.clamp(length, 0.4, 1))
+        SoundPlayer.play(Sfx.warden.scrape, root)
+        if math.random() < BREATHES then
+            SoundPlayer.play(Sfx.warden.breath, root)
+        end
     elseif kind == "Strike" and type(extra) == "string" then
         strike(field, extra)
     elseif kind == "Chains" and type(extra) == "table" then
@@ -216,12 +226,15 @@ function WardenFx.play(field: Field, kind: unknown, position: unknown, seconds: 
         -- Behind you: the one warning you get.
         smoke(at, field.folder, 14)
         SoundPlayer.play(Sfx.warden.back, at + Vector3.new(0, 10, 0))
+        SoundPlayer.play(Sfx.warden.breath, at + Vector3.new(0, 10, 0), 1.2)
     elseif kind == "Cleave" then
         SoundPlayer.play(Sfx.warden.burstStone, at)
+        SoundPlayer.play(Sfx.warden.crash, at)
         EnemyFxController.dust(at, 26, 16, 3)
         EnemyFxController.shake(0.9 * near(at, SHAKE_RANGE), 0.5)
     elseif kind == "Finger" then
         SoundPlayer.play(Sfx.warden.finger, root)
+        SoundPlayer.play(Sfx.warden.whisper, root)
         EnemyFxController.shake(0.25 * near(floor, SHAKE_RANGE), 0.3)
     end
 end

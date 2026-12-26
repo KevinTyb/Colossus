@@ -1,6 +1,7 @@
 --!strict
 
 local Bosses = require("../src/shared/Config/Bosses")
+local Music = require("../src/shared/Config/Music")
 local SwordPoses = require("../src/shared/Combat/SwordPoses")
 local TestHelpers = require("./TestHelpers")
 local Voices = require("../src/shared/Config/Voices")
@@ -71,13 +72,18 @@ test("The Warden's change runs in order", function()
         "press",
         "turn",
         "climb",
-        "chains",
         "aloft",
+        "chains",
         "hooked",
         "tear",
+        "spread",
         "face",
         "hood",
+        "ripped",
+        "eyes",
         "split",
+        "grown",
+        "wake",
         "reveal",
         "dive",
     }
@@ -95,6 +101,19 @@ test("The Warden's change runs in order", function()
     assert(change.lines[3].at > marks.split and ends(3) <= marks.reveal, "said before the hand is shown")
     -- Everyone is moved while the screen is black.
     assert(marks.set >= WardenScenes.cut.out, "black before anyone is moved")
+end)
+
+test("The music rises where the Warden's change does", function()
+    local marks = WardenScenes.change.marks
+    local song = WardenScenes.song
+    local starts = marks.reveal - song.lifts
+    assert(starts > marks.hood and starts < marks.ripped + 0.5, "it starts as he opens his hood")
+    assert(math.abs(starts + song.enters - marks.eyes) < 0.25, "his eyes open with its first notes")
+    -- The strings are loudest 29.25 s in, and stop there.
+    local rising: Music.PlaylistId = "WardenRising"
+    local strings = Music.playlists[rising].tracks[1]
+    local peak = marks.press + 29.25 - (strings.from or 0)
+    assert(math.abs(peak - marks.spread) < 0.25, `they peak at {peak}, as his wings open`)
 end)
 
 test("The Warden's end runs in order", function()

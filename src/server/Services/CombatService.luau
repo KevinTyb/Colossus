@@ -32,6 +32,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local GauntletService = require(script.Parent.GauntletService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PlayerHealth = require(script.Parent.PlayerHealth)
 local ArchiveService = require(script.Parent.ArchiveService)
 local ShaftService = require(script.Parent.ShaftService)
 
@@ -294,6 +295,7 @@ end
 
 function CombatService.start()
     Players.RespawnTime = CombatConfig.RespawnSeconds
+    PlayerHealth.start()
     Net.event(Remotes.Strike).OnServerEvent:Connect(onStrike)
     Net.event(Remotes.Charge).OnServerEvent:Connect(onCharge)
     Net.event(Remotes.Dash).OnServerEvent:Connect(onDash)

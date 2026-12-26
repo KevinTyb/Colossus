@@ -6,7 +6,9 @@
     - "TempleVaultChains" fall away and the "TempleVaultDoor" (the chained door to the
       spiral stair up to the Warden's Vault) sinks into the floor at level 8.
     The first time it happens it animates; after that, and on joining, they are simply
-    open. Other players keep their own doors, and the server never moves these parts.
+    open. Other players keep their own doors, and the server never moves these parts: so
+    each time one of them comes back into sight from far away (from the Camp, or the
+    Warden's field) it is shut again, and is opened again here.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -28,7 +30,8 @@ local TempleController = {}
 local doorsOpen = false
 local vaultOpen = false
 local seenState = false
-local done: { [Instance]: boolean } = {}
+-- Where each of them was made, shut.
+local shut: { [BasePart]: CFrame } = {}
 
 local function setPassable(part: BasePart)
     part.CanCollide = false
@@ -36,8 +39,14 @@ local function setPassable(part: BasePart)
     part.CanTouch = false
 end
 
+local function shutAt(part: BasePart): CFrame
+    local at = shut[part] or part.CFrame
+    shut[part] = at
+    return at
+end
+
 local function swing(instance: Instance, animate: boolean)
-    if done[instance] or not instance:IsA("BasePart") then
+    if not instance:IsA("BasePart") then
         return
     end
     local hinge = instance:GetAttribute("Hinge")
@@ -45,16 +54,15 @@ local function swing(instance: Instance, animate: boolean)
     if typeof(hinge) ~= "Vector3" or type(sign) ~= "number" then
         return
     end
-    done[instance] = true
     setPassable(instance)
     local pivot = CFrame.new(hinge)
-    local goal = pivot * CFrame.Angles(0, math.rad(SWING_DEGREES * sign), 0) * pivot:Inverse() * instance.CFrame
+    local start = shutAt(instance)
+    local goal = pivot * CFrame.Angles(0, math.rad(SWING_DEGREES * sign), 0) * pivot:Inverse() * start
     if not animate then
         instance.CFrame = goal
         return
     end
     -- CFrame tweens move in a straight line, so swing it by steps round the hinge.
-    local start = instance.CFrame
     local value = Instance.new("NumberValue")
     value.Changed:Connect(function(t: number)
         local angle = math.rad(SWING_DEGREES * sign * t)
@@ -72,12 +80,11 @@ local function swing(instance: Instance, animate: boolean)
 end
 
 local function sink(instance: Instance, animate: boolean, drop: number, fade: boolean)
-    if done[instance] or not instance:IsA("BasePart") then
+    if not instance:IsA("BasePart") then
         return
     end
-    done[instance] = true
     setPassable(instance)
-    local goal: { [string]: any } = { CFrame = instance.CFrame - Vector3.new(0, drop, 0) }
+    local goal: { [string]: any } = { CFrame = shutAt(instance) - Vector3.new(0, drop, 0) }
     if fade then
         goal.Transparency = 1
     end
@@ -131,7 +138,7 @@ function TempleController.start()
         end
         seenState = true
     end)
-    -- With streaming on, the doors can arrive after the state does.
+    -- With streaming on, the doors can arrive after the state does, and more than once.
     CollectionService:GetInstanceAddedSignal("TempleDoor"):Connect(function(instance: Instance)
         if doorsOpen then
             swing(instance, false)

@@ -459,8 +459,9 @@ local function happens(act: Act, ground: CFrame, t: number)
     once("burst", marks.burst, function()
         shatter(act, "SwordR", t)
         shatter(act, "SwordL", t)
-        SoundPlayer.play(Sfx.warden.slamStone, chest, 1, 1.5)
+        SoundPlayer.play(Sfx.warden.shatter, chest)
         SoundPlayer.play(Sfx.warden.bolt, chest)
+        SoundPlayer.play(Sfx.warden.pained, chest)
         EnemyFxController.shake(1.1, 0.7)
     end)
     once("land", marks.land, function()
@@ -485,7 +486,7 @@ local function happens(act: Act, ground: CFrame, t: number)
     end)
     once("fingers", marks.fingers, function()
         SoundPlayer.play(Sfx.warden.fingers, chest, 1, 0.45)
-        SoundPlayer.play(Sfx.warden.thunderRoll, chest, 0.8, 0.6)
+        SoundPlayer.play(Sfx.warden.quake, chest)
         EnemyFxController.shake(0.5, 2.2)
     end)
     once("turn", marks.turn, function()
@@ -494,11 +495,13 @@ local function happens(act: Act, ground: CFrame, t: number)
     once("drag", marks.drag, function()
         SoundPlayer.play(Sfx.warden.hook, chest, 1, 0.6)
         SoundPlayer.play(Sfx.warden.rattle, chest, 1, 0.7)
+        SoundPlayer.play(Sfx.warden.pained, chest, 1, 0.9)
         EnemyFxController.dust(act.spot.Position, 20, 14, 2)
         EnemyFxController.shake(0.9, 0.6)
     end)
     once("close", marks.close, function()
         SoundPlayer.play(Sfx.warden.slam, chest)
+        SoundPlayer.play(Sfx.warden.doom, chest)
         SoundPlayer.play(Sfx.warden.fingers, chest, 1, 0.5)
         EnemyFxController.shake(1.6, 1.4)
     end)
@@ -588,13 +591,8 @@ function WardenFall.update(act: Act, t: number): CFrame
             hooks[i] = WardenBody.joint(body, hook.joint) * Vector3.new(hook.at[1], hook.at[2], hook.at[3])
         end
         local out = math.clamp((t - marks.chains) / (marks.hooked - marks.chains), 0, 1)
-        WardenGreatChains.draw(
-            act.chains,
-            hooks,
-            out * out * (0.4 + 0.6 * out),
-            smooth(marks.hooked, marks.hooked + 0.7, t),
-            0
-        )
+        local far, tight = out * out * (0.4 + 0.6 * out), smooth(marks.hooked, marks.hooked + 0.7, t)
+        WardenGreatChains.draw(act.chains, hooks, table.create(#hooks, far), table.create(#hooks, tight), 0)
     elseif gone then
         WardenGreatChains.destroy(act.chains)
     end

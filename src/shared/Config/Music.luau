@@ -30,10 +30,18 @@ export type PlaylistId =
     | "GateLionIntro"
     | "GuardianAwakening"
     | "WardenVault"
+    | "WardenDuel"
+    | "WardenHush"
+    | "WardenRising"
     | "WardenNightmare"
     | "WardenGone"
 
-export type Track = { id: string, name: string }
+export type Track = {
+    id: string,
+    name: string,
+    -- Its first play starts this many seconds in, so that it peaks when a scene does.
+    from: number?,
+}
 
 export type Playlist = {
     -- 0 to 1, before the player's own volume.
@@ -41,13 +49,20 @@ export type Playlist = {
     tracks: { Track },
     -- Boss music: starts at once and plays track after track with no silence between.
     continuous: boolean,
+    -- How long each track takes to fade in (nil: FadeInSeconds).
+    fadeIn: number?,
 }
 
-local function playlist(volume: number, tracks: { Track }, continuous: boolean?): Playlist
+local function playlist(volume: number, tracks: { Track }, continuous: boolean?, fadeIn: number?): Playlist
     for _, track in tracks do
         table.freeze(track)
     end
-    return table.freeze({ volume = volume, tracks = table.freeze(tracks), continuous = continuous == true })
+    return table.freeze({
+        volume = volume,
+        tracks = table.freeze(tracks),
+        continuous = continuous == true,
+        fadeIn = fadeIn,
+    })
 end
 
 local playlists: { [PlaylistId]: Playlist } = {
@@ -123,14 +138,26 @@ local playlists: { [PlaylistId]: Playlist } = {
     GuardianAwakening = playlist(0.55, {
         { id = "rbxassetid://9040208531", name = "Majestic Power (e)" },
     }, true),
+    -- His music's volumes are from how loud each track was measured to be (25 Dec 2026).
     -- The Warden's field: his phase 1 music, mysterious and sad, choir and harp
     -- (APMOfficial, unheard). Other good fits: Mozart's Requiem, "Lacrimosa" 1844309470
     -- or "Kyrie" 1844309356.
-    WardenVault = playlist(0.45, {
+    WardenVault = playlist(0.7, {
         { id = "rbxassetid://9046458196", name = "Angels" },
     }, true),
-    -- His phase 2, from the moment he catches your blade (Kevin's pick, 25 Dec 2026): it
-    -- starts almost silent, and swells as the arena is revealed.
+    -- His phase 1 fight, from the moment you can move: Kevin's pick (26 Dec 2026), a dark
+    -- orchestra (APMOfficial). It falls almost silent for a few seconds now and then.
+    WardenDuel = playlist(0.8, {
+        { id = "rbxassetid://1837435761", name = "Cry Part 1" },
+    }, true, 0.5),
+    -- His change: no music at all; then strings that grate against each other and climb from
+    -- almost nothing for 29.25 s, then stop dead: just as his wings open (`from` is set so).
+    WardenHush = playlist(1, {}, true),
+    WardenRising = playlist(1, {
+        { id = "rbxassetid://9040286670", name = "Day of Reckoning", from = 3.85 },
+    }, true),
+    -- His phase 2 (Kevin's pick, 25 Dec 2026): it starts almost silent as he opens his hood,
+    -- and swells as the arena is revealed. Its own rises are in WardenScenes.song.
     WardenNightmare = playlist(0.6, {
         { id = "rbxassetid://1844640488", name = "Mephisto" },
     }, true),

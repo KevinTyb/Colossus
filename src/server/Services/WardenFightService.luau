@@ -56,6 +56,7 @@ local WardenStormFight = require(script.Parent.Parent.Boss.WardenStormFight)
 local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PlayerHealth = require(script.Parent.PlayerHealth)
 local WardenService = require(script.Parent.WardenService)
 local XpOrbService = require(script.Parent.XpOrbService)
 
@@ -242,7 +243,7 @@ local function hitPlayer(player: Player, damage: number, push: Vector3?)
         return
     end
     if damage > 0 then
-        humanoid:TakeDamage(damage)
+        PlayerHealth.hurt(humanoid, damage)
         character:SetAttribute("LastHitAt", os.clock())
     end
     if push ~= nil then

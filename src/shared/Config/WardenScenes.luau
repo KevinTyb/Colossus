@@ -63,7 +63,7 @@ table.freeze(INTRO)
 -- hand tear him open. "Mephisto" starts almost silent and swells as the whole arena is
 -- shown for the first time.
 local CHANGE: Bosses.Scene = {
-    seconds = 33.5,
+    seconds = 64,
     marks = table.freeze({
         -- Behind a black screen he and everyone in the fight are put in their places; the
         -- black lifts on your blade, already caught.
@@ -72,22 +72,33 @@ local CHANGE: Bosses.Scene = {
         -- Thrown back; the weight comes down on you.
         flick = 6.5,
         press = 7.6,
-        -- He turns away, goes up as if there were stairs, and stands in the air.
+        -- He turns away, goes up as if there were stairs, and stands in the air. Nothing
+        -- happens, and nothing can be heard but your heart.
         turn = 12.5,
-        climb = 13.5,
-        aloft = 17.5,
-        -- The chains come out of the dark, take hold, and pull his back open into wings.
-        chains = 16.9,
-        hooked = 18.3,
-        tear = 18.9,
-        -- He turns to face you, his hood splits, and the scythe comes apart in his hands.
-        face = 20.8,
-        hood = 22.2,
-        split = 23.9,
-        -- All of the hand at once, and the music with it.
-        reveal = 28.6,
+        climb = 14,
+        aloft = 19.6,
+        -- The chains come out of the dark, one after another, and take hold.
+        chains = 21,
+        hooked = 22.4,
+        -- They pull. The first of his wings tears out of his back, then the others; and
+        -- when the last is out they all open at once.
+        tear = 27.4,
+        spread = 33,
+        -- He turns to face you, slowly. His own fingers dig into his hood and rip it open:
+        -- there is nothing in there. Then its eyes open.
+        face = 35.2,
+        hood = 38.6,
+        ripped = 42.8,
+        eyes = 45.2,
+        -- The scythe comes apart in his hands, and black glass grows out of its halves.
+        split = 48.4,
+        grown = 51,
+        -- One finger of the hand after another shows behind him, all the way round.
+        wake = 51.6,
+        -- All of it at once, and the music with it.
+        reveal = 56.2,
         -- The storm sinks back and the fight goes on.
-        dive = 32.6,
+        dive = 62.4,
     }),
     lines = table.freeze({
         table.freeze({
@@ -103,10 +114,10 @@ local CHANGE: Bosses.Scene = {
             seconds = 4.2,
         }),
         table.freeze({
-            at = 24.9,
-            text = "Behold! [0.8] My nightmare!",
+            at = 51,
+            text = "Behold! [1.6] My nightmare!",
             speaker = "Warden",
-            seconds = 3.8,
+            seconds = 4.8,
         }),
     }),
 }
@@ -177,4 +188,17 @@ local FADE = table.freeze({ out = 1.4, hold = 1.5, back = 2 })
 -- The cut into the phase change: as fast as a blink.
 local CUT = table.freeze({ out = 0.25, back = 0.5 })
 
-return table.freeze({ intro = INTRO, change = CHANGE, fall = FALL, places = PLACES, fade = FADE, cut = CUT })
+-- "Mephisto" (measured): silence, then it comes in, softly; it holds back, and at `lifts` it
+-- rises to where it stays. It starts so that it lifts with the reveal, which is why his
+-- eyes open where they do: with its first notes.
+local SONG = table.freeze({ enters = 3, lifts = 14 })
+
+return table.freeze({
+    song = SONG,
+    intro = INTRO,
+    change = CHANGE,
+    fall = FALL,
+    places = PLACES,
+    fade = FADE,
+    cut = CUT,
+})

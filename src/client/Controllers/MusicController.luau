@@ -20,6 +20,8 @@ local AreaController = require(script.Parent.AreaController)
 
 -- How long to wait for a track to load before skipping it.
 local LOAD_TIMEOUT = 10
+-- How long to wait for it before playing another of the playlist that has loaded.
+local LOAD_PATIENCE = 1.5
 
 local MusicController = {}
 
@@ -58,6 +60,17 @@ local function fadeOut(sound: Sound)
     tween:Play()
 end
 
+-- Any track of a playlist that can be played now.
+local function loadedOf(playlist: Music.Playlist): Sound?
+    for _, track in playlist.tracks do
+        local sound: Sound? = sounds[track.id]
+        if sound ~= nil and sound.IsLoaded and sound.TimeLength > 0 then
+            return sound
+        end
+    end
+    return nil
+end
+
 -- Waits `seconds`, returning false early if the playlist changed meanwhile.
 local function waitWhile(seconds: number, mine: number): boolean
     local deadline = os.clock() + seconds
@@ -79,23 +92,31 @@ local function run(playlistId: Music.PlaylistId, mine: number)
     local last: number? = nil
     while generation == mine do
         local index = Music.pickNext(#playlist.tracks, last, rng:NextNumber())
+        local track = playlist.tracks[index]
+        local from = if last == nil then track.from or 0 else 0
         last = index
-        local sound = soundFor(playlist.tracks[index])
+        local sound = soundFor(track)
         local loadStart = os.clock()
         while not sound.IsLoaded and os.clock() - loadStart < LOAD_TIMEOUT and generation == mine do
             task.wait(0.25)
+            local ready = if os.clock() - loadStart > LOAD_PATIENCE then loadedOf(playlist) else nil
+            if ready ~= nil then
+                sound, from = ready, 0
+            end
         end
         if generation ~= mine then
             return
         end
         if sound.IsLoaded and sound.TimeLength > 0 then
             playing = sound
-            sound.TimePosition = 0
+            sound.TimePosition = from
             sound.Volume = 0
             sound:Play()
-            TweenService:Create(sound, TweenInfo.new(Music.FadeInSeconds), { Volume = playlist.volume * level }):Play()
+            sound.TimePosition = from
+            local fade = playlist.fadeIn or Music.FadeInSeconds
+            TweenService:Create(sound, TweenInfo.new(fade), { Volume = playlist.volume * level }):Play()
             -- Fade out just before the end, so tracks never stop abruptly.
-            if not waitWhile(math.max(0, sound.TimeLength - Music.FadeOutSeconds), mine) then
+            if not waitWhile(math.max(0, sound.TimeLength - from - Music.FadeOutSeconds), mine) then
                 return
             end
             playing = nil
@@ -149,7 +170,7 @@ end
 
 -- Swells or sinks the overriding music to `share` (0 to 1) of its volume over `seconds`.
 function MusicController.level(share: number, seconds: number)
-    if share == level or override == nil then
+    if share == level or override == nil or #Music.playlists[override].tracks == 0 then
         return
     end
     level = share

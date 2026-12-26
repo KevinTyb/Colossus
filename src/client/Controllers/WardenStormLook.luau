@@ -68,6 +68,11 @@ function WardenStormLook.new(): Look
     }
 end
 
+-- How many times his wings have come down so far.
+function WardenStormLook.beats(look: Look): number
+    return math.floor((look.beat - math.pi / 2) / (2 * math.pi))
+end
+
 local function towards(value: number, goal: number, step: number): number
     return value + math.clamp(goal - value, -step, step)
 end

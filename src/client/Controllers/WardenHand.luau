@@ -35,6 +35,9 @@ local FINGERS: { [string]: Finger } = {
     U = { angle = -130, out = 340, joints = { { 170, 2 }, { 150, 24 } }, delay = 0.85 },
 }
 
+local ACROSS = { "U", "A", "B", "C", "D", "E", "F", "T" }
+WardenHand.Fingers = #ACROSS
+
 -- They stand on something this far down.
 local DEEP = -140
 -- How far the towers lean in, and the rest of each curls on top of that (degrees).
@@ -105,6 +108,13 @@ end
 -- Whether it is one of the chains hung between the fingers, which can't follow them.
 function WardenHand.hangs(part: BasePart): boolean
     return named(part, CHAIN_NAMES)
+end
+
+-- Which finger that piece belongs to, counted from one end of the hand to the other as you
+-- see it from the middle of the field; nil if it doesn't say.
+function WardenHand.rank(part: BasePart): number?
+    local name = string.match(part.Name, "_Finger_(%u)_")
+    return if name ~= nil then table.find(ACROSS, name) else nil
 end
 
 -- Closes it `k` (0 to 1) of the way; at 0 it is just as it was made. (The stand-in blocks

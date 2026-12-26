@@ -35,8 +35,10 @@ local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFl
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local WardenFight = require(Shared:WaitForChild("Config"):WaitForChild("WardenFight"))
 local WardenScenes = require(Shared:WaitForChild("Config"):WaitForChild("WardenScenes"))
+local Temple = require(Shared:WaitForChild("World"):WaitForChild("Temple"))
 local WardenArena = require(Shared:WaitForChild("World"):WaitForChild("WardenArena"))
 
+local AreaController = require(script.Parent.AreaController)
 local MusicController = require(script.Parent.MusicController)
 local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -51,6 +53,7 @@ local WardenFx = require(script.Parent.WardenFx)
 local WardenHand = require(script.Parent.WardenHand)
 local WardenIntro = require(script.Parent.WardenIntro)
 local WardenSky = require(script.Parent.WardenSky)
+local WardenSoundscape = require(script.Parent.WardenSoundscape)
 local WardenWind = require(script.Parent.WardenWind)
 local WeatherController = require(script.Parent.WeatherController)
 
@@ -144,11 +147,18 @@ local OPEN_SECONDS = 1.8
 local FURY_SECONDS = 4
 -- How hard it draws the ash along (studs a second, per second), at its least and most.
 local GUST_LEAST, GUST_MOST = 0.3, 1.6
--- How much of the wind is left while the world holds its breath (his phase change), and
--- how fast it goes (all of it in this long).
-local HUSH, HUSH_SECONDS = 0.1, 1.5
--- How loud his second song starts, under the scene, and by the time he is in the air.
-local SONG_QUIET, SONG_RISING = 0.15, 0.45
+-- How fast the wind comes back if his phase change is skipped (all of it in this long).
+local HUSH_SECONDS = 1.5
+-- As its fingers show one after another: how solid each is (before the light has its say),
+-- and how much light there is once they all do.
+local WAKE_SHOWN, WAKE_LIGHT = 0.36, 0.34
+-- How loud his second song starts, under the scene, just before the strike, and with it (it
+-- sinks back to 1 for the fight); and how long it holds its breath before that.
+local SONG_QUIET, SONG_RISING, SONG_FULL = 0.3, 0.5, 1.5
+local SONG_HOLDS = 0.7
+-- The strings before it get far louder by themselves, so they are held back to this share of
+-- themselves over their last so many seconds.
+local STRINGS_HELD, STRINGS_HOLD_SECONDS = 0.4, 9
 -- How loud the voice at his end is while he still begs.
 local VOICE_QUIET = 0.35
 -- The strike that shows the whole arena.
@@ -168,7 +178,7 @@ local WardenArenaController = {}
 -- How long the wind takes to be heard in full after you arrive.
 local WIND_FADE_SECONDS = 3
 
-type Piece = { side: number, from: number, shown: number, hand: boolean, hangs: boolean }
+type Piece = { side: number, from: number, shown: number, hand: boolean, hangs: boolean, rank: number? }
 type Coming = { flash: WardenArena.Flash, at: number }
 
 local pieces: { [BasePart]: Piece } = {}
@@ -186,8 +196,8 @@ local coming: { Coming } = {}
 local sky: WardenSky.Sky? = nil
 local wind: WardenWind.Wind? = nil
 local fury = 0
--- The sound of the wind (Sfx.wardenWind, in the same order), and how far it has faded in.
-local gusts: { Sound } = {}
+-- What it sounds like, and how far that has faded in.
+local scape: WardenSoundscape.Scape? = nil
 local heard = 0
 -- Him, once the intro has left him standing there, and how far he has opened (0 closed, in
 -- phase 1; 1 for phase 2).
@@ -206,14 +216,16 @@ local fallen: WardenFall.Act? = nil
 local ending = false
 -- How far the wind has dropped for it.
 local lull = 0
--- What is playing over the field's own music: "Mephisto" for the fight, or a voice alone
--- once he is gone.
-type Song = "WardenNightmare" | "WardenGone"
+-- What is playing over the field's own music: one for each phase of the fight, nothing at
+-- all as he begins to change, or a voice alone once he is gone.
+type Song = "WardenDuel" | "WardenHush" | "WardenRising" | "WardenNightmare" | "WardenGone"
 local singing: Song? = nil
 -- How far the storm has died away (0 to 1), for good.
 local calm = 0
 local beatenHere: () -> boolean
 local shownAll = 0
+-- And how many of the hand's fingers it has shown so far, one after another.
+local woken = 0
 local hush = 1
 local skip: RemoteEvent? = nil
 
@@ -240,7 +252,8 @@ end
 
 local function look(): WeatherController.Look
     local top = if current ~= nil and current.kind == "Sky" then SKY else STRIKE
-    local lit = math.max(bright, shownAll * 0.75 * softness())
+    local waking = WAKE_LIGHT * math.clamp(woken / WardenHand.Fingers, 0, 1)
+    local lit = math.max(bright, shownAll * 0.75 * softness(), waking)
     local night = blend(blend(blend(DARK, STORM, stormBlend), FALLING, falling), top, lit)
     if calm <= 0 then
         return night
@@ -272,6 +285,7 @@ local function trackPiece(instance: Instance)
         shown = 0,
         hand = WardenHand.owns(instance),
         hangs = WardenHand.hangs(instance),
+        rank = WardenHand.rank(instance),
     }
     instance.LocalTransparencyModifier = 1
 end
@@ -284,6 +298,7 @@ local function showPieces()
         -- The hand isn't there in the morning, and its chains leave it for him.
         local always = if piece.hangs and fallen ~= nil
             then 0
+            elseif piece.rank ~= nil then math.max(shownAll, WAKE_SHOWN * math.clamp(woken - piece.rank + 1, 0, 1))
             elseif piece.hand then shownAll
             else math.max(shownAll, calm)
         local light = math.max(if struck then bright else 0, always) * (if piece.hand then 1 - calm else 1)
@@ -305,6 +320,16 @@ local function forgetFlashes()
     table.clear(coming)
 end
 
+-- All that is heard here, loaded before it is needed: some of it takes several seconds.
+local function loadSounds()
+    MusicController.prepare("WardenVault")
+    MusicController.prepare("WardenDuel")
+    MusicController.prepare("WardenRising")
+    MusicController.prepare("WardenNightmare")
+    MusicController.prepare("WardenGone")
+    SoundPlayer.prepare(Sfx.wardenRecordings())
+end
+
 local function enterField(box: BasePart)
     inside = true
     stormBlend, falling = 0, 0
@@ -314,11 +339,9 @@ local function enterField(box: BasePart)
     sky = made
     wind = WardenWind.build(made.centre, made.folder)
     heard, hush = 0, 1
-    MusicController.prepare("WardenNightmare")
-    for _, gust in Sfx.wardenWind do
-        -- In the sky's folder, so they stop with it.
-        table.insert(gusts, SoundPlayer.loop(gust.id, gust.pitch, made.folder))
-    end
+    loadSounds()
+    -- In the sky's folder, so it stops with it.
+    scape = WardenSoundscape.build(made.folder)
     -- Quiet from the first moment, for whoever has beaten him.
     if beatenHere() then
         calm = 1
@@ -346,16 +369,13 @@ local function leaveField()
         WardenSky.destroy(sky)
         -- He was in the sky's folder.
         sky, wind, warden, actor = nil, nil, nil, nil
-        dark, shownAll = 0, 0
-        if cut then
-            change, cut = nil, false
-            MusicController.override(nil)
-        end
+        dark, shownAll, woken = 0, 0, 0
+        change, cut = nil, false
         fallen, ending, lull = nil, false, 0
         WardenHand.close(0)
         sing(nil)
         calm = 0
-        table.clear(gusts)
+        scape = nil
     end
     if lamp ~= nil then
         lamp:Destroy()
@@ -494,6 +514,9 @@ local CHANGE_FIELD: WardenChange.Field = {
     end,
     light = lightField,
     show = showField,
+    wake = function(fingers: number)
+        woken = fingers
+    end,
     strike = function()
         table.insert(coming, { flash = REVEAL, at = workspace:GetServerTimeNow() })
     end,
@@ -528,16 +551,36 @@ local function updateChange(body: WardenBody.Body, model: Model, spot: CFrame, f
     local t = sceneTime(model)
     if not cut then
         cut = true
-        MusicController.override("WardenNightmare", SONG_QUIET)
         local character = Players.LocalPlayer.Character
         if t < marks.seen and character ~= nil then
             task.spawn(film, model, character)
         end
     end
-    if t >= marks.reveal then
-        MusicController.level(1, 1.4)
-    elseif t >= marks.climb then
-        MusicController.level(SONG_RISING, marks.reveal - marks.climb)
+    -- Nothing at first; strings, until his wings are out; nothing; then his song, so quiet
+    -- that you may not be sure of it, climbing, cut off, and there with the hand.
+    if t >= marks.dive then
+        sing("WardenNightmare")
+        MusicController.level(1, 6)
+    elseif t >= marks.reveal then
+        sing("WardenNightmare", SONG_FULL)
+        MusicController.level(SONG_FULL, 0.15)
+    elseif t >= marks.reveal - SONG_HOLDS then
+        MusicController.level(0, 0.2)
+    elseif t >= marks.eyes then
+        sing("WardenNightmare", SONG_QUIET)
+        MusicController.level(SONG_RISING, marks.reveal - SONG_HOLDS - marks.eyes)
+    elseif t >= marks.reveal - WardenScenes.song.lifts then
+        sing("WardenNightmare", SONG_QUIET)
+    elseif t < marks.seen then
+        -- The fight's own music dies with your blow.
+        MusicController.level(0, 0.5)
+    elseif t >= marks.press and t < marks.spread then
+        sing("WardenRising")
+        if t >= marks.spread - STRINGS_HOLD_SECONDS then
+            MusicController.level(STRINGS_HELD, STRINGS_HOLD_SECONDS)
+        end
+    else
+        sing("WardenHush")
     end
     dark = 0
     local acting = actor
@@ -563,7 +606,7 @@ local function endChange(body: WardenBody.Body, on: boolean)
     change, cut = nil, false
     if not on then
         WardenBody.wear(body, WardenBody.FirstForm)
-        MusicController.override(nil)
+        sing(nil)
         fade(true, 0)
         fade(false, 0.7)
     end
@@ -676,7 +719,9 @@ local function updateWarden(box: BasePart, dt: number)
         if place ~= nil then
             WardenFall.takeHood(place.folder)
         end
-        sing(if model:GetAttribute("Phase") == 2 then "WardenNightmare" else nil)
+        sing(if model:GetAttribute("Phase") == 2 then "WardenNightmare" else "WardenDuel")
+        -- As loud as it should be, wherever the scene was skipped.
+        MusicController.level(1, 2)
         if acting ~= nil then
             WardenActor.update(acting, dt)
             dark = acting.dark
@@ -742,14 +787,19 @@ local function update(dt: number)
         fury += math.clamp((if type(target) == "number" then target else 0) - fury, -step, step)
         WardenWind.update(wind, dt, fury, GuiService.ReducedMotionEnabled, math.max(calm, lull))
         heard = math.min(heard + dt / WIND_FADE_SECONDS, 1)
-        -- The wind dies as he stops your blade, and comes back with the chains.
-        local quiet = cut and (change == nil or change.last < WardenScenes.change.marks.chains)
-        hush = math.clamp(hush + (if quiet then -1 else 1) * dt / HUSH_SECONDS, HUSH, 1)
-        for i, gust in Sfx.wardenWind do
-            gusts[i].Volume = lerp(gust.least, gust.most, fury) * heard * hush * (1 - math.max(calm, lull))
-        end
+        -- His scene says how much of the wind is heard: it dies as he stops your blade.
+        hush = if cut
+            then WardenChange.wind(if change ~= nil then change.last else 0)
+            else math.min(hush + dt / HUSH_SECONDS, 1)
         local eye = camera.CFrame.Position
-        WardenSky.follow(sky, eye, WardenWind.directionAt(wind, eye) * lerp(GUST_LEAST, GUST_MOST, fury))
+        local blows = 1
+        local sounding = scape
+        if sounding ~= nil then
+            local loud = heard * hush * (1 - math.max(calm, lull))
+            blows = WardenSoundscape.update(sounding, dt, fury, stormBlend > 0.5, loud, eye, sky.centre.LookVector)
+        end
+        local gust = lerp(GUST_LEAST, GUST_MOST, fury) * blows
+        WardenSky.follow(sky, eye, WardenWind.directionAt(wind, eye) * gust)
     end
 end
 
@@ -826,6 +876,12 @@ end
 
 function WardenArenaController.start(remotes: Folder)
     buildBlack()
+    AreaController.onChanged(function(area)
+        local state = StateController.get()
+        if area == "Complex" and state ~= nil and Temple.vaultDoorOpens(state.flags) then
+            loadSounds()
+        end
+    end)
     for _, instance in CollectionService:GetTagged("WardenScenery") do
         trackPiece(instance)
     end

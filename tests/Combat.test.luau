@@ -241,4 +241,10 @@ test("Standing in a pool means inside its circle and near its surface", function
     assert(not Health.isInPool(0, -10, 0, 0, 0, 0, 6), "below it")
 end)
 
+test("With infinite health a blow hurts, but never knocks you out", function()
+    assertEqual(Health.neverOut(100, 100, 30), 70, "it still hurts")
+    assertEqual(Health.neverOut(20, 100, 20), 100, "the last blow fills you up")
+    assertEqual(Health.neverOut(5, 100, 60), 100, "so does a bigger one")
+end)
+
 TestHelpers.finish("Combat")

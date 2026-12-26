@@ -4,7 +4,8 @@
     Plays one-off sound effects from Config/Sfx in the world, on this client only.
 
     A sound follows the part it is played on (an enemy's body, a player's arm), or
-    stays at a point. Each play gets its own Sound, which is cleaned up when it ends,
+    stays at a point, unless it is one that is heard everywhere. If it has more than one
+    recording, no two plays in a row use the same one. Each play gets its own Sound, which is cleaned up when it ends,
     so overlapping plays never cut each other off. Sounds far from the camera are
     skipped. All of them go through an "Effects" SoundGroup, so one volume controls
     them all.
@@ -20,8 +21,13 @@ local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 
 local SoundPlayer = {}
 
+-- A sound that is cut short fades over its last fifth, within these (seconds).
+local FADE_LEAST, FADE_MOST = 0.12, 0.7
+
 local group: SoundGroup? = nil
 local rng = Random.new()
+-- Which recording of each sound was played last.
+local lastPlayed: { [Sfx.Sound]: number } = {}
 
 local function effectsGroup(): SoundGroup
     local existing = group
@@ -45,12 +51,16 @@ end
 -- `volumeScale` makes it louder or quieter, and `pitchScale` higher or lower, for this play only.
 function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: number?, pitchScale: number?): Sound?
     local position = if typeof(at) == "Vector3" then at else (at :: BasePart).Position
-    if not heardFrom(position, s) then
+    if not s.everywhere and not heardFrom(position, s) then
         return nil
     end
+    local id, which = Sfx.recordingFor(s, lastPlayed[s], rng:NextNumber())
+    lastPlayed[s] = which
     local sound = Instance.new("Sound")
-    sound.SoundId = s.id
-    sound.Volume = s.volume * (volumeScale or 1)
+    sound.SoundId = id
+    local volume, from = Sfx.playing(s, id)
+    sound.Volume = volume * (volumeScale or 1)
+    sound.TimePosition = from
     sound.PlaybackSpeed = Sfx.pitchFor(s, rng:NextNumber()) * (pitchScale or 1)
     sound.RollOffMode = Enum.RollOffMode.InverseTapered
     sound.RollOffMinDistance = s.minDistance
@@ -58,7 +68,10 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
     sound.SoundGroup = effectsGroup()
 
     local holder: Instance
-    if typeof(at) == "Vector3" then
+    if s.everywhere then
+        sound.Parent = SoundService
+        holder = sound
+    elseif typeof(at) == "Vector3" then
         local attachment = Instance.new("Attachment")
         attachment.WorldPosition = at
         attachment.Parent = workspace.Terrain
@@ -74,9 +87,10 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
     local cut = s.cut
     if cut ~= nil then
         local fadeAt = cut / sound.PlaybackSpeed
-        task.delay(math.max(fadeAt - 0.12, 0), function()
+        local fade = math.clamp(fadeAt * 0.2, FADE_LEAST, FADE_MOST)
+        task.delay(math.max(fadeAt - fade, 0), function()
             if sound.Parent ~= nil then
-                TweenService:Create(sound, TweenInfo.new(0.12), { Volume = 0 }):Play()
+                TweenService:Create(sound, TweenInfo.new(fade), { Volume = 0 }):Play()
             end
         end)
         Debris:AddItem(holder, fadeAt + 0.2)
@@ -85,9 +99,25 @@ function SoundPlayer.play(s: Sfx.Sound, at: BasePart | Vector3, volumeScale: num
             holder:Destroy()
         end)
         -- In case the sound never loads or never reports its end.
-        Debris:AddItem(holder, 12)
+        Debris:AddItem(holder, 20)
     end
     return sound
+end
+
+-- Loads recordings ahead of time, so that the first play of each comes on the moment.
+function SoundPlayer.prepare(ids: { string })
+    local held = SoundService:FindFirstChild("Prepared") or Instance.new("Folder")
+    held.Name = "Prepared"
+    held.Parent = SoundService
+    for _, id in ids do
+        local number = tostring(Sfx.numberOf(id))
+        if held:FindFirstChild(number) == nil then
+            local sound = Instance.new("Sound")
+            sound.Name = number
+            sound.SoundId = id
+            sound.Parent = held
+        end
+    end
 end
 
 -- A loop heard at the same volume everywhere, silent until its Volume is raised. The caller
