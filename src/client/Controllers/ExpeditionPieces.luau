@@ -28,9 +28,10 @@ local TAG = "ExpeditionPiece"
 local KIT, PREFIX = "Expedition", "VV_EX_"
 local LIGHT = Color3.fromHex("#7CF5DC")
 local BRASS, IRON, STONE = Color3.fromHex("#A8793C"), Color3.fromHex("#3B3A38"), Color3.fromHex("#8D8778")
--- The four pieces there are, and how tall each stands over the ground in the kit (studs), which
--- says whether the importer has scaled it.
+-- The four pieces there are, and how tall each is in the kit (studs), which says whether the
+-- importer has scaled it.
 local NAMES = { "Gear", "Lens", "Coil", "Tablet" }
+local TALL: { [string]: number } = { Gear = 2.63, Lens = 2.47, Coil = 1.81, Tablet = 2.5 }
 -- Studs: laid out this near, and put away this far off.
 local LAID, GOES = 130, 170
 -- A piece needs this much level ground round it (studs), and is looked for this far off its
@@ -139,11 +140,16 @@ local function fromKit(name: string, ground: CFrame, parent: Instance): BasePart
     if kit == nil or original == nil or not original:IsA("BasePart") then
         return nil
     end
+    local scale = TALL[name] / math.max(original.Size.Y, 0.001)
+    if math.abs(scale - 1) < 0.02 then
+        scale = 1
+    end
     local function copy(from: BasePart): BasePart
         local part = from:Clone()
         quiet(part)
+        part.Size *= scale
         -- The importer can bake a tilt into pivots: only where they are matters.
-        part.CFrame = ground * CFrame.new(-from.PivotOffset.Position)
+        part.CFrame = ground * CFrame.new(-from.PivotOffset.Position * scale)
         return part
     end
     local part = copy(original)

@@ -774,6 +774,15 @@ Everything that was left: the Forge, talking, health bars, names, cards and scen
 
 Three new jobs every day, for as long as you play. They change at midnight UTC, and everybody has the same three. This raises the save to version 6; your own save is carried over.
 
+**To import (the four lost pieces; without them they are plain blocks):**
+
+1. Import `~/Documents/Expedition/Expedition.fbx` to **ReplicatedStorage**.Art, next to `Echo`, and make sure the folder is called `Expedition`. The pieces stand side by side there.
+2. Run this once in the command bar:
+
+```lua
+for _, p in game.ReplicatedStorage.Art.Expedition:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
 Two things under **Attributes** of the Workspace help while testing (only there in Studio, once the game runs):
 
 - `TestExpeditionDay`: put in 1 for tomorrow's jobs, 2 for the day after, and so on.
@@ -789,7 +798,7 @@ Two things under **Attributes** of the Workspace help while testing (only there 
 
 **Salvage Run**
 
-- [ ] Lost pieces lie half in the ground and glint when you come near. Nobody else sees yours.
+- [ ] The lost pieces are the ones you approved: gear, lens, coil and tablet. They lie half in the ground and glint when you come near. Nobody else sees yours.
 - [ ] Scan (Q): they are marked. With Echo beside you, it hoots when one is near.
 - [ ] Pick one up: it comes out of the ground, turns once in the light, and counts.
 - [ ] None of them lies inside a rock, a wall or a tree, or where you can't reach it.
