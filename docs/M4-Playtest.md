@@ -549,6 +549,6 @@ The way to Echo. Everything here is still plain blocks: the real stairs, sanctua
 - [ ] The objective follows: the stairs, the songs (0/3 to 3/3), then showing the Warden's head.
 - [ ] Leave and rejoin: the songs you played are still played.
 - [ ] On the phone: the five buttons are easy to hit, and the clouds run smoothly.
-- [ ] The music is "The Night Sky", your pick. Is it loud enough, and does it drop out of the way while you play the crystal?
+- [ ] The music is "Angels are Listening", your pick. Is it loud enough, and does it drop out of the way while you play the crystal?
 - [ ] The sounds are still stand-ins: the crystal uses the XP bell.
 - [ ] How hard are the songs? The notes and speeds are in `src/shared/Config/SanctuarySongs.luau`.
