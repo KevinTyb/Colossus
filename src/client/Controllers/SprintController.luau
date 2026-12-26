@@ -27,6 +27,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Cinematic = require(script.Parent.Cinematic)
 local PlayerControls = require(script.Parent.PlayerControls)
 local StateController = require(script.Parent.StateController)
+local TouchButtons = require(script.Parent.TouchButtons)
 
 local ACTION = "Sprint"
 
@@ -215,9 +216,8 @@ end
 function SprintController.start()
     local remotes = ReplicatedStorage:WaitForChild(Remotes.FolderName)
     dashRemote = remotes:WaitForChild(Remotes.Dash) :: RemoteEvent
-    ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
-    ContextActionService:SetTitle(ACTION, "Sprint")
-    ContextActionService:SetPosition(ACTION, UDim2.new(1, -150, 1, -150))
+    ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
+    TouchButtons.add("Sprint", "IconSprint", onAction)
 
     -- A hard knock (a dash or a leap into an edge) must never tumble the character
     -- over and send it spinning: those Humanoid states stay off.

@@ -16,6 +16,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local ToolConfig = require(Shared:WaitForChild("Config"):WaitForChild("ToolConfig"))
 
 local Cinematic = require(script.Parent.Cinematic)
+local TouchButtons = require(script.Parent.TouchButtons)
 
 local ACTION_WEAPON = "ColossusDrawWeapon"
 local ACTION_PICK = "ColossusDrawPick"
@@ -74,9 +75,10 @@ function ToolController.start(remotes: Folder)
     swapRemote = remotes:WaitForChild(Remotes.SwapTool) :: RemoteEvent
     ContextActionService:BindAction(ACTION_WEAPON, onAction, false, Enum.KeyCode.One)
     ContextActionService:BindAction(ACTION_PICK, onAction, false, Enum.KeyCode.Two)
-    ContextActionService:BindAction(ACTION_SWAP, onAction, true, Enum.KeyCode.DPadRight)
-    ContextActionService:SetTitle(ACTION_SWAP, "Swap")
-    ContextActionService:SetPosition(ACTION_SWAP, UDim2.new(1, -235, 1, -250))
+    ContextActionService:BindAction(ACTION_SWAP, onAction, false, Enum.KeyCode.DPadRight)
+    TouchButtons.add("Swap", "IconPick", function(_name: string, state: Enum.UserInputState, input: InputObject)
+        return onAction(ACTION_SWAP, state, input)
+    end)
 end
 
 return ToolController

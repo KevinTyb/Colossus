@@ -24,6 +24,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Cinematic = require(script.Parent.Cinematic)
+local TouchButtons = require(script.Parent.TouchButtons)
 
 local ACTION = "ColossusLockOn"
 local RETICLE_COLOUR = Color3.fromHex("#FF4A2E")
@@ -276,9 +277,8 @@ local function onAction(_name: string, state: Enum.UserInputState, _input: Input
 end
 
 function LockOnController.start()
-    ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.Z, Enum.KeyCode.ButtonR3)
-    ContextActionService:SetTitle(ACTION, "Lock")
-    ContextActionService:SetPosition(ACTION, UDim2.new(1, -165, 1, -250))
+    ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.Z, Enum.KeyCode.ButtonR3)
+    TouchButtons.add("Lock", "IconLock", onAction)
     UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
         if not processed and input.UserInputType == Enum.UserInputType.MouseButton3 then
             LockOnController.toggle()

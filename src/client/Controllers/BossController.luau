@@ -39,6 +39,7 @@ local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local BossScenes = require(script.Parent.BossScenes)
 local BossVoice = require(script.Parent.BossVoice)
 local EnemyFxController = require(script.Parent.EnemyFxController)
+local HudFeed = require(script.Parent.HudFeed)
 local MusicController = require(script.Parent.MusicController)
 local PlayerControls = require(script.Parent.PlayerControls)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -365,6 +366,7 @@ local function showBar(model: Model)
     table.insert(connections, model:GetAttributeChangedSignal("Health"):Connect(onHealth))
     table.insert(connections, model:GetAttributeChangedSignal("MaxHealth"):Connect(onHealth))
     ui.group.Visible = true
+    HudFeed.setBossBar(true)
     TweenService:Create(ui.group, TweenInfo.new(1.2), { GroupTransparency = 0 }):Play()
 end
 
@@ -383,6 +385,7 @@ local function hideBar(delay: number)
         tween.Completed:Connect(function()
             if mine == shown then
                 ui.group.Visible = false
+                HudFeed.setBossBar(false)
             end
         end)
         tween:Play()

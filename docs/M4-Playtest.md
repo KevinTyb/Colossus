@@ -658,7 +658,7 @@ No art to import for this step.
 
 **Material Insight: one more for every ten**
 
-- [ ] Gather iron, copper, scrap, crystal or circuit pieces. For every ten of the same kind you get one more, and the notice says so: "(1 of them Echo's find)". Nothing extra from the alloy seams.
+- [ ] Gather iron, copper, scrap, crystal or circuit pieces. For every ten of the same kind you get one more, and a line says so: "Echo found 1 more Iron". Nothing extra from the alloy seams.
 
 **Lost Knowledge: the old writing**
 
@@ -690,3 +690,45 @@ Your pick for Echo's own sword: brass and mended crystal, with folded wings and 
 - [ ] Choose your own blade again: it is as it was. Your choice is still there after you leave and rejoin.
 - [ ] A friend sees the sword you chose.
 - [ ] If you wear it when you reach level 10, your own blade comes back to your hand to awaken. After that you can choose again.
+
+## Step 18: the new menus, part one
+
+Your pick, "the mix, with more light": menus are dark smoke inside one glowing line, and only the things you press are stone. This part is the screen while you play, and the Journal. The Forge, talking, health bars over machines and place names still have their old look, and come next.
+
+**To upload:** one picture, `UiSheet.png`. Every frame, stone and icon is on it.
+
+1. In Studio, on the **Home** tab, open the **Asset Manager** and choose **My Inventory** on the left.
+2. Press the import button and pick `UiSheet.png`.
+3. Right-click the new picture and choose **Copy Asset ID**.
+4. Send me the number, or put it in `src/shared/Config/UiArt.luau` yourself: `UiArt.Sheet = "rbxassetid://123"`.
+
+Until the id is in, you see plain dark boxes with no icons. If the boxes stay plain after that, the picture may still be waiting for Roblox's check, which can take a few minutes.
+
+**While you play**
+
+- [ ] Top left: your level in a stone, your health in red and your XP in teal. After a hit, what you lost stays a moment longer in the bar.
+- [ ] Top right: what comes next, on smoke. With the Guardian, his seven parts are listed under it, and the mended ones are lit.
+- [ ] Bottom right: your blade, your pick, the scanner and the Journal, each with its key. The one in your hand is lit.
+- [ ] The list of everything you own is gone from the screen. When you get something, a line shows what, how much, and how many you have now. The same thing twice in a row adds up in one line.
+- [ ] Beside a vein, a machine or a person: the key on a small stone, and what it does. Hold the key and light rises in the stone.
+- [ ] In a scene or a menu, all of it steps aside, and comes back afterwards.
+- [ ] Roblox's own list of players no longer covers the top right corner. You still find it in the menu behind the Roblox button.
+
+**The Journal (J)**
+
+- [ ] Four pages: Satchel, Discoveries, Echo and Guide. Satchel has everything you own, what it is, and what it's good for.
+- [ ] Discoveries: what you found, where, and how many are left. A new find shows on a card on smoke, not in a box.
+- [ ] Echo: titles, swords, what Echo gives you, and the old writing. Everything from Steps 16 and 17 still works here.
+- [ ] The notice board in the Camp opens the Guide page.
+- [ ] It closes with the cross, with J, and with a click beside it.
+
+**On a gamepad**
+
+- [ ] The keys on the stones change to buttons as soon as you touch the gamepad, and back again.
+- [ ] D-pad up opens the Journal. L1 and R1 change the page, the stick moves through the list, and B closes it.
+
+**On a phone** (in Studio: **Test**, then **Device**, and choose a phone)
+
+- [ ] Your five buttons sit round the jump button, and one thumb reaches them all. None lies over another.
+- [ ] The button for the thing you stand by is low in the middle. Press and hold it to mine.
+- [ ] The Journal fills the screen, the letters are easy to read, and the lists follow your finger.

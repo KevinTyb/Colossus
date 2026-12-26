@@ -1,399 +1,363 @@
 --!strict
 
 --[[
-    The Journal: the player's hidden discoveries.
+    The Journal: a big menu (Menu) with everything the player has and knows.
 
-    Press J (keyboard), D-pad up (gamepad) or the Journal button (touch) to open it.
-    It lists all ten discoveries: found ones with their entry, missing ones as "???"
-    with where to look and a hint. A find shows a short card, and once a discovery is
-    in the Journal its Examine prompt is hidden for this player.
+    Press J (keyboard), D-pad up (gamepad) or its button (touch) to open it. The Satchel holds
+    what you carry and what it is for. Discoveries are the ten hidden things, with a hint for
+    those still missing. Once Echo is awake it has a page: the titles and the swords you can
+    wear, what Echo does for you, and the old writing only Echo can read. The Guide holds the
+    controls and the basics, the same as the notice board in the Camp.
 
-    Once Echo is awake it has a second page: the titles you have earned and the looks of your
-    sword (tap the one you want to wear), what Echo does for you, and the old writing that only Echo can read, with the
-    last Restorer's letter at the end of it.
+    A find shows a short card, and once a discovery is in the Journal its Examine prompt is
+    hidden for this player.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Discoveries = require(Shared:WaitForChild("Config"):WaitForChild("Discoveries"))
 local EchoGifts = require(Shared:WaitForChild("Config"):WaitForChild("EchoGifts"))
+local Guide = require(Shared:WaitForChild("Config"):WaitForChild("Guide"))
 local Journal = require(Shared:WaitForChild("Discoveries"):WaitForChild("Journal"))
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
+local Satchel = require(Shared:WaitForChild("Ui"):WaitForChild("Satchel"))
 local SwordLooks = require(Shared:WaitForChild("Config"):WaitForChild("SwordLooks"))
 local Titles = require(Shared:WaitForChild("Progression"):WaitForChild("Titles"))
+local UiArt = require(Shared:WaitForChild("Config"):WaitForChild("UiArt"))
 local Writings = require(Shared:WaitForChild("Config"):WaitForChild("Writings"))
 
+local InputKind = require(script.Parent.InputKind)
+local Look = require(script.Parent.Look)
+local Menu = require(script.Parent.Menu)
+local Screens = require(script.Parent.Screens)
 local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
 
+type State = Remotes.StateSnapshot
+export type TabId = "Satchel" | "Discoveries" | "Echo" | "Guide"
+
 local ACTION = "Journal"
-local PARCHMENT = Color3.fromHex("#F4EBD8")
-local PAPER = Color3.fromHex("#FBF4E4")
-local INK = Color3.fromHex("#2B2A33")
-local BRASS = Color3.fromHex("#C8963E")
-local GOLD = Color3.fromHex("#E8C27A")
-local MUTED = Color3.fromHex("#8A8377")
-local WARNING = Color3.fromHex("#C9553F")
 local CARD_SECONDS = 6
 local OWL_FLAG: PlayerFlags.FlagId = "EchoAwake"
--- Where the entries begin (pixels down the panel), without the page buttons and with them.
-local ENTRIES_AT, ENTRIES_UNDER_PAGES = 60, 98
-
-type Page = "Discoveries" | "Echo"
-local PAGES: { Page } = { "Discoveries", "Echo" }
+local DONE: UiArt.SpriteName = "IconMark"
+local OPEN: UiArt.SpriteName = "IconMarkOpen"
 
 local JournalController = {}
 
-local panelGui: ScreenGui? = nil
-local list: ScrollingFrame? = nil
-local header: TextLabel? = nil
+local menu: Menu.Menu? = nil
 local cardGui: ScreenGui? = nil
 local cardGeneration = 0
-local page: Page = "Discoveries"
-local pageBar: Frame? = nil
-local pageButtons: { [string]: TextButton } = {}
 local wearTitle: RemoteEvent? = nil
 local wearBlade: RemoteEvent? = nil
 
-local function corner(parent: Instance, radius: number)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius)
-    c.Parent = parent
+-- The rest of a line's id after `prefix`, or nil when it starts with something else.
+local function after(id: string, prefix: string): string?
+    return if string.sub(id, 1, #prefix) == prefix then string.sub(id, #prefix + 1) else nil
 end
 
-local function pad(parent: Instance, pixels: number)
-    local padding = Instance.new("UIPadding")
-    for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-        (padding :: any)[side] = UDim.new(0, pixels)
-    end
-    padding.Parent = parent
-end
-
-local function text(
-    parent: Instance,
-    value: string,
-    size: number,
-    bold: boolean,
-    color: Color3,
-    order: number
-): TextLabel
-    local l = Instance.new("TextLabel")
-    l.BackgroundTransparency = 1
-    l.Size = UDim2.new(1, 0, 0, size + 4)
-    l.AutomaticSize = Enum.AutomaticSize.Y
-    l.TextWrapped = true
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    l.Font = if bold then Enum.Font.FredokaOne else Enum.Font.GothamMedium
-    l.TextSize = size
-    l.TextColor3 = color
-    l.RichText = true
-    l.Text = value
-    l.LayoutOrder = order
-    l.Parent = parent
-    return l
-end
-
--- One box in the list, bright once what is in it is found.
-local function box(order: number, isFound: boolean, gap: number?): Frame
-    local entry = Instance.new("Frame")
-    entry.LayoutOrder = order
-    entry.Size = UDim2.fromScale(1, 0)
-    entry.AutomaticSize = Enum.AutomaticSize.Y
-    entry.BackgroundColor3 = PAPER
-    corner(entry, 6)
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = if isFound then GOLD else Color3.fromHex("#E2D3B3")
-    stroke.Thickness = if isFound then 2 else 1
-    stroke.Parent = entry
-    pad(entry, 10)
-    local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, gap or 3)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Parent = entry
-    return entry
-end
-
--- Something to wear, such as a title: what you wear is filled in.
-local function choiceButton(parent: Instance, order: number, label: string, isWorn: boolean, choose: () -> ())
-    local button = Instance.new("TextButton")
-    button.LayoutOrder = order
-    button.Size = UDim2.new(1, 0, 0, 34)
-    button.BackgroundColor3 = if isWorn then BRASS else PARCHMENT
-    button.TextColor3 = if isWorn then PARCHMENT else INK
-    button.Font = Enum.Font.GothamBold
-    button.TextSize = 15
-    button.Text = label
-    corner(button, 8)
-    local edge = Instance.new("UIStroke")
-    edge.Color = BRASS
-    edge.Thickness = 1.5
-    edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    edge.Parent = button
-    button.Parent = parent
-    button.Activated:Connect(function()
-        if not isWorn then
-            choose()
-        end
-    end)
-end
-
-local function chooseTitle(choice: Titles.Choice)
-    if wearTitle ~= nil then
-        wearTitle:FireServer(choice)
-    end
-end
-
-local function chooseBlade(choice: SwordLooks.LookId)
-    if wearBlade ~= nil then
-        wearBlade:FireServer(choice)
-    end
-end
-
--- The page about Echo.
-local function renderEcho(content: Instance, state: Remotes.StateSnapshot)
-    local worn = Titles.worn(state.wearing.title, state.flags, state.discoveries)
-    local titles = box(1, true, 7)
-    text(titles, "Your titles", 17, true, INK, 1)
-    text(titles, "Other players see the one you wear over your name.", 13, false, BRASS, 2)
-    for i, title in Titles.earned(state.flags, state.discoveries) do
-        local isWorn = worn ~= nil and worn.id == title.id
-        choiceButton(titles, 2 + i, if isWorn then `{title.name}  ·  worn` else title.name, isWorn, function()
-            chooseTitle(title.id)
-        end)
-    end
-    choiceButton(titles, 90, "No title", worn == nil, function()
-        chooseTitle("None")
-    end)
-    titles.Parent = content
-
-    local blade = SwordLooks.worn(state.wearing.blade, state.flags)
-    local blades = box(2, true, 7)
-    text(blades, "Your sword", 17, true, INK, 1)
-    text(blades, blade.line, 13, false, BRASS, 2)
-    for i, look in SwordLooks.all do
-        if SwordLooks.isEarned(look.id, state.flags) then
-            local isWorn = look.id == blade.id
-            choiceButton(blades, 2 + i, if isWorn then `{look.name}  ·  worn` else look.name, isWorn, function()
-                chooseBlade(look.id)
-            end)
+local function satchelContent(state: State): Menu.Content
+    local rows: { Menu.Row } = {}
+    local entries: { [string]: Satchel.Entry } = {}
+    for _, group in Satchel.groups(state.inventory, state.questItems) do
+        table.insert(rows, { name = group.title })
+        for _, entry in group.entries do
+            entries[entry.id] = entry
+            local isFull = entry.count ~= nil and entry.count >= state.capacity
+            table.insert(rows, {
+                id = entry.id,
+                name = entry.name,
+                icon = UiArt.iconOf(entry.id),
+                note = if entry.count == nil
+                    then nil
+                    elseif isFull then `{entry.count}, full`
+                    else tostring(entry.count),
+                noteColor = if isFull then Look.Bad else Look.Ink,
+            })
         end
     end
-    blades.Parent = content
-
-    local gifts = box(3, true)
-    text(gifts, "What Echo gives you", 17, true, INK, 1)
-    for i, gift in EchoGifts.all do
-        text(gifts, gift.name, 14, true, BRASS, i * 2)
-        text(gifts, gift.line, 14, false, INK, i * 2 + 1)
+    if #rows == 0 then
+        table.insert(rows, { id = "Empty", name = "Nothing yet", icon = "IconSatchel", isDim = true })
     end
-    gifts.Parent = content
-
-    for i, writing in Writings.all do
-        local isRead = Writings.isRead(state.flags, writing.id)
-        local entry = box(10 + i, isRead)
-        text(entry, if isRead then writing.title else "???", 17, true, if isRead then INK else MUTED, 1)
-        text(entry, writing.place, 13, false, BRASS, 2)
-        if isRead then
-            for j, line in writing.lines do
-                text(entry, `<i>{line}</i>`, 14, false, INK, 2 + j)
+    return {
+        rows = rows,
+        write = function(id, paper)
+            local entry = entries[id]
+            if entry == nil then
+                paper.portrait("IconSatchel", "An empty satchel", "")
+                paper.rule()
+                paper.body("Mine the iron and copper veins in the Forgotten Grove. What you gather is kept here.")
+                return
             end
-        else
-            text(entry, `<i>{writing.hint}</i>`, 14, false, MUTED, 3)
-        end
-        entry.Parent = content
-    end
+            local have = if entry.count ~= nil then `You have {entry.count} of {state.capacity}` else "A keepsake"
+            paper.portrait(UiArt.iconOf(id) or "IconSatchel", entry.name, have)
+            paper.rule()
+            paper.body(entry.about)
+            if #entry.uses > 0 then
+                paper.heading("Good for")
+                for _, use in entry.uses do
+                    paper.line("Gem", use)
+                end
+            end
+        end,
+        foot = nil,
+    }
 end
 
--- Shows the page buttons once there is a second page, and which one is open.
-local function renderPages(hasEcho: boolean)
-    local bar, content = pageBar, list
-    if bar == nil or content == nil then
-        return
-    end
-    bar.Visible = hasEcho
-    local top = if hasEcho then ENTRIES_UNDER_PAGES else ENTRIES_AT
-    content.Position = UDim2.fromOffset(0, top)
-    content.Size = UDim2.new(1, 0, 1, -top)
-    for name, button in pageButtons do
-        button.BackgroundColor3 = if name == page then BRASS else PARCHMENT
-        button.TextColor3 = if name == page then PARCHMENT else INK
-    end
-end
-
--- Fills the list with the open page.
-local function render()
-    local content, title = list, header
-    local state = StateController.get()
-    if content == nil or title == nil then
-        return
-    end
-    local found: Journal.Found = if state ~= nil and state.discoveries ~= nil then state.discoveries else {}
-    for _, child in content:GetChildren() do
-        if child:IsA("Frame") then
-            child:Destroy()
-        end
-    end
-    local hasEcho = state ~= nil and state.flags[OWL_FLAG] == true
-    if not hasEcho then
-        page = "Discoveries"
-    end
-    renderPages(hasEcho)
-    if state ~= nil and page == "Echo" then
-        title.Text = `Old writing  {Writings.count(state.flags)} / {Writings.total}`
-        renderEcho(content, state)
-        return
-    end
-    local earned = Journal.title(found)
-    title.Text = `Discoveries  {Journal.count(found)} / {Journal.total()}`
-        .. (if earned ~= nil then `   <font color="#C8963E">Title: {earned}</font>` else "")
-    for order, id: Discoveries.DiscoveryId in Discoveries.order do
+local function discoveriesContent(state: State): Menu.Content
+    local found = state.discoveries
+    local rows: { Menu.Row } = {}
+    for _, id: Discoveries.DiscoveryId in Discoveries.order do
         local definition = Discoveries.get(id)
         local isFound = Journal.has(found, id)
-        local entry = box(order, isFound)
-        if isFound then
-            text(entry, definition.displayName, 17, true, INK, 1)
-            text(entry, definition.location, 13, false, BRASS, 2)
-            text(entry, definition.entry, 14, false, INK, 3)
-        else
-            text(entry, "???", 17, true, MUTED, 1)
-            text(entry, definition.location, 13, false, BRASS, 2)
-            text(entry, `<i>{definition.hint}</i>`, 14, false, MUTED, 3)
-        end
-        entry.Parent = content
+        table.insert(rows, {
+            id = id :: string,
+            name = if isFound then definition.displayName else "Not found yet",
+            icon = if isFound then DONE else OPEN,
+            -- Only the place itself: "Luminous Caverns", without the part that gives it away.
+            note = string.match(definition.location, "^[^,]+"),
+            isAside = true,
+            isDim = not isFound,
+        })
     end
-end
-
-local function close()
-    if panelGui ~= nil then
-        panelGui.Enabled = false
-    end
-    GuiService.SelectedObject = nil
-end
-
-local function toggle()
-    local gui = panelGui
-    if gui == nil then
-        return
-    end
-    if gui.Enabled then
-        close()
-    else
-        render()
-        gui.Enabled = true
-    end
-end
-
-local function buildPanel(playerGui: Instance)
-    local screen = Instance.new("ScreenGui")
-    screen.Name = "Journal"
-    screen.ResetOnSpawn = false
-    screen.Enabled = false
-    screen.DisplayOrder = 20
-    screen.Parent = playerGui
-    UiScale.attach(screen)
-
-    local panel = Instance.new("Frame")
-    panel.Name = "Panel"
-    panel.AnchorPoint = Vector2.new(0.5, 0.5)
-    panel.Position = UDim2.fromScale(0.5, 0.5)
-    panel.Size = UDim2.fromOffset(460, 480)
-    panel.BackgroundColor3 = PARCHMENT
-    panel.Parent = screen
-    corner(panel, 12)
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = BRASS
-    stroke.Thickness = 3
-    stroke.Parent = panel
-    pad(panel, 14)
-
-    text(panel, "Restorer's Journal", 24, true, INK, 0).Size = UDim2.new(1, -40, 0, 28)
-    local count = text(panel, "", 14, false, MUTED, 1)
-    count.Position = UDim2.fromOffset(0, 30)
-    count.Size = UDim2.new(1, -40, 0, 18)
-
-    local closeButton = Instance.new("TextButton")
-    closeButton.Name = "Close"
-    closeButton.AnchorPoint = Vector2.new(1, 0)
-    closeButton.Position = UDim2.fromScale(1, 0)
-    closeButton.Size = UDim2.fromOffset(32, 32)
-    closeButton.BackgroundColor3 = WARNING
-    closeButton.TextColor3 = PARCHMENT
-    closeButton.Font = Enum.Font.GothamBold
-    closeButton.TextSize = 18
-    closeButton.Text = "X"
-    corner(closeButton, 8)
-    closeButton.Parent = panel
-    closeButton.Activated:Connect(close)
-
-    -- The pages, side by side under the title.
-    local bar = Instance.new("Frame")
-    bar.Name = "Pages"
-    bar.BackgroundTransparency = 1
-    bar.Position = UDim2.fromOffset(0, 56)
-    bar.Size = UDim2.new(1, 0, 0, 34)
-    bar.Visible = false
-    bar.Parent = panel
-    local barLayout = Instance.new("UIListLayout")
-    barLayout.FillDirection = Enum.FillDirection.Horizontal
-    barLayout.Padding = UDim.new(0, 6)
-    barLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    barLayout.Parent = bar
-    for i, name: Page in PAGES do
-        local button = Instance.new("TextButton")
-        button.Name = name
-        button.LayoutOrder = i
-        button.Size = UDim2.new(1 / #PAGES, -6 * (#PAGES - 1) / #PAGES, 1, 0)
-        button.Font = Enum.Font.GothamBold
-        button.TextSize = 15
-        button.Text = name
-        corner(button, 8)
-        local edge = Instance.new("UIStroke")
-        edge.Color = BRASS
-        edge.Thickness = 1.5
-        edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        edge.Parent = button
-        button.Parent = bar
-        button.Activated:Connect(function()
-            page = name
-            render()
-            if list ~= nil then
-                list.CanvasPosition = Vector2.zero
+    return {
+        rows = rows,
+        write = function(rowId, paper)
+            local id: Discoveries.DiscoveryId = rowId :: any
+            local definition = Discoveries.get(id)
+            local isFound = Journal.has(found, id)
+            paper.title(if isFound then definition.displayName else "Not found yet")
+            paper.quiet(definition.location)
+            paper.rule()
+            if isFound then
+                paper.body(definition.entry)
+            else
+                paper.body(`<i>{definition.hint}</i>`, Look.Quiet)
             end
-        end)
-        pageButtons[name] = button
+        end,
+        foot = function(_id, paper)
+            local count, total = Journal.count(found), Journal.total()
+            local title = Journal.title(found)
+            local left = total - count
+            paper.progress(
+                `{count} of {total} found`,
+                if title ~= nil then `Title: {title}` else `{left} more for a title`,
+                count / total
+            )
+        end,
+    }
+end
+
+local function echoContent(state: State): Menu.Content
+    local rows: { Menu.Row } = { { name = "Titles" } }
+    local worn = Titles.worn(state.wearing.title, state.flags, state.discoveries)
+    for _, title in Titles.earned(state.flags, state.discoveries) do
+        local isWorn = worn ~= nil and worn.id == title.id
+        table.insert(rows, {
+            id = `Title:{title.id}`,
+            name = title.name,
+            icon = if isWorn then DONE else OPEN,
+            note = if isWorn then "Worn" else nil,
+            noteColor = Look.Light,
+        })
     end
-    pageBar = bar
+    table.insert(rows, {
+        id = "Title:None",
+        name = "No title",
+        icon = if worn == nil then DONE else OPEN,
+        note = if worn == nil then "Worn" else nil,
+        noteColor = Look.Light,
+    })
+    table.insert(rows, { name = "Your sword" })
+    local blade = SwordLooks.worn(state.wearing.blade, state.flags)
+    for _, look in SwordLooks.all do
+        if SwordLooks.isEarned(look.id, state.flags) then
+            local isWorn = look.id == blade.id
+            table.insert(rows, {
+                id = `Blade:{look.id}`,
+                name = look.name,
+                icon = if isWorn then DONE else OPEN,
+                note = if isWorn then "Worn" else nil,
+                noteColor = Look.Light,
+            })
+        end
+    end
+    table.insert(rows, { name = "What Echo gives you" })
+    for i, gift in EchoGifts.all do
+        table.insert(rows, { id = `Gift:{i}`, name = gift.name, icon = "IconOwl" })
+    end
+    table.insert(rows, { name = `Old writing, {Writings.count(state.flags)} of {Writings.total} read` })
+    for _, writing in Writings.all do
+        local isRead = Writings.isRead(state.flags, writing.id)
+        table.insert(rows, {
+            id = `Writing:{writing.id}`,
+            name = if isRead then writing.title else "Not read yet",
+            icon = if isRead then DONE else OPEN,
+            note = writing.place,
+            isAside = true,
+            isDim = not isRead,
+        })
+    end
 
-    local scroll = Instance.new("ScrollingFrame")
-    scroll.Name = "Entries"
-    scroll.BackgroundTransparency = 1
-    scroll.BorderSizePixel = 0
-    scroll.Position = UDim2.fromOffset(0, ENTRIES_AT)
-    scroll.Size = UDim2.new(1, 0, 1, -ENTRIES_AT)
-    scroll.CanvasSize = UDim2.fromScale(0, 0)
-    scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    scroll.ScrollBarThickness = 4
-    scroll.ScrollBarImageColor3 = BRASS
-    scroll.Parent = panel
-    local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 8)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Parent = scroll
-    local scrollPad = Instance.new("UIPadding")
-    scrollPad.PaddingRight = UDim.new(0, 8)
-    scrollPad.Parent = scroll
+    local function writeTitle(id: string, paper: Menu.Paper)
+        local name, earnedBy = "No title", "Nothing over your name but the sky."
+        for _, title in Titles.earned(state.flags, state.discoveries) do
+            if title.id == id then
+                name, earnedBy = title.name, title.earnedBy
+            end
+        end
+        paper.title(name)
+        paper.rule()
+        paper.body(earnedBy)
+        if id ~= "None" then
+            paper.quiet("Other players see it over your name.")
+        end
+    end
+    local function writeBlade(id: string, paper: Menu.Paper)
+        for _, look in SwordLooks.all do
+            if look.id == id then
+                paper.portrait("IconBlade", look.name, "")
+                paper.rule()
+                paper.body(look.line)
+            end
+        end
+    end
+    local function writeWriting(id: string, paper: Menu.Paper)
+        for _, writing in Writings.all do
+            if writing.id == id then
+                local isRead = Writings.isRead(state.flags, writing.id)
+                paper.title(if isRead then writing.title else "Not read yet")
+                paper.quiet(writing.place)
+                paper.rule()
+                if isRead then
+                    for _, line in writing.lines do
+                        paper.body(`<i>{line}</i>`)
+                    end
+                else
+                    paper.body(`<i>{writing.hint}</i>`, Look.Quiet)
+                end
+            end
+        end
+    end
+    return {
+        rows = rows,
+        write = function(rowId, paper)
+            local title, look = after(rowId, "Title:"), after(rowId, "Blade:")
+            local gift, writing = after(rowId, "Gift:"), after(rowId, "Writing:")
+            if title ~= nil then
+                writeTitle(title, paper)
+            elseif look ~= nil then
+                writeBlade(look, paper)
+            elseif gift ~= nil then
+                local given = EchoGifts.all[tonumber(gift) or 1]
+                paper.portrait("IconOwl", given.name, "")
+                paper.rule()
+                paper.body(given.line)
+            elseif writing ~= nil then
+                writeWriting(writing, paper)
+            end
+        end,
+        foot = function(rowId, paper)
+            local title, look = after(rowId, "Title:"), after(rowId, "Blade:")
+            if title == nil and look == nil then
+                return
+            end
+            local remote = if title ~= nil then wearTitle else wearBlade
+            local choice = title or look
+            local current: string = if title ~= nil then (if worn ~= nil then worn.id else "None") else blade.id
+            if choice == current then
+                paper.button("Worn now", "Stone", nil)
+            else
+                paper.button("Wear it", "Go", function()
+                    if remote ~= nil then
+                        remote:FireServer(choice)
+                    end
+                end)
+            end
+        end,
+    }
+end
 
-    panelGui = screen
-    list = scroll
-    header = count
+-- The column of the controls that fits what the player is holding.
+local function controlFor(control: Guide.Control): string
+    local kind = InputKind.get()
+    return if kind == "Touch" then control.touch elseif kind == "Gamepad" then control.gamepad else control.keyboard
+end
+
+local function guideContent(): Menu.Content
+    local rows: { Menu.Row } = {}
+    for i, page in Guide.Pages do
+        table.insert(rows, { id = tostring(i), name = page.title, icon = "IconGuide" })
+    end
+    return {
+        rows = rows,
+        write = function(rowId, paper)
+            local page = Guide.Pages[tonumber(rowId) or 1]
+            paper.title(page.title)
+            paper.rule()
+            if page.controls then
+                for _, control in Guide.Controls do
+                    paper.line("Gem", control.action, controlFor(control), Look.Brass)
+                end
+            end
+            for _, line in page.lines do
+                paper.line("Gem", line)
+            end
+        end,
+        foot = nil,
+    }
+end
+
+local function tabs(): { Menu.Tab }
+    local all: { Menu.Tab } = {
+        { id = "Satchel", name = "Satchel", icon = "IconSatchel" },
+        { id = "Discoveries", name = "Discoveries", icon = "IconJournal" },
+    }
+    local state = StateController.get()
+    if state ~= nil and state.flags[OWL_FLAG] == true then
+        table.insert(all, { id = "Echo", name = "Echo", icon = "IconOwl" })
+    end
+    table.insert(all, { id = "Guide", name = "Guide", icon = "IconGuide" })
+    return all
+end
+
+local function contentOf(tab: string): Menu.Content
+    local state = StateController.get()
+    if tab == "Guide" or state == nil then
+        return guideContent()
+    elseif tab == "Discoveries" then
+        return discoveriesContent(state)
+    elseif tab == "Echo" then
+        return echoContent(state)
+    end
+    return satchelContent(state)
+end
+
+-- Opens the Journal, on this page if one is given.
+function JournalController.open(tab: TabId?)
+    if menu ~= nil then
+        menu.open(tab)
+    end
+end
+
+function JournalController.close()
+    if menu ~= nil then
+        menu.close()
+    end
+end
+
+function JournalController.toggle()
+    if menu ~= nil then
+        menu.toggle()
+    end
+end
+
+function JournalController.isOpen(): boolean
+    return menu ~= nil and menu.isOpen()
 end
 
 -- A short card at the top of the screen for a new find.
@@ -409,64 +373,49 @@ local function showFind(id: Discoveries.DiscoveryId, xp: number, completed: bool
     end
     cardGeneration += 1
     local generation = cardGeneration
-    local definition = Discoveries.get(id)
     local state = StateController.get()
-    local found = if state ~= nil and state.discoveries ~= nil then Journal.count(state.discoveries) else 0
+    local found = if state ~= nil then Journal.count(state.discoveries) else 0
     -- The new state may not have arrived yet; this find counts either way.
-    if state == nil or state.discoveries == nil or not Journal.has(state.discoveries, id) then
+    if state == nil or not Journal.has(state.discoveries, id) then
         found += 1
     end
 
-    local card = Instance.new("Frame")
+    local card = Look.holder("Card", gui)
     card.AnchorPoint = Vector2.new(0.5, 0)
-    card.Position = UDim2.new(0.5, 0, 0, 90)
-    card.Size = UDim2.fromOffset(380, 0)
+    card.Position = UDim2.new(0.5, 0, 0, 84)
+    card.Size = UDim2.fromOffset(460, 0)
     card.AutomaticSize = Enum.AutomaticSize.Y
-    card.BackgroundColor3 = INK
-    card.BackgroundTransparency = 0.1
-    corner(card, 10)
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = GOLD
-    stroke.Thickness = 2
-    stroke.Parent = card
-    pad(card, 12)
-    local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 4)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-    layout.Parent = card
-    local heading = text(card, "DISCOVERY", 13, true, GOLD, 1)
-    heading.TextXAlignment = Enum.TextXAlignment.Center
-    local name = text(card, definition.displayName, 22, true, PARCHMENT, 2)
-    name.TextXAlignment = Enum.TextXAlignment.Center
-    local footer = text(
-        card,
-        `+{xp} XP  ·  Journal {found}/{Journal.total()}  ·  press J to read`,
-        13,
-        false,
-        Color3.fromHex("#BFB6A5"),
-        3
+    Look.smoke(card, "Smoke", 70, 36, 1.2)
+    local inner = Look.holder("Words", card)
+    inner.Size = UDim2.fromScale(1, 0)
+    inner.AutomaticSize = Enum.AutomaticSize.Y
+    Look.list(inner, 3).HorizontalAlignment = Enum.HorizontalAlignment.Center
+    local middle = Enum.TextXAlignment.Center
+    Look.icon(inner, "GemOn", 40, 1)
+    Look.text(inner, Discoveries.get(id).displayName, "Title", { size = 32, order = 2, align = middle, edged = true })
+    Look.text(
+        inner,
+        `Found {found} of {Journal.total()}  ·  +{xp} XP  ·  it is in your Journal`,
+        "Quiet",
+        { size = 18, order = 3, align = middle, edged = true }
     )
-    footer.TextXAlignment = Enum.TextXAlignment.Center
     if completed then
-        local done = text(card, `Collection complete! Title earned: {Discoveries.CollectionTitle}`, 15, true, GOLD, 4)
-        done.TextXAlignment = Enum.TextXAlignment.Center
+        Look.text(
+            inner,
+            `All of them. You have earned a title: {Discoveries.CollectionTitle}`,
+            "Body",
+            { size = 20, order = 4, color = Look.Light, align = middle, edged = true }
+        )
     end
-    card.Parent = gui
+    Look.fade(card, 0, 0)
+    Look.fade(card, 1, 0.5)
 
     task.delay(CARD_SECONDS, function()
         if generation ~= cardGeneration or card.Parent == nil then
             return
         end
-        local fade = TweenInfo.new(0.5)
-        TweenService:Create(card, fade, { BackgroundTransparency = 1 }):Play()
-        TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
-        for _, child in card:GetChildren() do
-            if child:IsA("TextLabel") then
-                TweenService:Create(child, fade, { TextTransparency = 1 }):Play()
-            end
-        end
-        task.delay(0.6, function()
+        Look.fade(card, 0, 0.6)
+        task.delay(0.7, function()
             if generation == cardGeneration then
                 card:Destroy()
             end
@@ -489,43 +438,24 @@ end
 
 local function onAction(_name: string, inputState: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
     if inputState == Enum.UserInputState.Begin then
-        toggle()
+        JournalController.toggle()
     end
     return Enum.ContextActionResult.Pass
 end
 
 function JournalController.start(remotes: Folder)
-    local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-    buildPanel(playerGui)
+    menu = Menu.new("Journal", tabs, contentOf)
     local cards = Instance.new("ScreenGui")
     cards.Name = "DiscoveryCard"
     cards.ResetOnSpawn = false
+    cards.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     cards.DisplayOrder = 15
-    cards.Parent = playerGui
+    cards.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+    Screens.add(cards)
     UiScale.attach(cards)
     cardGui = cards
 
-    ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.J, Enum.KeyCode.DPadUp)
-    ContextActionService:SetTitle(ACTION, "Journal")
-    ContextActionService:SetPosition(ACTION, UDim2.new(1, -290, 1, -60))
-    -- Keep the word on one line on small phones: shrink it to fit instead of wrapping.
-    local button = ContextActionService:GetButton(ACTION)
-    local title = if button ~= nil then button:FindFirstChild("ActionTitle") else nil
-    if title ~= nil and title:IsA("TextLabel") then
-        title.TextWrapped = false
-        title.TextScaled = true
-        title.Size = UDim2.fromScale(0.86, 0.5)
-        title.Position = UDim2.fromScale(0.07, 0.25)
-    end
-
-    UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-        local gui = panelGui
-        if gui ~= nil and gui.Enabled and not processed then
-            if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
-                close()
-            end
-        end
-    end)
+    ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.J, Enum.KeyCode.DPadUp)
 
     wearTitle = remotes:WaitForChild(Remotes.WearTitle) :: RemoteEvent
     wearBlade = remotes:WaitForChild(Remotes.WearBlade) :: RemoteEvent
@@ -538,9 +468,8 @@ function JournalController.start(remotes: Folder)
 
     StateController.subscribe(function()
         applyPrompts()
-        local gui = panelGui
-        if gui ~= nil and gui.Enabled then
-            render()
+        if menu ~= nil then
+            menu.refresh()
         end
     end)
     -- With streaming on, discoveries and their prompts can arrive after the state.

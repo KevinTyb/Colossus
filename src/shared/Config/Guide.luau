@@ -1,8 +1,8 @@
 --!strict
 
 --[[
-    The Restorer's Guide shown at the Camp notice board: controls and the basics,
-    for players who forget. Plain data so it can be tested and edited easily.
+    The Restorer's Guide, a page of the Journal that the Camp's notice board opens too: controls
+    and the basics, for players who forget. Plain data so it can be tested and edited easily.
 ]]
 
 export type Control = { action: string, keyboard: string, gamepad: string, touch: string }
@@ -11,9 +11,6 @@ export type Section = { title: string, lines: { string } }
 export type Page = { title: string, controls: boolean, lines: { string } }
 
 local Guide = {}
-
-Guide.Title = "Restorer's Guide"
-Guide.Subtitle = "Pinned to the Camp notice board"
 
 Guide.Controls = table.freeze({
     table.freeze({ action = "Move", keyboard = "W A S D", gamepad = "Left stick", touch = "Thumbstick" }),
@@ -36,13 +33,13 @@ Guide.Controls = table.freeze({
         gamepad = "A in mid-air",
         touch = "Jump in mid-air",
     }),
-    table.freeze({ action = "Use / mine / pick up", keyboard = "E", gamepad = "X", touch = "Tap the prompt" }),
+    table.freeze({ action = "Use / mine / pick up", keyboard = "E", gamepad = "X", touch = "Button in the middle" }),
     table.freeze({ action = "Scan", keyboard = "Q", gamepad = "Y", touch = "Scan button" }),
     table.freeze({ action = "Strike", keyboard = "Click or F", gamepad = "R2", touch = "Strike button" }),
     table.freeze({ action = "Weapon / pick", keyboard = "1 / 2", gamepad = "D-pad right", touch = "Swap button" }),
     table.freeze({ action = "Lock on", keyboard = "Middle click or Z", gamepad = "R3", touch = "Lock button" }),
     table.freeze({ action = "Journal", keyboard = "J", gamepad = "D-pad up", touch = "Journal button" }),
-    table.freeze({ action = "Close a panel", keyboard = "Esc", gamepad = "B", touch = "X button" }),
+    table.freeze({ action = "Close a menu", keyboard = "Its key again", gamepad = "B", touch = "The cross" }),
 }) :: { Control }
 
 Guide.Sections = table.freeze({
@@ -50,9 +47,9 @@ Guide.Sections = table.freeze({
         title = "How restoring works",
         lines = table.freeze({
             "Mine iron, copper and scrap by hand. Scan to find hidden energy crystals.",
-            "Craft parts at the workbench in the Camp.",
+            "Make parts at the Restorer's Forge in the Camp.",
             "Repair each part of a sleeping Colossus, then awaken it.",
-            "Follow the objective in the top-right corner if you're unsure what's next.",
+            "The words in the top right corner say what comes next.",
         }),
     }),
     table.freeze({
@@ -84,10 +81,5 @@ for _, section in Guide.Sections do
     table.insert(pages, table.freeze({ title = section.title, controls = false, lines = section.lines }) :: Page)
 end
 Guide.Pages = table.freeze(pages)
-
--- The page after turning `delta` pages from `page`, staying inside the book.
-function Guide.turn(page: number, delta: number): number
-    return math.clamp(page + delta, 1, #Guide.Pages)
-end
 
 return table.freeze(Guide)

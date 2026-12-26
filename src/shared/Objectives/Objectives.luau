@@ -117,7 +117,7 @@ local function towardsCraft(recipe: Recipes.RecipeDefinition, state: ObjectiveSt
         return {
             id = "Craft",
             title = `Craft a {recipe.displayName}`,
-            detail = `Use the workbench at the Restorer's Camp ({Recipes.describeCost(recipe)}).`,
+            detail = `Use the Restorer's Forge in the Camp ({Recipes.describeCost(recipe)}).`,
         }
     end
     return gather(recipe.cost, state.inventory, `a {recipe.displayName}`)

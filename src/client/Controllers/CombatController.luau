@@ -45,6 +45,7 @@ local PunchAnimation = require(script.Parent.PunchAnimation)
 local SprintController = require(script.Parent.SprintController)
 local StateController = require(script.Parent.StateController)
 local ToolController = require(script.Parent.ToolController)
+local TouchButtons = require(script.Parent.TouchButtons)
 local SwordAnimation = require(script.Parent.SwordAnimation)
 
 local ACTION = "Strike"
@@ -619,9 +620,8 @@ function CombatController.start(remotes: Folder)
         end
     end)
 
-    ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
-    ContextActionService:SetTitle(ACTION, "Strike")
-    ContextActionService:SetPosition(ACTION, UDim2.new(1, -95, 1, -230))
+    ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
+    TouchButtons.add("Strike", "IconFist", onAction)
 
     -- Mouse clicks strike too, unless the click was on a button or other UI.
     UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)

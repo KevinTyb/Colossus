@@ -72,7 +72,7 @@ test("The frame asks to gather, then to craft, then to repair", function()
     state.inventory = { Iron = 15, MechanicalScrap = 5 }
     local craft = Objectives.next(state)
     assertEqual(craft.id, "Craft" :: Objectives.ObjectiveId, "craft next")
-    assert(string.find(craft.detail, "workbench") ~= nil, "Points at the workbench")
+    assert(string.find(craft.detail, "Forge") ~= nil, "Points at the Forge")
 
     state.inventory = { ReinforcedFrame = 1 }
     assertEqual(idOf(state), "Repair", "repair last")

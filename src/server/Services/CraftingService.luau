@@ -77,7 +77,6 @@ local function onCraftRequest(player: Player, recipeId: unknown)
         ProgressionService.award(player, data, recipe.xp)
         PlayerDataService.replicate(player)
     elseif ok and output ~= nil then
-        PlayerDataService.notify(player, `Crafted {recipe.outputAmount} {Items.get(output).displayName}`, "Success")
         ProgressionService.award(player, data, recipe.xp)
         PlayerDataService.replicate(player)
     elseif reason == "LevelTooLow" then

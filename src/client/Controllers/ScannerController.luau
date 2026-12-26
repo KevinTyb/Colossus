@@ -32,6 +32,7 @@ local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Res
 local ScannerConfig = require(Config:WaitForChild("ScannerConfig"))
 
 local StateController = require(script.Parent.StateController)
+local TouchButtons = require(script.Parent.TouchButtons)
 
 type StateSnapshot = Remotes.StateSnapshot
 type Kind = "Resource" | "Component" | "QuestItem" | "Landmark" | "Discovery"
@@ -320,7 +321,8 @@ local function pulse(origin: Vector3)
     end)
 end
 
-local function scan()
+-- Sends out a scan, unless the last one was a moment ago.
+function ScannerController.scan()
     local now = os.clock()
     local root = rootPart()
     local state = StateController.get()
@@ -345,7 +347,7 @@ end
 
 local function onAction(_name: string, inputState: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
     if inputState == Enum.UserInputState.Begin then
-        scan()
+        ScannerController.scan()
     end
     return Enum.ContextActionResult.Pass
 end
@@ -374,9 +376,8 @@ function ScannerController.start(remotes: Folder)
     scanRemote = remotes:WaitForChild(Remotes.Scan) :: RemoteEvent
     buildCards()
 
-    ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
-    ContextActionService:SetTitle(ACTION, "Scan")
-    ContextActionService:SetPosition(ACTION, UDim2.new(1, -220, 1, -110))
+    ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
+    TouchButtons.add("Scan", "IconScan", onAction)
 
     local function reapply()
         local state = StateController.get()

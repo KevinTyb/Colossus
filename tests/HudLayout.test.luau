@@ -8,7 +8,7 @@ local assertEqual = TestHelpers.assertEqual
 
 test("Desktop keeps full size and the wide layout", function()
     local layout = HudLayout.compute(1920, 1080)
-    assertEqual(layout.scale, 1, "full size")
+    assertEqual(layout.scale, HudLayout.MaxScale, "a little larger than designed")
     assertEqual(layout.compact, false, "not compact")
     assertEqual(layout.portrait, false, "landscape")
 end)

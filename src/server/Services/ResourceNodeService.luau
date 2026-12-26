@@ -82,8 +82,10 @@ local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNod
         end
         local extra = MaterialInsight.extra(saved, data.Flags, nodeType.item, added)
         local found = if extra > 0 then Inventory.add(data.Inventory, nodeType.item, extra, capacity) else 0
-        local thanks = if found > 0 then ` ({found} of them Echo's find)` else ""
-        PlayerDataService.notify(player, `+{added + found} {name}{thanks}`, "Success")
+        -- The HUD itself shows what you gain. Only Echo's find needs a word.
+        if found > 0 then
+            PlayerDataService.notify(player, `Echo found {found} more {name}`, "Success")
+        end
         ProgressionService.award(player, data, nodeType.xp)
         PlayerDataService.replicate(player)
         -- Long recharges are shown on the player's prompt, so they know when to come back.
@@ -94,7 +96,7 @@ local function onTriggered(player: Player, node: BasePart, nodeType: ResourceNod
         local name = Items.get(nodeType.item).displayName
         PlayerDataService.notify(player, `Your {name} storage is full ({capacity})`, "Warning")
     elseif reason == "TierTooLow" then
-        PlayerDataService.notify(player, "Your gauntlet is not strong enough for this deposit", "Warning")
+        PlayerDataService.notify(player, "This vein is too hard for you, until the Groundskeeper wakes", "Warning")
     end
     -- "TooFar" and "Cooldown" are ignored silently: they happen to honest players with lag.
 end
