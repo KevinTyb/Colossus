@@ -19,6 +19,7 @@ local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 
 local Shared = ReplicatedStorage.Shared
 local Dialogue = require(Shared.Config.Dialogue)
+local ExpeditionBoard = require(Shared.Expeditions.ExpeditionBoard)
 local Inventory = require(Shared.Inventory.Inventory)
 local InventoryConfig = require(Shared.Config.InventoryConfig)
 local Journal = require(Shared.Discoveries.Journal)
@@ -198,6 +199,7 @@ function PlayerDataService.replicate(player: Player)
         discoveries = Journal.snapshot(data.Discoveries),
         asked = table.clone(data.Asked),
         wearing = table.clone(data.Wearing),
+        expeditions = ExpeditionBoard.snapshot(data.Expeditions),
     }
     local title = Titles.worn(data.Wearing.title, data.Flags, data.Discoveries)
     player:SetAttribute(TITLE_ATTRIBUTE, if title ~= nil then title.name else nil)

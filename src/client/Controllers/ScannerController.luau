@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Colossi = require(Config:WaitForChild("Colossi"))
 local Discoveries = require(Config:WaitForChild("Discoveries"))
+local Expeditions = require(Config:WaitForChild("Expeditions"))
 local Gauntlets = require(Config:WaitForChild("Gauntlets"))
 local Items = require(Config:WaitForChild("Items"))
 local Journal = require(Shared:WaitForChild("Discoveries"):WaitForChild("Journal"))
@@ -31,6 +32,7 @@ local Progression = require(Shared:WaitForChild("Progression"):WaitForChild("Pro
 local Restoration = require(Shared:WaitForChild("Restoration"):WaitForChild("Restoration"))
 local ScannerConfig = require(Config:WaitForChild("ScannerConfig"))
 
+local ExpeditionDay = require(script.Parent.ExpeditionDay)
 local Look = require(script.Parent.Look)
 local Screens = require(script.Parent.Screens)
 local StateController = require(script.Parent.StateController)
@@ -168,6 +170,18 @@ local function describe(part: BasePart, tag: string, state: StateSnapshot): (Kin
             return nil, "", ""
         end
         return "Landmark", title, detail
+    elseif tag == "ExpeditionPiece" then
+        return "QuestItem", "Lost piece", "The expedition board pays for it. Pick it up."
+    elseif tag == "NetworkPylon" then
+        local pylon = part.Parent
+        local spot = if pylon ~= nil then pylon:GetAttribute("Spot") else nil
+        local view = ExpeditionDay.view("Restore")
+        if pylon == nil or view == nil or pylon:GetAttribute("Area") ~= view.job.area or type(spot) ~= "number" then
+            return nil, "", ""
+        elseif not ExpeditionDay.isOpen("Restore", spot) then
+            return nil, "", ""
+        end
+        return "Component", "Broken pylon", `Damaged. Needs {Expeditions.describeCost(view.job)}.`
     elseif tag == "QuestItemPickup" then
         local id = part:GetAttribute("QuestItemId")
         if not QuestItems.isQuestItemId(id) or part.Transparency >= 1 then
@@ -191,7 +205,17 @@ end
 
 local function findNearby(origin: Vector3, state: StateSnapshot): { Found }
     local found: { Found } = {}
-    for _, tag in { "ResourceNode", "ColossusComponent", "QuestItemPickup", "ScanLandmark", "Discovery" } do
+    for _, tag in
+        {
+            "ResourceNode",
+            "ColossusComponent",
+            "QuestItemPickup",
+            "ScanLandmark",
+            "Discovery",
+            "ExpeditionPiece",
+            "NetworkPylon",
+        }
+    do
         for _, instance in CollectionService:GetTagged(tag) do
             local part = scanPart(instance)
             if part ~= nil then

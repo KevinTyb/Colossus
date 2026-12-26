@@ -249,8 +249,8 @@ local function afterGuardian(state: ObjectiveState): Objective
         end
         return {
             id = "Explore",
-            title = "Explore the valley",
-            detail = "The Warden is gone, and Echo is awake. The gate to the Shattered Desert will not open yet.",
+            title = "Take an expedition",
+            detail = "Every day three new jobs hang on the board outside the Expedition Hall in the Camp.",
         }
     end
     return {

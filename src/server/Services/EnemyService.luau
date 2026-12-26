@@ -26,6 +26,7 @@ local Enemies = require(Shared.Config.Enemies)
 local Inventory = require(Shared.Inventory.Inventory)
 local Remotes = require(Shared.Net.Remotes)
 local Items = require(Shared.Config.Items)
+local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
 local Strike = require(Shared.Combat.Strike)
 
 local CollisionGroups = require(script.Parent.Parent.World.CollisionGroups)
@@ -139,6 +140,20 @@ end
 
 local spawnEnemy: (spawnPoint: BasePart) -> ()
 
+-- What else happens when a machine goes down (the expedition board counts them).
+type DefeatedCallback = (
+    player: Player,
+    data: PlayerDataSchema.PlayerData,
+    enemy: Enemies.EnemyTypeId,
+    cameFrom: Vector3
+) -> ()
+local defeatedCallbacks: { DefeatedCallback } = {}
+
+-- Calls back for every player who helped bring a machine down, before their state is sent.
+function EnemyService.onDefeated(callback: DefeatedCallback)
+    table.insert(defeatedCallbacks, callback)
+end
+
 local function reward(enemy: Enemy)
     for player in enemy.attackers do
         local data = if player.Parent ~= nil then PlayerDataService.getData(player) else nil
@@ -155,6 +170,9 @@ local function reward(enemy: Enemy)
             end
             PlayerDataService.notify(player, `{enemy.definition.displayName} defeated`, "Success")
             XpOrbService.drop(player, enemy.root.Position, enemy.definition.xp)
+            for _, callback in defeatedCallbacks do
+                callback(player, data, enemy.definition.id, enemy.spawnPoint.Position)
+            end
             PlayerDataService.replicate(player)
         end
     end

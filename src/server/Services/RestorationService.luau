@@ -19,6 +19,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Colossi = require(Shared.Config.Colossi)
+local ExpeditionBoard = require(Shared.Expeditions.ExpeditionBoard)
 local Gauntlets = require(Shared.Config.Gauntlets)
 local Items = require(Shared.Config.Items)
 local Recipes = require(Shared.Config.Recipes)
@@ -173,6 +174,9 @@ local function awaken(player: Player, colossusId: Colossi.ColossusId, xpAt: Vect
             `{gauntlet.displayName} unlocked: mining power {gauntlet.miningPower}x`,
             "Success"
         )
+    end
+    if colossusId == ExpeditionBoard.OpenedBy then
+        PlayerDataService.notify(player, "The Expedition Hall in the Camp has work for you now.", "Info")
     end
     dropAwakeningXp(player, xpAt, definition.awakeningXp)
     PlayerDataService.replicate(player)

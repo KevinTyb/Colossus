@@ -14,10 +14,12 @@
     4. Dialogue questions asked (so a speaker's reaction to a moment comes first only
        once, ever). Older saves start with none asked.
     5. What the player has chosen to wear (their title, their sword's look). Older saves have chosen nothing.
+    6. Expeditions: the jobs taken at the board, and the tokens earned with them. Older saves start with none.
 ]]
 
 local Colossi = require("../Config/Colossi")
 local Dialogue = require("../Config/Dialogue")
+local ExpeditionBoard = require("../Expeditions/ExpeditionBoard")
 local Gauntlets = require("../Config/Gauntlets")
 local Inventory = require("../Inventory/Inventory")
 local Journal = require("../Discoveries/Journal")
@@ -38,9 +40,10 @@ export type PlayerData = {
     Discoveries: Journal.Found,
     Asked: Dialogue.Asked,
     Wearing: Wearing.Wearing,
+    Expeditions: ExpeditionBoard.State,
 }
 
-local CURRENT_VERSION = 5
+local CURRENT_VERSION = 6
 
 local PlayerDataSchema = {}
 
@@ -59,6 +62,7 @@ function PlayerDataSchema.template(): PlayerData
         Discoveries = Journal.new(),
         Asked = {},
         Wearing = Wearing.new(),
+        Expeditions = ExpeditionBoard.new(),
     }
 end
 
@@ -111,6 +115,7 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.Discoveries = Journal.sanitize(source.Discoveries)
     data.Asked = Dialogue.sanitizeAsked(source.Asked)
     data.Wearing = Wearing.sanitize(source.Wearing)
+    data.Expeditions = ExpeditionBoard.sanitize(source.Expeditions)
 
     -- Version 1 had no XP: credit what the player already restored.
     local version = source.SchemaVersion

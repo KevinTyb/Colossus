@@ -29,6 +29,7 @@ local GuardianRepairs = require(script.Parent.GuardianRepairs)
 local Kit = require(script.Parent.Kit)
 local LookoutClimb = require(script.Parent.LookoutClimb)
 local MeadowFinds = require(script.Parent.MeadowFinds)
+local NetworkPylons = require(script.Parent.NetworkPylons)
 local Palette = require(script.Parent.Palette)
 local QuarryKit = require(script.Parent.QuarryKit)
 local RuinsKit = require(script.Parent.RuinsKit)
@@ -1073,7 +1074,8 @@ local function buildCampScatter(camp: Instance)
         Kit.place(CAMP_KIT, propName, propName, CFrame.new(CAMP + offset) * CFrame.Angles(0, i * 0.6, 0), nil, camp)
     end
     -- Wood, crates and a lean-to between the houses.
-    for i, angle in { 210, 290, 330 } do
+    -- (The first keeps clear of the expedition board beside the Hall's door.)
+    for i, angle in { 219, 290, 330 } do
         local spot = campRing(angle, 50)
         placeWayside(WAYSIDE[({ 1, 2, 5 })[i]], spot, (spot - CAMP).Unit, camp)
     end
@@ -1217,7 +1219,7 @@ end
 
 -- The Camp's three houses and their jobs (angles round the square, 0 = south).
 local CAMP_HOUSES = {
-    { angle = 190, name = "Expedition Hall", subtitle = "Expeditions open soon" },
+    { angle = 190, name = "Expedition Hall", subtitle = "New jobs every day" },
     { angle = 270, name = "Storehouse", subtitle = "Your stores, and room for more" },
     { angle = 350, name = "Restorer's Lodge", subtitle = "Rest, and remember" },
 }
@@ -1255,6 +1257,19 @@ local function buildCamp(world: Instance)
         local houseName = `VV_Restorer_House_16_{variant}`
         -- Kit houses include their roof and have the door on +Z, facing the square.
         Build.label(house.name, house.subtitle, Vector3.new(x, height + 8, z), camp, 110)
+        if house.name == "Expedition Hall" then
+            -- Its board, beside the door and turned a little towards the square.
+            local ground = facing * CFrame.new(8.5, 0, -10.5) * CFrame.Angles(0, math.rad(12), 0) * TURN_ROUND
+            local board = Kit.place(CAMP_KIT, "VV_Restorer_ExpeditionBoard", "ExpeditionBoard", ground, nil, camp)
+                or Build.part(
+                    "ExpeditionBoard",
+                    Vector3.new(8, 6, 1),
+                    ground * CFrame.new(0, 3, 0),
+                    Palette.Timber,
+                    camp
+                )
+            CollectionService:AddTag(board, "ExpeditionBoard")
+        end
         if house.name == "Restorer's Lodge" then
             -- In front of its door: "Remember" replays this player's awakenings (client
             -- MemoriesController).
@@ -1359,7 +1374,8 @@ local function buildCamp(world: Instance)
             camp
         )
     end
-    -- The notice board holds the Restorer's Guide (controls and basics) for now; expeditions come in M5.
+    -- The notice board holds the Restorer's Guide (controls and basics). The expeditions hang
+    -- outside their own Hall.
     CollectionService:AddTag(board :: BasePart, "GuideBoard")
 
     -- The crafting workbench, a few steps left of the spawn so new players pass it.
@@ -2982,6 +2998,12 @@ function Greybox.build(parent: Instance): Folder
     buildDiscoveries(world)
     buildAlloySeams(world)
     buildMeadows(world, corridors)
+    -- (Off the trails, and out of the stream.)
+    local keepOut = table.clone(corridors)
+    for _, area in Stream.areas(8) do
+        table.insert(keepOut, area)
+    end
+    NetworkPylons.build(keepOut, world)
     WardenArenaBuild.build(world)
     SanctuaryBuild.build(world)
     return world
