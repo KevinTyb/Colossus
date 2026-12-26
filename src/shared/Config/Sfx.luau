@@ -465,38 +465,201 @@ Sfx.warden = table.freeze({
 
 --[[
     The stairs of light and the sanctuary (client StairsOfLight, SanctuaryController): the
-    crystal's note, which each blade plays at its own pitch, and stone moving. Stand-ins from
-    the sounds above until the crystal has a voice of its own.
+    crystal's note, which each blade plays at its own pitch, stone moving, and water.
+    Roblox-licensed (ProSoundEffects; APMOfficial where it says so), measured by their numbers
+    in Config/Recordings.
 ]]
+local CHIME = asset(9114132512) -- "Door Chime 10": one clean struck note that rings for 4 s (Kevin's pick)
+local BOULDER = asset(9125883521) -- "Rock Scrape Huge Boulder Movement": one heavy blow
+local STONE_SLIDE = asset(9125441158) -- "Cinder Block Slide On Stone Plate", 10.5 s
+local LOW_RUMBLE = asset(9112824733) -- "Low Rumble 2", 46 s
+local WARM_CHORD = asset(9048117400) -- APM "Into The Atmosphere (sting)": gone after 2.3 s
+local BELL_TREE = asset(1842361194) -- APM "Tring"
+
+-- The lowest blade is the note as recorded.
+local NOTE = 1
 Sfx.sanctuary = table.freeze({
-    note = sound(XP_BELL, 0.7, 0.72, { pitchJitter = 0, minDistance = 60, maxDistance = 400 }),
+    note = sound(CHIME, 0.9, NOTE, {
+        even = true,
+        lead = 0.05,
+        pitchJitter = 0,
+        minDistance = 60,
+        maxDistance = 400,
+    }),
     -- The same, softly, as the stairs come out of the light.
-    stair = sound(XP_BELL, 0.4, 0.72, { pitchJitter = 0, minDistance = 120, maxDistance = 900 }),
+    stair = sound(CHIME, 0.45, NOTE, {
+        even = true,
+        lead = 0.05,
+        pitchJitter = 0,
+        minDistance = 120,
+        maxDistance = 900,
+    }),
     -- Not the right one: the note chokes.
-    wrong = sound(XP_BELL, 0.5, 0.34, { pitchJitter = 0, minDistance = 60, maxDistance = 400, cut = 0.5 }),
-    -- The stones of the wall: one coming loose, one settling, and all of it moving.
-    loosen = sound(ROCK_CRACK, 0.5, 0.55, { pitchJitter = 0.1, minDistance = 50, maxDistance = 400, cut = 1.4 }),
-    settle = sound(DEEP_IMPACT, 0.45, 0.8, { pitchJitter = 0.08, minDistance = 50, maxDistance = 400, cut = 1.2 }),
-    shift = sound(HOLLOW_RUMBLE, 0.8, 0.9, { pitchJitter = 0, minDistance = 60, maxDistance = 500 }),
-    -- The doorway is open.
-    opened = sound(LEVEL_UP, 0.7, 0.72, { pitchJitter = 0, minDistance = 80, maxDistance = 600 }),
+    wrong = sound(CHIME, 0.8, NOTE * 0.47, {
+        even = true,
+        lead = 0.05,
+        pitchJitter = 0,
+        minDistance = 60,
+        maxDistance = 400,
+        cut = 0.5,
+    }),
+    -- The stones of the wall: one coming loose, one settling, and all of it moving, for as long
+    -- as it moves, with the ground under it.
+    loosen = sound(ROCK_CRACK, 0.35, 0.6, {
+        even = true,
+        pitchJitter = 0.1,
+        minDistance = 50,
+        maxDistance = 400,
+        cut = 1.4,
+    }),
+    settle = sound(BOULDER, 0.5, 1.1, {
+        even = true,
+        lead = 0.05,
+        pitchJitter = 0.1,
+        minDistance = 50,
+        maxDistance = 400,
+        cut = 1.3,
+    }),
+    shift = sound(STONE_SLIDE, 1.2, 0.8, {
+        even = true,
+        lead = 0.05,
+        pitchJitter = 0,
+        minDistance = 60,
+        maxDistance = 500,
+    }),
+    ground = sound(LOW_RUMBLE, 0.8, 0.9, { even = true, pitchJitter = 0, minDistance = 60, maxDistance = 500 }),
+    -- The doorway is open: a warm chord, and a shimmer over it.
+    opened = sound(WARM_CHORD, 1.4, 1, {
+        even = true,
+        lead = 0.03,
+        pitchJitter = 0,
+        minDistance = 80,
+        maxDistance = 600,
+    }),
+    shimmer = sound(BELL_TREE, 0.5, 1, {
+        even = true,
+        lead = 0.03,
+        pitchJitter = 0,
+        minDistance = 80,
+        maxDistance = 600,
+    }),
 })
 
+-- Water, heard from where it is, round and round between these seconds of the recording.
+export type Water = {
+    id: string,
+    volume: number,
+    pitch: number,
+    from: number,
+    to: number,
+    minDistance: number,
+    maxDistance: number,
+}
+local falls: Water = {
+    id = asset(9120552550), -- "Waterfall Steady Stream 1" (it has a stray click at its end)
+    volume = 0.8,
+    pitch = 1,
+    from = 0,
+    to = 26.7,
+    minDistance = 12,
+    maxDistance = 110,
+}
+local stream: Water = {
+    id = asset(9120606523), -- "Water Stream 1"
+    volume = 0.7,
+    pitch = 1.05,
+    from = 0,
+    to = 40.9,
+    minDistance = 8,
+    maxDistance = 60,
+}
+Sfx.sanctuaryWater = table.freeze({ falls = falls, stream = stream })
+
 --[[
-    Echo (client EchoAwakening, EchoFollow): it only ever makes owl noises. Stand-ins until its
-    own recordings are chosen.
+    Echo (client EchoAwakening, EchoFollow): it only ever makes owl noises (Kevin's call), and
+    its clockwork can be heard. It is small, so everything is a little higher than recorded.
 ]]
+local HOOTS = asset(9117181539) -- "Owl Hooting Reverberant Dry Several 6": short, long, long; twice
+local HOOTS_MORE = asset(9117181886) -- "Owl Hooting Reverberant Several 2"
+local KOO = asset(9114017276) -- "Cuckoo Clock 7": one short koo
+local TRILL = asset(9125846808) -- "Robot Vocal Synth In Cookie Machine Trilling": one bright chirp
+local PURR = asset(9113984526) -- "Creature Purring 5": one soft murmur
+local CLICK = asset(9116321214) -- "Locking Wrench 8": one dry click
+local WINDING = asset(9117044099) -- "Music Box Winding Up 4": six even clicks
+local WOUND_UP = asset(9120769279) -- "Wind Up Toy 2": quiet clatter, 6 s
+local CLUNKS = asset(9116470868) -- "Mantle Clock 28": uneven clunks for a second
+local FLAPS = asset(9113444620) -- "Bird Wing Flaps Pigeon Two 1"
+
+local SMALL = 1.3
 Sfx.echo = table.freeze({
     -- What it says when you talk to it: something else every time.
-    hello = sound(XP_BELL, 0.5, 1.5, { pitchJitter = 0.3, minDistance = 14, maxDistance = 90, cut = 0.5 }),
-    hoot = sound(XP_BELL, 0.5, 1.2, { pitchJitter = 0, minDistance = 20, maxDistance = 160, cut = 0.6 }),
-    -- Its works: the key and its joints, its ticking, and its loose parts.
-    click = sound(METAL_CLANG, 0.3, 1.9, { pitchJitter = 0.05, minDistance = 14, maxDistance = 90, cut = 0.3 }),
-    tick = sound(METAL_CLANG, 0.1, 2.6, { pitchJitter = 0.03, minDistance = 12, maxDistance = 60, cut = 0.12 }),
-    rattle = sound(CHAIN_RUNNING, 0.25, 1.9, { pitchJitter = 0.1, minDistance = 14, maxDistance = 90, cut = 0.6 }),
+    hello = sound(HOOTS, 1.2, SMALL, {
+        others = { HOOTS_MORE, KOO, TRILL, PURR },
+        even = true,
+        lead = 0.04,
+        pitchJitter = 0.06,
+        minDistance = 14,
+        maxDistance = 90,
+        cut = 1.95,
+    }),
+    hoot = sound(HOOTS, 1.3, SMALL, {
+        even = true,
+        lead = 0.04,
+        pitchJitter = 0,
+        minDistance = 20,
+        maxDistance = 160,
+        cut = 1.95,
+    }),
+    -- Its works: the key going round, a joint, its ticking, all of it starting up, and its loose
+    -- parts.
+    wind = sound(WINDING, 0.6, 1, {
+        even = true,
+        lead = 0.03,
+        pitchJitter = 0.03,
+        minDistance = 14,
+        maxDistance = 90,
+        cut = 0.65,
+    }),
+    click = sound(CLICK, 0.5, 1.4, {
+        even = true,
+        lead = 0.02,
+        pitchJitter = 0.05,
+        minDistance = 14,
+        maxDistance = 90,
+    }),
+    tick = sound(CLICK, 0.18, 2.2, {
+        even = true,
+        lead = 0.02,
+        pitchJitter = 0.03,
+        minDistance = 12,
+        maxDistance = 60,
+    }),
+    works = sound(WOUND_UP, 1, 1.1, { even = true, pitchJitter = 0, minDistance = 14, maxDistance = 90, cut = 4.6 }),
+    rattle = sound(CLUNKS, 0.5, 1.4, {
+        even = true,
+        lead = 0.02,
+        pitchJitter = 0.1,
+        minDistance = 14,
+        maxDistance = 90,
+        cut = 0.95,
+    }),
     -- Its wings: opening, and each beat.
-    feathers = sound(WING_BEAT, 0.3, 1.7, { pitchJitter = 0.1, minDistance = 14, maxDistance = 100, cut = 0.5 }),
-    flap = sound(WING_BEAT, 0.16, 2, { pitchJitter = 0.12, minDistance = 14, maxDistance = 90, cut = 0.35 }),
+    feathers = sound(FLAPS, 0.6, 1, {
+        even = true,
+        lead = 0.03,
+        pitchJitter = 0.08,
+        minDistance = 14,
+        maxDistance = 100,
+        cut = 0.6,
+    }),
+    flap = sound(FLAPS, 0.35, 1.15, {
+        even = true,
+        lead = 0.03,
+        pitchJitter = 0.1,
+        minDistance = 14,
+        maxDistance = 90,
+        cut = 0.24,
+    }),
 })
 
 -- What climbs to the strike that shows the hand, and is cut off just before it: how long it
@@ -578,8 +741,8 @@ function Sfx.pitchFor(s: Sound, roll: number): number
     return s.pitch + (roll * 2 - 1) * s.pitchJitter
 end
 
--- Every recording heard on the Warden's field, each once.
-function Sfx.wardenRecordings(): { string }
+-- A list of recordings, each once, and what puts one and all those of a sound into it.
+local function collection(): ({ string }, (id: string) -> (), (s: Sound) -> ())
     local ids: { string } = {}
     local function add(id: string)
         if table.find(ids, id) == nil then
@@ -593,6 +756,27 @@ function Sfx.wardenRecordings(): { string }
             add(id)
         end
     end
+    return ids, add, addSound
+end
+
+-- Every recording heard in the sanctuary, Echo's among them, each once.
+function Sfx.sanctuaryRecordings(): { string }
+    local ids, add, addSound = collection()
+    for _, s in Sfx.sanctuary :: any do
+        addSound(s)
+    end
+    for _, s in Sfx.echo :: any do
+        addSound(s)
+    end
+    for _, water in Sfx.sanctuaryWater :: any do
+        add(water.id)
+    end
+    return ids
+end
+
+-- Every recording heard on the Warden's field, each once.
+function Sfx.wardenRecordings(): { string }
+    local ids, add, addSound = collection()
     for _, s in Sfx.warden :: any do
         addSound(s)
     end
@@ -613,12 +797,13 @@ function Sfx.numberOf(id: string): number
     return tonumber(string.match(id, "%d+")) or 0
 end
 
--- How to play one recording of a sound: its volume, and how far into it to start.
-function Sfx.playing(s: Sound, id: string): (number, number)
+-- How to play one recording of a sound: its volume, and how far into it to start. `roll` (a random
+-- number from 0 to 1) picks one if it holds more than one take.
+function Sfx.playing(s: Sound, id: string, roll: number?): (number, number)
     local number = Sfx.numberOf(id)
     local lead = s.lead
     return if s.even then s.volume * Recordings.gain(number) else s.volume,
-        if lead ~= nil then Recordings.startFor(number, lead) else 0
+        if lead ~= nil then Recordings.startFor(number, lead, roll) else 0
 end
 
 -- Which recording to play this time (1 is `id`, the rest are `others`), given the one that

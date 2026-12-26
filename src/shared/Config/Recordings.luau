@@ -1,17 +1,18 @@
 --!strict
 
 --[[
-    How loud the recordings the Warden uses really are, so that they can be set against each
-    other by number: some of Roblox's library is fifty times quieter than the rest.
+    How loud the recordings the Warden, the sanctuary and Echo use really are, so that they can
+    be set against each other by number: some of Roblox's library is fifty times quieter than
+    the rest.
 
-    Measured in Studio on 25 Dec 2026 from the recordings themselves
+    Measured in Studio on 25 and 26 Dec 2026 from the recordings themselves
     (AudioPlayer:GetWaveformAsync). `level` is the loudness over the whole recording (RMS),
     `hit` how many seconds in the moment comes that everyone hears (its loudest, or the
     first that is nearly as loud; nil: at once, or it has none), and `seconds` how long it
-    really is.
+    really is. `takes`: it holds the same thing more than once, and each of them begins there.
 ]]
 
-export type Recording = { level: number, hit: number?, seconds: number }
+export type Recording = { level: number, hit: number?, takes: { number }?, seconds: number }
 
 local Recordings = {}
 
@@ -111,6 +112,26 @@ local measured: { [number]: Recording } = {
     [9114228311] = { level = 0.016, seconds = 38.91 },
     [9113203961] = { level = 0.015, seconds = 172.06 },
     [1839998022] = { level = 0.006, seconds = 94.06 },
+    -- The sanctuary and Echo. (Most of these are mostly silence: `level` is how loud they are
+    -- while they sound.)
+    [9114132512] = { level = 0.083, hit = 0.05, seconds = 5.38 },
+    [9125883521] = { level = 0.104, hit = 2.07, seconds = 5.65 },
+    [9125441158] = { level = 0.05, hit = 0.32, seconds = 10.54 },
+    [9112824733] = { level = 0.102, seconds = 46.01 },
+    [9048117400] = { level = 0.033, hit = 0.3, seconds = 7.29 },
+    [1842361194] = { level = 0.023, hit = 0.5, seconds = 6.23 },
+    [9120552550] = { level = 0.013, seconds = 27.02 },
+    [9120606523] = { level = 0.008, seconds = 56.01 },
+    [9117181539] = { level = 0.018, takes = { 0.72, 4.56 }, seconds = 7.37 },
+    [9117181886] = { level = 0.021, hit = 0.82, seconds = 5.8 },
+    [9114017276] = { level = 0.118, hit = 0.06, seconds = 1.11 },
+    [9125846808] = { level = 0.064, seconds = 0.58 },
+    [9113984526] = { level = 0.017, seconds = 1.18 },
+    [9116321214] = { level = 0.04, hit = 0.06, seconds = 0.48 },
+    [9117044099] = { level = 0.011, hit = 0.3, seconds = 1.56 },
+    [9120769279] = { level = 0.006, seconds = 6.07 },
+    [9116470868] = { level = 0.047, hit = 0.24, seconds = 2.52 },
+    [9113444620] = { level = 0.009, takes = { 0.48, 0.74 }, seconds = 2.1 },
 }
 table.freeze(measured)
 
@@ -125,10 +146,15 @@ function Recordings.gain(id: number): number
     return if recording ~= nil then math.min((REFERENCE / recording.level) ^ SHARE, MOST) else 1
 end
 
--- Where to start it so that it hits `lead` seconds later.
-function Recordings.startFor(id: number, lead: number): number
+-- Where to start it so that it hits `lead` seconds later. If it holds more than one take, `roll`
+-- (a random number from 0 to 1) says which.
+function Recordings.startFor(id: number, lead: number, roll: number?): number
     local recording = Recordings.of(id)
     local hit: number? = if recording ~= nil then recording.hit else nil
+    local takes: { number }? = if recording ~= nil then recording.takes else nil
+    if takes ~= nil then
+        hit = takes[math.min(math.floor((roll or 0) * #takes) + 1, #takes)]
+    end
     return if hit ~= nil then math.max(hit - lead, 0) else 0
 end
 

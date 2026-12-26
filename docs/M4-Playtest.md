@@ -550,7 +550,9 @@ The way to Echo. Without the art of Step 15 everything here is made of plain blo
 - [ ] Leave and rejoin: the songs you played are still played.
 - [ ] On the phone: the five buttons are easy to hit, and the clouds run smoothly.
 - [ ] The music is "Angels are Listening", your pick. Is it loud enough, and does it drop out of the way while you play the crystal?
-- [ ] The sounds are still stand-ins: the crystal uses the XP bell.
+- [ ] The crystal's voice is the chime you picked. The lowest blade is the note as you heard it, and each blade to the right is higher. Can you play the songs back by ear?
+- [ ] The wall: stone grinds and the ground rumbles for as long as it moves, single stones crack loose and settle, and as the doorway opens there is one warm chord with a shimmer over it.
+- [ ] You hear the water when you stand beside it, a soft stream along the walk and the falls at the edge, and it never drowns the music.
 - [ ] How hard are the songs? The notes and speeds are in `src/shared/Config/SanctuarySongs.luau`.
 
 ## Step 14: Echo wakes, and comes with you
@@ -593,7 +595,8 @@ for _, p in game.ReplicatedStorage.Art.Echo:GetDescendants() do if p:IsA("MeshPa
 - [ ] It is with you in the valley, the Quarry, the Undercroft and the temple, and it is still there after you leave and rejoin.
 - [ ] A friend sees your Echo, and you see theirs.
 - [ ] The objective follows: find a key like a feather, wind up the owl, then showing the Warden's head.
-- [ ] The owl's noises, the clockwork and the wings are stand-ins. You will get choices.
+- [ ] The owl hoots twice as it tips its head, and once more when it is free. Talk to it a few times: hoots, a short koo, a chirp or a soft purr, never the same twice running. Is any of them wrong for it?
+- [ ] The key clicks as it winds, the clockwork clatters as it starts, and each wing beat can be heard.
 
 ## Step 15: the real sanctuary
 
