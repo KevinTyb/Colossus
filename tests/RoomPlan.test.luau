@@ -110,7 +110,10 @@ test("Things on the floor don't stand in each other or before a door", function(
             for j = i + 1, #solids do
                 local b1, b2, b3, b4 = footprint(solids[j])
                 local isApart = a2 <= b1 + 0.01 or b2 <= a1 + 0.01 or a4 <= b3 + 0.01 or b4 <= a3 + 0.01
-                assert(isApart, `{what}: {one.name} and {solids[j].name}`)
+                -- (A scaffold is built round the block it belongs to.)
+                local isBuiltOn = string.sub(one.name, 1, 7) == "Knight_"
+                    and string.sub(solids[j].name, 1, 8) == "Scaffold"
+                assert(isApart or isBuiltOn, `{what}: {one.name} and {solids[j].name}`)
             end
             if turn ~= 0 then
                 local middle = -plan.size.deep / 2
@@ -163,6 +166,44 @@ test("In the drowned halls lies one fallen face, and the river is on both sides"
         for _, fall in plan.falls do
             assert(fall.y > fall.foot + 1, `{what}: it falls down`)
             assert(math.abs(fall.x) < plan.size.wide / 2 and -fall.z < plan.size.deep, `{what}: inside the room`)
+        end
+    end)
+end)
+
+test("The giants' workshop has every kind of block once in its corners", function()
+    each(function(plan, isBoss, turn, what, ways)
+        if string.sub(what, 1, 6) ~= "Giants" then
+            return
+        end
+        local counts: { [string]: number } = {}
+        for _, piece in plan.pieces do
+            counts[piece.name] = (counts[piece.name] or 0) + 1
+        end
+        local hasGreat = isBoss and turn ~= 0
+        assertEqual(counts.HeadBlock, 1, what)
+        assertEqual(counts.HandBlock, 1, what)
+        assertEqual(counts.ToolBench, 1, what)
+        assertEqual(counts.KnightDone, if hasGreat then 2 else 1, what)
+        assertEqual(counts.Cradle or 0, if hasGreat then 1 else 0, what)
+        assertEqual(counts.PlanWall or 0, if turn ~= 0 and ways == 1 and not isBoss then 1 else 0, what)
+        assertEqual(counts.Niche or 0, if turn ~= 0 and ways == 1 then 1 else 0, what)
+        local knights = (counts.Knight_A or 0) + (counts.Knight_B or 0)
+        assertEqual(knights, (if isBoss then 6 else 2) - (if turn ~= 0 then 1 else 0), what)
+        local lanterns = knights + (if hasGreat then 2 else 0)
+        assertEqual(counts.Lantern, lanterns, `{what}: a light for each of them, and two on her block`)
+        assertEqual(counts.Scaffold_A or 0, counts.Knight_A or 0, what)
+        assertEqual(counts.Scaffold_B or 0, counts.Knight_B or 0, what)
+        -- The high scaffold hides nobody who is finished, and the helmet looks into the room.
+        local deep = plan.size.deep
+        for _, piece in plan.pieces do
+            if piece.name == "HeadBlock" then
+                assert(piece.x < 0, `{what}: the helmet lies on the left`)
+            elseif piece.name == "KnightDone" and piece.x > 0 and piece.yaw == -90 and piece.z < -deep / 2 then
+                for _, other in plan.pieces do
+                    local isNext = other.x > 0 and other.z < -deep / 2 + 1
+                    assert(not (other.name == "Knight_A" and isNext) or other.z > piece.z + 40, `{what}: hidden`)
+                end
+            end
         end
     end)
 end)

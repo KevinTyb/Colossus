@@ -10,7 +10,7 @@
     all the scenery stands in the two strips beside it, against the side walls.
 ]]
 
-export type Kit = "DungeonKit" | "FoundryKit" | "HallsKit"
+export type Kit = "DungeonKit" | "FoundryKit" | "HallsKit" | "GiantsKit"
 export type Theme = "Foundry" | "Drowned" | "Giants"
 
 export type Size = {
@@ -35,7 +35,7 @@ export type Piece = {
     -- It has a part that glows, named "<name>_Glow".
     glows: boolean,
     -- Set against a wall by its back: its origin is this far out plus half its own depth. (In the
-    -- HallsKit the origin of such a piece is at its back already.)
+    -- HallsKit and the GiantsKit the origin of such a piece is at its back already.)
     againstWall: boolean,
     -- It hangs from its origin and swings.
     hangs: boolean,
@@ -52,7 +52,8 @@ export type Block = { wide: number, high: number, deep: number }
 --   Bed     what is under the water, and the walls down there
 --   Kerb    the edge of the dry floor
 --   Walk    a way over the water
-export type BoxKind = "Wall" | "Floor" | "Trim" | "Metal" | "Water" | "Bed" | "Kerb" | "Walk"
+--   Groove  the floor under the tracks of the unfinished giants
+export type BoxKind = "Wall" | "Floor" | "Trim" | "Metal" | "Groove" | "Water" | "Bed" | "Kerb" | "Walk"
 export type Box = {
     kind: BoxKind,
     x: number,
@@ -170,6 +171,17 @@ local THINGS: { [string]: Block } = table.freeze({
     ColumnBroken = { wide = 6, high = 12.1, deep = 7.3 },
     Lamp = { wide = 2.3, high = 9.5, deep = 2.3 },
     Weeper = { wide = 31.8, high = 39, deep = 9.9 },
+    -- The unfinished giants.
+    Knight_A = { wide = 24, high = 30, deep = 10.7 },
+    Knight_B = { wide = 24, high = 30, deep = 10.7 },
+    KnightDone = { wide = 13, high = 23.4, deep = 9 },
+    HeadBlock = { wide = 13.6, high = 11.9, deep = 10 },
+    HandBlock = { wide = 12.8, high = 10.7, deep = 9 },
+    Scaffold_A = { wide = 12.9, high = 17, deep = 5.9 },
+    Scaffold_B = { wide = 11.9, high = 9, deep = 4.9 },
+    ToolBench = { wide = 9, high = 4.4, deep = 3.7 },
+    LanternPost = { wide = 2.3, high = 9, deep = 2.2 },
+    Cradle = { wide = 32, high = 45, deep = 10 },
 }) :: any
 local MOULDS = table.freeze({ "MouldHand", "MouldHelm", "MouldSword", "MouldShut" })
 local NARROW = table.freeze({ "MouldHand", "MouldHelm", "MouldShut" })
@@ -199,9 +211,29 @@ local TEAR_WIDE = 0.6
 -- What hangs on the walls: ivy from this far under the roof, where the cornice hides its edge, and
 -- a lamp on a pillar's face.
 local IVY_UNDER, SCONCE_HIGH, PIER_OUT = 1.9, 9, 2
+-- A lantern's post before a pillar.
+local POST_OUT = 3.6
 -- The water's line on the walls ahead and behind you is a hair lower than at the sides: they cross
 -- in the corners, and would flicker.
 local LINE_LOWER = 0.03
+
+-- Linen that hangs down before a wall ahead or behind you, and under a beam: so far from the wall
+-- ahead, from the one at the side, and under the roof (its edge is behind the cornice).
+local CLOTH_OUT, CLOTH_IN, CLOTH_UNDER = 1.6, 15.1, 1.4
+-- In the boss's room the hollow and the finished knight are this far from the middle of the wall.
+local BESIDE_GREAT = 41.3
+-- The lanterns on the block that the Daughter was carved out of: so far along, up and out of the wall.
+local CRADLE_LANTERNS = table.freeze({ { 12.4, 21.4, 8 }, { -12.4, 12.6, 8 } }) :: { { number } }
+
+-- What belongs to each knight that is still in his block: a scaffold and the lantern on it, so far
+-- along from him, up, and out of the wall.
+type Beside = { scaffold: string, along: number, out: number, lantern: { number } }
+local BESIDE: { [string]: Beside } = {
+    Knight_A = { scaffold = "Scaffold_A", along = -7.45, out = 9.5, lantern = { -2.4, 12.15, 9.5 } },
+    Knight_B = { scaffold = "Scaffold_B", along = 7, out = 9.2, lantern = { 9.6, 5.15, 9.2 } },
+}
+-- What stands in the corners of their rooms besides the great helmet, each of it once.
+local CORNERS = table.freeze({ "KnightDone", "HandBlock", "Workplace" })
 
 -- Where the pillars of a wall stand along it, from its middle.
 function RoomPlan.piers(size: Size, isSide: boolean, hasDoor: boolean): { number }
@@ -374,7 +406,7 @@ function RoomPlan.make(isBoss: boolean, turns: { number }, theme: Theme, rolls: 
         then nil
         elseif theme == "Foundry" then "Furnace"
         elseif theme == "Drowned" then "Weeper"
-        else nil
+        else "Cradle"
 
     -- One side of the drowned halls. The river has it: whatever stands there, stands in the water.
     local function drown(sign: number, hasFace: boolean)
@@ -504,12 +536,101 @@ function RoomPlan.make(isBoss: boolean, turns: { number }, theme: Theme, rolls: 
         end
     end
 
+    -- One side of the unfinished giants' workshop: blocks on their tracks, and knights that are
+    -- still half in the stone.
+    local corners: { [number]: { [number]: string } } = { [-1] = {}, [1] = {} }
+    local knight = if rolls() < 0.5 then "Knight_A" else "Knight_B"
+    local blocks: { number } = if isBoss then { -2 * TILE, 0, 2 * TILE } else { 0 }
+    if theme == "Giants" then
+        -- The helmet looks into the room from the left. The others are where they fall.
+        corners[-1][if rolls() < 0.5 then -1 else 1] = "HeadBlock"
+        local left = table.clone(CORNERS :: any) :: { string }
+        for _, sign in { -1, 1 } do
+            for _, nearer in { -1, 1 } do
+                if corners[sign][nearer] == nil then
+                    local what = pick(left)
+                    table.remove(left, table.find(left, what))
+                    corners[sign][nearer] = what
+                end
+            end
+        end
+        if corners[1][-1] == "KnightDone" then
+            -- The high scaffold would hide the finished knight there. (They take turns, the left
+            -- side first.)
+            local before = #blocks - (if leads(turns, -1) then 1 else 0)
+            knight = if before % 2 == 0 then "Knight_B" else "Knight_A"
+        end
+    end
+    local function carve(sign: number)
+        local inner, wall, yaw = size.free / 2, size.wide / 2, -90 * sign
+        local isDoorSide = leads(turns, sign)
+        local track = sign * (inner + CHANNEL / 2)
+        box("Groove", track, -thick / 2, middle, CHANNEL, thick, size.deep)
+        for k = 1, size.deep / 8 do
+            put("GiantsKit", "Track", track, 0, -(k - 0.5) * 8, 0)
+        end
+        put("GiantsKit", "TrackEnd", track, 0, -0.8, 180)
+        put("GiantsKit", "TrackEnd", track, 0, -size.deep + 0.8, 0)
+
+        -- `out` is how far a thing that stands free is from the wall, by its middle.
+        local function stand(name: string, a: number, out: number?): Piece
+            local thing = put("GiantsKit", name, sign * (wall - (out or 0)), 0, middle + a, yaw)
+            thing.againstWall, thing.solid = out == nil, THINGS[name]
+            if name == "LanternPost" then
+                -- Its arm points to the middle of the wall.
+                thing.glows, thing.yaw = true, if a * sign > 0 then yaw + 180 else yaw
+            end
+            return thing
+        end
+        for _, nearer in { -1, 1 } do
+            local what = corners[sign][nearer]
+            -- So far from the wall ahead, or the one behind you.
+            local function from(far: number): number
+                return nearer * (size.deep / 2 - far)
+            end
+            if what == "KnightDone" then
+                stand("KnightDone", from(7.5))
+            elseif what == "HeadBlock" then
+                stand("HeadBlock", from(8), 7.4)
+            elseif what == "HandBlock" then
+                stand("HandBlock", from(7.6), 6)
+                put("GiantsKit", "HoistRope", sign * (wall - 6), size.high + 0.4, middle + from(7.6), yaw).hangs = true
+            else
+                stand("ToolBench", from(9), 3.1)
+                stand("Chips_A", from(5), 8)
+                stand("LanternPost", from(2.4), 5)
+            end
+        end
+        for _, a in blocks do
+            if a == 0 and isDoorSide then
+                for _, half in { -1, 1 } do
+                    stand("LanternPost", half * 8.9, 9)
+                end
+                stand("Chips_B", if rolls() < 0.5 then -11 else 11, 4.2)
+                continue
+            end
+            stand(knight, a)
+            local beside = BESIDE[knight]
+            stand(beside.scaffold, a + sign * beside.along, beside.out)
+            local lantern = stand("Lantern", a + sign * beside.lantern[1], beside.lantern[3])
+            lantern.y, lantern.glows = beside.lantern[2], true
+            knight = if knight == "Knight_A" then "Knight_B" else "Knight_A"
+        end
+        -- Linen from the ends of the first beam and the last.
+        for _, z in { -TILE, -size.deep + TILE } do
+            put("GiantsKit", pick({ "Cloth_A", "Cloth_B" }), sign * (wall - CLOTH_IN), size.high - 3, z, 0)
+        end
+    end
+
     -- The great fallen face lies in every one of the halls, on one side of it.
     local faceSide = if leads(turns, 1) then -1 elseif leads(turns, -1) then 1 elseif rolls() < 0.5 then -1 else 1
     for _, sign in { -1, 1 } do
         if theme == "Drowned" then
             drown(sign, sign == faceSide)
             continue
+        end
+        if theme == "Giants" then
+            carve(sign)
         end
         local isDoorSide = leads(turns, sign)
         local inner, wall = size.free / 2, size.wide / 2
@@ -518,7 +639,9 @@ function RoomPlan.make(isBoss: boolean, turns: { number }, theme: Theme, rolls: 
         local sideAt = sign * (inner + CHANNEL + side / 2)
         local yaw = -90 * sign
         -- The metal runs along the inner edge, and paving lies behind it.
-        box("Metal", channelAt, -METAL_UNDER - 0.5, middle, CHANNEL, 1, size.deep)
+        if theme == "Foundry" then
+            box("Metal", channelAt, -METAL_UNDER - 0.5, middle, CHANNEL, 1, size.deep)
+        end
         box("Floor", sign * (wall - side / 2 + thick / 2), -thick / 2, middle, side + thick, thick, size.deep)
         for k = 1, size.deep / TILE do
             put("DungeonKit", "FloorSide", sideAt, 0, -(k - 0.5) * TILE, 0)
@@ -598,8 +721,17 @@ function RoomPlan.make(isBoss: boolean, turns: { number }, theme: Theme, rolls: 
         end
     end
     if great ~= nil then
-        local piece = put(if theme == "Foundry" then "FoundryKit" else "HallsKit", great, 0, 0, -size.deep, 0)
+        local kit: Kit = if theme == "Foundry"
+            then "FoundryKit"
+            elseif theme == "Drowned" then "HallsKit"
+            else "GiantsKit"
+        local piece = put(kit, great, 0, 0, -size.deep, 0)
         piece.glows, piece.againstWall, piece.solid = true, true, THINGS[great]
+    end
+    if great == "Cradle" then
+        for _, at in CRADLE_LANTERNS do
+            put("GiantsKit", "Lantern", at[1], at[2], -size.deep + at[3], 0).glows = true
+        end
     end
     if great == "Weeper" then
         for _, sign in { -1, 1 } do
@@ -619,33 +751,48 @@ function RoomPlan.make(isBoss: boolean, turns: { number }, theme: Theme, rolls: 
             end
         end
     end
-    if theme == "Drowned" then
-        -- The dry walls, ahead and behind you: a lamp on each pillar, ivy between them, and where
-        -- nothing else is, the carving of the giants who walked into the river.
+    if theme ~= "Foundry" then
+        -- The walls ahead and behind you, over the dry floor: a light at each pillar, and between
+        -- them ivy, or linen and the hollow where one of the giants stood. Where nothing else is,
+        -- there is a picture: the giants who walked into the river, or the plan of the Daughter.
         for _, wall in walls(size, turns) do
             if wall.alongX == 0 then
                 continue
             end
+            local kit: Kit = if theme == "Drowned" then "HallsKit" else "GiantsKit"
+            local isAhead = wall.yaw == 0
             local function hang(name: string, a: number, y: number, out: number): Piece
-                local piece = put(
-                    "HallsKit",
-                    name,
-                    wall.x + wall.alongX * a,
-                    y,
-                    wall.z + math.cos(math.rad(wall.yaw)) * out,
-                    wall.yaw
-                )
+                local front = math.cos(math.rad(wall.yaw))
+                local piece = put(kit, name, wall.x + wall.alongX * a, y, wall.z + front * out, wall.yaw)
                 piece.againstWall = true
                 return piece
             end
             for _, a in RoomPlan.piers(size, false, wall.hasDoor) do
-                hang("Sconce", a, SCONCE_HIGH, PIER_OUT).glows = true
+                if theme == "Drowned" then
+                    hang("Sconce", a, SCONCE_HIGH, PIER_OUT).glows = true
+                else
+                    local post = hang("LanternPost", a, 0, POST_OUT)
+                    post.glows, post.yaw = true, if a > 0 then wall.yaw + 180 else wall.yaw
+                end
             end
+            local hollow = if theme == "Giants"
+                    and isAhead
+                    and not wall.hasDoor
+                then (if rolls() < 0.5 then -1 else 1)
+                else 0
             for _, side in { -1, 1 } do
-                hang(pick({ "Ivy_A", "Ivy_B" }), side * 1.5 * TILE, size.high - IVY_UNDER, 0)
+                if theme == "Drowned" then
+                    hang(pick({ "Ivy_A", "Ivy_B" }), side * 1.5 * TILE, size.high - IVY_UNDER, 0)
+                elseif side == hollow then
+                    hang("Niche", side * (if isBoss then BESIDE_GREAT else 24.6), 0, 0)
+                elseif hollow ~= 0 and isBoss then
+                    hang("KnightDone", side * BESIDE_GREAT, 0, 0).solid = THINGS.KnightDone
+                else
+                    hang(pick({ "Cloth_A", "Cloth_B" }), side * 1.5 * TILE, size.high - CLOTH_UNDER, CLOTH_OUT)
+                end
             end
             if not wall.hasDoor and great == nil then
-                hang("Relief", 0, 0, 0).glows = true
+                hang(if theme == "Drowned" then "Relief" else "PlanWall", 0, 0, 0).glows = true
             end
         end
     end

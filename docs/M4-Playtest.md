@@ -1400,3 +1400,33 @@ Your wishes of 2 January. Nothing to import.
 
 - [ ] Every blessing says its number, such as "+20% damage" or "-16% damage taken". When you have it already, the stone shows what both together give ("+40% damage").
 - [ ] The gates say how much of your lost health comes back, in percent.
+
+## Step 36: the Unfinished Giants
+
+The third floor is the workshop where the last giants were being carved when everything stopped. The swordswoman's own room shows the block she was made from.
+
+**Import first**: `~/Documents/GiantsKit/GiantsKit.fbx` into **ServerStorage > Art**, with the 3D Importer (Scale Unit = Stud), named `GiantsKit`. Then run this once in the command bar, and save:
+
+```lua
+for _, p in game.ServerStorage.Art.GiantsKit:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
+**To go straight there**: `TestDungeonRoom` 9 is the first of its rooms, 12 the swordswoman.
+
+**The rooms**
+
+- [ ] The floor in the middle is empty. The knights, the blocks and the scaffolds stand at the sides, behind a track you can walk over.
+- [ ] Every corner has something else in it: a finished knight, a great helmet, a hand, a place to work.
+- [ ] Nothing floats, flickers or stands in a wall. The scaffolds fit round their knights.
+- [ ] The light is cold and blue, and the lanterns are warm.
+- [ ] Nobody can climb the knights, the blocks or the scaffolds.
+
+**Her room**
+
+- [ ] The great block stands across from you, with her outline shining in it. You see at once that it is her.
+- [ ] She has room to dance, and nothing of the scenery is in her way.
+
+**Tell me**
+
+- Do the three floors feel like three different places?
+- Is this one bright enough to see her blade coming?

@@ -6,8 +6,8 @@
     A room stands at its `entry`: the middle of its doorway on the floor, looking in (-Z). What
     stands where in it is worked out in Shared/Dungeon/RoomPlan. Everything solid is a plain
     block. With the kits in ServerStorage.Art (DungeonKit for the walls and floors of every
-    floor, FoundryKit for the first one, HallsKit for the second) the blocks can't be seen; without
-    them they are stone.
+    floor, FoundryKit for the first one, HallsKit for the second, GiantsKit for the third) the
+    blocks can't be seen; without them they are stone.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -43,7 +43,14 @@ local LAMPS: { [string]: { number } } = table.freeze({
     ColumnBroken = { 18, 0.8 },
     Sconce = { 26, 1.3 },
     Relief = { 20, 0.8 },
+    Lantern = { 26, 1.5 },
+    LanternPost = { 26, 1.5 },
+    PlanWall = { 18, 0.6 },
+    Cradle = { 44, 1.5 },
 })
+-- What glows in another colour than the rest of its floor: fire in the giants' lanterns.
+local FLAME = Color3.fromHex("#FFB050")
+local FLAMES: { [string]: boolean } = { Lantern = true, LanternPost = true }
 
 -- The colour of the kit's floors.
 local PAVING = Color3.fromHex("#8F8D88")
@@ -57,11 +64,16 @@ local GATE_SECONDS = 1.1
 local GATE_IN, GATE_LIFT = 0.5, DOOR_HIGH - 0.1
 local SHELL = "DungeonKit"
 -- Each kit's pieces are named with this before their own name.
-local PREFIX: { [string]: string } = { DungeonKit = "VV_DK_", FoundryKit = "VV_FY_", HallsKit = "VV_HL_" }
+local PREFIX: { [string]: string } =
+    { DungeonKit = "VV_DK_", FoundryKit = "VV_FY_", HallsKit = "VV_HL_", GiantsKit = "VV_GT_" }
 -- A piece of each kit whose middle lies in front of its origin: if it lies behind, the importer
 -- has turned the whole kit half round.
-local TELLS: { [string]: string } =
-    { DungeonKit = "VV_DK_DoorWall", FoundryKit = "VV_FY_Pipes_A", HallsKit = "VV_HL_Roots_A" }
+local TELLS: { [string]: string } = {
+    DungeonKit = "VV_DK_DoorWall",
+    FoundryKit = "VV_FY_Pipes_A",
+    HallsKit = "VV_HL_Roots_A",
+    GiantsKit = "VV_GT_Knight_A",
+}
 -- These are solid themselves as well, because the camera only stops at what can be seen.
 local STOPS_CAMERA = { "Wall", "Floor", "Ceiling", "PassageWall", "PassageRoof", "PassageFloor" }
 -- Machines come out this far from the scenery and from the doors, at least.
@@ -353,8 +365,9 @@ local function dress(plan: RoomPlan.Plan, entry: CFrame, glowing: Color3, folder
             continue
         end
         local at = entry * CFrame.new(piece.x, piece.y, piece.z) * CFrame.Angles(0, math.rad(piece.yaw), 0)
-        local isHalls = piece.kit == "HallsKit"
-        if piece.againstWall and not isHalls then
+        -- (These have the origin of what stands at a wall at its back.)
+        local hasBack = piece.kit == "HallsKit" or piece.kit == "GiantsKit"
+        if piece.againstWall and not hasBack then
             at *= CFrame.new(0, 0, size.Z / 2)
         end
         local parent = if piece.isCrane then crane else folder
@@ -366,7 +379,8 @@ local function dress(plan: RoomPlan.Plan, entry: CFrame, glowing: Color3, folder
         end
         if piece.glows then
             local isDoor = piece.name == "DoorWall"
-            local glow = kitGlow(piece.kit, piece.name, at, if isDoor then SHUT else glowing, parent)
+            local color = if FLAMES[piece.name] then FLAME else glowing
+            local glow = kitGlow(piece.kit, piece.name, at, if isDoor then SHUT else color, parent)
             if glow ~= nil then
                 if isDoor then
                     marks[piece.yaw] = glow
@@ -375,7 +389,7 @@ local function dress(plan: RoomPlan.Plan, entry: CFrame, glowing: Color3, folder
                 end
                 local given: { number }? = LAMPS[piece.name]
                 if given ~= nil then
-                    lamp(glow, glowing, given[1], given[2])
+                    lamp(glow, color, given[1], given[2])
                 end
             end
         end
@@ -383,13 +397,13 @@ local function dress(plan: RoomPlan.Plan, entry: CFrame, glowing: Color3, folder
         if solid ~= nil then
             -- Up to the roof, so that nobody waits out a fight on top of it.
             local wide, deep = math.min(size.X, solid.wide), solid.deep
-            if not isHalls then
+            if not hasBack then
                 deep = math.min(size.Z, deep)
             end
             Build.part(
                 "Solid",
                 Vector3.new(wide, plan.size.high, deep),
-                at * CFrame.new(0, plan.size.high / 2, if isHalls and piece.againstWall then deep / 2 else 0),
+                at * CFrame.new(0, plan.size.high / 2, if hasBack and piece.againstWall then deep / 2 else 0),
                 Palette.Ink,
                 folder,
                 { transparency = 1, castShadow = false }
@@ -481,7 +495,14 @@ function DungeonBuild.room(
     for _, box in plan.boxes do
         local at = entry * CFrame.new(box.x, box.y, box.z)
         local measures = Vector3.new(box.wide, box.high, box.deep)
-        if WETS[box.kind] then
+        if box.kind == "Groove" then
+            -- (Never hidden: it is seen between the tracks. A hair lower than the floor beside it.)
+            Build.part("Groove", measures, at * CFrame.new(0, -0.04, 0), WALL, folder, {
+                material = Enum.Material.Slate,
+                castShadow = false,
+            })
+            continue
+        elseif WETS[box.kind] then
             wetBox(box.kind, measures, at, folder)
             continue
         elseif box.kind ~= "Metal" then
