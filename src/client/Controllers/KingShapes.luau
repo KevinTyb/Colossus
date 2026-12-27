@@ -14,6 +14,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BruteFight = require(Shared:WaitForChild("Combat"):WaitForChild("BruteFight"))
 local KingFight = require(Shared:WaitForChild("Config"):WaitForChild("KingFight"))
 
+local BruteShapes = require(script.Parent.BruteShapes)
+
 --[[
     A shape:
       lift, ahead      his body, up or down from where it is when he rests, and forward
@@ -23,7 +25,7 @@ local KingFight = require(Shared:WaitForChild("Config"):WaitForChild("KingFight"
       rx, ry, rz       his right fist: to the right, how high over the floor (0: resting on it),
                        and forward; lx, ly, lz his left
 ]]
-export type Key = { [string]: number }
+export type Key = BruteShapes.Key
 
 local KingShapes = {}
 
@@ -44,13 +46,8 @@ local READY: Key = table.freeze({
 })
 KingShapes.Ready = READY
 
-local function key(changes: { [string]: number }, from: Key?): Key
-    local made = table.clone(from or READY)
-    for name, value in changes do
-        assert(made[name] ~= nil, name)
-        made[name] = value
-    end
-    return table.freeze(made)
+local function key(changes: Key, from: Key?): Key
+    return BruteShapes.key(from or READY, changes)
 end
 
 -- The same the other way round.
@@ -187,23 +184,12 @@ local FLYING = key({
 -- He beats on the floor with one fist and then the other.
 local BEATS_HIGH = 5
 
-local function smooth(k: number): number
-    local x = math.clamp(k, 0, 1)
-    return x * x * (3 - 2 * x)
-end
-
-function KingShapes.mix(a: Key, b: Key, k: number): Key
-    local made: Key = {}
-    for name, value in a do
-        made[name] = value + (b[name] - value) * k
-    end
-    return made
-end
+local mix, smooth = BruteShapes.mix, BruteShapes.smooth
 
 local function sweepAt(step: BruteFight.Step, k: number, isLeft: boolean): Key
     local over = BruteFight.swung(k)
     local shape = table.clone(
-        KingShapes.mix(
+        mix(
             if isLeft then mirrored(SWEEP_BACK) else SWEEP_BACK,
             if isLeft then mirrored(SWEEP_OVER) else SWEEP_OVER,
             over
@@ -263,42 +249,40 @@ local function strikeAt(step: BruteFight.Step, k: number): Key
     elseif step.kind == "Slam" then
         local high, down = slamOf(step)
         local falls = math.clamp(k / BruteFight.SlamLands, 0, 1)
-        return KingShapes.mix(high, down, falls * falls)
+        return mix(high, down, falls * falls)
     elseif step.kind == "Slide" then
-        return if k < 0.82
-            then KingShapes.mix(DUG_IN, FLAT, smooth(k / 0.16))
-            else KingShapes.mix(FLAT, STOPS, smooth((k - 0.82) / 0.18))
+        return if k < 0.82 then mix(DUG_IN, FLAT, smooth(k / 0.16)) else mix(FLAT, STOPS, smooth((k - 0.82) / 0.18))
     elseif step.kind == "Leap" then
         -- Up with his fists behind him, over the top with both of them raised, and down.
         local x = math.clamp(k / BruteFight.LeapLands, 0, 1)
         if x < 0.55 then
-            return KingShapes.mix(
+            return mix(
                 if x < 0.12 then CROUCH else FLYING,
                 if x < 0.12 then FLYING else HIGH,
                 smooth(if x < 0.12 then x / 0.12 else (x - 0.12) / 0.43)
             )
         end
-        return KingShapes.mix(HIGH, DOWN, ((x - 0.55) / 0.45) ^ 3)
+        return mix(HIGH, DOWN, ((x - 0.55) / 0.45) ^ 3)
     end
     return callAt(k)
 end
 
--- His shape `k` (0 to 1) of the way through a stage of a step.
-function KingShapes.at(id: string, index: number, stage: string, k: number): Key
-    local step = BruteFight.stepOf(KingFight, id, index)
-    if step == nil then
-        return READY
-    end
-    if stage == "Tell" then
-        -- (From where the last blow left him.)
-        local before = BruteFight.stepOf(KingFight, id, index - 1)
-        local from = if before ~= nil then strikeAt(before, 1) else READY
-        return KingShapes.mix(from, windOf(step), smooth(k / 0.7))
-    elseif stage == "Strike" then
+-- (It takes him a while to pick himself up.)
+local MOVES: BruteShapes.Moves = {
+    fight = KingFight,
+    ready = READY,
+    wind = function(_id: string, _index: number, step: BruteFight.Step): Key
+        return windOf(step)
+    end,
+    strike = function(_id: string, _index: number, step: BruteFight.Step, k: number): Key
         return strikeAt(step, k)
-    end
-    -- It takes him a while to pick himself up.
-    return KingShapes.mix(strikeAt(step, 1), READY, smooth((k - 0.4) / 0.6))
+    end,
+    winds = 0.7,
+    lies = 0.4,
+}
+
+function KingShapes.at(id: string, index: number, stage: string, k: number): Key
+    return BruteShapes.at(MOVES, id, index, stage, k)
 end
 
 return KingShapes

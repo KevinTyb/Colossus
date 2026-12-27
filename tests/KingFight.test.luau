@@ -80,7 +80,7 @@ end)
 
 test("The dungeon's Scrap King is this one", function()
     local boss = Dungeon.bosses[1]
-    assertEqual(boss.mind, "King")
+    assertEqual(Dungeon.mindOf(boss, 1), "King")
     assertEqual(boss.scale, KingFight.scale)
     assertEqual(boss.damage, KingFight.damage)
 end)
