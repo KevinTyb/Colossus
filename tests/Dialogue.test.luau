@@ -113,14 +113,6 @@ test("The Warden's head can be shown to the Tinker and the Groundskeeper, once e
     end
 end)
 
-test("The Salvager has no work before the Groundskeeper is awake", function()
-    local salvager = Dialogue.get("Salvager")
-    assertEqual(salvager.requiresAwakened, nil, "he can be talked to from the start")
-    assert(string.find(Dialogue.greetingFor(salvager, 1, {}), "no work") ~= nil, "and says so")
-    -- (The Groundskeeper's gift is the second tier.)
-    assert(string.find(Dialogue.greetingFor(salvager, 2, {}), "three jobs") ~= nil, "then he has three jobs")
-end)
-
 test("Ids are checked", function()
     assertEqual(Dialogue.isDialogueId("Tinker"), true, "Tinker")
     assertEqual(Dialogue.isDialogueId("Nobody"), false, "unknown")

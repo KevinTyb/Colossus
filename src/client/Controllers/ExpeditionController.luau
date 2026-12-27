@@ -204,8 +204,6 @@ function ExpeditionController.start(remotes: Folder)
         prompt.HoldDuration = 0
         prompt.MaxActivationDistance = Expeditions.GiverReach
         prompt.RequiresLineOfSight = false
-        -- Under "Talk", over the front of his counter.
-        prompt.UIOffset = Vector2.new(0, -58)
         prompt.Enabled = ExpeditionDay.isUnlocked()
         prompt.Parent = instance
         prompts[instance] = prompt

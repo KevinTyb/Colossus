@@ -881,8 +881,7 @@ Until it is imported, a boat and a man of plain blocks stand there, and everythi
 
 - [ ] Walk up: he waves his brass arm and calls something out, which stands over his head for a few seconds. His head follows you.
 - [ ] Head and arm move without gaps at the neck and the elbow.
-- [ ] **Jobs** (E) opens the same menu as before, and **Talk** (T) lets you ask him about his boat, his arm, the Tinker and more. The two buttons stand one above the other and don't cover his face, on a phone either.
+- [ ] **Jobs** (E) opens the same menu as before. It stands over his counter and doesn't cover his face, on a phone either. There is no Talk: he only has work for you.
 - [ ] On the board behind him hangs one paper for each job of the day. It is gone once that job is paid, and there are three again the next day (`TestExpeditionDay`).
 - [ ] Take a job and close the menu: he has a word about it. Come back when it is done and take your pay: he rings his bell.
 - [ ] In a save where the Groundskeeper still sleeps there are no jobs, and he says why.
-- [ ] With Echo awake, show it to him. (Then think of what the Tinker said about it.)
