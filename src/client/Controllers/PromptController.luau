@@ -44,6 +44,7 @@ local ICONS: { [string]: UiArt.SpriteName } = {
     ["Place Energy Conduit"] = "IconEnergyConduit",
     ["Talk to it"] = "IconOwl",
     ["Go down"] = "IconBlade",
+    ["All runs"] = "IconGuide",
     ["Go back up"] = "IconGuardianCore",
 }
 local KEY_NAMES: { [Enum.KeyCode]: string } = {

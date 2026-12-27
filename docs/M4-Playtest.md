@@ -1147,7 +1147,8 @@ If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. A 
 - [ ] It fits your figure, moves with your arms and legs, and stays on when you walk, dash, fight and come back after a fall.
 - [ ] Pieces of different sets go together, without gaps between them. The shoulders belong to the arms.
 - [ ] The Restorers' mantle and the Daughter's coat are stiff. Run, jump and dash in them: tell me if the legs come through so much that it bothers you.
-- [ ] A helmet hides your hair and hat, and they come back when you take it off. The Daughter's Circlet leaves your hair as it is.
+- [ ] Bend and run: nothing of your own arms, legs or body sticks out of a finished piece, and all of it is back when you take the piece off.
+- [ ] A helmet hides your hair and hat, and they come back when you take it off. The Daughter's Circlet and the Gearwright's Eyeglass leave your hair as it is.
 - [ ] Your sword and pick still hang on your back without cutting through the armour.
 
 **In the Journal**
@@ -1163,3 +1164,23 @@ If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. A 
 
 - [ ] The names and the lines about the pieces are mine, and so is which set has which rarity. What would you change?
 - [ ] Is the moment when a piece comes up big enough for a Legendary one?
+
+## Step 29: the boards, and the quick way down
+
+A stone stands in the Camp now, behind you to the right as you arrive. It shows the ten best runs of the week and takes you straight down. It is made of plain parts for now. Nothing to import.
+
+**In Studio.** The board needs Studio to be allowed to save: Game Settings, Security, "Enable Studio Access to API Services". Studio has a board of its own, so nothing you try gets onto the real one.
+
+- [ ] The stone doesn't stand in anybody's way, and nothing of the Camp runs into it.
+- [ ] Before you have ever been in the dungeon it only shows the board. Once you have, "Go down" is there too.
+- [ ] When you go in by the stone you come back up at the stone, also after a fall. When you go in by the door in the Lion's hall you come back up there.
+- [ ] A run that begins in room 1 is on the stone a few seconds after its first boss, or when it ends. (`TestDungeonRoom` has to be 1 for that.)
+- [ ] A longer run is higher, and between two of the same length the faster one. A worse run changes nothing.
+- [ ] Your own line is teal. You can read it all from where the board catches your eye.
+
+**The best of all time, and your friends.** Roblox makes these two boards itself. They only work in the published game, and you have to switch them on once:
+
+1. Publish the game and clear at least one room in it, so that the store exists.
+2. Open the [Creator Hub](https://create.roblox.com/dashboard/creations) and choose the game.
+3. Register the ordered data store `DungeonRooms` for the leaderboard, and switch the leaderboard on. ([Roblox's guide](https://create.roblox.com/docs/players/leaderboards))
+4. In the game, press T at the stone ("All runs"). Roblox's list of players opens with those boards in it, and closes when you walk away.

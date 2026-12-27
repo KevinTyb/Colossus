@@ -2,7 +2,8 @@
 
 --[[
     A run through the Buried Foundry on this player's own screen (server DungeonService, rules:
-    Shared/Dungeon/Dungeon): the prompt at the door in the Lion's hall, the black screen on the
+    Shared/Dungeon/Dungeon): the prompt at the door in the Lion's hall and, for those who have been
+    down before, at the stone in the Camp; the black screen on the
     way, the dungeon's own light and music, the line at the top (floor, room, machines left and
     the clock) with your blessings under it, the boss's bar, the light after a boss, the armour it
     leaves, and how far you came.
@@ -29,6 +30,7 @@ local BossController = require(script.Parent.BossController)
 local DuelistActor = require(script.Parent.DuelistActor)
 local DungeonBlessings = require(script.Parent.DungeonBlessings)
 local DungeonFx = require(script.Parent.DungeonFx)
+local DungeonStoneController = require(script.Parent.DungeonStoneController)
 local DungeonScenery = require(script.Parent.DungeonScenery)
 local DungeonTwistFx = require(script.Parent.DungeonTwistFx)
 local EnemyFxController = require(script.Parent.EnemyFxController)
@@ -97,11 +99,12 @@ local function refreshDoors()
     local state = StateController.get()
     local isOpen = state ~= nil and not isIn and state.flags[NEEDS] == true
     local best = if state ~= nil then state.dungeon.rooms else 0
+    local knowsTheWay = state ~= nil and state.dungeon.runs > 0
     for mark, prompt in entries do
         if mark.Parent == nil then
             entries[mark] = nil
         else
-            prompt.Enabled = isOpen
+            prompt.Enabled = isOpen and (knowsTheWay or mark:GetAttribute("KnowsTheWay") ~= true)
             prompt.ObjectText = if best > 0
                 then `{Dungeon.Name}  ·  your best: {Dungeon.count(best)}`
                 else Dungeon.Name
@@ -556,6 +559,7 @@ function DungeonController.start(remotes: Folder)
     buildScreen()
     DungeonScenery.start()
     DuelistActor.start()
+    DungeonStoneController.start()
     event.OnClientEvent:Connect(onRemote)
     for _, mark in CollectionService:GetTagged("DungeonDoor") do
         setUpDoor(mark)

@@ -10,7 +10,8 @@
     of the blocks in Config/ArmourLooks.
 
     A helmet hides the hats and mostly the hair under it, and the other pieces hide the clothes
-    that would show through. They come back when the piece is taken off.
+    that would show through, and the limb itself: its square corners would stick out where the
+    figure bends. They come back when the piece is taken off.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +22,7 @@ local ArmourLooks = require(script.Parent.Parent.Config.ArmourLooks)
 export type Worn = { [Armour.SlotId]: string }
 
 local MODEL = "Armour"
--- On an accessory's handle while it is hidden: how see-through it was before.
+-- On an accessory's handle or a limb while it is hidden: how see-through it was before.
 local HID = "HiddenByArmour"
 
 -- What a piece in this place hides.
@@ -48,6 +49,8 @@ local HIDES: { [Armour.SlotId]: { Enum.AccessoryType } } = {
 -- day, and those that come on Mondays.
 local KITS = { "Armour", "ArmourFirstDay", "ArmourMondays" }
 local PREFIX = "VV_AR_"
+-- What still shows of you in a finished piece: your hands, and your face in an open helmet.
+local SHOWS: { [ArmourLooks.LimbId]: boolean? } = { Head = true, Hand = true }
 -- What the sets are called in the art, where that isn't their id.
 local ART_NAMES: { [string]: string } = { Swordswoman = "UnfinishedDaughter" }
 
@@ -118,6 +121,11 @@ local function isTurned(set: string): boolean
     return right ~= nil and left ~= nil and right.Position.X < left.Position.X
 end
 
+-- Whether this set has its finished pieces, and isn't built of blocks.
+local function isFinished(set: Armour.SetId): boolean
+    return artOf(`{ART_NAMES[set] or set}_Head`) ~= nil
+end
+
 -- The meshes of a piece on one limb. Nil if the set has none.
 local function meshes(
     piece: Armour.Piece,
@@ -127,7 +135,7 @@ local function meshes(
     parent: Instance
 ): { BasePart }?
     local set = ART_NAMES[piece.set] or piece.set
-    if artOf(`{set}_Head`) == nil then
+    if not isFinished(piece.set) then
         return nil
     end
     local at = if isTurned(set) then limb * CFrame.Angles(0, math.pi, 0) else limb
@@ -206,6 +214,17 @@ local function kindOf(accessory: Accessory): Enum.AccessoryType
     return Enum.AccessoryType.Unknown
 end
 
+local function hide(part: BasePart, isHidden: boolean)
+    local before = part:GetAttribute(HID)
+    if isHidden and before == nil then
+        part:SetAttribute(HID, part.Transparency)
+        part.Transparency = 1
+    elseif not isHidden and type(before) == "number" then
+        part.Transparency = before
+        part:SetAttribute(HID, nil)
+    end
+end
+
 -- Hides what would show through what they wear, and shows the rest again.
 function ArmourBody.cover(figure: Model, worn: Worn)
     local hidden: { [Enum.AccessoryType]: boolean } = {}
@@ -224,15 +243,16 @@ function ArmourBody.cover(figure: Model, worn: Worn)
         if handle == nil or not handle:IsA("BasePart") then
             continue
         end
-        local before = handle:GetAttribute(HID)
-        if hidden[kindOf(accessory :: Accessory)] then
-            if before == nil then
-                handle:SetAttribute(HID, handle.Transparency)
-                handle.Transparency = 1
+        hide(handle, hidden[kindOf(accessory :: Accessory)] == true)
+    end
+    for _, slot: Armour.SlotId in Armour.slots do
+        local piece = Armour.piece(worn[slot])
+        for _, id: ArmourLooks.LimbId in ArmourLooks.Covers[slot] do
+            if not SHOWS[id] then
+                for limb in limbsOf(figure, id) do
+                    hide(limb, piece ~= nil and isFinished(piece.set))
+                end
             end
-        elseif type(before) == "number" then
-            handle.Transparency = before
-            handle:SetAttribute(HID, nil)
         end
     end
 end

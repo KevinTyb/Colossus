@@ -111,7 +111,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#8C6B4E", material = "CorrodedMetal" },
         dark = { color = "#40372F", material = "Metal" },
-        light = "#FF9A45",
+        light = "#FF8A2C",
     },
     TwinSentinels = {
         name = "The Two Sentinels' armour",
@@ -135,7 +135,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#8F978C", material = "Metal" },
         dark = { color = "#39433F", material = "Slate" },
-        light = "#6FE3D2",
+        light = "#3EF2D0",
     },
     Swordswoman = {
         name = "The Unfinished Daughter's armour",
@@ -159,7 +159,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#D3CBBA", material = "Limestone" },
         dark = { color = "#5A5149", material = "Fabric" },
-        light = "#F6E7BE",
+        light = "#FFD27A",
         keepsHair = true,
     },
     Restorer = {
@@ -184,7 +184,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#41575C", material = "Fabric" },
         dark = { color = "#262E33", material = "Fabric" },
-        light = "#7CF5DC",
+        light = "#3EF2D0",
     },
     Ashwalker = {
         name = "The Ashwalker's armour",
@@ -232,7 +232,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#A67C3F", material = "Metal" },
         dark = { color = "#27405A", material = "Fabric" },
-        light = "#8FE6B4",
+        light = "#E8F4FF",
     },
     Stormcaller = {
         name = "The Stormcaller's armour",
@@ -256,7 +256,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#39414F", material = "Metal" },
         dark = { color = "#1E222B", material = "Fabric" },
-        light = "#DCEBFF",
+        light = "#E8F4FF",
     },
     Bloomwarden = {
         name = "The Bloomwarden's armour",
@@ -280,10 +280,11 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#6B5238", material = "Wood" },
         dark = { color = "#4C6A35", material = "Grass" },
-        light = "#FFC4DD",
+        light = "#FFB040",
     },
     Gearwright = {
         name = "The Gearwright's armour",
+        keepsHair = true,
         pieces = {
             Helmet = {
                 name = "Gearwright's Eyeglass",
@@ -328,7 +329,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#C9D6DE", material = "Metal" },
         dark = { color = "#5F7488", material = "Fabric" },
-        light = "#9FE3FF",
+        light = "#9CE4FF",
     },
     Lanternkeeper = {
         name = "The Lanternkeeper's coat",
@@ -352,7 +353,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#2F4A3A", material = "Fabric" },
         dark = { color = "#1F2A24", material = "Fabric" },
-        light = "#FFC062",
+        light = "#FFB040",
     },
     Sunforged = {
         name = "The Sunforged armour",
@@ -376,7 +377,7 @@ local looks: { [Armour.SetId]: Look } = {
         },
         metal = { color = "#EFE7D6", material = "Marble" },
         dark = { color = "#B8893B", material = "Metal" },
-        light = "#FFE08A",
+        light = "#FFD27A",
     },
 }
 ArmourLooks.looks = table.freeze(looks)
