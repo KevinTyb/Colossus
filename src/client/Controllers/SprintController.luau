@@ -69,7 +69,9 @@ local function dash()
     local state = StateController.get()
     local level = if state ~= nil then Progression.levelForXp(state.xp) else 1
     local now = os.clock()
-    if not Dash.canDash(level, lastDash, now) then
+    -- (Quicker feet, for as long as a blessing of the dungeon lasts.)
+    local wait = Players.LocalPlayer:GetAttribute("DashWait")
+    if not Dash.canDash(level, lastDash, now, if type(wait) == "number" then wait else nil) then
         return
     end
     local character = Players.LocalPlayer.Character

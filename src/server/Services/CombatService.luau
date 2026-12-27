@@ -29,6 +29,7 @@ local Health = require(Shared.Combat.Health)
 local Remotes = require(Shared.Net.Remotes)
 local Strike = require(Shared.Combat.Strike)
 
+local DungeonPowers = require(script.Parent.DungeonPowers)
 local EnemyService = require(script.Parent.EnemyService)
 local GauntletService = require(script.Parent.GauntletService)
 local Net = require(script.Parent.Net)
@@ -135,6 +136,10 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
                 elseif charge > 0 then Strike.chargedMultiplier(charge)
                 else Strike.comboMultiplier(step)
         )
+    local powers = DungeonPowers.of(player)
+    if powers ~= nil then
+        damage *= powers.damage * (if charge > 0 then powers.charged else 1)
+    end
     damage = math.floor(damage + 0.5)
 
     -- The dive lands where the client flew the character, which the server may not
@@ -182,25 +187,32 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
         end
     end
     if charge > 0 then
-        local hitAny = false
+        local hits: { EnemyService.Target } = {}
+        local further = if powers ~= nil then powers.chargedReach else 0
         local targets: { string } = if isDive
-            then Strike.pickDiveTargets(candidates)
-            else Strike.pickCleaveTargets(candidates)
+            then Strike.pickDiveTargets(candidates, further)
+            else Strike.pickCleaveTargets(candidates, further)
         for _, id in targets do
             local enemy = byId[id]
             if enemy ~= nil and clearLine(character, origin, enemy) then
-                hitAny = true
+                table.insert(hits, enemy)
                 enemy.damage(player, damage)
             end
         end
-        if not hitAny and not ShaftService.onStrike(player, data) then
+        for _, enemy in hits do
+            EnemyService.struckHard(enemy.id)
+        end
+        DungeonPowers.struck(player, hits, damage, origin, look, "Charged")
+        if #hits == 0 and not ShaftService.onStrike(player, data) then
             ArchiveService.onStrike(player, data)
         end
         return
     end
     local targetId = Strike.pickTarget(candidates)
     local enemy = if targetId ~= nil then byId[targetId] else nil
+    local blow: DungeonPowers.Blow = if step == CombatConfig.ComboLength then "Third" else "Usual"
     if enemy == nil or not clearLine(character, root.Position, enemy) then
+        DungeonPowers.struck(player, {}, damage, origin, look, blow)
         -- No enemy to hit: the strike may land on the shaft rubble or the Vault seal.
         if not ShaftService.onStrike(player, data) then
             ArchiveService.onStrike(player, data)
@@ -208,6 +220,7 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
         return
     end
     enemy.damage(player, damage)
+    DungeonPowers.struck(player, { enemy }, damage, origin, look, blow)
 end
 
 -- Movement is the client's; the server only checks the dash is allowed and gives the
@@ -225,7 +238,13 @@ local function onDash(player: Player)
         return
     end
     local last = lastDash[player]
-    local ok = Dash.canDash(Progression.levelForXp(data.Xp), if last ~= nil then last - DASH_SLACK else nil, now)
+    local powers = DungeonPowers.of(player)
+    local ok = Dash.canDash(
+        Progression.levelForXp(data.Xp),
+        if last ~= nil then last - DASH_SLACK else nil,
+        now,
+        if powers ~= nil then powers.dashWait else nil
+    )
     if not ok then
         return
     end

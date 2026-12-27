@@ -85,10 +85,10 @@ function Strike.chargedMultiplier(fraction: number): number
     return CombatConfig.ChargeMinDamage + (CombatConfig.ChargeFullDamage - CombatConfig.ChargeMinDamage) * alpha
 end
 
--- Every candidate a charged strike hits: all in front within the longer reach.
-function Strike.pickCleaveTargets(candidates: { Candidate }): { string }
+-- Every candidate a charged strike hits: all in front within the longer reach, and `further`.
+function Strike.pickCleaveTargets(candidates: { Candidate }, further: number?): { string }
     local hit = {}
-    local reach = CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus
+    local reach = CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus + (further or 0)
     for _, candidate in candidates do
         if
             candidate.distance == candidate.distance
@@ -108,10 +108,11 @@ function Strike.diveMultiplier(fraction: number): number
 end
 
 -- Every candidate within the dive's landing circle, whichever way they are from it.
-function Strike.pickDiveTargets(candidates: { Candidate }): { string }
+function Strike.pickDiveTargets(candidates: { Candidate }, further: number?): { string }
     local hit = {}
+    local reach = CombatConfig.DiveRadius + (further or 0)
     for _, candidate in candidates do
-        if candidate.distance == candidate.distance and candidate.distance <= CombatConfig.DiveRadius then
+        if candidate.distance == candidate.distance and candidate.distance <= reach then
             table.insert(hit, candidate.id)
         end
     end

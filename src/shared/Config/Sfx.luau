@@ -707,6 +707,97 @@ local field: { Passing } = {
 Sfx.wardenField = field
 
 --[[
+    The dungeon (client DungeonController, DungeonScenery). Roblox-licensed ProSoundEffects and
+    APMOfficial, picked from their descriptions and unheard so far.
+]]
+local ROOM = { minDistance = 40, maxDistance = 260 }
+local ALL_OVER = { everywhere = true, pitchJitter = 0 }
+local function close(others: Many?, cut: number?): Options
+    return { others = others, pitchJitter = 0.12, minDistance = 20, maxDistance = 160, cut = cut }
+end
+Sfx.dungeon = table.freeze({
+    -- The gate falls shut behind you, and the one ahead is winched up.
+    gateFalls = sound(asset(9116632786), 0.9, 0.85, ROOM), -- "Metal Gate Slam 2", 1.9 s
+    gateLifts = sound(asset(9113762452), 0.9, 0.85, ROOM), -- "Chain Pull From Rafters 3": a drawbridge, 4.6 s
+    -- Where a machine is about to come out: a hiss of hot metal, and then steam as it is there
+    -- ("Sizzle Short And Explosive Sear 10" and "11", "Giant Steam Chuff" 7 and 3).
+    heats = sound(asset(9119166195), 0.45, 0.85, close({ asset(9119166424) }, 1.2)),
+    comesOut = sound(asset(9125579343), 0.5, 0.9, close({ asset(9125578903) }, 1.6)),
+    -- The last one is down; the boss comes; the boss is down; the light that leads up. The first
+    -- and the third are parts of the same piece, "Epic Sting 4".
+    cleared = sound(asset(1846710931), 0.45, 1, ALL_OVER),
+    bossRises = sound(asset(9113985604), 0.9, 0.75, ALL_OVER), -- "Creature Roar Mix Of Animals Gate Creaks 1"
+    bossBeaten = sound(asset(1846710911), 0.6, 1, ALL_OVER),
+    lightRises = sound(BELL_TREE, 0.6, 0.8, { pitchJitter = 0, minDistance = 40, maxDistance = 260 }),
+    -- A blessing taken ("Magic Glows Soft Clusters Of Chiming Hits 4"), and what they do in a
+    -- fight: the wave, the leap from one machine to the next, the burst, and the blow that should
+    -- have felled you.
+    blessed = sound(asset(9116395089), 0.8, 1, ALL_OVER),
+    wave = sound(AIRY_WHIP, 0.7, 1.1, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.8 }),
+    leap = sound(SPARKS, 0.45, 1.4, close(nil, 0.5)),
+    burst = sound(FIRE_BURST, 0.7, 1.1, { pitchJitter = 0.12, minDistance = 25, maxDistance = 200, cut = 1 }),
+    notYet = sound(WARM_CHORD, 1, 1.2, ALL_OVER),
+    -- What a boss's twist does: the floor burns, its armour closes ("Anvil Hit Sharp Metallic
+    -- Clanks Bouncing 6") and breaks ("Metal Crash" 4 and 2), the stones run out.
+    burns = sound(FIRE_WHOOSH, 0.8, 0.9, { pitchJitter = 0.08, minDistance = 40, maxDistance = 240, cut = 5 }),
+    closes = sound(asset(9113132828), 0.8, 0.7, ROOM),
+    breaks = sound(
+        asset(9116546593),
+        0.9,
+        1.1,
+        { others = { asset(9116546326) }, minDistance = 40, maxDistance = 260, cut = 3 }
+    ),
+    quake = sound(LOOSE_ROCKS, 1, 0.7, ROOM),
+})
+
+-- What a place of the dungeon sounds like while nothing else is going on: loops without end,
+-- and things heard from far off now and then.
+export type AirLoop = { id: string, volume: number, pitch: number }
+export type Far = { sound: Sound, every: number, away: number }
+export type Air = { loops: { AirLoop }, far: { Far } }
+
+local function far(id: string, volume: number, pitch: number, others: Many?): Sound
+    return sound(id, volume, pitch, { others = others, pitchJitter = 0.12, minDistance = 40, maxDistance = 400 })
+end
+local air: { [string]: Air } = {
+    Foundry = {
+        loops = {
+            { id = asset(9112839913), volume = 0.16, pitch = 0.85 }, -- "Oil Refinery Ambience 2": burners, 37 s
+            { id = asset(9112780462), volume = 0.2, pitch = 0.8 }, -- "Fireplace Constant Burning Flame 4", 43 s
+            { id = LOW_RUMBLE, volume = 0.25, pitch = 0.9 },
+        },
+        far = {
+            -- "Metal Impact Railroad Hammer 1", and one more.
+            { sound = far(asset(9116675967), 0.35, 0.75, { asset(9125670024) }), every = 7, away = 130 },
+            { sound = far(asset(9116495722), 0.25, 0.8), every = 17, away = 110 }, -- "Medium Pressure Air Release 2"
+            { sound = far(CHAINS, 0.3, 0.7, { CHAIN_RUNNING }), every = 23, away = 110 },
+            { sound = far(asset(9116637008), 0.3, 0.8), every = 37, away = 140 }, -- "Metal Groans 1"
+        },
+    },
+    Drowned = {
+        loops = {
+            { id = asset(9120505513), volume = 0.3, pitch = 0.9 }, -- "Water Cave Trickle Very Thin 3", 27 s
+            { id = asset(9114228832), volume = 0.12, pitch = 0.8 }, -- "Eerie Wind Constant 2", 36 s
+        },
+        far = {
+            { sound = far(METAL_GROAN, 0.3, 0.55), every = 23, away = 140 },
+            { sound = far(LOOSE_ROCKS, 0.25, 0.7), every = 29, away = 110 },
+        },
+    },
+    Giants = {
+        loops = {
+            { id = asset(9114625745), volume = 0.2, pitch = 0.85 }, -- "Gods Wind Spooky Eerie 2", 66 s
+            { id = asset(9113286969), volume = 0.12, pitch = 0.85 }, -- "Barstow Wind Light Blustery Low Howl 2"
+        },
+        far = {
+            { sound = far(ROCK_CRACK, 0.3, 0.55), every = 21, away = 130 },
+            { sound = far(BOULDER, 0.35, 0.6), every = 33, away = 150 },
+        },
+    },
+}
+Sfx.dungeonAir = table.freeze(air)
+
+--[[
     Experience: a chime for each XP orb you pick up (climbing in pitch through a quick run
     of them, so a burst of orbs plays like a little scale), a softer tick for XP from
     anything else (mining, crafting, discoveries), and a fanfare on reaching a new level.

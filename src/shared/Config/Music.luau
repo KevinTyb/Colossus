@@ -30,6 +30,10 @@ export type PlaylistId =
     | "GateLionIntro"
     | "Dungeon"
     | "DungeonBoss"
+    | "DungeonDrowned"
+    | "DungeonDrownedBoss"
+    | "DungeonGiants"
+    | "DungeonGiantsBoss"
     | "GuardianAwakening"
     | "WardenVault"
     | "WardenDuel"
@@ -136,13 +140,30 @@ local playlists: { [PlaylistId]: Playlist } = {
     GateLionIntro = playlist(0.5, {
         { id = "rbxassetid://9125602748", name = "Heavenly Presence Eerie Choral Tones" },
     }, true),
-    -- The Buried Foundry: only drums while the rooms are fought, and the whole orchestra for
-    -- its bosses (both APMOfficial, picked from their descriptions, unheard).
+    -- The dungeon, a pair for each floor: one for its rooms, one for its boss (all APMOfficial,
+    -- picked from their descriptions, unheard). The Buried Foundry: slamming metal and drums, and
+    -- the whole orchestra. Other good fits for him: "Last Man Standing" 9045953477 (with synths).
     Dungeon = playlist(0.45, {
-        { id = "rbxassetid://9044583608", name = "Straight Through the Heart (Perc)" },
+        { id = "rbxassetid://9045200946", name = "Brute Force Perc Only" },
     }, true),
     DungeonBoss = playlist(0.55, {
-        { id = "rbxassetid://9043171470", name = "Edge Of Extinction" },
+        { id = "rbxassetid://9043465549", name = "Deep Impact (Alt 1)" },
+    }, true),
+    -- The Drowned Halls: deep, close drones, and an orchestra with a choir.
+    DungeonDrowned = playlist(0.5, {
+        { id = "rbxassetid://9040209967", name = "Pulsing Space (c)" },
+    }, true),
+    DungeonDrownedBoss = playlist(0.55, {
+        { id = "rbxassetid://1837460255", name = "Here Comes the Fire Part 1" },
+    }, true),
+    -- The Unfinished Giants: a single violin, and for its boss that violin at full speed
+    -- (Vivaldi). Others for her: "Requiem Lacrimosa" 9042353550, "Mountain Voices" 9044549755
+    -- (a woman's voice), "Pavane" 9042353353 (choir).
+    DungeonGiants = playlist(0.5, {
+        { id = "rbxassetid://1842177281", name = "Cold Chill (b)" },
+    }, true),
+    DungeonGiantsBoss = playlist(0.55, {
+        { id = "rbxassetid://9042353755", name = "Four Seasons - Winter III Allegro" },
     }, true),
     -- Under the Guardian's awakening: a slow, swelling orchestral rise (APMOfficial,
     -- stand-in, also in the Caverns list). Kevin may send his own.
