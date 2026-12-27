@@ -8,6 +8,7 @@
 
     Studio aids (Workspace attributes):
     - TestArmour: the rarity of what every boss leaves (such as Epic; empty: as usual).
+    - TestArmourSets: at least so many of the four weekly sets are open.
     - TestArmourAll: tick it to be given every piece there is. It unticks itself.
 ]]
 
@@ -19,27 +20,38 @@ local Shared = ReplicatedStorage.Shared
 local Armour = require(Shared.Dungeon.Armour)
 local ArmourBody = require(Shared.Dungeon.ArmourBody)
 local ArmourLooks = require(Shared.Config.ArmourLooks)
-local Dungeon = require(Shared.Dungeon.Dungeon)
+local ArmourSets = require(Shared.Dungeon.ArmourSets)
 local Inventory = require(Shared.Inventory.Inventory)
 local Items = require(Shared.Config.Items)
 local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
 local Remotes = require(Shared.Net.Remotes)
+local WeeklyGoods = require(Shared.Expeditions.WeeklyGoods)
 
+local ExpeditionService = require(script.Parent.ExpeditionService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 type PlayerData = PlayerDataSchema.PlayerData
 -- What the player's own screen shows: the piece's key (nil: only resources), whether they had
--- it before, and whether they wear it now.
-export type Left = { key: string?, isNew: boolean, isWorn: boolean }
+-- it before, whether they wear it now, and how many pieces of its set they have.
+export type Left = { key: string?, isNew: boolean, isWorn: boolean, count: number }
 
-local TEST, TEST_ALL = "TestArmour", "TestArmourAll"
+local TEST, TEST_ALL, TEST_SETS = "TestArmour", "TestArmourAll", "TestArmourSets"
 -- Finding one of these is told to everybody.
 local TOLD: { [Armour.RarityId]: boolean? } = { Legendary = true, Restorer = true }
 
 local ArmourService = {}
 
 local random = Random.new()
+
+-- This week, and in Studio how many of the weekly sets are open at least.
+local function week(): Armour.Week
+    local many = if RunService:IsStudio() then workspace:GetAttribute(TEST_SETS) else nil
+    return {
+        number = WeeklyGoods.weekOf(ExpeditionService.today()),
+        tryOut = if type(many) == "number" then many else nil,
+    }
+end
 
 local function dress(player: Player)
     local data = PlayerDataService.getData(player)
@@ -73,8 +85,8 @@ local function tellOthers(finder: Player, piece: Armour.Piece)
     end
 end
 
--- What this boss on this floor leaves for the player who beat it. Nil if their save is gone.
-function ArmourService.drop(player: Player, boss: Dungeon.BossId, floor: number): Left?
+-- What the boss on this floor leaves for the player who beat it. Nil if their save is gone.
+function ArmourService.drop(player: Player, floor: number): Left?
     local data = PlayerDataService.getData(player)
     if data == nil then
         return nil
@@ -84,15 +96,15 @@ function ArmourService.drop(player: Player, boss: Dungeon.BossId, floor: number)
     end
     local wanted = if RunService:IsStudio() then workspace:GetAttribute(TEST) else nil
     local drop = if Armour.isRarity(wanted)
-        then Armour.give(data.Armour, Armour.pieceOf(boss, wanted :: any, roll()))
-        else Armour.drop(data.Armour, boss, floor, roll)
+        then Armour.give(data.Armour, Armour.pieceOf(wanted :: any, week(), roll))
+        else Armour.drop(data.Armour, week(), floor, roll)
     local piece = drop.piece
     if drop.resources ~= nil then
         pay(player, data, drop.resources)
     end
-    local key: string?, isWorn = nil, false
+    local key: string?, isWorn, count = nil, false, 0
     if piece ~= nil then
-        key = Armour.key(piece)
+        key, count = Armour.key(piece), Armour.count(data.Armour, piece.set)
         if drop.isNew and data.Armour.worn[piece.slot] == nil then
             isWorn = Armour.wear(data.Armour, Armour.key(piece))
             dress(player)
@@ -102,7 +114,7 @@ function ArmourService.drop(player: Player, boss: Dungeon.BossId, floor: number)
         end
     end
     PlayerDataService.replicate(player)
-    return { key = key, isNew = drop.isNew, isWorn = isWorn }
+    return { key = key, isNew = drop.isNew, isWorn = isWorn, count = count }
 end
 
 local function onRequest(player: Player, action: unknown, what: unknown)
@@ -154,6 +166,9 @@ local function watchStudioAids()
     if workspace:GetAttribute(TEST) == nil then
         workspace:SetAttribute(TEST, "")
     end
+    if workspace:GetAttribute(TEST_SETS) == nil then
+        workspace:SetAttribute(TEST_SETS, 0)
+    end
     if workspace:GetAttribute(TEST_ALL) == nil then
         workspace:SetAttribute(TEST_ALL, false)
     end
@@ -165,8 +180,10 @@ local function watchStudioAids()
         end
         workspace:SetAttribute(TEST_ALL, false)
         if data ~= nil then
-            for _, piece in Armour.all() do
-                data.Armour.owned[Armour.key(piece)] = true
+            for _, set in ArmourSets.all do
+                for _, piece in Armour.ofSet(set.id) do
+                    data.Armour.owned[Armour.key(piece)] = true
+                end
             end
             PlayerDataService.replicate(first)
         end

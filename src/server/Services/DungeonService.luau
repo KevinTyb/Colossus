@@ -462,7 +462,7 @@ end
 
 -- What the boss leaves for them comes out of the floor between it and them.
 local function leaveArmour(r: Run, room: DungeonBuild.Room)
-    local left = ArmourService.drop(r.player, Dungeon.bossOf(Dungeon.floorAt(r.number)).id, Dungeon.floorAt(r.number))
+    local left = ArmourService.drop(r.player, Dungeon.floorAt(r.number))
     if left == nil then
         return
     end
@@ -474,7 +474,7 @@ local function leaveArmour(r: Run, room: DungeonBuild.Room)
     local flat = Vector3.new(towards.X, 0, towards.Z)
     local out = if flat.Magnitude > 0.1 then flat.Unit * math.min(flat.Magnitude, LEFT_AWAY) else Vector3.zero
     local at = DungeonBuild.clamp(room, fell + out, LANDS_AWAY)
-    tell(r.player, "Armour", left.key, left.isNew, left.isWorn, Vector3.new(at.X, ground, at.Z))
+    tell(r.player, "Armour", left, Vector3.new(at.X, ground, at.Z))
 end
 
 -- One room: they walk in, the gate falls, they fight, and the way on opens.

@@ -80,6 +80,8 @@ local boss: Model? = nil
 local farewell: string? = nil
 -- The armour this run has brought, in words.
 local found: { string } = {}
+-- What server ArmourService says a boss left.
+type Left = { key: string?, isNew: boolean, isWorn: boolean, count: number }
 -- Counts the runs, so that nothing late from one of them touches the next.
 local run = 0
 
@@ -443,28 +445,31 @@ local function onLight(at: Vector3)
 end
 
 -- What the boss left. It has fallen a moment ago, and may still be speaking.
-local function onArmour(key: string?, isNew: boolean, isWorn: boolean, at: Vector3)
+local function onArmour(what: Left, at: Vector3)
     local mine = run
     task.wait(ARMOUR_AFTER)
     if not isIn or mine ~= run then
         return
     end
-    local piece = Armour.piece(key)
+    local piece = Armour.piece(what.key)
     if piece == nil then
         HudFeed.say("It left no armour behind, only what it was made of.", "Info")
         return
     end
     local name, color = ArmourLooks.name(piece), Color3.fromHex(Armour.rarity(piece.rarity).colorHex)
-    if isNew then
+    if what.isNew then
         table.insert(found, name)
     end
-    ArmourDrop.show(piece, isNew, at)
+    ArmourDrop.show(piece, what.isNew, at)
     SoundPlayer.play(Sfx.dungeon.lightRises, at)
-    local under = if not isNew
+    local under = if not what.isNew
         then "You have it already, so it breaks up into resources"
-        elseif isWorn then "New, and you are wearing it"
+        elseif what.isWorn then "New, and you are wearing it"
         else "New. Put it on in your Journal, under Armour"
-    showBanner(piece.rarity, name, { under }, "GemOn", ARMOUR_SECONDS, color)
+    local all = #Armour.slots
+    local set = ArmourLooks.looks[piece.set].name
+    local far = if what.count < all then `{set}: {what.count} of {all}` else `{set} is complete`
+    showBanner(piece.rarity, name, { under, far }, "GemOn", ARMOUR_SECONDS, color)
 end
 
 local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
@@ -525,8 +530,8 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: un
         DungeonBlessings.show(a, b, c)
     elseif kind == "Twist" then
         DungeonTwistFx.show(a, b, c, d)
-    elseif kind == "Armour" and typeof(d) == "Vector3" then
-        onArmour(if type(a) == "string" then a else nil, b == true, c == true, d)
+    elseif kind == "Armour" and type(a) == "table" and typeof(b) == "Vector3" then
+        onArmour(a :: any, b)
     elseif kind == "Open" and typeof(a) == "Vector3" then
         SoundPlayer.play(Sfx.dungeon.gateLifts, a)
     elseif kind == "Over" and type(a) == "number" and type(b) == "number" then

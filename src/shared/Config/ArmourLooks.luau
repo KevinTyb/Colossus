@@ -3,9 +3,9 @@
 --[[
     What the dungeon's armour is called and looks like (rules and chances: Dungeon/Armour).
 
-    A set is one design in five steps: every rarity wears all that the one below it has, and adds
-    something of its own (`from`). The blocks below stand in for the art, which isn't made yet
-    (Dungeon/ArmourBody builds them).
+    The blocks below stand in for the art of a set until it is imported (Dungeon/ArmourBody builds
+    them). Sets without any borrow the Two Sentinels' shape, in their own colours: the rarer the
+    set, the more of it they have (`from`).
 
     Blocks are measured on the limbs of a plain Roblox figure (`Limbs`), from the middle of each:
     x to its right, y up, z to its back. Whatever is on an arm or a leg is written for the right
@@ -13,6 +13,7 @@
 ]]
 
 local Armour = require("../Dungeon/Armour")
+local ArmourSets = require("../Dungeon/ArmourSets")
 
 export type LimbId =
     "Head"
@@ -35,7 +36,7 @@ export type Block = {
     -- Degrees round x, y and z.
     turn: Numbers?,
     paint: Paint,
-    -- The rarity that adds it (1: all of them).
+    -- The rarity from which on it is there (1: always).
     from: number?,
     -- The same once more on the other side of a limb that is in the middle.
     pair: boolean?,
@@ -185,12 +186,207 @@ local looks: { [Armour.SetId]: Look } = {
         dark = { color = "#262E33", material = "Fabric" },
         light = "#7CF5DC",
     },
+    Ashwalker = {
+        name = "The Ashwalker's armour",
+        pieces = {
+            Helmet = {
+                name = "Ashwalker's Mask",
+                line = "It keeps the smoke out. The smell of home got through.",
+            },
+            Chest = {
+                name = "Ashwalker's Plate",
+                line = "It cooled in the shape of whoever stood nearest to the fire.",
+            },
+            Arms = {
+                name = "Ashwalker's Grips",
+                line = "Good for carrying coals. Nobody remembers where to.",
+            },
+            Legs = {
+                name = "Ashwalker's Treads",
+                line = "They leave warm footprints on cold floors.",
+            },
+        },
+        metal = { color = "#4A4442", material = "Basalt" },
+        dark = { color = "#2B2726", material = "Slate" },
+        light = "#FF7A2E",
+    },
+    Tidebound = {
+        name = "The Tidebound's armour",
+        pieces = {
+            Helmet = {
+                name = "Tidebound Helm",
+                line = "The glass is scratched from the inside, in neat rows of seven.",
+            },
+            Chest = {
+                name = "Tidebound Harness",
+                line = "The rope was tied to a boat. The knot at the other end was good, too.",
+            },
+            Arms = {
+                name = "Tidebound Mitts",
+                line = "Made to feel for a lost bell in the dark.",
+            },
+            Legs = {
+                name = "Tidebound Boots",
+                line = "Lead in the soles. The river sank faster.",
+            },
+        },
+        metal = { color = "#A67C3F", material = "Metal" },
+        dark = { color = "#27405A", material = "Fabric" },
+        light = "#8FE6B4",
+    },
+    Stormcaller = {
+        name = "The Stormcaller's armour",
+        pieces = {
+            Helmet = {
+                name = "Stormcaller's Beak",
+                line = "You hear the thunder first in this. It is not comfortable.",
+            },
+            Chest = {
+                name = "Stormcaller's Mantle",
+                line = "Every feather was given. The birds came back to count them.",
+            },
+            Arms = {
+                name = "Stormcaller's Bracers",
+                line = "The hair on your arms stands up for as long as you wear them.",
+            },
+            Legs = {
+                name = "Stormcaller's Talons",
+                line = "For standing on high places, in weather that says no.",
+            },
+        },
+        metal = { color = "#39414F", material = "Metal" },
+        dark = { color = "#1E222B", material = "Fabric" },
+        light = "#DCEBFF",
+    },
+    Bloomwarden = {
+        name = "The Bloomwarden's armour",
+        pieces = {
+            Helmet = {
+                name = "Bloomwarden's Crown",
+                line = "It was a hat once. Then came the spring.",
+            },
+            Chest = {
+                name = "Bloomwarden's Bark",
+                line = "Knock on it, and something inside moves over to make room.",
+            },
+            Arms = {
+                name = "Bloomwarden's Roots",
+                line = "They hold on a little longer than you do.",
+            },
+            Legs = {
+                name = "Bloomwarden's Steps",
+                line = "Stand still for a night and you will need help in the morning.",
+            },
+        },
+        metal = { color = "#6B5238", material = "Wood" },
+        dark = { color = "#4C6A35", material = "Grass" },
+        light = "#FFC4DD",
+    },
+    Gearwright = {
+        name = "The Gearwright's armour",
+        pieces = {
+            Helmet = {
+                name = "Gearwright's Eyeglass",
+                line = "Through it you see what is broken. Only that.",
+            },
+            Chest = {
+                name = "Gearwright's Bib",
+                line = "Eleven pockets, and the screw is always in the twelfth.",
+            },
+            Arms = {
+                name = "Gearwright's Cuffs",
+                line = "They tick. If they stop, wait a moment before you worry.",
+            },
+            Legs = {
+                name = "Gearwright's Spats",
+                line = "Oiled every evening, long after there was anywhere to go.",
+            },
+        },
+        metal = { color = "#B98A3E", material = "Metal" },
+        dark = { color = "#5B3A25", material = "Fabric" },
+        light = "#FFD37A",
+    },
+    Frostbound = {
+        name = "The Frostbound's armour",
+        pieces = {
+            Helmet = {
+                name = "Frostbound Cowl",
+                line = "Breathe out slowly, and it lets you see.",
+            },
+            Chest = {
+                name = "Frostbound Plate",
+                line = "The ice on the shoulder is older than the plate.",
+            },
+            Arms = {
+                name = "Frostbound Grasp",
+                line = "What you hold in them keeps for a hundred years.",
+            },
+            Legs = {
+                name = "Frostbound Stride",
+                line = "Somebody walked down from the mountain in these, and did not say why.",
+            },
+        },
+        metal = { color = "#C9D6DE", material = "Metal" },
+        dark = { color = "#5F7488", material = "Fabric" },
+        light = "#9FE3FF",
+    },
+    Lanternkeeper = {
+        name = "The Lanternkeeper's coat",
+        pieces = {
+            Helmet = {
+                name = "Lanternkeeper's Hood",
+                line = "It rains less under it. It has never been dry.",
+            },
+            Chest = {
+                name = "Lanternkeeper's Coat",
+                line = "Three lanterns on the belt: one for you, one for whoever is lost, one to spare.",
+            },
+            Arms = {
+                name = "Lanternkeeper's Sleeves",
+                line = "Burnt at one cuff, from holding a light up too long.",
+            },
+            Legs = {
+                name = "Lanternkeeper's Waders",
+                line = "They know every path in the valley, and two that are gone.",
+            },
+        },
+        metal = { color = "#2F4A3A", material = "Fabric" },
+        dark = { color = "#1F2A24", material = "Fabric" },
+        light = "#FFC062",
+    },
+    Sunforged = {
+        name = "The Sunforged armour",
+        pieces = {
+            Helmet = {
+                name = "Sunforged Halo",
+                line = "Nobody may look straight at it. The giants could.",
+            },
+            Chest = {
+                name = "Sunforged Cuirass",
+                line = "It was finished on the longest day, and has kept some of it.",
+            },
+            Arms = {
+                name = "Sunforged Gauntlets",
+                line = "Warm as a wall in the evening.",
+            },
+            Legs = {
+                name = "Sunforged Greaves",
+                line = "Shadows step aside for them, a little late.",
+            },
+        },
+        metal = { color = "#EFE7D6", material = "Marble" },
+        dark = { color = "#B8893B", material = "Metal" },
+        light = "#FFE08A",
+    },
 }
 ArmourLooks.looks = table.freeze(looks)
 
+-- The sets that no boss wears look like this one until they are made.
+local STAND_IN: Armour.SetId = "TwinSentinels"
+
 -- The stand-ins --------------------------------------------------------------------------
 
-local blocks: { [Armour.SetId]: { Block } } = {
+local blocks: { [string]: { Block } } = {
     -- Plates of many machines, and a crown of bent bars.
     ScrapKing = {
         { limb = "Head", at = { 0, 0.46, 0 }, size = { 1.36, 0.42, 1.36 }, paint = "Metal" },
@@ -206,41 +402,6 @@ local blocks: { [Armour.SetId]: { Block } } = {
             paint = "Dark",
             pair = true,
         },
-        {
-            limb = "Head",
-            at = { 0.64, 0.84, 0.05 },
-            size = { 0.14, 0.46, 0.2 },
-            turn = { 0, 0, -14 },
-            paint = "Trim",
-            from = 2,
-            pair = true,
-        },
-        {
-            limb = "Head",
-            at = { 0.4, 0.84, 0.6 },
-            size = { 0.2, 0.46, 0.14 },
-            turn = { -12, 0, -8 },
-            paint = "Trim",
-            from = 3,
-            pair = true,
-        },
-        {
-            limb = "Head",
-            at = { 0, 0.24, -0.74 },
-            size = { 0.24, 0.24, 0.1 },
-            turn = { 0, 0, 45 },
-            paint = "Light",
-            from = 4,
-        },
-        {
-            limb = "Head",
-            at = { 0.78, 1, -0.3 },
-            size = { 0.16, 0.95, 0.2 },
-            turn = { 12, 0, -24 },
-            paint = "Trim",
-            from = 5,
-            pair = true,
-        },
 
         { limb = "UpperTorso", at = { 0, 0.2, -0.56 }, size = { 2.08, 1.06, 0.16 }, paint = "Metal" },
         { limb = "UpperTorso", at = { 0, 0.08, 0.55 }, size = { 2.08, 1.36, 0.12 }, paint = "Metal" },
@@ -253,25 +414,7 @@ local blocks: { [Armour.SetId]: { Block } } = {
         },
         { limb = "UpperTorso", at = { 0, 0.82, 0 }, size = { 1.34, 0.24, 1.16 }, paint = "Dark" },
         { limb = "UpperTorso", at = { 0, -0.54, -0.55 }, size = { 1.8, 0.46, 0.14 }, paint = "Dark" },
-        { limb = "UpperTorso", at = { 0, -0.29, -0.65 }, size = { 2.12, 0.11, 0.08 }, paint = "Trim", from = 2 },
-        {
-            limb = "UpperTorso",
-            at = { -0.46, 0.24, -0.68 },
-            size = { 0.2, 1.1, 0.08 },
-            turn = { 0, 0, 20 },
-            paint = "Trim",
-            from = 3,
-        },
-        {
-            limb = "UpperTorso",
-            at = { 0, 0.18, -0.74 },
-            size = { 0.42, 0.42, 0.1 },
-            turn = { 0, 0, 45 },
-            paint = "Light",
-            from = 4,
-        },
         { limb = "LowerTorso", at = { 0, 0.02, 0 }, size = { 2.1, 0.3, 1.12 }, paint = "Dark" },
-        { limb = "LowerTorso", at = { 0, 0.02, -0.6 }, size = { 0.42, 0.34, 0.1 }, paint = "Trim", from = 2 },
         {
             limb = "UpperArm",
             at = { 0.06, 0.42, 0 },
@@ -280,61 +423,16 @@ local blocks: { [Armour.SetId]: { Block } } = {
             paint = "Metal",
         },
         { limb = "UpperArm", at = { 0.06, 0.14, 0 }, size = { 1.16, 0.16, 1.12 }, paint = "Dark" },
-        {
-            limb = "UpperArm",
-            at = { 0.5, 0.78, 0 },
-            size = { 0.2, 0.5, 0.2 },
-            turn = { 0, 0, -26 },
-            paint = "Trim",
-            from = 3,
-        },
-        {
-            limb = "UpperArm",
-            at = { 0.24, 0.8, 0 },
-            size = { 0.18, 0.7, 0.18 },
-            turn = { 0, 0, -10 },
-            paint = "Trim",
-            from = 5,
-        },
 
         { limb = "LowerArm", at = { 0, -0.06, 0 }, size = { 1.16, 0.78, 1.16 }, paint = "Metal" },
         { limb = "LowerArm", at = { 0, 0.36, 0 }, size = { 1.28, 0.18, 1.28 }, paint = "Dark" },
-        { limb = "LowerArm", at = { 0, -0.4, 0 }, size = { 1.22, 0.11, 1.22 }, paint = "Trim", from = 2 },
-        { limb = "LowerArm", at = { 0.62, 0, 0 }, size = { 0.12, 0.5, 0.5 }, paint = "Trim", from = 3 },
-        { limb = "LowerArm", at = { 0.68, 0, 0 }, size = { 0.06, 0.34, 0.18 }, paint = "Light", from = 4 },
-        {
-            limb = "LowerArm",
-            at = { 0.66, 0.42, 0 },
-            size = { 0.14, 0.5, 0.2 },
-            turn = { 0, 0, -18 },
-            paint = "Trim",
-            from = 5,
-        },
         { limb = "Hand", at = { 0.48, 0.02, 0 }, size = { 0.16, 0.3, 0.96 }, paint = "Dark" },
 
         { limb = "UpperLeg", at = { 0.5, 0.12, 0 }, size = { 0.16, 0.8, 1.04 }, paint = "Metal" },
         { limb = "UpperLeg", at = { 0, 0.14, -0.53 }, size = { 0.92, 0.72, 0.12 }, paint = "Dark" },
         { limb = "UpperLeg", at = { 0, 0.14, 0.53 }, size = { 0.92, 0.9, 0.12 }, paint = "Dark" },
-        { limb = "UpperLeg", at = { 0.6, -0.2, 0 }, size = { 0.06, 0.1, 1.06 }, paint = "Trim", from = 3 },
         { limb = "LowerLeg", at = { 0, -0.08, 0 }, size = { 1.14, 0.84, 1.14 }, paint = "Metal" },
         { limb = "LowerLeg", at = { 0, 0.42, -0.56 }, size = { 0.84, 0.42, 0.22 }, paint = "Dark" },
-        { limb = "LowerLeg", at = { 0, 0.42, -0.7 }, size = { 0.5, 0.12, 0.08 }, paint = "Trim", from = 2 },
-        {
-            limb = "LowerLeg",
-            at = { 0, -0.02, -0.62 },
-            size = { 0.24, 0.24, 0.08 },
-            turn = { 0, 0, 45 },
-            paint = "Light",
-            from = 4,
-        },
-        {
-            limb = "LowerLeg",
-            at = { 0, 0.76, -0.68 },
-            size = { 0.18, 0.4, 0.14 },
-            turn = { 14, 0, 0 },
-            paint = "Trim",
-            from = 5,
-        },
         { limb = "Foot", at = { 0, 0.02, -0.06 }, size = { 1.12, 0.32, 1.2 }, paint = "Dark" },
     },
     -- A deep hood over smooth plates that lie one over the other.
@@ -629,19 +727,14 @@ local blocks: { [Armour.SetId]: { Block } } = {
 
 local stepOf: { [string]: number } = {}
 for i, rarity in Armour.rarities do
-    -- (The Restorers' set has one step, with everything in it.)
-    stepOf[rarity.id] = if rarity.id == "Restorer" then 1 else i
+    stepOf[rarity.id] = i
 end
 
--- How many steps of its set a piece of this rarity has.
-function ArmourLooks.step(rarity: Armour.RarityId): number
-    return stepOf[rarity]
-end
-
--- The stand-in blocks of one piece on one limb.
-function ArmourLooks.blocks(set: Armour.SetId, limb: LimbId, step: number): { Block }
+-- The stand-in blocks of a set on one limb.
+function ArmourLooks.blocks(set: Armour.SetId, limb: LimbId): { Block }
     local list: { Block } = {}
-    for _, block in blocks[set] do
+    local step = stepOf[ArmourSets.rarity(set) or "Common"]
+    for _, block in blocks[set] or blocks[STAND_IN] do
         if block.limb == limb and (block.from or 1) <= step then
             table.insert(list, block)
         end

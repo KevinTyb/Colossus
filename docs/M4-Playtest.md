@@ -1102,37 +1102,52 @@ The switches from Step 23 work as before. `TestDungeon` starts in the first room
 
 ## Step 28: armour from the bosses
 
-Every boss you beat in the dungeon leaves one thing now, with the chances you fixed. The shapes are plain stand-ins: judge how it works, and not how it looks. Nothing to import.
+Every boss you beat in the dungeon leaves one thing now, with the chances you fixed. There are twelve sets of four pieces, and every set is of one rarity. Any boss can leave a piece of any set, one at a time, and you can wear them mixed.
+
+| Rarity | From the first day | Later, one each Monday |
+|---|---|---|
+| Common | Scrap King, Ashwalker | |
+| Uncommon | Two Sentinels, Tidebound | Lanternkeeper (first) |
+| Rare | Bloomwarden | Gearwright (second) |
+| Epic | Stormcaller | Frostbound (third) |
+| Legendary | Unfinished Daughter | Sunforged (fourth) |
+| Restorer | What the Restorers wore | |
+
+The shapes are plain stand-ins until the art comes: judge how it works, and not how it looks. Nothing to import.
 
 **For trying things out** (Workspace attributes, as in Step 23):
 
 - `TestArmour`: write a rarity in it (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary` or `Restorer`), and every boss leaves a piece of that one. Empty it for the real chances.
-- `TestArmourAll`: tick it to be given all 64 pieces.
+- `TestArmourAll`: tick it to be given all 48 pieces.
+- `TestArmourSets`: how many of the four weekly sets are open. It is 0 until their art is in.
 - `TestDungeonRoom` 4, 8 and 12 are the three bosses, and `TestDungeonEasy` makes them quick.
 
 **After a boss**
 
 - [ ] A moment after it falls, the piece rises out of the floor between you and it, in the light of its rarity. It turns there, and then it comes to you.
-- [ ] Its name shows at the top, with the rarity over it in the same colour.
+- [ ] Its name shows at the top with the rarity over it in the same colour, and under it how much of its set you have.
 - [ ] The first piece for a place (head, body, arms, legs) is on you at once. Later ones wait in the Journal.
-- [ ] A piece you have already falls apart, and you get resources for it.
+- [ ] A piece you have already falls apart, and you get resources for it. A Legendary or Restorer piece is always one you are missing, until you have them all.
 - [ ] Sometimes there is no piece, only resources.
 - [ ] When you come back up, the result names the new pieces you found.
 
 **On you**
 
 - [ ] It fits your figure, moves with your arms and legs, and stays on when you walk, dash, fight and come back after a fall.
+- [ ] Pieces of different sets go together, without gaps between them.
 - [ ] A helmet hides your hair and hat, and they come back when you take it off. The Daughter's Circlet leaves your hair as it is.
 - [ ] Your sword and pick still hang on your back without cutting through the armour.
 
 **In the Journal**
 
 - [ ] The tab Armour is there once you have been in the dungeon.
-- [ ] Its first line, What the bosses leave, shows the chances for each floor, and how many bosses you have beaten since your last Legendary piece.
-- [ ] Choose a piece: you see yourself wearing it, turning slowly. Wear it and Take it off do what they say.
+- [ ] Its first line, What the bosses leave, shows the chances for each floor, this week's set (it comes twice as often as another of its rarity), and how many bosses you have beaten since your last Legendary piece.
+- [ ] The sets you have something of come first, the rarest on top, with what is still missing. The others wait below.
+- [ ] Choose a piece, or a whole set: you see yourself wearing it, turning slowly, also when you haven't found it yet. Wear it and Take it off do what they say.
+- [ ] `TestExpeditionDay` 7 is a week later: another set is this week's.
 - [ ] It is easy to read on a phone, too.
 
 **Tell me**
 
-- [ ] The names and the lines about the pieces are mine. Which of them don't fit your game?
+- [ ] The names and the lines about the pieces are mine, and so is which set has which rarity. What would you change?
 - [ ] Is the moment when a piece comes up big enough for a Legendary one?

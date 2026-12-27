@@ -162,7 +162,7 @@ local Remotes = {
     -- help), "BossHealth" (share left), "Cleared" (number, seconds), "Light" (where), "Open"
     -- (where the gate lifts); "Bless" (three blessings and where they stand), "Blessed" (which),
     -- "Fx" and "Twist" (what a blessing or the boss's twist just did, and where); "Armour" (what
-    -- the boss left: the piece's key or nil, whether it is new, whether they wear it now, where);
+    -- the boss left, as in server ArmourService, and where);
     -- and "Over" (rooms, seconds, whether it is their best).
     Dungeon = "Dungeon",
     -- Client -> server: the Salvager's weekly goods (action: "Buy" | "Wear", colour: string,
