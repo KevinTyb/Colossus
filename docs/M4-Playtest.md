@@ -1219,3 +1219,43 @@ Import first: open `~/Documents/ScrapKing/ScrapKing.fbx` in the 3D Importer (Sca
 
 - Is he too slow, too quick, or right? He should be heavy, but never boring.
 - Does he hit too hard for the first boss of a run?
+
+## Step 31: the Two Sentinels
+
+The second floor's boss is a pair now: a tall one with a glaive and a broad one with a shield. They fight together, and each of them has bones, feet and attacks of its own.
+
+Import first: open `~/Documents/TwoSentinels/TwoSentinels.fbx` in the 3D Importer (Scale Unit = Stud, the same settings as the Scrap King). It goes in **ReplicatedStorage > Art** and has to be named `TwoSentinels`; both of them are in that one file. Without it they are figures of pale blocks that move in the same way.
+
+**To go straight to them**: set the Workspace attribute `TestDungeonRoom` to 8, then tick `TestDungeon`. `InfiniteHealth` lets you watch all of it.
+
+**How they move**
+
+- [ ] They stand there as statues, then their heads come up.
+- [ ] A foot that is on the floor stays where it is until it is lifted. No sliding, forwards, sideways or backwards.
+- [ ] They come at you from two sides and don't walk through each other.
+- [ ] Only one of them attacks at a time. While it does, the other one goes round you and waits.
+
+**The glaive**
+
+- [ ] All the way across you, back again, and then a thrust straight ahead. Its arm is straight as the blade goes past. The sweeps can be jumped, the thrust can't: step to the side.
+- [ ] From further off, one long lunge.
+- [ ] It leaps and comes down on the orange mark blade first.
+- [ ] Below about 60% it spins twice with the glaive at the end of its arm. Jump, or be far enough away.
+
+**The shield**
+
+- [ ] A blow with the back of its arm across you, then the shield straight into you.
+- [ ] From far away it runs at you behind the shield with sparks under it. The one with the glaive may leap at you right after that.
+- [ ] It lifts the shield over its head and drives the rim into the floor.
+- [ ] Hit it from the front while it waits: the shield rings, teal sparks fly and it takes only about a third. From the side or from behind it takes all of it.
+- [ ] A charged blow knocks the shield aside for three seconds. Then it takes all of it from the front too.
+
+**Their end**
+
+- [ ] The first one goes down behind its weapon and goes dark. From then on the other one is a little quicker.
+- [ ] The armour and the way on come only after both are down.
+
+**Tell me**
+
+- Is it clear which of the two attacks next?
+- Is it fun to get round the shield, or a nuisance?

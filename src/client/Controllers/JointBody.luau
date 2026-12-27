@@ -23,6 +23,8 @@ export type Rig = {
     -- The name of the art and what its pieces' names begin with.
     art: string,
     prefix: string,
+    -- What it is called itself, if that isn't the name of the art.
+    name: string?,
     joints: { Joint },
     -- One joint on its right and its twin on its left: they say how big the art came in and which
     -- way it faces.
@@ -117,7 +119,7 @@ local function fromBlocks(rig: Rig, model: Model, size: number): { Piece }
         else
             part = Instance.new("Part")
         end
-        part.Name = `{rig.art}_{block.joint}`
+        part.Name = `{rig.name or rig.art}_{block.joint}`
         quiet(part)
         part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
         part.Size = block.size * size
@@ -137,7 +139,7 @@ end
 
 function JointBody.build(rig: Rig, parent: Instance, size: number): Body
     local model = Instance.new("Model")
-    model.Name = rig.art
+    model.Name = rig.name or rig.art
     local pieces = fromArt(rig, model, size) or fromBlocks(rig, model, size)
     local parts: { BasePart } = {}
     for _, piece in pieces do

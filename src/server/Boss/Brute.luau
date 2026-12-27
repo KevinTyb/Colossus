@@ -9,7 +9,8 @@
     It is one unseen block here, with what it is doing written on its model; every screen draws
     it from that (client KingActor):
       Move, MoveStep, MoveStage ("Tell" | "Strike" | "Recover"), MoveAt (the server's clock),
-      MoveSeconds, State, RootHeight (how high the block's middle is over the floor), Floor (how
+      MoveSeconds, State, Guarded (how many blows its shield has taken), Open (the shield hangs
+      aside), Alone (the other one has fallen), RootHeight (how high the block's middle is over the floor), Floor (how
       high the floor is), Size;
       Mark, MarkRadius, MarkSeconds, MarkAt: the spot it will come down on, how wide, and in how
       many seconds from when.
@@ -42,7 +43,12 @@ local STOP_ACCEL = 120
 local KEEPS_AWAY, MARK_AWAY = 5, 2
 -- A slide goes this far past you, and at least so far.
 local PAST, SLIDES_LEAST = 14, 26
-local KNOCK_UP = { Sweep = 24, Slam = 34, Slide = 34, Leap = 36 }
+-- Of two, the one that waits comes no nearer to the other than this (studs), and they stay this
+-- far apart as you see them (radians).
+local ELBOW_ROOM, FLANKS = 11, 1.9
+-- How likely one answers the other, and the least it waits after the other is done (seconds).
+local ANSWERS, WAITS = 0.65, 0.35
+local KNOCK_UP = { Sweep = 24, Thrust = 24, Slam = 34, Slide = 34, Leap = 36 }
 
 export type Order = {
     enemy: EnemyService.Enemy,
@@ -77,6 +83,12 @@ export type Brute = {
     from: Vector3,
     -- What happens when it next calls for help.
     calls: { () -> () },
+    -- The other one, and the share of its time it takes for everything.
+    partner: Brute?,
+    pace: number,
+    -- How many blows its shield has taken, and until when that hangs aside (its own time).
+    guarded: number,
+    openUntil: number,
     connection: RBXScriptConnection?,
 }
 
@@ -129,6 +141,9 @@ function Brute.build(fight: BruteFight.Fight, position: Vector3, scale: number):
             MarkRadius = 0,
             MarkSeconds = 0,
             MarkAt = 0,
+            Guarded = 0,
+            Open = false,
+            Alone = false,
         } :: { [string]: any }
     do
         model:SetAttribute(name, value)
@@ -142,7 +157,7 @@ end
 
 local function stage(b: Brute, name: string, seconds: number)
     set(b, "MoveStage", name)
-    set(b, "MoveSeconds", seconds * b.order.pace)
+    set(b, "MoveSeconds", seconds * b.pace)
     -- (Last: every screen starts the next shape when this changes.)
     set(b, "MoveAt", workspace:GetServerTimeNow())
 end
@@ -205,7 +220,7 @@ local function fixMark(b: Brute, step: Bosses.AttackStep, how: BruteFight.Step, 
     b.mark = mark
     set(b, "Mark", mark)
     set(b, "MarkRadius", step.reach * b.size)
-    set(b, "MarkSeconds", (untilBlow + step.active * lands) * b.order.pace)
+    set(b, "MarkSeconds", (untilBlow + step.active * lands) * b.pace)
     set(b, "MarkAt", workspace:GetServerTimeNow())
 end
 
@@ -231,10 +246,13 @@ local function onStrike(b: Brute, step: Bosses.AttackStep, how: BruteFight.Step,
     local g = b.glide
     local at = g.root.Position
     local distance = if target ~= nil then flat(target.Position - at).Magnitude else 0
-    local seconds = step.active * b.order.pace
+    local seconds = step.active * b.pace
     b.from = BossGlide.place(g)
     b.hasHit, b.hasLanded = false, false
-    if how.kind == "Sweep" then
+    if how.kind == "Thrust" then
+        local short = step.reach * 0.7 * b.size
+        BossGlide.rush(g, g.look, math.clamp(distance - short, 0, step.lunge), seconds)
+    elseif how.kind == "Sweep" then
         b.sweptTo = BruteFight.sweepAt(how, 0)
         BossGlide.rush(g, g.look, math.clamp(distance - b.order.fight.stops * b.size, 0, step.lunge), seconds)
     elseif how.kind == "Slam" then
@@ -265,12 +283,22 @@ local function whileStriking(
     if lands ~= nil and not b.hasLanded and k >= lands then
         land(b, attack, step, how, target)
     end
-    if target == nil or b.hasHit or heightOf(b, target) > LOW_HIGH * b.size then
+    -- (What is thrust straight ahead is higher than what goes over the floor.)
+    local high = if how.kind == "Thrust" then DOWN_HIGH else LOW_HIGH
+    if target == nil or b.hasHit or heightOf(b, target) > high * b.size then
         return
     end
     local offset = flat(target.Position - g.root.Position)
     if how.kind == "Slide" then
         if offset.Magnitude <= step.width * b.size + PLAYER_RADIUS then
+            b.hasHit = true
+            hit(b, how.kind, attack, step, g.root.Position)
+        end
+    elseif how.kind == "Thrust" then
+        local own = g.root.CFrame:VectorToObjectSpace(offset)
+        local ahead = -own.Z
+        local isThere = ahead > -1 and ahead <= step.reach * b.size + PLAYER_RADIUS
+        if isThere and math.abs(own.X) <= step.width * b.size + PLAYER_RADIUS then
             b.hasHit = true
             hit(b, how.kind, attack, step, g.root.Position)
         end
@@ -333,24 +361,104 @@ local function onEvent(b: Brute, out: BossBrain.Output, target: BasePart?)
     end
 end
 
+local function isBusy(b: Brute): boolean
+    return b.brain.mode == "Tell" or b.brain.mode == "Active"
+end
+
+-- The other one, as long as it stands.
+local function partnerOf(b: Brute): Brute?
+    local partner = b.partner
+    return if partner ~= nil and partner.order.enemy.health > 0 then partner else nil
+end
+
+-- Of two: round to where the other one isn't. Which way that is, seen from you, and how badly it
+-- wants to (0 to 1).
+local function flank(b: Brute, partner: Brute, target: BasePart): (Vector3, number)
+    local own = flat(b.glide.root.Position - target.Position)
+    local other = flat(partner.glide.root.Position - target.Position)
+    if own.Magnitude < 0.1 or other.Magnitude < 0.1 then
+        return Vector3.zero, 0
+    end
+    local angle = math.atan2(own:Cross(other).Y, own:Dot(other))
+    local away = if angle > 0 then own.Unit:Cross(Vector3.yAxis) else -own.Unit:Cross(Vector3.yAxis)
+    return away, math.clamp((FLANKS - math.abs(angle)) / 0.8, 0, 1)
+end
+
 -- Between two blows it comes after you, and stops when it is near enough.
 local function comeCloser(b: Brute, target: BasePart)
-    local phase = b.order.fight.brain.phases[1]
+    local fight = b.order.fight
+    local phase = fight.brain.phases[1]
     local g = b.glide
     local offset = flat(target.Position - g.root.Position)
     local distance = offset.Magnitude
-    BossGlide.face(g, target.Position, b.order.fight.turns / b.order.pace)
-    if distance <= phase.orbit * b.size then
-        BossGlide.stop(g, phase.accel)
+    BossGlide.face(g, target.Position, fight.turns / b.pace)
+    local partner = partnerOf(b)
+    local waits = partner ~= nil and isBusy(partner)
+    local near = phase.orbit * b.size + (if waits then 5 else 0)
+    local walks = b.order.enemy.definition.walkSpeed
+    local quick = if distance > 36 then phase.burstSpeed else walks
+    if not fight.strides then
+        if distance <= near then
+            BossGlide.stop(g, phase.accel)
+        else
+            -- (It goes the way it faces, so it has to come round first.)
+            BossGlide.want(g, g.look * quick * math.max(0, g.look:Dot(offset.Unit)), phase.accel)
+        end
         return
     end
-    local quick = if distance > 36 then phase.burstSpeed else b.order.enemy.definition.walkSpeed
-    -- (It goes the way it faces, so it has to come round first.)
-    BossGlide.want(g, g.look * quick * math.max(0, g.look:Dot(offset.Unit)), phase.accel)
+    local way = if distance > 0.1 then offset.Unit else g.look
+    local velocity = way * math.clamp((distance - near) * 1.5, -walks * 0.6, quick)
+    if partner ~= nil then
+        local round, much = flank(b, partner, target)
+        velocity += round * walks * 0.8 * much
+        local apart = flat(g.root.Position - partner.glide.root.Position)
+        if apart.Magnitude < ELBOW_ROOM and apart.Magnitude > 0.1 then
+            velocity += apart.Unit * walks * (1 - apart.Magnitude / ELBOW_ROOM)
+        end
+    end
+    BossGlide.want(g, if velocity.Magnitude < 1.5 then Vector3.zero else velocity, phase.accel)
+end
+
+-- An attack of the other one is as good as over: this one may come straight after it.
+local function answer(b: Brute, to: Bosses.Attack)
+    local answers = b.order.fight.answers
+    local id: string? = if answers ~= nil then answers[to.id] else nil
+    if id == nil or b.brain.mode ~= "Stalk" or random:NextNumber() > ANSWERS then
+        return
+    end
+    local target = Travel.livingRoot(b.order.player)
+    local attack = BruteFight.attackOf(b.order.fight, id)
+    if attack == nil or target == nil then
+        return
+    end
+    local last: number? = b.brain.lastUsed[id]
+    local distance = flat(target.Position - b.glide.root.Position).Magnitude
+    local isReady = last == nil or b.clock - last >= attack.cooldown * 0.6
+    if isReady and distance >= attack.minRange and distance <= attack.maxRange then
+        BossBrain.begin(b.brain, attack, b.clock)
+        onEvent(b, { event = "Tell", attack = attack, stepIndex = 1 }, target)
+    end
+end
+
+-- The one that is left hurries.
+local function heedPartner(b: Brute, out: BossBrain.Output)
+    local partner = partnerOf(b)
+    if partner == nil then
+        if b.partner ~= nil then
+            b.partner = nil
+            b.pace *= b.order.fight.alonePace or 1
+            set(b, "Alone", true)
+        end
+        return
+    end
+    local attack = out.attack
+    if out.event == "Strike" and attack ~= nil and out.stepIndex == #attack.steps then
+        answer(partner, attack)
+    end
 end
 
 local function update(b: Brute, dt: number)
-    b.clock += dt / b.order.pace
+    b.clock += dt / b.pace
     local fight, enemy = b.order.fight, b.order.enemy
     local target = Travel.livingRoot(b.order.player)
     local g = b.glide
@@ -358,6 +466,11 @@ local function update(b: Brute, dt: number)
     if #b.calls > 0 and call ~= nil and b.brain.mode == "Stalk" then
         BossBrain.begin(b.brain, call, b.clock)
         onEvent(b, { event = "Tell", attack = call, stepIndex = 1 }, target)
+    end
+    -- (Two of them take turns.)
+    local partner = partnerOf(b)
+    if partner ~= nil and isBusy(partner) then
+        b.brain.nextAttackAt = math.max(b.brain.nextAttackAt, b.clock + WAITS)
     end
     local out = BossBrain.step(b.brain, fight.brain, {
         now = b.clock,
@@ -369,6 +482,11 @@ local function update(b: Brute, dt: number)
     })
     if out.event ~= "None" then
         onEvent(b, out, target)
+    end
+    heedPartner(b, out)
+    if b.openUntil > 0 and b.clock >= b.openUntil then
+        b.openUntil = 0
+        set(b, "Open", false)
     end
     local attack = b.brain.attack
     local step = if attack ~= nil and b.brain.stepIndex > 0 then attack.steps[b.brain.stepIndex] else nil
@@ -392,7 +510,7 @@ local function update(b: Brute, dt: number)
         local left = step.tell - since
         local isLate = left <= BruteFight.markedBefore(step.tell)
         if target ~= nil and b.mark == nil then
-            BossGlide.face(g, target.Position, (if isLate then fight.turnsLate else fight.turnsBack) / b.order.pace)
+            BossGlide.face(g, target.Position, (if isLate then fight.turnsLate else fight.turnsBack) / b.pace)
         end
         if isLate and b.mark == nil and BruteFight.landsAt(how.kind) ~= nil then
             BossGlide.hold(g)
@@ -426,6 +544,38 @@ local function goDown(b: Brute)
     end
 end
 
+-- What is left of a blow of theirs: its shield takes most of what comes from the front while it
+-- isn't swinging that itself.
+function Brute.takes(b: Brute, amount: number): number
+    local guards = b.order.fight.guards
+    local target = Travel.livingRoot(b.order.player)
+    local mode = b.brain.mode
+    if guards == nil or target == nil or b.openUntil > 0 or (mode ~= "Stalk" and mode ~= "Awaken") then
+        return amount
+    end
+    local own = b.glide.root.CFrame:PointToObjectSpace(target.Position)
+    if math.abs(math.deg(math.atan2(own.X, -own.Z))) > guards.wide then
+        return amount
+    end
+    b.guarded += 1
+    set(b, "Guarded", b.guarded)
+    return math.max(1, math.round(amount * guards.takes))
+end
+
+-- A charged blow has landed on it: its shield is knocked aside.
+function Brute.struckHard(b: Brute)
+    local guards = b.order.fight.guards
+    if guards ~= nil and b.openUntil == 0 then
+        b.openUntil = b.clock + guards.openFor
+        set(b, "Open", true)
+    end
+end
+
+-- These two fight side by side.
+function Brute.pair(a: Brute, b: Brute)
+    a.partner, b.partner = b, a
+end
+
 -- Next time it can, it calls for help; `answered` runs when it does.
 function Brute.call(b: Brute, answered: () -> ())
     table.insert(b.calls, answered)
@@ -448,6 +598,10 @@ function Brute.begin(order: Order): Brute
         lunge = 0,
         from = Vector3.zero,
         calls = {},
+        partner = nil,
+        pace = order.pace,
+        guarded = 0,
+        openUntil = 0,
         connection = nil,
     }
     local target = Travel.livingRoot(order.player)

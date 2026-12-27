@@ -813,6 +813,34 @@ Sfx.king = table.freeze({
     falls = king(METAL_GROAN, 0.9, 0.5, 4),
 })
 
+-- The Two Sentinels of its second room (client SentinelActor): stone on stone, a long blade through
+-- the air, and the ring of the shield.
+local function sentinel(id: string, volume: number, pitch: number, cut: number, others: Many?): Sound
+    return sound(id, volume, pitch, {
+        pitchJitter = 0.08,
+        minDistance = 28,
+        maxDistance = 220,
+        others = others,
+        cut = cut,
+    })
+end
+Sfx.sentinels = table.freeze({
+    wakes = sentinel(ROCK_CRACK, 0.9, 0.7, 3),
+    roars = sentinel(SENTINEL_ROAR, 0.55, 0.8, 1.6),
+    draws = sentinel(METAL_GROAN, 0.25, 1.3, 0.8),
+    swings = sentinel(WHOOSH, 0.9, 0.75, 0.9),
+    lands = sentinel(ROCK_IMPACT, 1, 0.7, 1.8),
+    crashes = sentinel(asset(9116675967), 0.6, 0.9, 1.4, HAMMERED),
+    slides = sentinel(BOULDER, 0.7, 1.4, 1.2),
+    struck = sentinel(ROCK_IMPACT, 0.35, 1.4, 0.4),
+    -- A foot set down.
+    step = sound(ROCK_IMPACT, 0.22, 0.95, { pitchJitter = 0.1, minDistance = 16, maxDistance = 110, cut = 0.4 }),
+    -- Your blow lands on the shield, and a charged one knocks it aside.
+    guards = sentinel(SHIELD_CLANG, 0.8, 0.85, 0.8),
+    opens = sentinel(SHIELD_CLANG, 1.1, 0.6, 1.6, HAMMERED),
+    falls = sentinel(ROCK_CRACK, 1, 0.5, 4),
+})
+
 -- What a place of the dungeon sounds like while nothing else is going on: loops without end,
 -- and things heard from far off now and then.
 export type AirLoop = { id: string, volume: number, pitch: number }

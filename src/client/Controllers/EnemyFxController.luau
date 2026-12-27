@@ -216,6 +216,30 @@ local function dust(at: Vector3, count: number, speed: number, size: number)
     end)
 end
 
+-- Bright splinters flying off something that was hit.
+local function sparks(at: Vector3, count: number, color: Color3)
+    local attachment = Instance.new("Attachment")
+    attachment.WorldPosition = at
+    attachment.Parent = workspace.Terrain
+    local emitter = Instance.new("ParticleEmitter")
+    emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+    emitter.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.6), color)
+    emitter.LightEmission = 1
+    emitter.LightInfluence = 0
+    emitter.Size = NumberSequence.new(0.8, 0)
+    emitter.Lifetime = NumberRange.new(0.25, 0.55)
+    emitter.Speed = NumberRange.new(14, 30)
+    emitter.SpreadAngle = Vector2.new(180, 180)
+    emitter.Acceleration = Vector3.new(0, -45, 0)
+    emitter.Drag = 2
+    emitter.Rate = 0
+    emitter.Parent = attachment
+    emitter:Emit(count)
+    task.delay(1, function()
+        attachment:Destroy()
+    end)
+end
+
 -- Sentinel slam telegraph: a faint circle of the full reach, and a brighter one that
 -- fills it as the Sentinel falls, so the moment it lands reads clearly.
 local function slamWarning(position: Vector3, seconds: number, radius: number)
@@ -624,6 +648,10 @@ end
 
 function EnemyFxController.dust(at: Vector3, count: number, speed: number, size: number)
     dust(at, count, speed, size)
+end
+
+function EnemyFxController.sparks(at: Vector3, count: number, color: Color3)
+    sparks(at, count, color)
 end
 
 -- The orange circle that warns where a blow will land, filling up until it does.

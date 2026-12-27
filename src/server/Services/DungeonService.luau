@@ -35,7 +35,9 @@ local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Remotes = require(Shared.Net.Remotes)
 local Twists = require(Shared.Dungeon.Twists)
 local DuelFight = require(Shared.Config.DuelFight)
+local BruteFight = require(Shared.Combat.BruteFight)
 local KingFight = require(Shared.Config.KingFight)
+local PairFight = require(Shared.Config.PairFight)
 
 local Brute = require(script.Parent.Parent.Boss.Brute)
 local Duelist = require(script.Parent.Parent.Boss.Duelist)
@@ -118,17 +120,26 @@ type Run = {
 -- Something to bring out, with its strong moves (nil: the one it has) and a mind of its own.
 type Body = { definition: Enemies.EnemyDefinition, moves: { Enemies.Special }?, mind: Dungeon.Mind? }
 
--- The ones that move themselves, with a body of their own, and how each is built.
-local MINDS: { [Dungeon.Mind]: EnemyService.Own } = {
-    Duelist = { kind = DuelFight.Kind, build = Duelist.build, stays = DuelFight.FallSeconds },
-    King = {
-        kind = KingFight.kind,
-        build = function(position: Vector3, scale: number)
-            return Brute.build(KingFight, position, scale)
-        end,
-        stays = KingFight.stays,
-    },
+-- The big ones that move themselves, and how each of them fights.
+local FIGHTS: { [string]: BruteFight.Fight } = {
+    King = KingFight,
+    Glaive = PairFight.Glaive,
+    Shield = PairFight.Shield,
 }
+
+local function ownOf(mind: Dungeon.Mind): EnemyService.Own
+    local fight: BruteFight.Fight? = FIGHTS[mind]
+    if fight == nil then
+        return { kind = DuelFight.Kind, build = Duelist.build, stays = DuelFight.FallSeconds }
+    end
+    return {
+        kind = fight.kind,
+        build = function(position: Vector3, scale: number)
+            return Brute.build(fight, position, scale)
+        end,
+        stays = fight.stays,
+    }
+end
 
 local DungeonService = {}
 
@@ -301,7 +312,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
             end
             else nil
         machine = EnemyService.spawn({
-            own = if body.mind ~= nil then MINDS[body.mind] else nil,
+            own = if body.mind ~= nil then ownOf(body.mind) else nil,
             definition = definition,
             at = spots[i],
             moves = body.moves,
@@ -313,16 +324,24 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
                 return DungeonPowers.hurts(player, machine, amount)
             end,
             dodged = DungeonPowers.dodged,
-            takes = if twist ~= nil and not isHelp
-                then function(amount: number): number
-                    return DungeonTwists.takes(twist, machine, amount)
-                end
-                else nil,
-            struckHard = if twist ~= nil and not isHelp
-                then function()
-                    DungeonTwists.struckHard(twist, machine)
-                end
-                else nil,
+            takes = if isHelp
+                then nil
+                else function(amount: number): number
+                    local brute: Brute.Brute? = r.brutes[machine]
+                    local left = if brute ~= nil then Brute.takes(brute, amount) else amount
+                    return if twist ~= nil then DungeonTwists.takes(twist, machine, left) else left
+                end,
+            struckHard = if isHelp
+                then nil
+                else function()
+                    local brute: Brute.Brute? = r.brutes[machine]
+                    if brute ~= nil then
+                        Brute.struckHard(brute)
+                    end
+                    if twist ~= nil then
+                        DungeonTwists.struckHard(twist, machine)
+                    end
+                end,
             moved = moved,
             fallen = function()
                 r.machines[machine] = nil
@@ -346,7 +365,8 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
             return DungeonBuild.clamp(room, point, margin)
         end
         local pace = if twist ~= nil and twist.id == "Hasty" then HASTY_PACE else 1
-        if mind == "Duelist" then
+        local fight: BruteFight.Fight? = FIGHTS[mind]
+        if fight == nil then
             Duelist.begin({
                 enemy = machine,
                 player = r.player,
@@ -360,7 +380,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
             r.brutes[machine] = Brute.begin({
                 enemy = machine,
                 player = r.player,
-                fight = KingFight,
+                fight = fight,
                 clamp = clamp,
                 ground = room.entry.Position.Y,
                 pace = pace,
@@ -444,12 +464,12 @@ local function fightBoss(r: Run): boolean
         end
     end
     local orders: { Body } = {}
-    for _ = 1, boss.count do
-        table.insert(orders, { definition = definition, moves = moves, mind = boss.mind })
+    for i = 1, boss.count do
+        table.insert(orders, { definition = definition, moves = moves, mind = Dungeon.mindOf(boss, i) })
     end
     if id == "Doubled" then
         local smaller, itsMoves = Twists.copy(definition, moves)
-        table.insert(orders, { definition = smaller, moves = itsMoves, mind = boss.mind })
+        table.insert(orders, { definition = smaller, moves = itsMoves, mind = Dungeon.mindOf(boss, 1) })
     end
     local bodies = bringOut(r, orders)
     if #bodies == 0 then
@@ -458,6 +478,12 @@ local function fightBoss(r: Run): boolean
     local twist = r.twist
     if twist ~= nil then
         DungeonTwists.has(twist, bodies)
+    end
+    if boss.count == 2 and bodies[2] ~= nil then
+        local one, two = r.brutes[bodies[1]], r.brutes[bodies[2]]
+        if one ~= nil and two ~= nil then
+            Brute.pair(one, two)
+        end
     end
     -- However many bodies it has, they share one bar.
     local function health(): number

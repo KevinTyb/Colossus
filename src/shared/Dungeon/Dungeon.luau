@@ -27,7 +27,7 @@ export type Wave = { Machine }
 -- pause.)
 export type Words = { first: string, again: string, beaten: string, last: string }
 
-export type Mind = "Duelist" | "King"
+export type Mind = "Duelist" | "King" | "Glaive" | "Shield"
 
 export type Boss = {
     id: BossId,
@@ -39,8 +39,9 @@ export type Boss = {
     -- What it is built from, how big, and how many of them there are.
     body: Enemies.EnemyTypeId,
     -- It has a body and a mind of its own instead (nil: it is a machine like the others, bigger):
-    -- the swordswoman (Boss/Duelist), or the Scrap King (Boss/Brute, Config/KingFight).
-    mind: Mind?,
+    -- the swordswoman (Boss/Duelist), or the big ones (Boss/Brute with Config/KingFight or
+    -- PairFight). One for each of its bodies, and from the first again if there are more.
+    minds: { Mind }?,
     scale: number,
     count: number,
     -- On the first floor (Dungeon.strength adds to it further down).
@@ -134,8 +135,8 @@ local function move(special: Enemies.Special): Enemies.Special
     return table.freeze(special)
 end
 
--- (The attacks of one with a mind of its own are in a table of their own: Config/KingFight and
--- Config/DuelFight. Its moves here say how hard and how far the strongest go, for its twists.)
+-- (The attacks of one with a mind of its own are in a table of their own: Config/KingFight,
+-- PairFight and DuelFight. Its moves here say how hard and how far the strongest go, for its twists.)
 local bosses: { Boss } = {
     table.freeze({
         id = "ScrapKing" :: BossId,
@@ -143,7 +144,7 @@ local bosses: { Boss } = {
         twisted = "The %s Scrap King",
         title = "It wears whatever it has beaten",
         body = "Scavenger" :: Enemies.EnemyTypeId,
-        mind = "King" :: Mind,
+        minds = table.freeze({ "King" :: Mind }),
         scale = 3.2,
         count = 1,
         health = 2200,
@@ -187,9 +188,10 @@ local bosses: { Boss } = {
         twisted = "The Two %s Sentinels",
         title = "Cast together, and never parted",
         body = "Sentinel" :: Enemies.EnemyTypeId,
+        minds = table.freeze({ "Glaive" :: Mind, "Shield" :: Mind }),
         scale = 2,
         count = 2,
-        health = 1300,
+        health = 1000,
         damage = 28,
         walkSpeed = 12,
         attackRange = 18,
@@ -199,14 +201,26 @@ local bosses: { Boss } = {
             move({
                 kind = "Slam",
                 minRange = 0,
-                maxRange = 45,
-                windupSeconds = 0.9,
+                maxRange = 70,
+                windupSeconds = 0.8,
                 activeSeconds = 0.9,
-                cooldownSeconds = 6,
-                damage = 36,
-                radius = 21,
+                cooldownSeconds = 7,
+                damage = 38,
+                radius = 14,
                 speed = 0,
-                height = 18,
+                height = 17,
+            }),
+            move({
+                kind = "Charge",
+                minRange = 16,
+                maxRange = 90,
+                windupSeconds = 0.95,
+                activeSeconds = 0.85,
+                cooldownSeconds = 6,
+                damage = 30,
+                radius = 4,
+                speed = 61,
+                height = 0,
             }),
         }),
         calls = table.freeze({}),
@@ -218,7 +232,7 @@ local bosses: { Boss } = {
         twisted = "The %s Daughter",
         title = "They put down their tools, and she got up",
         body = "Sentinel" :: Enemies.EnemyTypeId,
-        mind = "Duelist" :: Mind,
+        minds = table.freeze({ "Duelist" :: Mind }),
         scale = 1.7,
         count = 1,
         health = 1950,
@@ -265,6 +279,12 @@ local bosses: { Boss } = {
 }
 
 Dungeon.bosses = table.freeze(bosses)
+
+-- The mind of a boss's body, the first, the second and so on (nil: it has none of its own).
+function Dungeon.mindOf(boss: Boss, index: number): Mind?
+    local minds = boss.minds
+    return if minds ~= nil then minds[(index - 1) % #minds + 1] else nil
+end
 
 -- Rooms are counted from 1 for the whole run. Which floor one is on:
 function Dungeon.floorAt(room: number): number

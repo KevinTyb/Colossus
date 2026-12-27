@@ -118,6 +118,8 @@ export type Look = {
     wakes: Key,
     ready: Key,
     beaten: Key,
+    -- How it goes about, when that isn't always the same.
+    stance: ((actor: Actor) -> Key)?,
     new: (small: CFrame) -> any,
     -- Its shape in the middle of a move.
     at: (id: string, index: number, stage: string, k: number) -> Key,
@@ -150,10 +152,14 @@ local function textOf(model: Model, name: string): string
     return if type(value) == "string" then value else ""
 end
 
-function BruteActor.mix(a: Key, b: Key, k: number): Key
+-- (What goes all the way round takes the short way back.)
+local ROUND: { [string]: boolean } = { spin = true, yaw = true }
+
+local function mix(a: Key, b: Key, k: number): Key
     local made: Key = {}
     for name, value in a do
-        made[name] = value + (b[name] - value) * k
+        local off = b[name] - value
+        made[name] = value + (if ROUND[name] then (off + 180) % 360 - 180 else off) * k
     end
     return made
 end
@@ -320,7 +326,7 @@ local function updateOver(actor: Actor, dt: number, since: number)
     local look = actor.look
     local isUp = since < DOWN_AFTER / 2
     local shape = if isUp then look.wakes else look.beaten
-    actor.key = BruteActor.mix(actor.key, shape, 1 - math.exp(-dt * (if isUp then 6 else 5)))
+    actor.key = mix(actor.key, shape, 1 - math.exp(-dt * (if isUp then 6 else 5)))
     actor.velocity = Vector3.zero
     if since > DOWN_AFTER and not actor.hasFallen then
         actor.hasFallen = true
@@ -357,7 +363,7 @@ local function shapeOf(actor: Actor, now: Doing, state: string): Key
     if now.stage ~= "" then
         return look.at(now.move, now.step, now.stage, now.through)
     elseif state ~= "Awaken" and state ~= "Idle" then
-        return look.ready
+        return if look.stance ~= nil then look.stance(actor) else look.ready
     elseif os.clock() - actor.cameAt < look.asleepFor then
         return look.asleep
     end
@@ -412,7 +418,7 @@ local function update(actor: Actor, dt: number)
     showMark(actor)
     local shape = shapeOf(actor, now, state)
     local rate = if now.stage ~= "" then look.keyRate else look.restRate
-    actor.key = BruteActor.mix(actor.key, shape, 1 - math.exp(-dt * rate))
+    actor.key = mix(actor.key, shape, 1 - math.exp(-dt * rate))
     local frames = draw(actor, dt)
 
     local how = now.how

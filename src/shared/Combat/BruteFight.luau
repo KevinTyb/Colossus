@@ -43,6 +43,15 @@ export type Fight = {
     brain: Bosses.BrainDefinition,
     -- Begins only when it is told to.
     call: Bosses.Attack?,
+    -- One of two: which attack of its own answers one of the other's.
+    answers: { [string]: string }?,
+    -- And the share of its time it takes for everything once the other one has fallen.
+    alonePace: number?,
+    -- It takes this share of a blow from the front (so many degrees to each side), unless a charged
+    -- one has knocked its shield aside for so many seconds.
+    guards: { takes: number, wide: number, openFor: number }?,
+    -- It has legs: it can go sideways and backwards. (nil: only the way it faces.)
+    strides: boolean?,
     -- How near it comes by itself, and with a blow (studs).
     stops: number,
     -- How quickly it turns (radians a second): on the move, drawing back, once it has
