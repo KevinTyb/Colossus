@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Dungeon = require(Shared:WaitForChild("Dungeon"):WaitForChild("Dungeon"))
+local DungeonPlaces = require(Shared:WaitForChild("Dungeon"):WaitForChild("DungeonPlaces"))
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
@@ -21,6 +22,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local BlackScreen = require(script.Parent.BlackScreen)
 local BossController = require(script.Parent.BossController)
 local DungeonFx = require(script.Parent.DungeonFx)
+local DungeonScenery = require(script.Parent.DungeonScenery)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local HudFeed = require(script.Parent.HudFeed)
 local Look = require(script.Parent.Look)
@@ -33,17 +35,8 @@ local UiScale = require(script.Parent.UiScale)
 local WeatherController = require(script.Parent.WeatherController)
 
 local NEEDS: PlayerFlags.FlagId = "GateLionDefeated"
--- Lit from below by the metal: a warm dark.
-local LIGHT: WeatherController.Look = {
-    brightness = 0.35,
-    exposure = 0.1,
-    ambient = Color3.fromHex("#4A3A34"),
-    outdoor = Color3.fromHex("#4A3A34"),
-    atmosphereColor = Color3.fromHex("#5A3524"),
-    decay = Color3.fromHex("#1A0F0B"),
-    density = 0.3,
-    haze = 1.4,
-}
+-- The light of one place goes over into the next one's in this many seconds.
+local LIGHT_SECONDS = 4
 local DARK_SECONDS = 0.5
 local BANNER_SECONDS, RESULT_SECONDS = 3, 7
 -- After a fall: a moment to see it, and then the dark until you wake at the door.
@@ -62,6 +55,9 @@ local isIn = false
 local number, left, fought = 0, 0, 0
 local since: number? = nil
 local isCleared = false
+-- The place they are in, the one before it, and since when.
+local here, lastPlace = DungeonPlaces.of(1), DungeonPlaces.of(1)
+local hereSince = 0
 local light: Part? = nil
 -- Its attributes are what the boss's bar shows.
 local boss: Model? = nil
@@ -183,7 +179,59 @@ end
 
 local function showFloor(room: number)
     local floor = Dungeon.floorAt(room)
-    showBanner(Dungeon.Name, `Floor {floor}`, { `Machines of level {Dungeon.levelAt(floor)}` }, "Gem", BANNER_SECONDS)
+    local shown = DungeonPlaces.of(floor)
+    local under = { shown.words, `Machines of level {Dungeon.levelAt(floor)}` }
+    showBanner(`Floor {floor}`, shown.name, under, "Gem", BANNER_SECONDS)
+end
+
+-- The place -------------------------------------------------------------------------------
+
+local function lightOf(which: DungeonPlaces.Place): WeatherController.Look
+    local given = which.light
+    local ambient = Color3.fromHex(given.ambient)
+    return {
+        brightness = given.brightness,
+        exposure = given.exposure,
+        ambient = ambient,
+        outdoor = ambient,
+        atmosphereColor = Color3.fromHex(given.air),
+        decay = Color3.fromHex(given.decay),
+        density = given.density,
+        haze = given.haze,
+    }
+end
+
+local function lightNow(): WeatherController.Look
+    local to = lightOf(here)
+    local share = math.clamp((os.clock() - hereSince) / LIGHT_SECONDS, 0, 1)
+    if share >= 1 then
+        return to
+    end
+    local from = lightOf(lastPlace)
+    local function mix(a: number, b: number): number
+        return a + (b - a) * share
+    end
+    return {
+        brightness = mix(from.brightness, to.brightness),
+        exposure = mix(from.exposure, to.exposure),
+        ambient = from.ambient:Lerp(to.ambient, share),
+        outdoor = from.outdoor:Lerp(to.outdoor, share),
+        atmosphereColor = from.atmosphereColor:Lerp(to.atmosphereColor, share),
+        decay = from.decay:Lerp(to.decay, share),
+        density = mix(from.density, to.density),
+        haze = mix(from.haze, to.haze),
+    }
+end
+
+-- Its light and its sounds. The first one of a run is there at once.
+local function goTo(floor: number, isFirst: boolean)
+    local next = DungeonPlaces.of(floor)
+    if next == here and not isFirst then
+        return
+    end
+    lastPlace = if isFirst then next else here
+    here, hereSince = next, os.clock()
+    DungeonScenery.hear(next.theme)
 end
 
 local function showResult(rooms: number, seconds: number, isBest: boolean)
@@ -243,6 +291,7 @@ end
 local function leaveRooms()
     putOutLight()
     hideBoss()
+    DungeonScenery.hear(nil)
     WeatherController.setRealm(nil)
     MusicController.override(nil)
 end
@@ -280,13 +329,14 @@ end
 local function onRoom(room: number, seconds: number, gate: Vector3)
     number, left, fought, since, isCleared = room, 0, seconds, os.clock(), false
     putOutLight()
-    SoundPlayer.play(Sfx.gateLion.gate, gate)
+    goTo(Dungeon.floorAt(room), false)
+    SoundPlayer.play(Sfx.dungeon.gateFalls, gate)
     EnemyFxController.shake(0.25, 0.3)
     writeLine()
     if Dungeon.isBossRoom(room) then
-        MusicController.override("DungeonBoss")
+        MusicController.override(here.bossMusic)
     else
-        MusicController.override("Dungeon")
+        MusicController.override(here.music)
         if Dungeon.placeAt(room) == 1 and room > 1 then
             showFloor(room)
         end
@@ -296,9 +346,11 @@ end
 local function onWave(spots: { unknown }, seconds: number)
     for _, spot in spots do
         if typeof(spot) == "Vector3" then
-            DungeonFx.embers(spot, seconds)
+            DungeonFx.embers(spot, seconds, Color3.fromHex(here.metal))
+            SoundPlayer.play(Sfx.dungeon.heats, spot)
             task.delay(seconds, function()
                 EnemyFxController.dust(spot, 6, 10, 2)
+                SoundPlayer.play(Sfx.dungeon.comesOut, spot)
             end)
         end
     end
@@ -313,10 +365,12 @@ local function onBoss(name: string, title: string, notches: { number })
     model:SetAttribute("MaxHealth", 1)
     boss = model
     BossController.showBar(model, notches)
+    SoundPlayer.play(Sfx.dungeon.bossRises, Vector3.zero)
 end
 
 local function onLight(at: Vector3)
     putOutLight()
+    SoundPlayer.play(Sfx.dungeon.lightRises, at)
     light = DungeonFx.wayUp(at, Dungeon.LightReach, `With {Dungeon.count(number)} cleared`, function()
         putOutLight()
         ask("Up")
@@ -330,13 +384,15 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown)
     elseif kind == "Leave" then
         goDark()
     elseif kind == "Arrived" then
-        WeatherController.setRealm(function()
-            return LIGHT
-        end)
-        MusicController.override("Dungeon")
+        -- (The room before the first one of this run.)
+        local last = Players.LocalPlayer:GetAttribute(Dungeon.Attribute)
+        local first = if type(last) == "number" then last + 1 else 1
+        goTo(Dungeon.floorAt(first), true)
+        WeatherController.setRealm(lightNow)
+        MusicController.override(here.music)
         lightAgain()
         if isIn and number == 0 then
-            showFloor(1)
+            showFloor(first)
         end
     elseif kind == "Left" then
         leaveRooms()
@@ -359,12 +415,15 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown)
         hideBoss()
         writeLine()
         if Dungeon.isBossRoom(a) then
-            MusicController.override("Dungeon")
+            MusicController.override(here.music)
+            SoundPlayer.play(Sfx.dungeon.bossBeaten, Vector3.zero)
+        else
+            SoundPlayer.play(Sfx.dungeon.cleared, Vector3.zero)
         end
     elseif kind == "Light" and typeof(a) == "Vector3" then
         onLight(a)
     elseif kind == "Open" and typeof(a) == "Vector3" then
-        SoundPlayer.play(Sfx.gateLion.gateRumble, a)
+        SoundPlayer.play(Sfx.dungeon.gateLifts, a)
     elseif kind == "Over" and type(a) == "number" and type(b) == "number" then
         endRun()
         BlackScreen.fade(false, 1.2)
@@ -385,6 +444,7 @@ function DungeonController.start(remotes: Folder)
     local event = remotes:WaitForChild(Remotes.Dungeon) :: RemoteEvent
     remote = event
     buildScreen()
+    DungeonScenery.start()
     event.OnClientEvent:Connect(onRemote)
     for _, mark in CollectionService:GetTagged("DungeonDoor") do
         setUpDoor(mark)

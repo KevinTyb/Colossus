@@ -707,6 +707,67 @@ local field: { Passing } = {
 Sfx.wardenField = field
 
 --[[
+    The dungeon (client DungeonController, DungeonScenery). Roblox-licensed ProSoundEffects and
+    APMOfficial, picked from their descriptions and unheard so far.
+]]
+local ROOM = { minDistance = 40, maxDistance = 260 }
+local ALL_OVER = { everywhere = true, pitchJitter = 0 }
+Sfx.dungeon = table.freeze({
+    -- The gate falls shut behind you, and the one ahead is winched up.
+    gateFalls = sound(METAL_CRASH, 0.9, 0.75, ROOM),
+    gateLifts = sound(CHAIN_RUNNING, 0.9, 0.7, ROOM),
+    -- Where a machine is about to come out: heat, and then the thing itself.
+    heats = sound(FIRE_BURST, 0.45, 0.8, { pitchJitter = 0.15, minDistance = 20, maxDistance = 160, cut = 1.2 }),
+    comesOut = sound(METAL_CLANG, 0.5, 0.7, { pitchJitter = 0.2, minDistance = 20, maxDistance = 160, cut = 0.9 }),
+    -- The last one is down; the boss comes; the boss is down; the light that leads up.
+    cleared = sound(WARM_CHORD, 0.8, 0.9, ALL_OVER),
+    bossRises = sound(METAL_GROAN, 1, 0.8, { everywhere = true, pitchJitter = 0, cut = 4 }),
+    bossBeaten = sound(LEVEL_UP, 0.9, 0.6, ALL_OVER),
+    lightRises = sound(BELL_TREE, 0.6, 0.8, { pitchJitter = 0, minDistance = 40, maxDistance = 260 }),
+})
+
+-- What a place of the dungeon sounds like while nothing else is going on: loops without end,
+-- and things heard from far off now and then.
+export type AirLoop = { id: string, volume: number, pitch: number }
+export type Far = { sound: Sound, every: number, away: number }
+export type Air = { loops: { AirLoop }, far: { Far } }
+
+local function far(id: string, volume: number, pitch: number, others: Many?): Sound
+    return sound(id, volume, pitch, { others = others, pitchJitter = 0.12, minDistance = 40, maxDistance = 400 })
+end
+local air: { [string]: Air } = {
+    Foundry = {
+        loops = {
+            { id = LOW_RUMBLE, volume = 0.35, pitch = 0.9 },
+        },
+        far = {
+            { sound = far(METAL_CLANG, 0.35, 0.6), every = 7, away = 130 },
+            { sound = far(CHAINS, 0.3, 0.7, { CHAIN_RUNNING }), every = 19, away = 110 },
+            { sound = far(METAL_GROAN, 0.35, 0.7), every = 31, away = 140 },
+        },
+    },
+    Drowned = {
+        loops = {
+            { id = asset(9120606523), volume = 0.12, pitch = 0.75 },
+        },
+        far = {
+            { sound = far(METAL_GROAN, 0.3, 0.55), every = 23, away = 140 },
+            { sound = far(LOOSE_ROCKS, 0.25, 0.7), every = 29, away = 110 },
+        },
+    },
+    Giants = {
+        loops = {
+            { id = asset(9113203961), volume = 0.2, pitch = 0.8 },
+        },
+        far = {
+            { sound = far(ROCK_CRACK, 0.3, 0.55), every = 21, away = 130 },
+            { sound = far(BOULDER, 0.35, 0.6), every = 33, away = 150 },
+        },
+    },
+}
+Sfx.dungeonAir = table.freeze(air)
+
+--[[
     Experience: a chime for each XP orb you pick up (climbing in pitch through a quick run
     of them, so a burst of orbs plays like a little scale), a softer tick for XP from
     anything else (mining, crafting, discoveries), and a fanfare on reaching a new level.

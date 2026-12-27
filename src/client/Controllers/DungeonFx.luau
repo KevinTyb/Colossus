@@ -63,10 +63,10 @@ local function lamp(parent: Instance, color: Color3, range: number, brightness: 
     light.Parent = parent
 end
 
--- Embers stand up from the floor for so many seconds.
-function DungeonFx.embers(at: Vector3, seconds: number)
+-- Embers stand up from the floor for so many seconds, half in the colour of the place.
+function DungeonFx.embers(at: Vector3, seconds: number, metal: Color3)
     local part = patch("DungeonEmbers", at, 5)
-    local grains = rising(part, EMBER, 1.1, NumberRange.new(0.5, 1), NumberRange.new(9, 16), 70)
+    local grains = rising(part, EMBER:Lerp(metal, 0.5), 1.1, NumberRange.new(0.5, 1), NumberRange.new(9, 16), 70)
     lamp(part, EMBER, 14, 2)
     part.Parent = workspace
     task.delay(seconds, function()

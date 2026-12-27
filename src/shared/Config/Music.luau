@@ -30,6 +30,10 @@ export type PlaylistId =
     | "GateLionIntro"
     | "Dungeon"
     | "DungeonBoss"
+    | "DungeonDrowned"
+    | "DungeonDrownedBoss"
+    | "DungeonGiants"
+    | "DungeonGiantsBoss"
     | "GuardianAwakening"
     | "WardenVault"
     | "WardenDuel"
@@ -143,6 +147,19 @@ local playlists: { [PlaylistId]: Playlist } = {
     }, true),
     DungeonBoss = playlist(0.55, {
         { id = "rbxassetid://9043171470", name = "Edge Of Extinction" },
+    }, true),
+    -- Its second floor, the Drowned Halls, and the third, the Unfinished Giants.
+    DungeonDrowned = playlist(0.45, {
+        { id = "rbxassetid://9043585893", name = "Night Search (b)" },
+    }, true),
+    DungeonDrownedBoss = playlist(0.55, {
+        { id = "rbxassetid://9045951054", name = "Darkness Incarnate (No Choir Version)" },
+    }, true),
+    DungeonGiants = playlist(0.45, {
+        { id = "rbxassetid://9043585865", name = "The Monster in You (b)" },
+    }, true),
+    DungeonGiantsBoss = playlist(0.6, {
+        { id = "rbxassetid://9044583263", name = "Straight Through the Heart (A)" },
     }, true),
     -- Under the Guardian's awakening: a slow, swelling orchestral rise (APMOfficial,
     -- stand-in, also in the Caverns list). Kevin may send his own.

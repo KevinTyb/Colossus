@@ -76,6 +76,8 @@ export type Order = {
     at: Vector3,
     -- If it has more than one second attack: it changes to another after each.
     moves: { Enemies.Special }?,
+    -- Where a leap at this point may land (nil: right there).
+    landing: ((point: Vector3) -> Vector3)?,
     -- Runs once it has fallen.
     fallen: (() -> ())?,
 }
@@ -395,6 +397,10 @@ local function startSpecial(enemy: Enemy, special: Enemies.Special, target: Play
         -- Lands just short of the player rather than on top of them.
         local short = math.min(flat.Magnitude, 3)
         local landing = Vector3.new(aim.X, position.Y, aim.Z) - direction * short
+        local order = enemy.order
+        if order ~= nil and order.landing ~= nil then
+            landing = order.landing(landing)
+        end
         enemy.slamAt = landing
         faceTowards(enemy, landing)
         enemy.root.Anchored = true

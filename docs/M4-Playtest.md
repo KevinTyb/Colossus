@@ -951,3 +951,40 @@ Something to do with all the material a finished player carries around. Every we
 
 - [ ] Which colours do you like, and which should go or change?
 - [ ] Are the prices right? They should be something to save up for, not something to grind.
+
+## Step 25: the dungeon's own look
+
+The dungeon has a place for every floor now: the Buried Foundry, the Drowned Halls and the Unfinished Giants. The rooms are wider, and everything in them stands at the sides, so the middle belongs to you and them. The first floor has its real pieces. The second and third have the same walls with their own light, music and sounds, and get their pieces later.
+
+**To import** (Scale Unit = Stud, into ServerStorage.Art, folder names exactly as here):
+
+- `~/Documents/DungeonKit/DungeonKit.fbx` as `DungeonKit`
+- `~/Documents/FoundryKit/FoundryKit.fbx` as `FoundryKit`
+
+The switches from Step 23 work as before: `TestDungeonRoom` 4 is the first boss, 5 the Drowned Halls, 9 the Unfinished Giants.
+
+**The rooms**
+
+- [ ] No gaps in the walls, the floor, the roof or at the doors, and nothing flickers or floats.
+- [ ] You have room: walk, dash and jump right across the floor without bumping into anything. So has the Scrap King when he charges and slams.
+- [ ] Nobody gets stuck behind a mould, and you can't climb onto one.
+- [ ] The metal runs along both sides, falls out of the wall at the far end, and glows without turning everything orange.
+- [ ] The crane goes slowly to and fro overhead, and what hangs from chains swings a little.
+- [ ] The stone over the way on lights up when the gate lifts.
+- [ ] The stairs down to the next floor: no bumps, no hole in the walls.
+
+**The floors**
+
+- [ ] The name of each floor shows as you come into it, and the light goes over into the new one.
+- [ ] Every floor has music of its own, and so has its boss.
+
+**The sounds**
+
+- [ ] The gate falling and lifting, the heat before a machine comes out, the last one down, the boss coming, the boss beaten.
+- [ ] Between fights you hear the place itself: work going on far away, chains, stone.
+- [ ] Is anything too loud, too quiet, or wrong for what it is?
+
+**What I would like to know**
+
+- [ ] Are the rooms too large now, or right?
+- [ ] On a phone: does it run smoothly in a boss room?

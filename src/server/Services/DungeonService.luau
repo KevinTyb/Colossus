@@ -51,6 +51,8 @@ local AFTER_LAST, AFTER_BOSS = 0.6, 2
 local CLEAR_AFTER_FALL, OVER_AT_LAST = 3.2, 10
 -- Lower than this under the room they are in, somebody has fallen out of it.
 local FALLEN_OUT = 25
+-- A leap lands at least this far from the scenery, for a machine of its usual size.
+local LANDS_AWAY = 2.5
 local TEST, TEST_ROOM, TEST_EASY = "TestDungeon", "TestDungeonRoom", "TestDungeonEasy"
 
 type Run = {
@@ -214,6 +216,10 @@ local function bringOut(
             definition = definition,
             at = spots[i],
             moves = moves,
+            -- Never in the scenery at the sides, where a big one would get stuck.
+            landing = function(point: Vector3): Vector3
+                return DungeonBuild.clamp(room, point, LANDS_AWAY * definition.scale)
+            end,
             fallen = function()
                 r.machines[machine] = nil
                 tell(r.player, "Count", countOf(r))
@@ -309,7 +315,8 @@ local function build(r: Run, number: number, entry: CFrame): DungeonBuild.Room
     local isBoss = Dungeon.isBossRoom(number)
     local turn = Dungeon.turn(r.heading, r.random:NextNumber())
     r.heading += turn
-    local room = DungeonBuild.room(entry, `Room{number}`, isBoss, turn, r.folder)
+    local floor = Dungeon.floorAt(number)
+    local room = DungeonBuild.room(entry, `Room{number}`, floor, isBoss, turn, r.random, r.folder)
     table.insert(r.standing, room)
     return room
 end
@@ -413,7 +420,9 @@ local function begin(player: Player, startAt: number)
     local entry = CFrame.new(FIRST_PLACE + Vector3.yAxis * APART * (slot - 1))
     local random = Random.new()
     local turn = Dungeon.turn(0, random:NextNumber())
-    local first = DungeonBuild.room(entry, `Room{startAt}`, Dungeon.isBossRoom(startAt), turn, folder)
+    local floor = Dungeon.floorAt(startAt)
+    local isBoss = Dungeon.isBossRoom(startAt)
+    local first = DungeonBuild.room(entry, `Room{startAt}`, floor, isBoss, turn, random, folder)
     local r: Run = {
         player = player,
         slot = slot,
@@ -438,7 +447,7 @@ local function begin(player: Player, startAt: number)
     humanoid.Died:Once(function()
         finish(r, "Fell")
     end)
-    local landing = DungeonBuild.landing(entry, folder)
+    local landing = DungeonBuild.landing(entry, floor, folder)
     Travel.go(player, landing, Net.event(Remotes.Dungeon), "Enter", "Arrived", function()
         while r.isLive do
             local ok, err = pcall(function(): string?
