@@ -1184,3 +1184,38 @@ A stone stands in the Camp now, behind you to the right as you arrive. It shows 
 2. Open the [Creator Hub](https://create.roblox.com/dashboard/creations) and choose the game.
 3. Register the ordered data store `DungeonRooms` for the leaderboard, and switch the leaderboard on. ([Roblox's guide](https://create.roblox.com/docs/players/leaderboards))
 4. In the game, press T at the stone ("All runs"). Roblox's list of players opens with those boards in it, and closes when you walk away.
+
+## Step 30: the Scrap King himself
+
+The first floor's boss has a body of his own now: a king without legs who pulls himself along on two huge fists. He drags a robe of scrap behind him, and small Scavengers sleep in it.
+
+Import first: open `~/Documents/ScrapKing/ScrapKing.fbx` in the 3D Importer (Scale Unit = Stud, the same settings as the swordswoman). It goes in **ReplicatedStorage > Art** and has to be named `ScrapKing`. Without it he is a figure of rusty blocks that moves in the same way. If a piece is missing, the Output window says which one.
+
+**To go straight to him**: set the Workspace attribute `TestDungeonRoom` to 4, then tick `TestDungeon`. `InfiniteHealth` lets you watch all of it.
+
+**How he moves**
+
+- [ ] He lies slumped over his fists when the gate falls. Then his head comes up, the furnace in his chest lights, and he roars.
+- [ ] He walks on his fists, one after the other, and a fist that is on the floor stays where it is until he lifts it.
+- [ ] The robe drags along behind him, swings out when he turns, and never folds up under him.
+- [ ] No gaps at his shoulders, elbows, wrists, waist or neck, and none between the pieces of the robe.
+- [ ] You can't walk through him, and he never throws you about by standing there.
+
+**His attacks.** The furnace burns brighter before each blow. Where something will come down, an orange mark shows it.
+
+- [ ] One fist low over the floor from one side to the other, then the other fist back. Jump over it, dash through it, or be behind him.
+- [ ] Both fists up over his head, and down in front of him.
+- [ ] From far away he digs his fists in, throws himself flat and slides at you with sparks under him. One step to the side is enough. Below about 65% of his health he turns round and slides back at once.
+- [ ] He throws himself off the floor on his arms and comes down on you with everything he has.
+- [ ] Below about half: fist, fist, fist, fist, and then both. After that he is open for longer than at any other time.
+- [ ] At 70% and at 35% he beats on the floor. Sleepers climb out of his robe, are missing from it afterwards, and four small Scavengers come up around him.
+- [ ] What you see is what hits you: no blow lands while the fist is somewhere else.
+
+**His end**
+
+- [ ] He rears up once more, sinks down over his fists and goes dark. He lies there until you leave the room.
+
+**Tell me**
+
+- Is he too slow, too quick, or right? He should be heavy, but never boring.
+- Does he hit too hard for the first boss of a run?
