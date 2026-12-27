@@ -177,7 +177,7 @@ local function paintExpeditions(words: Frame, k: number)
         Look.icon(row, ExpeditionDay.icon(view.job.template), 20 * k, 1)
         local area = Areas.get(view.job.area).displayName
         local text = if isDone
-            then `{Expeditions.counted(view.job)}: done, back to the board`
+            then `{Expeditions.counted(view.job)}: done, back to the Salvager`
             else `{Expeditions.counted(view.job)} {view.count}/{view.job.amount}, {area}`
         Look.text(row, text, "Body", {
             size = 17 * k,

@@ -171,7 +171,7 @@ local function describe(part: BasePart, tag: string, state: StateSnapshot): (Kin
         end
         return "Landmark", title, detail
     elseif tag == "ExpeditionPiece" then
-        return "QuestItem", "Lost piece", "The expedition board pays for it. Pick it up."
+        return "QuestItem", "Lost piece", "The Salvager pays for it. Pick it up."
     elseif tag == "NetworkPylon" then
         local pylon = part.Parent
         local spot = if pylon ~= nil then pylon:GetAttribute("Spot") else nil

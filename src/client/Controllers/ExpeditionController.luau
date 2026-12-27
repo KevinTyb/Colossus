@@ -1,8 +1,9 @@
 --!strict
 
 --[[
-    The expedition board outside its Hall in the Camp (any part tagged "ExpeditionBoard"): the
+    The expeditions, taken at the Salvager's counter in the Camp (tagged "ExpeditionGiver"): the
     day's three jobs on the left, and what the chosen one asks and pays on the right (Menu).
+    There are none before the Groundskeeper is awake; talking to him says so.
 
     It only shows what the server last sent and asks it to take a job or to pay for one. The
     server checks everything again (ExpeditionService).
@@ -33,13 +34,14 @@ local StateController = require(script.Parent.StateController)
 type TemplateId = Expeditions.TemplateId
 type View = ExpeditionBoard.View
 
-local TAG = "ExpeditionBoard"
--- The menu closes when the player walks further than this from the board.
+local TAG = "ExpeditionGiver"
+-- The menu closes when the player walks further than this from the counter.
 local CLOSE_DISTANCE = 22
 local CLICK_COOLDOWN = 0.25
 
 local ExpeditionController = {}
 
+local prompts: { [Instance]: ProximityPrompt } = {}
 local openAt: BasePart? = nil
 local remote: RemoteEvent? = nil
 local lastClick = 0
@@ -137,27 +139,10 @@ local function writeButton(view: View, paper: Menu.Paper)
     end
 end
 
-local function lockedContent(): Menu.Content
-    return {
-        rows = {
-            { name = "Expeditions", isTitle = true },
-            { id = "Empty", name = "An empty board", icon = "IconMarkOpen" :: UiArt.SpriteName },
-        },
-        write = function(_id, paper)
-            paper.title("An empty board")
-            paper.rule()
-            paper.body(
-                "The pins are still in the wood, in three neat rows. Whoever hung the jobs here lies asleep in the Forgotten Grove."
-            )
-            paper.quiet("Awaken the Groundskeeper to open the board.")
-        end,
-    }
-end
-
 local function content(_tab: string): Menu.Content
     local state = StateController.get()
-    if state == nil or not ExpeditionDay.isUnlocked() then
-        return lockedContent()
+    if state == nil then
+        return { rows = {}, write = function() end }
     end
     local rows: { Menu.Row } = {
         { name = "Expeditions", isTitle = true },
@@ -214,12 +199,16 @@ function ExpeditionController.start(remotes: Folder)
         end
         local prompt = Instance.new("ProximityPrompt")
         prompt.Name = "ExpeditionPrompt"
-        prompt.ActionText = "Read"
+        prompt.ActionText = "Jobs"
         prompt.ObjectText = "Expeditions"
         prompt.HoldDuration = 0
-        prompt.MaxActivationDistance = Expeditions.BoardReach
+        prompt.MaxActivationDistance = Expeditions.GiverReach
         prompt.RequiresLineOfSight = false
+        -- Under "Talk", over the front of his counter.
+        prompt.UIOffset = Vector2.new(0, -58)
+        prompt.Enabled = ExpeditionDay.isUnlocked()
         prompt.Parent = instance
+        prompts[instance] = prompt
         prompt.Triggered:Connect(function()
             openAt = instance
             menu.open()
@@ -233,6 +222,9 @@ function ExpeditionController.start(remotes: Folder)
     ExpeditionPieces.start(event)
     ExpeditionPylons.start(event)
     StateController.subscribe(function()
+        for _, prompt in prompts do
+            prompt.Enabled = ExpeditionDay.isUnlocked()
+        end
         menu.refresh()
     end)
     -- It closes when the player walks away, and turns with the day.

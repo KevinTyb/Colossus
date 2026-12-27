@@ -176,7 +176,7 @@ local function awaken(player: Player, colossusId: Colossi.ColossusId, xpAt: Vect
         )
     end
     if colossusId == ExpeditionBoard.OpenedBy then
-        PlayerDataService.notify(player, "The Expedition Hall in the Camp has work for you now.", "Info")
+        PlayerDataService.notify(player, "The Salvager in the Camp has work for you now.", "Info")
     end
     dropAwakeningXp(player, xpAt, definition.awakeningXp)
     PlayerDataService.replicate(player)

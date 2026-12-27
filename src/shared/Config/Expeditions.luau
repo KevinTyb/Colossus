@@ -1,8 +1,8 @@
 --!strict
 
 --[[
-    The jobs on the expedition board (GDD v2, "Expeditions"): three kinds of job, and for each
-    kind the pool its job of the day is taken from. The board's rules are in
+    The expeditions' jobs (GDD v2, "Expeditions"): three kinds of job, and for each
+    kind the pool its job of the day is taken from. The rules are in
     Expeditions/ExpeditionBoard. Pure: tested in Lune.
 
     Everything a job needs is already in the valley: its places, its machines, its materials.
@@ -75,7 +75,7 @@ local templates: { [TemplateId]: Template } = {
 }
 table.freeze(templates)
 
--- The order they hang on the board.
+-- The order he lists them in.
 local order: { TemplateId } = { "Salvage", "Purge", "Restore" }
 table.freeze(order)
 
@@ -319,10 +319,10 @@ Expeditions.order = order
 Expeditions.pools = pools
 Expeditions.pieces = pieces
 Expeditions.pylons = pylons
--- How near a player must be to a piece or a pylon, and to the board (studs).
+-- How near a player must be to a piece or a pylon, and to the Salvager's counter (studs).
 Expeditions.PieceReach = 10
 Expeditions.PylonReach = 12
-Expeditions.BoardReach = 12
+Expeditions.GiverReach = 12
 
 function Expeditions.isTemplateId(value: unknown): boolean
     return type(value) == "string" and templates[value :: TemplateId] ~= nil

@@ -14,7 +14,7 @@
     4. Dialogue questions asked (so a speaker's reaction to a moment comes first only
        once, ever). Older saves start with none asked.
     5. What the player has chosen to wear (their title, their sword's look). Older saves have chosen nothing.
-    6. Expeditions: the jobs taken at the board, and the tokens earned with them. Older saves start with none.
+    6. Expeditions: the jobs taken from the Salvager, and the tokens earned with them. Older saves start with none.
     7. The Guardian's daily gift: when the last one was taken, and how many so far. Older saves have had none.
 ]]
 

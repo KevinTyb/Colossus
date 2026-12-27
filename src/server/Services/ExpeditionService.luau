@@ -1,15 +1,15 @@
 --!strict
 
 --[[
-    The expedition board (rules: Shared/Expeditions/ExpeditionBoard, jobs: Config/Expeditions).
+    The expeditions (rules: Shared/Expeditions/ExpeditionBoard, jobs: Config/Expeditions).
 
-    Players take a job at a part tagged "ExpeditionBoard", do it in the valley and are paid at
-    the board. Here every step is checked again: that they stand at the board, or at the piece
-    or the pylon, that it belongs to the job they have, and that they carry what it costs. The
+    Players take a job at the Salvager's counter (tagged "ExpeditionGiver", World/SalvagerBoat),
+    do it in the valley and are paid at the counter. Here every step is checked again: that they
+    stand at the counter, or at the piece or the pylon, that it belongs to the job they have, and that they carry what it costs. The
     machines are counted by the EnemyService.
 
     Studio aids (Workspace attributes):
-    - TestExpeditionDay: a number of days to look ahead, so 1 is what hangs there tomorrow. The
+    - TestExpeditionDay: a number of days to look ahead, so 1 is what he has tomorrow. The
       Guardian's daily gift goes by it too.
     - TestExpeditionsDone: tick it to have every job you took finished at once, ready to be
       paid. It unticks itself.
@@ -57,9 +57,9 @@ function ExpeditionService.today(): number
 end
 local today = ExpeditionService.today
 
-local function atBoard(player: Player): boolean
-    for _, board in CollectionService:GetTagged("ExpeditionBoard") do
-        if board:IsA("BasePart") and Proximity.distanceTo(player, board) <= Expeditions.BoardReach + SLACK then
+local function atCounter(player: Player): boolean
+    for _, counter in CollectionService:GetTagged("ExpeditionGiver") do
+        if counter:IsA("BasePart") and Proximity.distanceTo(player, counter) <= Expeditions.GiverReach + SLACK then
             return true
         end
     end
@@ -96,7 +96,7 @@ local function tell(player: Player, data: PlayerData, id: TemplateId)
     local view = ExpeditionBoard.view(data.Expeditions, id, today())
     if view.status == "Ready" then
         local title = Expeditions.template(id).title
-        PlayerDataService.notify(player, `{title} is done. Your pay waits at the board`, "Success")
+        PlayerDataService.notify(player, `{title} is done. The Salvager has your pay`, "Success")
     else
         local counted = Expeditions.counted(view.job)
         PlayerDataService.notify(player, `{counted}: {view.count} of {view.job.amount}`, "Info")
@@ -104,7 +104,7 @@ local function tell(player: Player, data: PlayerData, id: TemplateId)
 end
 
 local function take(player: Player, data: PlayerData, id: TemplateId)
-    if atBoard(player) and ExpeditionBoard.take(data.Expeditions, id, today()) then
+    if atCounter(player) and ExpeditionBoard.take(data.Expeditions, id, today()) then
         local view = ExpeditionBoard.view(data.Expeditions, id, today())
         PlayerDataService.notify(
             player,
@@ -117,7 +117,7 @@ end
 
 -- The pay: tokens, materials (as many as fit) and XP. Never any more for having Echo.
 local function hand(player: Player, data: PlayerData, id: TemplateId)
-    local job = if atBoard(player) then ExpeditionBoard.hand(data.Expeditions, id, today()) else nil
+    local job = if atCounter(player) then ExpeditionBoard.hand(data.Expeditions, id, today()) else nil
     if job == nil then
         return
     end

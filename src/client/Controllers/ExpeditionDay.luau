@@ -1,9 +1,9 @@
 --!strict
 
 --[[
-    What the expedition board holds for this player now (rules: Expeditions/ExpeditionBoard),
-    for everything on this screen that shows it: the board's menu, the lines in the corner, the
-    lost pieces and the pylons.
+    Which expeditions there are for this player now (rules: Expeditions/ExpeditionBoard), for
+    everything on this screen that shows it: the menu, the lines in the corner, the lost pieces,
+    the pylons, and the Salvager himself.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,7 +47,7 @@ function ExpeditionDay.isUnlocked(): boolean
     return state ~= nil and ExpeditionBoard.isUnlocked(state.restoration)
 end
 
--- What hangs there of this kind, or nil while nothing does.
+-- What he has of this kind, or nil while there is nothing.
 function ExpeditionDay.view(id: TemplateId): ExpeditionBoard.View?
     local state = StateController.get()
     if state == nil or not ExpeditionBoard.isUnlocked(state.restoration) then

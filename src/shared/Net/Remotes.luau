@@ -143,7 +143,7 @@ local Remotes = {
     -- Client -> server: the player chose the look of their sword (id: string, SwordLooks).
     WearBlade = "WearBlade",
     -- Client -> server: the expedition board (action: "Take" | "Hand" | "Spot", template: string,
-    -- spot: number?). "Take" and "Hand" are done at the board; "Spot" is a piece picked up or a
+    -- spot: number?). "Take" and "Hand" are done at the Salvager's counter; "Spot" is a piece picked up or a
     -- pylon mended. The server checks where they stand, the job, and what it costs.
     Expedition = "Expedition",
     -- Client -> server: the light of the Guardian's daily gift has fallen into the bowl, and the

@@ -250,7 +250,7 @@ local function afterGuardian(state: ObjectiveState): Objective
         return {
             id = "Explore",
             title = "Take an expedition",
-            detail = "Every day three new jobs hang on the board outside the Expedition Hall in the Camp.",
+            detail = "Every day the Salvager has three new jobs for you. He lives under the upturned boat in the Camp.",
         }
     end
     return {

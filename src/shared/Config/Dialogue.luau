@@ -17,7 +17,7 @@
 local PlayerFlags = require("./PlayerFlags")
 local QuestItems = require("./QuestItems")
 
-export type DialogueId = "Tinker" | "Groundskeeper"
+export type DialogueId = "Tinker" | "Groundskeeper" | "Salvager"
 
 export type Requirement = { minTier: number?, flag: PlayerFlags.FlagId? }
 
@@ -291,10 +291,96 @@ local speakers: { [DialogueId]: Speaker } = {
             },
         },
     },
+    -- He hands out the expeditions, under his boat in the Camp. (What he calls out as you come
+    -- and go is in Config/Salvager.)
+    Salvager = {
+        id = "Salvager",
+        name = "The Salvager",
+        greeting = "Mind the anchor. There's no work today. I send nobody out while the Grove's asleep.",
+        laterGreetings = {
+            {
+                -- (The Groundskeeper gave them the blade: he is awake.)
+                requires = { minTier = 2 } :: Requirement,
+                text = "There you are. The Grove's awake, the paths are open, and I've three jobs and two bad knees.",
+            },
+            {
+                requires = { flag = "GuardianAwakened" } :: Requirement,
+                text = "Put your hand on the hull. Go on. Feel that? She's humming. She hasn't stopped since he woke.",
+            },
+            {
+                requires = { flag = "EchoAwake" } :: Requirement,
+                text = "That bird's been at my shelves again. I don't mind. It put everything back in order of size.",
+            },
+        },
+        topics = {
+            {
+                id = "Jobs",
+                question = "How do the expeditions work?",
+                answer = {
+                    "Three jobs a day. Somewhere there's salvage lying about, somewhere the machines are making trouble, and somewhere a pylon's gone dark.",
+                    "Take what you like, do it, and come back here for your pay. Tomorrow there's three more. This valley never runs out of broken.",
+                },
+            },
+            {
+                id = "Boat",
+                question = "Why is your boat upside down?",
+                answer = {
+                    "My great-grandfather was out on the river, the night of the Stilling. The water stopped. Just stopped, under him, like a held breath.",
+                    "By morning it had sunk to what you see now. A child could jump over it.",
+                    "So he turned her over, hung up a lamp, and said he'd wait for the river to come back. We've been waiting ever since. She makes a good roof.",
+                },
+            },
+            {
+                id = "Arm",
+                question = "What happened to your arm?",
+                answer = {
+                    "The river kept the first one. Fair trade. It let me keep the boat.",
+                    "This one I built from what washed up. Knuckles off a Sentinel, spring out of a clock. There isn't a jar in this valley it can't open.",
+                },
+            },
+            {
+                id = "Tinker",
+                question = "Do you know the Tinker?",
+                answer = {
+                    "My cousin. I find things, he sells them. We don't talk.",
+                    "There was a kettle, in our grandmothers' day. His side says my side lost it. I've looked for that kettle for forty years, and I am good at finding things.",
+                },
+            },
+            {
+                id = "Bell",
+                question = "Where is your bell from?",
+                requires = { minTier = 2 } :: Requirement,
+                answer = {
+                    "Out of the deep pool, down by the Guardian's feet. It had no tongue. Somebody had taken it out, and very carefully.",
+                    "I made it a new one from a door handle. She rings well enough when somebody comes for their pay.",
+                    "Some nights she rings when nobody has. I've stopped getting up to look.",
+                },
+            },
+            {
+                id = "River",
+                question = "The Guardian is awake.",
+                requires = { flag = "GuardianAwakened" } :: Requirement,
+                answer = {
+                    "I know. The water rose that night. Two fingers. I put a mark on the hull, so I couldn't argue with myself about it.",
+                    "A hundred years my family's sat under this boat, waiting. You get used to waiting. Now I'm looking for my oars.",
+                },
+            },
+            {
+                id = "Echo",
+                question = "This is Echo.",
+                requires = { flag = "EchoAwake" } :: Requirement,
+                answer = {
+                    "Hold still, little one. Let me see that wing. That's a spoon handle. That's... that's half a kettle.",
+                    "That's THE kettle. A hundred years, my family's been blamed for that kettle.",
+                    "Don't tell my cousin. No. Do tell him. Tell him slowly, and remember his face for me.",
+                },
+            },
+        },
+    },
 }
 
 -- Every speaker id, in a fixed order.
-local order: { DialogueId } = { "Tinker", "Groundskeeper" }
+local order: { DialogueId } = { "Tinker", "Groundskeeper", "Salvager" }
 Dialogue.order = order
 
 function Dialogue.isDialogueId(value: unknown): boolean
