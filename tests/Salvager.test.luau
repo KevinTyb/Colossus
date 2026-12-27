@@ -11,7 +11,7 @@ local assertEqual = TestHelpers.assertEqual
 local LONGEST = 90
 
 test("He has something to say for every mood and every job, short enough to read", function()
-    local lists: { { string } } = { Salvager.paid }
+    local lists: { { string } } = { Salvager.paid, Salvager.sold }
     for _, lines in Salvager.met do
         table.insert(lists, lines)
     end
@@ -19,7 +19,7 @@ test("He has something to say for every mood and every job, short enough to read
         assert(Salvager.taken[id] ~= nil, `{id} has lines`)
         table.insert(lists, Salvager.taken[id])
     end
-    assertEqual(#lists, 1 + 5 + #Expeditions.order, "every list")
+    assertEqual(#lists, 2 + 5 + #Expeditions.order, "every list")
     for _, lines in lists do
         assert(#lines > 0, "not empty")
         for _, line in lines do

@@ -17,6 +17,7 @@
     6. Expeditions: the jobs taken from the Salvager, and the tokens earned with them. Older saves start with none.
     7. The Guardian's daily gift: when the last one was taken, and how many so far. Older saves have had none.
     8. The dungeon: the best run, and how many so far. Older saves have made none.
+    9. What the player has bought of the Salvager's weekly goods. Older saves have bought nothing.
 ]]
 
 local Colossi = require("../Config/Colossi")
@@ -31,6 +32,7 @@ local PlayerFlags = require("../Config/PlayerFlags")
 local Progression = require("../Progression/Progression")
 local QuestItemSet = require("../QuestItems/QuestItemSet")
 local Restoration = require("../Restoration/Restoration")
+local WeeklyGoods = require("../Expeditions/WeeklyGoods")
 local Wearing = require("./Wearing")
 
 export type PlayerData = {
@@ -47,9 +49,10 @@ export type PlayerData = {
     Expeditions: ExpeditionBoard.State,
     GuardianGift: GuardianGift.State,
     Dungeon: Dungeon.Best,
+    Goods: WeeklyGoods.State,
 }
 
-local CURRENT_VERSION = 8
+local CURRENT_VERSION = 9
 
 local PlayerDataSchema = {}
 
@@ -71,6 +74,7 @@ function PlayerDataSchema.template(): PlayerData
         Expeditions = ExpeditionBoard.new(),
         GuardianGift = GuardianGift.new(),
         Dungeon = Dungeon.new(),
+        Goods = WeeklyGoods.new(),
     }
 end
 
@@ -126,6 +130,7 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.Expeditions = ExpeditionBoard.sanitize(source.Expeditions)
     data.GuardianGift = GuardianGift.sanitize(source.GuardianGift)
     data.Dungeon = Dungeon.sanitize(source.Dungeon)
+    data.Goods = WeeklyGoods.sanitize(source.Goods)
 
     -- Version 1 had no XP: credit what the player already restored.
     local version = source.SchemaVersion

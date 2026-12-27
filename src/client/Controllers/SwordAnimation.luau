@@ -132,6 +132,12 @@ local function swordPart(sword: Instance, name: string): BasePart?
     return if part ~= nil and part:IsA("BasePart") then part else nil
 end
 
+-- The second strand of its aura, once the blade has awakened.
+local function secondColor(sword: Instance): Color3
+    local color = sword:GetAttribute("SecondColor")
+    return if typeof(color) == "Color3" then color else Color3.fromHex(SwordConfig.DarkColorHex)
+end
+
 -- A trail between the blade's two ends, shown while it swings.
 local function makeTrail(sword: Instance, color: Color3): Trail?
     local blade = swordPart(sword, "Blade")
@@ -166,7 +172,7 @@ local function makeTrail(sword: Instance, color: Color3): Trail?
     trail.Attachment1 = a1
     -- The awakened blade leaves a trail that burns from red into darkness.
     trail.Color = if sword:GetAttribute("AuraFused") == true
-        then ColorSequence.new(color, Color3.fromHex(SwordConfig.DarkColorHex))
+        then ColorSequence.new(color, secondColor(sword))
         else ColorSequence.new(color)
     trail.LightEmission = 0.8
     trail.Lifetime = 0.16

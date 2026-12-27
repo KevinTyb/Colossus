@@ -20,7 +20,9 @@ local Levels = require(ReplicatedStorage.Shared.Config.Levels)
 local PlayerFlags = require(ReplicatedStorage.Shared.Config.PlayerFlags)
 local Progression = require(ReplicatedStorage.Shared.Progression.Progression)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local BladeColours = require(ReplicatedStorage.Shared.Config.BladeColours)
 local SwordLooks = require(ReplicatedStorage.Shared.Config.SwordLooks)
+local WeeklyGoods = require(ReplicatedStorage.Shared.Expeditions.WeeklyGoods)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 
 local GauntletMesh = require(script.Parent.GauntletMesh)
@@ -137,7 +139,16 @@ local function weldedPart(
     return part
 end
 
-local function equip(player: Player, tier: number, level: number, fused: boolean, look: SwordLooks.Look)
+local function equip(
+    player: Player,
+    tier: number,
+    level: number,
+    fused: boolean,
+    look: SwordLooks.Look,
+    colour: BladeColours.Colour?
+)
+    -- What it looks like, in one word, to see whether it has to be made again.
+    local lookName = if colour ~= nil then `{look.id}:{colour.id}` else look.id
     local character = player.Character
     if character == nil then
         return
@@ -159,7 +170,7 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
             and existing:GetAttribute("WantedStyle") == style
             and (style ~= "Sword" or existing:GetAttribute("Holstered") == holstered)
             and (style ~= "Sword" or existing:GetAttribute("AuraFused") == fused)
-            and (style ~= "Sword" or existing:GetAttribute("Look") == look.id)
+            and (style ~= "Sword" or existing:GetAttribute("Look") == lookName)
         if sameLook then
             if style == "Sword" then
                 existing:SetAttribute("AuraLevel", level)
@@ -180,6 +191,7 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
             fused = fused,
             holster = if not holstered then nil elseif look.flat then FLAT_HOLSTER else SWORD_HOLSTER,
             look = look,
+            colour = colour,
         })
     else
         ok, built = pcall(GauntletMesh.build, tier, character)
@@ -197,7 +209,7 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
         mesh:SetAttribute("WantedStyle", style)
         if style == "Sword" then
             mesh:SetAttribute("AuraFused", fused)
-            mesh:SetAttribute("Look", look.id)
+            mesh:SetAttribute("Look", lookName)
         end
         mesh.Parent = character
         return
@@ -212,7 +224,7 @@ local function equip(player: Player, tier: number, level: number, fused: boolean
     -- What was asked for, so a sword whose art failed isn't rebuilt every refresh.
     model:SetAttribute("WantedStyle", style)
     model:SetAttribute("AuraFused", fused)
-    model:SetAttribute("Look", look.id)
+    model:SetAttribute("Look", lookName)
     model:SetAttribute("Holstered", holstered)
 
     weldedPart("Body", plain.size, plain.body, CFrame.new(0, -0.15, 0), hand, model)
@@ -267,12 +279,13 @@ function GauntletService.refresh(player: Player)
         end
         local level = Progression.levelForXp(data.Xp)
         local fused = data.Flags["SeenBladeAwakening" :: PlayerFlags.FlagId] == true
-        if level >= Levels.MaxLevel and not fused and data.Wearing.blade ~= nil then
-            -- Their own blade is about to awaken, so that is the one in their hand.
-            data.Wearing.blade = nil
+        if level >= Levels.MaxLevel and not fused and (data.Wearing.blade ~= nil or data.Wearing.colour ~= nil) then
+            -- Their own blade is about to awaken, so that is the one in their hand, in its red.
+            data.Wearing.blade, data.Wearing.colour = nil, nil
             PlayerDataService.replicate(player)
         end
-        equip(player, data.GauntletTier, level, fused, SwordLooks.worn(data.Wearing.blade, data.Flags))
+        local look = SwordLooks.worn(data.Wearing.blade, data.Flags)
+        equip(player, data.GauntletTier, level, fused, look, WeeklyGoods.worn(data.Goods, data.Wearing.colour))
     end
 end
 
