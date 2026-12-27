@@ -16,10 +16,12 @@
     5. What the player has chosen to wear (their title, their sword's look). Older saves have chosen nothing.
     6. Expeditions: the jobs taken from the Salvager, and the tokens earned with them. Older saves start with none.
     7. The Guardian's daily gift: when the last one was taken, and how many so far. Older saves have had none.
+    8. The dungeon: the best run, and how many so far. Older saves have made none.
 ]]
 
 local Colossi = require("../Config/Colossi")
 local Dialogue = require("../Config/Dialogue")
+local Dungeon = require("../Dungeon/Dungeon")
 local ExpeditionBoard = require("../Expeditions/ExpeditionBoard")
 local Gauntlets = require("../Config/Gauntlets")
 local GuardianGift = require("../Restoration/GuardianGift")
@@ -44,9 +46,10 @@ export type PlayerData = {
     Wearing: Wearing.Wearing,
     Expeditions: ExpeditionBoard.State,
     GuardianGift: GuardianGift.State,
+    Dungeon: Dungeon.Best,
 }
 
-local CURRENT_VERSION = 7
+local CURRENT_VERSION = 8
 
 local PlayerDataSchema = {}
 
@@ -67,6 +70,7 @@ function PlayerDataSchema.template(): PlayerData
         Wearing = Wearing.new(),
         Expeditions = ExpeditionBoard.new(),
         GuardianGift = GuardianGift.new(),
+        Dungeon = Dungeon.new(),
     }
 end
 
@@ -121,6 +125,7 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.Wearing = Wearing.sanitize(source.Wearing)
     data.Expeditions = ExpeditionBoard.sanitize(source.Expeditions)
     data.GuardianGift = GuardianGift.sanitize(source.GuardianGift)
+    data.Dungeon = Dungeon.sanitize(source.Dungeon)
 
     -- Version 1 had no XP: credit what the player already restored.
     local version = source.SchemaVersion

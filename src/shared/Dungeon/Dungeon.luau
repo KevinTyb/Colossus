@@ -1,0 +1,364 @@
+--!strict
+
+--[[
+    The rules of the Buried Foundry, the dungeon under the Gate Lion's hall (docs 20-Dungeon.md).
+    Pure: tested in Lune.
+
+    A floor is three rooms full of machines and then a room with its boss, and each floor is
+    harder than the one before, without end. What counts is how many rooms you clear in one run,
+    and between two equal runs the faster one (only the fighting is timed).
+]]
+
+local Enemies = require("../Config/Enemies")
+
+export type BossId = "ScrapKing" | "TwinSentinels"
+
+-- A player's best run, as saved, and how many they have made.
+export type Best = { rooms: number, seconds: number, runs: number }
+export type Result = { rooms: number, seconds: number }
+
+-- `health` and `damage` are shares of what the same machine has in the valley.
+export type Strength = { health: number, damage: number }
+export type Machine = { type: Enemies.EnemyTypeId, variant: Enemies.Variant }
+export type Wave = { Machine }
+
+export type Boss = {
+    id: BossId,
+    name: string,
+    -- Under the name, on the boss's bar.
+    title: string,
+    -- What it is built from, how big, and how many of them there are.
+    body: Enemies.EnemyTypeId,
+    scale: number,
+    count: number,
+    -- On the first floor (Dungeon.strength adds to it further down).
+    health: number,
+    damage: number,
+    walkSpeed: number,
+    attackRange: number,
+    windupSeconds: number,
+    xp: number,
+    -- Its strong moves: it picks another one each time.
+    moves: { Enemies.Special },
+    -- It calls small machines when this share of its health is left, so many each time.
+    calls: { number },
+    callCount: number,
+}
+
+local Dungeon = {}
+
+Dungeon.Name = "The Buried Foundry"
+Dungeon.RoomsPerFloor = 4
+-- Set on a player for as long as their run lasts: the room they are in. No health comes back by
+-- itself in there.
+Dungeon.Attribute = "Dungeon"
+-- The share of the health you have lost that comes back when a room is cleared, and after a boss.
+Dungeon.RoomRest, Dungeon.BossRest = 0.2, 0.5
+-- How near you must stand to the door in the Lion's hall, and to the light after a boss (studs).
+Dungeon.DoorReach, Dungeon.LightReach = 12, 14
+-- No more machines than this at once.
+Dungeon.MostAtOnce = 10
+
+local FIRST_LEVEL, LEVELS_PER_FLOOR = 8, 2
+-- The first floor's strength, what each further one adds, and where it stops.
+local FIRST: Strength = { health = 1.5, damage = 1.15 }
+local HEALTH_STEP, DAMAGE_STEP = 0.4, 0.2
+local MOST_HEALTH, MOST_DAMAGE = 12, 4
+
+local function machines(kind: Enemies.EnemyTypeId, variant: Enemies.Variant, count: number): Wave
+    local list: Wave = {}
+    for _ = 1, count do
+        table.insert(list, { type = kind, variant = variant })
+    end
+    return list
+end
+
+local function wave(...: Wave): Wave
+    local all: Wave = {}
+    for _, part in { ... } do
+        for _, machine in part do
+            table.insert(all, machine)
+        end
+    end
+    return table.freeze(all)
+end
+
+-- What can wait in the first, second and third room of a floor: one of these, wave after wave.
+local rooms: { { { Wave } } } = {
+    {
+        { wave(machines("Scavenger", "Small", 6)), wave(machines("Scavenger", "Normal", 4)) },
+        {
+            wave(machines("Scavenger", "Normal", 3)),
+            wave(machines("Scavenger", "Small", 5), machines("Scavenger", "Normal", 1)),
+        },
+    },
+    {
+        {
+            wave(machines("Scavenger", "Normal", 4)),
+            wave(machines("Sentinel", "Normal", 1), machines("Scavenger", "Small", 4)),
+        },
+        {
+            wave(machines("Sentinel", "Small", 2)),
+            wave(machines("Scavenger", "Large", 1), machines("Scavenger", "Small", 5)),
+        },
+    },
+    {
+        {
+            wave(machines("Sentinel", "Normal", 2)),
+            wave(machines("Scavenger", "Small", 7)),
+            wave(machines("Sentinel", "Large", 1), machines("Scavenger", "Normal", 2)),
+        },
+        {
+            wave(machines("Scavenger", "Large", 2)),
+            wave(machines("Sentinel", "Small", 2), machines("Scavenger", "Normal", 2)),
+            wave(machines("Sentinel", "Normal", 2), machines("Scavenger", "Small", 3)),
+        },
+    },
+}
+
+local function move(special: Enemies.Special): Enemies.Special
+    return table.freeze(special)
+end
+
+local bosses: { Boss } = {
+    table.freeze({
+        id = "ScrapKing" :: BossId,
+        name = "The Scrap King",
+        title = "It wears whatever it has beaten",
+        body = "Scavenger" :: Enemies.EnemyTypeId,
+        scale = 3.2,
+        count = 1,
+        health = 2200,
+        damage = 24,
+        walkSpeed = 13,
+        attackRange = 15,
+        windupSeconds = 0.75,
+        xp = 200,
+        moves = table.freeze({
+            move({
+                kind = "Charge",
+                minRange = 16,
+                maxRange = 90,
+                windupSeconds = 1,
+                activeSeconds = 0.9,
+                cooldownSeconds = 4,
+                damage = 34,
+                radius = 5,
+                speed = 72,
+                height = 0,
+            }),
+            move({
+                kind = "Slam",
+                minRange = 0,
+                maxRange = 60,
+                windupSeconds = 0.9,
+                activeSeconds = 1,
+                cooldownSeconds = 4.5,
+                damage = 38,
+                radius = 24,
+                speed = 0,
+                height = 22,
+            }),
+        }),
+        calls = table.freeze({ 0.7, 0.35 }),
+        callCount = 4,
+    }),
+    table.freeze({
+        id = "TwinSentinels" :: BossId,
+        name = "The Two Sentinels",
+        title = "Cast together, and never parted",
+        body = "Sentinel" :: Enemies.EnemyTypeId,
+        scale = 2,
+        count = 2,
+        health = 1300,
+        damage = 28,
+        walkSpeed = 12,
+        attackRange = 18,
+        windupSeconds = 1,
+        xp = 120,
+        moves = table.freeze({
+            move({
+                kind = "Slam",
+                minRange = 0,
+                maxRange = 45,
+                windupSeconds = 0.9,
+                activeSeconds = 0.9,
+                cooldownSeconds = 6,
+                damage = 36,
+                radius = 21,
+                speed = 0,
+                height = 18,
+            }),
+        }),
+        calls = table.freeze({}),
+        callCount = 0,
+    }),
+}
+
+Dungeon.bosses = table.freeze(bosses)
+
+-- Rooms are counted from 1 for the whole run. Which floor one is on:
+function Dungeon.floorAt(room: number): number
+    return (room - 1) // Dungeon.RoomsPerFloor + 1
+end
+
+-- And which room of that floor it is (from 1).
+function Dungeon.placeAt(room: number): number
+    return (room - 1) % Dungeon.RoomsPerFloor + 1
+end
+
+function Dungeon.isBossRoom(room: number): boolean
+    return Dungeon.placeAt(room) == Dungeon.RoomsPerFloor
+end
+
+function Dungeon.levelAt(floor: number): number
+    return FIRST_LEVEL + LEVELS_PER_FLOOR * (floor - 1)
+end
+
+function Dungeon.strength(floor: number): Strength
+    local further = floor - 1
+    return {
+        health = math.min(FIRST.health * (1 + HEALTH_STEP * further), MOST_HEALTH),
+        damage = math.min(FIRST.damage * (1 + DAMAGE_STEP * further), MOST_DAMAGE),
+    }
+end
+
+function Dungeon.bossOf(floor: number): Boss
+    return bosses[(floor - 1) % #bosses + 1]
+end
+
+-- The waves of a room, from a roll in [0, 1). Each floor further down adds a Scavenger to every
+-- wave. A boss room has none.
+function Dungeon.waves(room: number, roll: number): { Wave }
+    if Dungeon.isBossRoom(room) then
+        return {}
+    end
+    local choices = rooms[Dungeon.placeAt(room)]
+    local chosen = choices[math.min(math.floor(roll * #choices) + 1, #choices)]
+    local list: { Wave } = {}
+    for _, given in chosen do
+        local all = table.clone(given)
+        for _ = 2, Dungeon.floorAt(room) do
+            if #all < Dungeon.MostAtOnce then
+                table.insert(all, { type = "Scavenger" :: Enemies.EnemyTypeId, variant = "Normal" :: Enemies.Variant })
+            end
+        end
+        table.insert(list, all)
+    end
+    return list
+end
+
+-- They come for you from anywhere in the room, and never give up.
+local function restless(definition: Enemies.EnemyDefinition)
+    definition.detectRange = 400
+    definition.leashRange = 1000
+end
+
+-- A machine's numbers on this floor.
+function Dungeon.machine(machine: Machine, floor: number): Enemies.EnemyDefinition
+    local strength = Dungeon.strength(floor)
+    local definition = table.clone(Enemies.resolve(machine.type, machine.variant))
+    definition.level = Dungeon.levelAt(floor) + Enemies.variants[machine.variant].levelOffset
+    definition.health = math.round(definition.health * strength.health)
+    definition.damage = math.round(definition.damage * strength.damage)
+    restless(definition)
+    local special = definition.special
+    if special ~= nil then
+        local harder = table.clone(special)
+        harder.damage = math.round(special.damage * strength.damage)
+        definition.special = table.freeze(harder)
+    end
+    return table.freeze(definition)
+end
+
+-- A boss's numbers on this floor, and its moves.
+function Dungeon.bossBody(boss: Boss, floor: number): (Enemies.EnemyDefinition, { Enemies.Special })
+    local first, strength = Dungeon.strength(1), Dungeon.strength(floor)
+    local health, damage = strength.health / first.health, strength.damage / first.damage
+    local moves: { Enemies.Special } = {}
+    for _, given in boss.moves do
+        local harder = table.clone(given)
+        harder.damage = math.round(given.damage * damage)
+        table.insert(moves, table.freeze(harder))
+    end
+    local definition = table.clone(Enemies.get(boss.body))
+    definition.displayName = boss.name
+    definition.level = Dungeon.levelAt(floor) + 2
+    definition.health = math.round(boss.health * health)
+    definition.damage = math.round(boss.damage * damage)
+    definition.xp = boss.xp
+    definition.walkSpeed = boss.walkSpeed
+    definition.attackRange = boss.attackRange
+    definition.windupSeconds = boss.windupSeconds
+    definition.scale = boss.scale
+    definition.variant = "Large"
+    definition.special = moves[1]
+    restless(definition)
+    return table.freeze(definition), moves
+end
+
+-- Which way the path goes out of a room: -1 left, 0 straight on, 1 right, from a roll in
+-- [0, 1). `heading` is how it has turned so far (-1, 0 or 1): it never turns back on itself, so
+-- no two rooms of a floor can meet.
+function Dungeon.turn(heading: number, roll: number): number
+    local least, most = math.max(-1 - heading, -1), math.min(1 - heading, 1)
+    return math.min(least + math.floor(roll * (most - least + 1)), most)
+end
+
+-- Your health after a rest that gives back this share of what you have lost.
+function Dungeon.rested(health: number, max: number, share: number): number
+    return math.min(max, health + (max - health) * share)
+end
+
+function Dungeon.isBetter(result: Result, best: Best): boolean
+    if result.rooms ~= best.rooms then
+        return result.rooms > best.rooms
+    end
+    return result.rooms > 0 and result.seconds < best.seconds
+end
+
+function Dungeon.new(): Best
+    return { rooms = 0, seconds = 0, runs = 0 }
+end
+
+-- Writes down how far a run has come. True if it is their best.
+function Dungeon.record(best: Best, result: Result): boolean
+    local isBest = Dungeon.isBetter(result, best)
+    if isBest then
+        best.rooms, best.seconds = result.rooms, math.floor(result.seconds)
+    end
+    return isBest
+end
+
+-- "7:42", or "1:02:09" for a very long run.
+function Dungeon.time(seconds: number): string
+    local whole = math.max(0, math.floor(seconds))
+    local hours, minutes = whole // 3600, whole // 60 % 60
+    if hours > 0 then
+        return string.format("%d:%02d:%02d", hours, minutes, whole % 60)
+    end
+    return string.format("%d:%02d", minutes, whole % 60)
+end
+
+-- "1 room", "12 rooms".
+function Dungeon.count(count: number): string
+    return if count == 1 then "1 room" else `{count} rooms`
+end
+
+local function whole(value: unknown): number
+    if type(value) ~= "number" or value ~= value or value < 0 or value > 1e9 then
+        return 0
+    end
+    return math.floor(value)
+end
+
+-- What a save holds, cleaned.
+function Dungeon.sanitize(raw: unknown): Best
+    if type(raw) ~= "table" then
+        return Dungeon.new()
+    end
+    local source = raw :: { [string]: unknown }
+    return { rooms = whole(source.rooms), seconds = whole(source.seconds), runs = whole(source.runs) }
+end
+
+return Dungeon

@@ -26,6 +26,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local DiscoveryProps = require(script.Parent.DiscoveryProps)
+local DungeonBuild = require(script.Parent.DungeonBuild)
 local EchoWritings = require(script.Parent.EchoWritings)
 local Kit = require(script.Parent.Kit)
 local Palette = require(script.Parent.Palette)
@@ -576,6 +577,7 @@ function TempleBuild.build(origin: CFrame, parent: Instance): Folder
     buildVaultApproach(origin, folder)
     if UndercroftBuild.available() then
         UndercroftBuild.build(origin, folder)
+        DungeonBuild.door(origin * UndercroftBuild.DoorDown, folder)
     end
     return folder
 end

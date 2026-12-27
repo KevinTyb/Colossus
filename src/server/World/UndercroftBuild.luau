@@ -90,6 +90,9 @@ local UndercroftBuild = {}
 
 UndercroftBuild.KitName = KIT
 UndercroftBuild.FloorY = -50
+-- Beside where the Lion kneels, at the foot of the west wall and looking into the hall: the door
+-- down to the dungeon (World/DungeonBuild).
+UndercroftBuild.DoorDown = CFrame.lookAt(Vector3.new(-57, -50, 100), Vector3.new(0, -50, 100))
 
 -- The arena's floor space (temple frame): inside the walls (X -57..57) and from just
 -- past the portcullis (Z 10.5) to the dais (Z 111), up to the ribs.
@@ -226,6 +229,12 @@ local function placeMarks(origin: CFrame, folder: Instance)
     entry.CanQuery = false
     entry:SetAttribute("Boss", "GateLion")
     CollectionService:AddTag(entry, "BossEntry")
+end
+
+-- One piece of the kit, with its light, in another place (the dungeon's walls): `at` is its
+-- origin. For a wall piece that is the foot of the wall, looking into the room.
+function UndercroftBuild.dress(piece: string, at: CFrame, parent: Instance)
+    place({ name = piece, piece = PREFIX .. piece, at = Vector3.zero, yaw = 0, glow = true }, at, parent)
 end
 
 -- Builds the Undercroft into `parent`, in the temple's frame `origin`.

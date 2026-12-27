@@ -201,6 +201,7 @@ function PlayerDataService.replicate(player: Player)
         wearing = table.clone(data.Wearing),
         expeditions = ExpeditionBoard.snapshot(data.Expeditions),
         guardianGift = table.clone(data.GuardianGift),
+        dungeon = table.clone(data.Dungeon),
     }
     local title = Titles.worn(data.Wearing.title, data.Flags, data.Discoveries)
     player:SetAttribute(TITLE_ATTRIBUTE, if title ~= nil then title.name else nil)

@@ -885,3 +885,43 @@ Until it is imported, a boat and a man of plain blocks stand there, and everythi
 - [ ] On the board behind him hangs one paper for each job of the day. It is gone once that job is paid, and there are three again the next day (`TestExpeditionDay`).
 - [ ] Take a job and close the menu: he has a word about it. Come back when it is done and take your pay: he rings his bell.
 - [ ] In a save where the Groundskeeper still sleeps there are no jobs, and he says why.
+
+## Step 23: the Buried Foundry, first floor to play
+
+A dungeon under the Gate Lion's hall. A floor is three rooms full of machines and then a boss, every floor is harder than the last, and there is no end to them. This step has no new art: the rooms are plain stone and the machines are the ones we have, made bigger, stronger and more. It is here to find out whether the fighting is fun. **Nothing to import.**
+
+You need a save in which the Gate Lion is beaten. Three switches sit on Workspace, under **Attributes**, once the game runs:
+
+- `TestDungeon`: tick it to go straight in, whatever you have beaten and wherever you are. It unticks itself.
+- `TestDungeonRoom`: the room that run starts in. 4 is the first boss, 5 is the second floor, 8 is the second boss.
+- `TestDungeonEasy`: tick it first, and everything in there has a tenth of its health.
+
+**The door**
+
+- [ ] In the Lion's hall, in the wall to the right as you come in, past the last brazier, is a dark doorway with a glow at its foot. Nothing stands in front of it.
+- [ ] "Go down" (E) shows once the Lion is beaten, and not before. The screen goes black, and you stand in a short passage that looks into the first room.
+
+**A room**
+
+- [ ] It is dark and warm, lit by the molten metal along the walls, and light enough to fight in.
+- [ ] The gate falls shut behind you. Embers rise where each machine is about to come out, so none of them surprises you.
+- [ ] The line at the top says the floor, the room, how many machines are left, and your time.
+- [ ] They find their way to you from everywhere, and none gets stuck or comes out inside a wall.
+- [ ] When the last one falls, the gate ahead lifts and a little of your health comes back. None comes back while you fight.
+
+**The bosses**
+
+- [ ] Room 4 is the Scrap King: a huge Scavenger that charges and slams, and calls small ones twice.
+- [ ] Room 8 is the Two Sentinels, who fight together. Both share one bar, low on the screen.
+- [ ] After a boss a light stands in the middle. "Go back up" ends the run. The open gate leads down a slope to the next floor.
+
+**The end of a run**
+
+- [ ] If you fall, you wake in front of the door in the Lion's hall, not in the Camp, and you see how far you came and whether it is your best.
+- [ ] The door shows your best run. It is still there after you leave and come back.
+- [ ] Afterwards the hall's own light and the valley's music are back.
+
+**What I would like to know**
+
+- [ ] Is it fun? Is one floor too easy, right, or too hard at your level? Which room or boss was the worst?
+- [ ] Is a floor too long or too short? (Playing it with the switches off, look at the time on the result.)

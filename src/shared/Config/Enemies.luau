@@ -250,6 +250,13 @@ function Enemies.resolve(id: EnemyTypeId, variantId: Variant): EnemyDefinition
     return table.freeze(resolved)
 end
 
+-- The same enemy with another second attack.
+function Enemies.withSpecial(definition: EnemyDefinition, special: Special): EnemyDefinition
+    local changed = table.clone(definition)
+    changed.special = special
+    return table.freeze(changed)
+end
+
 -- A slam's damage at this distance from where it lands: full near the centre (40% of
 -- the radius), falling to 30% at the edge, nothing beyond.
 function Enemies.slamDamage(special: Special, distance: number): number

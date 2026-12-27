@@ -24,6 +24,7 @@ local CombatConfig = require(Shared.Config.CombatConfig)
 local Dash = require(Shared.Movement.Dash)
 local MovementConfig = require(Shared.Config.MovementConfig)
 local Progression = require(Shared.Progression.Progression)
+local Dungeon = require(Shared.Dungeon.Dungeon)
 local Health = require(Shared.Combat.Health)
 local Remotes = require(Shared.Net.Remotes)
 local Strike = require(Shared.Combat.Strike)
@@ -245,6 +246,10 @@ local function onCharacter(player: Player, character: Model)
         defaultRegen:Destroy()
     end
     humanoid.Died:Connect(function()
+        -- (Whoever falls in the dungeon wakes at its door: DungeonService.)
+        if player:GetAttribute(Dungeon.Attribute) ~= nil then
+            return
+        end
         PlayerDataService.notify(player, "Knocked out! Back to the Camp. You kept everything.", "Warning")
     end)
 end
@@ -273,7 +278,8 @@ local function regenLoop()
         local now = os.clock()
         for _, player in Players:GetPlayers() do
             local character, humanoid = characterParts(player)
-            if character ~= nil and humanoid ~= nil and humanoid.Health < humanoid.MaxHealth then
+            local isInside = player:GetAttribute(Dungeon.Attribute) ~= nil
+            if character ~= nil and humanoid ~= nil and humanoid.Health < humanoid.MaxHealth and not isInside then
                 local lastHit = character:GetAttribute("LastHitAt")
                 local healed = if inHealPool(character)
                     then Health.poolHeal(humanoid.Health, humanoid.MaxHealth, REGEN_TICK)

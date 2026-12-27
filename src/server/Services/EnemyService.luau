@@ -9,6 +9,9 @@
     fights the same one. Each player who damaged an enemy gets their own drop roll and
     their own XP orbs when it falls. Idle enemies stroll around their spawn point.
 
+    Another service can also order one (`EnemyService.spawn`: the dungeon's machines and bosses,
+    DungeonService). It comes once, drops nothing but XP, and can have several second attacks.
+
     The brain (Shared.Combat.EnemyBrain) decides what to do; this service measures
     distances, moves the Humanoid, and applies hits. Health is the server's own number,
     copied to the model's "Health" attribute for the clients' health bars.
@@ -44,7 +47,10 @@ local WINDUP_COLOR = Color3.fromHex("#F4EBD8")
 export type Enemy = {
     id: string,
     definition: Enemies.EnemyDefinition,
-    spawnPoint: BasePart,
+    -- Where it lives, and the marker it comes back at (nil for one that was ordered).
+    home: Vector3,
+    spawnPoint: BasePart?,
+    order: Order?,
     model: Model,
     root: BasePart,
     humanoid: Humanoid,
@@ -62,6 +68,16 @@ export type Enemy = {
     chargeHits: { [Player]: boolean },
     -- Where a slam will land.
     slamAt: Vector3?,
+}
+
+-- An enemy made for somebody. `at` is a point on the ground.
+export type Order = {
+    definition: Enemies.EnemyDefinition,
+    at: Vector3,
+    -- If it has more than one second attack: it changes to another after each.
+    moves: { Enemies.Special }?,
+    -- Runs once it has fallen.
+    fallen: (() -> ())?,
 }
 
 -- Anything else the player's strike can hit, such as a boss (BossService): it lands
@@ -139,6 +155,7 @@ local function hitPlayer(enemy: Enemy, player: Player, damage: number?)
 end
 
 local spawnEnemy: (spawnPoint: BasePart) -> ()
+local create: (definition: Enemies.EnemyDefinition, position: Vector3) -> Enemy
 
 -- What else happens when a machine goes down (the expedition board counts them).
 type DefeatedCallback = (
@@ -157,7 +174,9 @@ end
 local function reward(enemy: Enemy)
     for player in enemy.attackers do
         local data = if player.Parent ~= nil then PlayerDataService.getData(player) else nil
-        if data ~= nil then
+        if data ~= nil and enemy.order ~= nil then
+            XpOrbService.drop(player, enemy.root.Position, enemy.definition.xp)
+        elseif data ~= nil then
             local capacity = PlayerDataService.getCapacity(player)
             local rolled = Drops.roll(enemy.definition.drops, function()
                 return random:NextNumber()
@@ -171,7 +190,7 @@ local function reward(enemy: Enemy)
             PlayerDataService.notify(player, `{enemy.definition.displayName} defeated`, "Success")
             XpOrbService.drop(player, enemy.root.Position, enemy.definition.xp)
             for _, callback in defeatedCallbacks do
-                callback(player, data, enemy.definition.id, enemy.spawnPoint.Position)
+                callback(player, data, enemy.definition.id, enemy.home)
             end
             PlayerDataService.replicate(player)
         end
@@ -210,11 +229,18 @@ local function defeat(enemy: Enemy)
     task.delay(2, function()
         enemy.model:Destroy()
     end)
-    task.delay(enemy.definition.respawnSeconds, function()
-        if enemy.spawnPoint.Parent ~= nil then
-            spawnEnemy(enemy.spawnPoint)
-        end
-    end)
+    local spawnPoint = enemy.spawnPoint
+    if spawnPoint ~= nil then
+        task.delay(enemy.definition.respawnSeconds, function()
+            if spawnPoint.Parent ~= nil then
+                spawnEnemy(spawnPoint)
+            end
+        end)
+    end
+    local order = enemy.order
+    if order ~= nil and order.fallen ~= nil then
+        order.fallen()
+    end
 end
 
 spawnEnemy = function(spawnPoint: BasePart)
@@ -227,8 +253,11 @@ spawnEnemy = function(spawnPoint: BasePart)
     local variant: Enemies.Variant = if Enemies.isVariant(fixedVariant)
         then fixedVariant :: Enemies.Variant
         else Enemies.rollVariant(random:NextNumber())
-    local definition = Enemies.resolve(typeName :: Enemies.EnemyTypeId, variant)
-    local position = spawnPoint.Position
+    local enemy = create(Enemies.resolve(typeName :: Enemies.EnemyTypeId, variant), spawnPoint.Position)
+    enemy.spawnPoint = spawnPoint
+end
+
+create = function(definition: Enemies.EnemyDefinition, position: Vector3): Enemy
     local built: EnemyModels.Built? = nil
     -- Final art when it has been imported; the greybox otherwise, or if the art fails.
     local template = EnemyModels.template(definition.id)
@@ -284,10 +313,12 @@ spawnEnemy = function(spawnPoint: BasePart)
     -- Spawned enemies start their first stroll at different times.
     local brain = EnemyBrain.new(os.clock())
     brain.nextWanderAt = os.clock() + random:NextNumber(0, 3)
-    enemies[id] = {
+    local enemy: Enemy = {
         id = id,
         definition = definition,
-        spawnPoint = spawnPoint,
+        home = position,
+        spawnPoint = nil,
+        order = nil,
         model = built.model,
         root = built.root,
         humanoid = built.humanoid,
@@ -302,6 +333,34 @@ spawnEnemy = function(spawnPoint: BasePart)
         chargeHits = {},
         slamAt = nil,
     }
+    enemies[id] = enemy
+    return enemy
+end
+
+-- Makes an enemy to order. Its model has everything a wild one has.
+function EnemyService.spawn(order: Order): Enemy
+    -- (The markers of the wild ones stand a stud over the ground, and so does this.)
+    local enemy = create(order.definition, order.at + Vector3.yAxis)
+    enemy.order = order
+    return enemy
+end
+
+-- Takes it away without a trace: nobody is rewarded and nothing comes back.
+function EnemyService.remove(enemy: Enemy)
+    enemies[enemy.id] = nil
+    enemy.model:Destroy()
+end
+
+-- After a second attack: another one, if it has more than one.
+local function changeMove(enemy: Enemy)
+    local moves = if enemy.order ~= nil then enemy.order.moves else nil
+    if moves == nil or #moves < 2 then
+        return
+    end
+    local next = moves[random:NextInteger(1, #moves)]
+    if next ~= enemy.definition.special then
+        enemy.definition = Enemies.withSpecial(enemy.definition, next)
+    end
 end
 
 -- Sends a one-off effect (sound, telegraph, shockwave) to every client.
@@ -412,7 +471,7 @@ local function update(): boolean
     local now = os.clock()
     for _, enemy in enemies do
         local position = enemy.root.Position
-        local home = enemy.spawnPoint.Position
+        local home = enemy.home
         local target, distance = closestPlayer(position)
         local out = EnemyBrain.step(enemy.brain, enemy.definition, {
             now = now,
@@ -459,6 +518,7 @@ local function update(): boolean
         elseif out.event == "SpecialEnd" and special ~= nil then
             setCore(enemy, false)
             endSpecial(enemy, special)
+            changeMove(enemy)
         end
         if enemy.brain.mode == "Special" and special ~= nil and special.kind == "Charge" then
             chargeContact(enemy, special)
