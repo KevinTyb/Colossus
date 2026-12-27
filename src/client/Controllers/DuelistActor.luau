@@ -129,7 +129,10 @@ local function onStage(actor: Actor, now: Doing)
     actor.hasGlinted, actor.whirl = false, 0
     local kind, stage = now.kind, now.stage
     local ground = actor.ground.Position
-    endMark(actor)
+    -- (The mark stays until she is down.)
+    if stage ~= "Strike" or kind ~= "Fall" then
+        endMark(actor)
+    end
     if stage == "Tell" then
         if kind == "Fall" then
             actor.mark = DuelistFx.mark(DuelFight.reachOf(now.move, now.step) * actor.size)
@@ -177,6 +180,7 @@ local function during(actor: Actor, now: Doing)
         end
     elseif stage == "Strike" and kind == "Fall" and actor.whirl == 0 and since >= seconds * DuelFight.FallLands then
         actor.whirl = 1
+        endMark(actor)
         SoundPlayer.play(Sfx.duelist.lands, actor.markAt)
         EnemyFxController.shockwave(actor.markAt, DuelFight.reachOf(now.move, now.step) * actor.size)
     end
