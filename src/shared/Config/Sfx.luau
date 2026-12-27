@@ -731,6 +731,11 @@ Sfx.dungeon = table.freeze({
     leap = sound(SPARKS, 0.45, 1.4, { pitchJitter = 0.12, minDistance = 20, maxDistance = 160, cut = 0.5 }),
     burst = sound(FIRE_BURST, 0.7, 1.1, { pitchJitter = 0.12, minDistance = 25, maxDistance = 200, cut = 1 }),
     notYet = sound(WARM_CHORD, 1, 1.2, ALL_OVER),
+    -- What a boss's twist does: the floor burns, its armour closes and breaks, the stones run out.
+    burns = sound(FIRE_WHOOSH, 0.8, 0.9, { pitchJitter = 0.08, minDistance = 40, maxDistance = 240, cut = 5 }),
+    closes = sound(METAL_CLANG, 0.8, 0.6, ROOM),
+    breaks = sound(METAL_CRASH, 1, 1.15, ROOM),
+    quake = sound(LOOSE_ROCKS, 1, 0.7, ROOM),
 })
 
 -- What a place of the dungeon sounds like while nothing else is going on: loops without end,

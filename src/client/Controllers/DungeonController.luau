@@ -26,6 +26,7 @@ local BossController = require(script.Parent.BossController)
 local DungeonBlessings = require(script.Parent.DungeonBlessings)
 local DungeonFx = require(script.Parent.DungeonFx)
 local DungeonScenery = require(script.Parent.DungeonScenery)
+local DungeonTwistFx = require(script.Parent.DungeonTwistFx)
 local EnemyFxController = require(script.Parent.EnemyFxController)
 local HudFeed = require(script.Parent.HudFeed)
 local Look = require(script.Parent.Look)
@@ -409,7 +410,7 @@ local function onLight(at: Vector3)
     HudFeed.say("The light leads back up. The open gate leads deeper.", "Info")
 end
 
-local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown)
+local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
     if kind == "Enter" then
         enter()
     elseif kind == "Leave" then
@@ -461,6 +462,8 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown)
         onBlessed(a :: any)
     elseif kind == "Fx" then
         DungeonBlessings.show(a, b, c)
+    elseif kind == "Twist" then
+        DungeonTwistFx.show(a, b, c, d)
     elseif kind == "Open" and typeof(a) == "Vector3" then
         SoundPlayer.play(Sfx.dungeon.gateLifts, a)
     elseif kind == "Over" and type(a) == "number" and type(b) == "number" then

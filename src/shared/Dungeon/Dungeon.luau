@@ -25,6 +25,8 @@ export type Wave = { Machine }
 export type Boss = {
     id: BossId,
     name: string,
+    -- Its name with a twist in it (Twists).
+    twisted: string,
     -- Under the name, on the boss's bar.
     title: string,
     -- What it is built from, how big, and how many of them there are.
@@ -124,6 +126,7 @@ local bosses: { Boss } = {
     table.freeze({
         id = "ScrapKing" :: BossId,
         name = "The Scrap King",
+        twisted = "The %s Scrap King",
         title = "It wears whatever it has beaten",
         body = "Scavenger" :: Enemies.EnemyTypeId,
         scale = 3.2,
@@ -166,6 +169,7 @@ local bosses: { Boss } = {
     table.freeze({
         id = "TwinSentinels" :: BossId,
         name = "The Two Sentinels",
+        twisted = "The Two %s Sentinels",
         title = "Cast together, and never parted",
         body = "Sentinel" :: Enemies.EnemyTypeId,
         scale = 2,

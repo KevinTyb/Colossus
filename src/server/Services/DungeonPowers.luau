@@ -212,15 +212,15 @@ function DungeonPowers.fell(player: Player, at: Vector3, health: number)
 end
 
 -- What a blow does to the player, once their blessings have seen it. Thorns strike back at
--- `enemy`.
-function DungeonPowers.hurts(player: Player, enemy: EnemyService.Enemy, amount: number): number
+-- `enemy` (nil if it was fire or the like).
+function DungeonPowers.hurts(player: Player, enemy: EnemyService.Enemy?, amount: number): number
     local state = states[player]
     local character, humanoid = humanoidOf(player)
     if state == nil or character == nil or humanoid == nil then
         return amount
     end
     local left = amount * state.powers.hurt
-    if state.powers.thorns > 0 then
+    if state.powers.thorns > 0 and enemy ~= nil then
         local back = math.round(amount * state.powers.thorns)
         -- (Not while the machines are being gone through.)
         task.defer(function()

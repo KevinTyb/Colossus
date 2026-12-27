@@ -66,8 +66,9 @@ export type Enemy = {
     target: Player?,
     -- Players already hit by the charge under way, so a charge hits each of them once.
     chargeHits: { [Player]: boolean },
-    -- Where a slam will land.
+    -- Where a slam will land, and where the move under way began.
     slamAt: Vector3?,
+    movedFrom: Vector3,
 }
 
 -- An enemy made for somebody. `at` is a point on the ground.
@@ -82,6 +83,12 @@ export type Order = {
     hurts: ((player: Player, amount: number) -> number)?,
     -- A blow of its went through a player who dashed.
     dodged: ((player: Player) -> ())?,
+    -- What is left of a blow it takes (nil: all of it).
+    takes: ((amount: number) -> number)?,
+    -- A charged blow has landed on it.
+    struckHard: (() -> ())?,
+    -- A second attack is over, and this is the way it took, on the ground.
+    moved: ((special: Enemies.Special, from: Vector3, to: Vector3) -> ())?,
     -- Runs once it has fallen.
     fallen: (() -> ())?,
 }
@@ -348,6 +355,7 @@ create = function(definition: Enemies.EnemyDefinition, position: Vector3): Enemy
         target = nil,
         chargeHits = {},
         slamAt = nil,
+        movedFrom = position,
     }
     enemies[id] = enemy
     return enemy
@@ -399,6 +407,7 @@ local function startSpecial(enemy: Enemy, special: Enemies.Special, target: Play
     local aim = if root ~= nil then root.Position else position + enemy.root.CFrame.LookVector * 10
     local flat = Vector3.new(aim.X - position.X, 0, aim.Z - position.Z)
     local direction = if flat.Magnitude > 0.1 then flat.Unit else enemy.root.CFrame.LookVector
+    enemy.movedFrom = position
     if special.kind == "Charge" then
         -- A straight dash past where the player stood: sidestep it.
         table.clear(enemy.chargeHits)
@@ -465,6 +474,12 @@ local function chargeContact(enemy: Enemy, special: Enemies.Special)
 end
 
 local function endSpecial(enemy: Enemy, special: Enemies.Special)
+    local order = enemy.order
+    if order ~= nil and order.moved ~= nil then
+        local down = Vector3.yAxis * (enemy.humanoid.HipHeight + enemy.root.Size.Y / 2)
+        local to = enemy.slamAt or enemy.root.Position
+        order.moved(special, enemy.movedFrom - down, to - down)
+    end
     if special.kind == "Charge" then
         enemy.humanoid.WalkSpeed = enemy.definition.walkSpeed
         enemy.humanoid:MoveTo(enemy.root.Position)
@@ -619,7 +634,9 @@ function EnemyService.damage(enemy: Enemy, player: Player, amount: number)
         return
     end
     enemy.attackers[player] = true
-    local health, defeated = Strike.applyDamage(enemy.health, amount)
+    local order = enemy.order
+    local left = if order ~= nil and order.takes ~= nil then order.takes(amount) else amount
+    local health, defeated = Strike.applyDamage(enemy.health, left)
     enemy.health = health
     enemy.model:SetAttribute("Health", health)
     -- Being hit always starts a chase, even from outside detect range.
@@ -629,6 +646,23 @@ function EnemyService.damage(enemy: Enemy, player: Player, amount: number)
     end
     if defeated then
         defeat(enemy)
+    end
+end
+
+-- A charged blow has landed on it (its damage is dealt already).
+function EnemyService.struckHard(id: string)
+    local enemy: Enemy? = enemies[id]
+    local order = if enemy ~= nil then enemy.order else nil
+    if order ~= nil and order.struckHard ~= nil then
+        order.struckHard()
+    end
+end
+
+-- Gives it health back.
+function EnemyService.mend(enemy: Enemy, amount: number)
+    if enemies[enemy.id] ~= nil then
+        enemy.health = math.min(enemy.definition.health, enemy.health + amount)
+        enemy.model:SetAttribute("Health", enemy.health)
     end
 end
 

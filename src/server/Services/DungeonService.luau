@@ -17,6 +17,7 @@
     - TestDungeon: tick it to go straight in, whatever you have beaten. It unticks itself.
     - TestDungeonRoom: the room that run starts in (4 is the first boss, 5 the second floor).
     - TestDungeonEasy: everything in there has a tenth of its health.
+    - TestDungeonTwist: the twist every boss has (its name, such as Burning; empty: as usual).
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -30,9 +31,11 @@ local Dungeon = require(Shared.Dungeon.Dungeon)
 local Enemies = require(Shared.Config.Enemies)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Remotes = require(Shared.Net.Remotes)
+local Twists = require(Shared.Dungeon.Twists)
 
 local DungeonBuild = require(script.Parent.Parent.World.DungeonBuild)
 local DungeonPowers = require(script.Parent.DungeonPowers)
+local DungeonTwists = require(script.Parent.DungeonTwists)
 local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -56,6 +59,7 @@ local FALLEN_OUT = 25
 -- A leap lands at least this far from the scenery, for a machine of its usual size.
 local LANDS_AWAY = 2.5
 local TEST, TEST_ROOM, TEST_EASY = "TestDungeon", "TestDungeonRoom", "TestDungeonEasy"
+local TEST_TWIST = "TestDungeonTwist"
 
 type Run = {
     player: Player,
@@ -82,7 +86,13 @@ type Run = {
     -- The blessings there are to choose from now, and where they stand.
     offer: { Blessings.BlessingId },
     offerAt: { Vector3 },
+    -- The twists that have come in this run, and what the fight under way has of one.
+    twists: { [string]: boolean },
+    twist: DungeonTwists.Fight?,
 }
+
+-- Something to bring out, with its strong moves (nil: the one it has).
+type Body = { definition: Enemies.EnemyDefinition, moves: { Enemies.Special }? }
 
 local DungeonService = {}
 
@@ -142,6 +152,10 @@ local function finish(r: Run, how: "Fell" | "Up" | "Gone")
         return
     end
     r.isLive = false
+    if r.twist ~= nil then
+        DungeonTwists.stop(r.twist)
+        r.twist = nil
+    end
     local player = r.player
     runs[player] = nil
     DungeonPowers.stop(player)
@@ -192,36 +206,34 @@ local function isEasy(): boolean
     return RunService:IsStudio() and workspace:GetAttribute(TEST_EASY) == true
 end
 
--- Makes machines at these spots, after a glow has shown where.
-local function bringOut(
-    r: Run,
-    definitions: { Enemies.EnemyDefinition },
-    moves: { Enemies.Special }?
-): { EnemyService.Enemy }
+-- Makes machines, after a glow has shown where. A boss's bodies have its twist in them; those
+-- it calls (`isHelp`) only what happens when they fall.
+local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyService.Enemy }
     local room = r.room
     local list: { EnemyService.Enemy } = {}
     if room == nil then
         return list
     end
     local root = Travel.livingRoot(r.player)
-    local spots = DungeonBuild.spots(room, #definitions, if root ~= nil then { root.Position } else {}, r.random)
+    local spots = DungeonBuild.spots(room, #bodies, if root ~= nil then { root.Position } else {}, r.random)
     tell(r.player, "Wave", spots, GLOW_SECONDS)
     task.wait(GLOW_SECONDS)
     if not r.isLive then
         return list
     end
-    for i, given in definitions do
-        local definition = given
+    local twist = r.twist
+    for i, body in bodies do
+        local definition = body.definition
         if isEasy() then
-            local softer = table.clone(given)
-            softer.health = math.max(1, math.round(given.health / 10))
+            local softer = table.clone(definition)
+            softer.health = math.max(1, math.round(definition.health / 10))
             definition = table.freeze(softer)
         end
         local machine: EnemyService.Enemy
         machine = EnemyService.spawn({
             definition = definition,
             at = spots[i],
-            moves = moves,
+            moves = body.moves,
             -- Never in the scenery at the sides, where a big one would get stuck.
             landing = function(point: Vector3): Vector3
                 return DungeonBuild.clamp(room, point, LANDS_AWAY * definition.scale)
@@ -230,10 +242,29 @@ local function bringOut(
                 return DungeonPowers.hurts(player, machine, amount)
             end,
             dodged = DungeonPowers.dodged,
+            takes = if twist ~= nil and not isHelp
+                then function(amount: number): number
+                    return DungeonTwists.takes(twist, machine, amount)
+                end
+                else nil,
+            struckHard = if twist ~= nil and not isHelp
+                then function()
+                    DungeonTwists.struckHard(twist, machine)
+                end
+                else nil,
+            moved = if twist ~= nil and not isHelp
+                then function(special: Enemies.Special, from: Vector3, to: Vector3)
+                    DungeonTwists.moved(twist, special, from, to)
+                end
+                else nil,
             fallen = function()
                 r.machines[machine] = nil
                 tell(r.player, "Count", countOf(r))
                 DungeonPowers.fell(r.player, machine.root.Position, definition.health)
+                if twist ~= nil and isHelp then
+                    local at = machine.root.Position
+                    DungeonTwists.helperFell(twist, Vector3.new(at.X, room.entry.Position.Y, at.Z))
+                end
             end,
         })
         r.machines[machine] = true
@@ -264,11 +295,11 @@ local function fightMachines(r: Run): boolean
         if not r.isLive then
             return false
         end
-        local definitions: { Enemies.EnemyDefinition } = {}
+        local bodies: { Body } = {}
         for _, machine in wave do
-            table.insert(definitions, Dungeon.machine(machine, floor))
+            table.insert(bodies, { definition = Dungeon.machine(machine, floor), moves = nil })
         end
-        bringOut(r, definitions)
+        bringOut(r, bodies)
         if not untilClear(r) then
             return false
         end
@@ -276,18 +307,58 @@ local function fightMachines(r: Run): boolean
     return r.isLive
 end
 
+-- The twist of the boss in this room: none the first time they meet it.
+local function twistFor(r: Run, boss: Dungeon.Boss): Twists.TwistId?
+    if RunService:IsStudio() then
+        local given = workspace:GetAttribute(TEST_TWIST)
+        if Twists.isTwist(given) then
+            return given :: any
+        end
+    end
+    local data = PlayerDataService.getData(r.player)
+    if data == nil or data.Dungeon.rooms < r.number then
+        return nil
+    end
+    local id: Twists.TwistId? = Twists.draw(boss, r.twists, r.random:NextNumber())
+    if id ~= nil then
+        r.twists[id] = true
+    end
+    return id
+end
+
 local function fightBoss(r: Run): boolean
     task.wait(BEFORE_FIRST)
     local floor = Dungeon.floorAt(r.number)
     local boss = Dungeon.bossOf(floor)
-    local body, moves = Dungeon.bossBody(boss, floor)
-    local definitions: { Enemies.EnemyDefinition } = {}
-    for _ = 1, boss.count do
-        table.insert(definitions, body)
+    local definition, moves = Dungeon.bossBody(boss, floor)
+    local id: Twists.TwistId? = twistFor(r, boss)
+    local name, title, callCount = boss.name, boss.title, boss.callCount
+    if id ~= nil then
+        definition, moves = Twists.body(id, definition, moves)
+        name, title = Twists.called(id, boss), Twists.get(id).words
+        local named = table.clone(definition)
+        named.displayName = name
+        definition = table.freeze(named)
+        r.twist = DungeonTwists.begin(r.player, id, definition.damage)
+        if id == "Loud" then
+            callCount *= Twists.Loud
+        end
     end
-    local bodies = bringOut(r, definitions, moves)
+    local orders: { Body } = {}
+    for _ = 1, boss.count do
+        table.insert(orders, { definition = definition, moves = moves })
+    end
+    if id == "Doubled" then
+        local smaller, itsMoves = Twists.copy(definition, moves)
+        table.insert(orders, { definition = smaller, moves = itsMoves })
+    end
+    local bodies = bringOut(r, orders)
     if #bodies == 0 then
         return false
+    end
+    local twist = r.twist
+    if twist ~= nil then
+        DungeonTwists.has(twist, bodies)
     end
     -- However many bodies it has, they share one bar.
     local function health(): number
@@ -298,28 +369,34 @@ local function fightBoss(r: Run): boolean
         return left
     end
     local full = health()
-    tell(r.player, "Boss", boss.name, boss.title, boss.calls)
+    tell(r.player, "Boss", name, title, boss.calls)
     for _, enemy in bodies do
         enemy.model:GetAttributeChangedSignal("Health"):Connect(function()
             tell(r.player, "BossHealth", health() / full)
         end)
     end
     local called = 0
-    return untilClear(r, function()
+    local won = untilClear(r, function()
         local left = health()
         -- It calls for help, but never as it falls.
         local at: number? = boss.calls[called + 1]
         if at ~= nil and left > 0 and left <= full * at then
             called += 1
             task.spawn(function()
-                local small: { Enemies.EnemyDefinition } = {}
-                for _ = 1, boss.callCount do
-                    table.insert(small, Dungeon.machine({ type = "Scavenger", variant = "Small" }, floor))
+                local small: { Body } = {}
+                for _ = 1, callCount do
+                    local machine = Dungeon.machine({ type = "Scavenger", variant = "Small" }, floor)
+                    table.insert(small, { definition = machine, moves = nil })
                 end
-                bringOut(r, small)
+                bringOut(r, small, true)
             end)
         end
     end)
+    if twist ~= nil then
+        DungeonTwists.stop(twist)
+        r.twist = nil
+    end
+    return won
 end
 
 local function build(r: Run, number: number, entry: CFrame): DungeonBuild.Room
@@ -467,6 +544,8 @@ local function begin(player: Player, startAt: number)
         light = nil,
         offer = {},
         offerAt = {},
+        twists = {},
+        twist = nil,
     }
     runs[player] = r
     DungeonPowers.begin(player)
@@ -548,6 +627,9 @@ local function watchStudioAids()
         if workspace:GetAttribute(name) == nil then
             workspace:SetAttribute(name, false)
         end
+    end
+    if workspace:GetAttribute(TEST_TWIST) == nil then
+        workspace:SetAttribute(TEST_TWIST, "")
     end
     if workspace:GetAttribute(TEST_ROOM) == nil then
         workspace:SetAttribute(TEST_ROOM, 1)

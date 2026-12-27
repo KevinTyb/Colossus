@@ -159,7 +159,7 @@ local Remotes = {
     -- out, in how many seconds), "Count" (machines left), "Boss" (name, title, where it calls for
     -- help), "BossHealth" (share left), "Cleared" (number, seconds), "Light" (where), "Open"
     -- (where the gate lifts); "Bless" (three blessings and where they stand), "Blessed" (which),
-    -- "Fx" (what a blessing just did, and where); and "Over" (rooms,
+    -- "Fx" and "Twist" (what a blessing or the boss's twist just did, and where); and "Over" (rooms,
     -- seconds, whether it is their best).
     Dungeon = "Dungeon",
     -- Client -> server: the Salvager's weekly goods (action: "Buy" | "Wear", colour: string,

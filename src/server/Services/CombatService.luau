@@ -199,6 +199,9 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
                 enemy.damage(player, damage)
             end
         end
+        for _, enemy in hits do
+            EnemyService.struckHard(enemy.id)
+        end
         DungeonPowers.struck(player, hits, damage, origin, look, "Charged")
         if #hits == 0 and not ShaftService.onStrike(player, data) then
             ArchiveService.onStrike(player, data)

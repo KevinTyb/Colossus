@@ -3,7 +3,7 @@
 --[[
     What this screen alone draws in the dungeon: embers where a machine is about to come out, the
     light that offers the way up after a boss (DungeonController), and the light and fire of the
-    blessings (DungeonBlessings).
+    blessings and twists (DungeonBlessings, DungeonTwistFx).
 ]]
 
 local Debris = game:GetService("Debris")
@@ -150,6 +150,19 @@ function DungeonFx.burning(body: BasePart, color: Color3, seconds: number)
             Debris:AddItem(flames, 1)
         end
     end)
+end
+
+-- Flames over this much of the floor, for so many seconds.
+function DungeonFx.flames(at: Vector3, radius: number, seconds: number)
+    local part = patch("DungeonFire", at, radius * 1.7)
+    local flames = rising(part, EMBER, 1.8, NumberRange.new(0.4, 0.8), NumberRange.new(5, 10), radius * 7)
+    flames.SpreadAngle = Vector2.new(12, 12)
+    lamp(part, EMBER, radius * 3, 1.6)
+    part.Parent = workspace
+    task.delay(seconds, function()
+        flames.Enabled = false
+    end)
+    Debris:AddItem(part, seconds + 0.8)
 end
 
 -- A little light goes up round you: health came back.

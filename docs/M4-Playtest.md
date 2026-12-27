@@ -952,14 +952,9 @@ Something to do with all the material a finished player carries around. Every we
 - [ ] Which colours do you like, and which should go or change?
 - [ ] Are the prices right? They should be something to save up for, not something to grind.
 
-## Step 25: the dungeon's own look
+## Step 25: wider rooms, and a place for every floor
 
-The dungeon has a place for every floor now: the Buried Foundry, the Drowned Halls and the Unfinished Giants. The rooms are wider, and everything in them stands at the sides, so the middle belongs to you and them. The first floor has its real pieces. The second and third have the same walls with their own light, music and sounds, and get their pieces later.
-
-**To import** (Scale Unit = Stud, into ServerStorage.Art, folder names exactly as here):
-
-- `~/Documents/DungeonKit/DungeonKit.fbx` as `DungeonKit`
-- `~/Documents/FoundryKit/FoundryKit.fbx` as `FoundryKit`
+The dungeon has a place for every floor now: the Buried Foundry, the Drowned Halls and the Unfinished Giants. The rooms are much wider, and the middle is kept free for you and them. **The walls are still bare.** The foundry's moulds, furnace, crane and glowing metal come as the next step, with their import. The music and most sounds are stand-ins until then. Nothing to import now.
 
 The switches from Step 23 work as before: `TestDungeonRoom` 4 is the first boss, 5 the Drowned Halls, 9 the Unfinished Giants.
 
@@ -967,24 +962,49 @@ The switches from Step 23 work as before: `TestDungeonRoom` 4 is the first boss,
 
 - [ ] No gaps in the walls, the floor, the roof or at the doors, and nothing flickers or floats.
 - [ ] You have room: walk, dash and jump right across the floor without bumping into anything. So has the Scrap King when he charges and slams.
-- [ ] Nobody gets stuck behind a mould, and you can't climb onto one.
-- [ ] The metal runs along both sides, falls out of the wall at the far end, and glows without turning everything orange.
-- [ ] The crane goes slowly to and fro overhead, and what hangs from chains swings a little.
-- [ ] The stone over the way on lights up when the gate lifts.
 - [ ] The stairs down to the next floor: no bumps, no hole in the walls.
+- [ ] Are the rooms too large now, or right?
 
 **The floors**
 
 - [ ] The name of each floor shows as you come into it, and the light goes over into the new one.
 - [ ] Every floor has music of its own, and so has its boss.
 
-**The sounds**
+## Step 26: blessings and twists
 
-- [ ] The gate falling and lifting, the heat before a machine comes out, the last one down, the boss coming, the boss beaten.
-- [ ] Between fights you hear the place itself: work going on far away, chains, stone.
-- [ ] Is anything too loud, too quiet, or wrong for what it is?
+No run is like the last one now. After every room you choose one of three blessings, and a boss you have beaten before comes back changed. Nothing to import.
 
-**What I would like to know**
+**For trying things out** (Workspace attributes, as in Step 23):
 
-- [ ] Are the rooms too large now, or right?
-- [ ] On a phone: does it run smoothly in a boss room?
+- `TestDungeonTwist`: write the name of a twist in it, and every boss has that one: `Burning`, `Plated`, `Hasty`, `Doubled`, `Mending`, `Quaking`, `Loud` or `Bursting`. Empty it for the usual way.
+- `InfiniteHealth` helps when you only want to look at them.
+
+**Choosing a blessing**
+
+- [ ] After a room, three stones of light rise out of the floor, each with its name and what it does. You can read them all from the middle of the room.
+- [ ] You take one, and the other two are gone. It stands in small letters under the line at the top, and a second one of the same kind counts up (Ember II).
+- [ ] You can walk on without taking any. The stones go out as the next gate falls.
+- [ ] After a boss the light that leads up and the three stones don't get in each other's way.
+- [ ] When you come back up, all of them are gone, and the next run begins without any.
+
+**What they do**
+
+- [ ] Wave: the third blow of a combo sends a bow of light across the room.
+- [ ] Ember: what you strike burns for three seconds.
+- [ ] Leap: a jagged light goes on to another machine close by.
+- [ ] Burst: a machine that falls hurts the ones around it. In a crowd it runs along.
+- [ ] Heavy Hand: a charged blow throws small ones back.
+- [ ] Quick Feet: you can dash again much sooner.
+- [ ] Not Yet: the blow that would fell you doesn't, once.
+- [ ] Does any of them feel useless? Does any make it too easy?
+
+**The twists**
+
+- [ ] The first time you meet a boss it is as it always was. Once you have beaten it, its name has a twist in it.
+- [ ] Burning: where it charged or landed the floor burns for five seconds, and you see where it is safe.
+- [ ] Plated: a brass shell closes over it. Blows hardly hurt it until a charged one breaks the shell.
+- [ ] Doubled: the small one is a nuisance, and no second boss.
+- [ ] Mending: its bar climbs again if you stay away for seven seconds.
+- [ ] Quaking: stones run out from where it lands. You can jump over them or dash through them.
+- [ ] Bursting: what it called bursts a moment after it falls, and the circle shows how far.
+- [ ] Is one of them unfair, or not worth having?
