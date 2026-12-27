@@ -23,6 +23,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local BlackScreen = require(script.Parent.BlackScreen)
 local BossController = require(script.Parent.BossController)
+local DuelistActor = require(script.Parent.DuelistActor)
 local DungeonBlessings = require(script.Parent.DungeonBlessings)
 local DungeonFx = require(script.Parent.DungeonFx)
 local DungeonScenery = require(script.Parent.DungeonScenery)
@@ -43,6 +44,8 @@ local NEEDS: PlayerFlags.FlagId = "GateLionDefeated"
 local LIGHT_SECONDS = 4
 local DARK_SECONDS = 0.5
 local BANNER_SECONDS, RESULT_SECONDS = 3, 7
+-- Whose voice a boss that speaks has (Config/Voices), and how long its words stay at least.
+local BOSS_VOICE, LINE_SECONDS = "Daughter", 3
 -- After a fall: a moment to see it, and then the dark until you wake at the door.
 local FALLS_FOR, DARK_AT_MOST = 1.6, 14
 
@@ -68,6 +71,8 @@ local light: Part? = nil
 local held: Blessings.Held = {}
 -- Its attributes are what the boss's bar shows.
 local boss: Model? = nil
+-- What it says as it falls.
+local farewell: string? = nil
 -- Counts the runs, so that nothing late from one of them touches the next.
 local run = 0
 
@@ -388,7 +393,8 @@ local function onWave(spots: { unknown }, seconds: number)
     end
 end
 
-local function onBoss(name: string, title: string, notches: { number })
+-- `words`: what it says now, and what it will say as it falls.
+local function onBoss(name: string, title: string, notches: { number }, words: { unknown }?)
     hideBoss()
     local model = Instance.new("Model")
     model:SetAttribute("DisplayName", name)
@@ -398,6 +404,14 @@ local function onBoss(name: string, title: string, notches: { number })
     boss = model
     BossController.showBar(model, notches)
     SoundPlayer.play(Sfx.dungeon.bossRises, Vector3.zero)
+    farewell = nil
+    if words ~= nil then
+        local greeting, last = words[1], words[2]
+        farewell = if type(last) == "string" then last else nil
+        if type(greeting) == "string" then
+            BossController.say(greeting, BOSS_VOICE, LINE_SECONDS)
+        end
+    end
 end
 
 local function onLight(at: Vector3)
@@ -437,10 +451,14 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: un
         left = a
         writeLine()
     elseif kind == "Boss" and type(a) == "string" and type(b) == "string" and type(c) == "table" then
-        onBoss(a, b, c :: any)
+        onBoss(a, b, c :: any, if type(d) == "table" then d :: any else nil)
     elseif kind == "BossHealth" and type(a) == "number" then
         if boss ~= nil then
             boss:SetAttribute("Health", a)
+        end
+        if a <= 0 and farewell ~= nil then
+            BossController.say(farewell, BOSS_VOICE, LINE_SECONDS)
+            farewell = nil
         end
     elseif kind == "Cleared" and type(a) == "number" and type(b) == "number" then
         fought, since, left, isCleared = b, nil, 0, true
@@ -487,6 +505,7 @@ function DungeonController.start(remotes: Folder)
     remote = event
     buildScreen()
     DungeonScenery.start()
+    DuelistActor.start()
     event.OnClientEvent:Connect(onRemote)
     for _, mark in CollectionService:GetTagged("DungeonDoor") do
         setUpDoor(mark)

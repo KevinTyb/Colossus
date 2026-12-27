@@ -750,6 +750,38 @@ Sfx.dungeon = table.freeze({
     quake = sound(LOOSE_ROCKS, 1, 0.7, ROOM),
 })
 
+-- The swordswoman of its third floor (client DuelistActor): the Warden's blades and stone at a
+-- lighter pitch, and the swings of your own sword a little deeper.
+local function duelist(id: string, volume: number, pitch: number, cut: number, others: Many?, lead: number?): Sound
+    return sound(id, volume, pitch, {
+        pitchJitter = 0.07,
+        minDistance = 30,
+        maxDistance = 220,
+        even = true,
+        others = others,
+        lead = lead,
+        cut = cut,
+    })
+end
+Sfx.duelist = table.freeze({
+    -- She steps out of the stone; the sword drawn back; the glint before it comes.
+    wakes = duelist(ROCK_SMASH, 1, 1.15, 3, { ROCK_CRACK }, 0.1),
+    draws = duelist(ROBE_PASS, 0.35, 1.7, 0.6, nil, 0.5),
+    glint = duelist(SHING, 0.5, 1.35, 0.9, SHING_MORE, 0.1),
+    cuts = duelist(asset(9126013644), 1.1, 0.85, 0.8, { asset(9126012986), asset(9119750447) }, 0.08),
+    thrusts = duelist(WHOOSH_THUD, 0.9, 1.25, 0.8, nil, 0.12),
+    -- Off the ground, down again, and away.
+    leaps = duelist(GUST, 0.7, 1.8, 1.2, GUST_MORE, 0.3),
+    lands = duelist(ROCK_SMASH, 1.2, 0.95, 2.4, { ROCK_CRACK }, 0.08),
+    dances = duelist(AIRY_WHIP, 0.8, 1.15, 0.9, nil, 0.2),
+    -- Your blade on her, hers on you, and what she takes from it.
+    struck = duelist(STRUCK, 0.7, 1.15, 0.9, STRUCK_MORE),
+    heals = duelist(XP_BELL, 0.35, 0.8, 1),
+    step = sound(ROCK_IMPACT, 0.1, 1.5, { pitchJitter = 0.12, minDistance = 14, maxDistance = 90, cut = 0.25 }),
+    -- She turns back to stone.
+    ends = duelist(ROCK_CRACK, 0.9, 0.5, 4),
+})
+
 -- What a place of the dungeon sounds like while nothing else is going on: loops without end,
 -- and things heard from far off now and then.
 export type AirLoop = { id: string, volume: number, pitch: number }

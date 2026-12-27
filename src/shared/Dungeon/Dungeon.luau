@@ -11,7 +11,7 @@
 
 local Enemies = require("../Config/Enemies")
 
-export type BossId = "ScrapKing" | "TwinSentinels"
+export type BossId = "ScrapKing" | "TwinSentinels" | "Swordswoman"
 
 -- A player's best run, as saved, and how many they have made.
 export type Best = { rooms: number, seconds: number, runs: number }
@@ -22,6 +22,11 @@ export type Strength = { health: number, damage: number }
 export type Machine = { type: Enemies.EnemyTypeId, variant: Enemies.Variant }
 export type Wave = { Machine }
 
+-- What one of them says: as you walk in for the first time, when you come back after it has
+-- felled you, and once you have beaten it before; and as it falls. (Config/Voices: "[0.8]" is a
+-- pause.)
+export type Words = { first: string, again: string, beaten: string, last: string }
+
 export type Boss = {
     id: BossId,
     name: string,
@@ -31,6 +36,8 @@ export type Boss = {
     title: string,
     -- What it is built from, how big, and how many of them there are.
     body: Enemies.EnemyTypeId,
+    -- She has a body and a mind of her own instead (Boss/Duelist).
+    duels: boolean?,
     scale: number,
     count: number,
     -- On the first floor (Dungeon.strength adds to it further down).
@@ -45,6 +52,8 @@ export type Boss = {
     -- It calls small machines when this share of its health is left, so many each time.
     calls: { number },
     callCount: number,
+    -- nil: it can't speak.
+    words: Words?,
 }
 
 local Dungeon = {}
@@ -197,6 +206,58 @@ local bosses: { Boss } = {
         calls = table.freeze({}),
         callCount = 0,
     }),
+    -- Her attacks are in Config/DuelFight. The two moves here say how hard and how far the
+    -- strongest of them go, for her twists.
+    table.freeze({
+        id = "Swordswoman" :: BossId,
+        name = "The Unfinished Daughter",
+        twisted = "The %s Daughter",
+        title = "They put down their tools, and she got up",
+        body = "Sentinel" :: Enemies.EnemyTypeId,
+        duels = true,
+        scale = 1.7,
+        count = 1,
+        health = 1950,
+        damage = 20,
+        walkSpeed = 13,
+        attackRange = 14,
+        windupSeconds = 0.7,
+        xp = 300,
+        moves = table.freeze({
+            move({
+                kind = "Slam",
+                minRange = 0,
+                maxRange = 90,
+                windupSeconds = 0.8,
+                activeSeconds = 0.5,
+                cooldownSeconds = 10,
+                damage = 40,
+                radius = 14,
+                speed = 0,
+                height = 24,
+            }),
+            move({
+                kind = "Charge",
+                minRange = 15,
+                maxRange = 62,
+                windupSeconds = 0.8,
+                activeSeconds = 0.26,
+                cooldownSeconds = 4.5,
+                damage = 32,
+                radius = 3,
+                speed = 90,
+                height = 0,
+            }),
+        }),
+        calls = table.freeze({}),
+        callCount = 0,
+        words = table.freeze({
+            first = "You are not one of them. [0.8] They said they would come back and finish me.",
+            again = "Back already? [0.7] Stand where you stood before.",
+            beaten = "You again. [0.7] I kept your place.",
+            last = "There. [1.1] Finished.",
+        }),
+    }),
 }
 
 Dungeon.bosses = table.freeze(bosses)
@@ -229,6 +290,19 @@ end
 
 function Dungeon.bossOf(floor: number): Boss
     return bosses[(floor - 1) % #bosses + 1]
+end
+
+-- What this boss says to somebody whose best run cleared `best` rooms, as they walk into `room`.
+function Dungeon.greeting(boss: Boss, room: number, best: number): string?
+    local words = boss.words
+    if words == nil then
+        return nil
+    end
+    local met = (table.find(bosses, boss) or 1) * Dungeon.RoomsPerFloor
+    if room > met or best >= met then
+        return words.beaten
+    end
+    return if best >= met - 1 then words.again else words.first
 end
 
 -- The waves of a room, from a roll in [0, 1). Each floor further down adds a Scavenger to every

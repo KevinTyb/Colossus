@@ -1015,3 +1015,54 @@ No run is like the last one now. After every room you choose one of three blessi
 - [ ] Quaking: stones run out from where it lands. You can jump over them or dash through them.
 - [ ] Bursting: what it called bursts a moment after it falls, and the circle shows how far.
 - [ ] Is one of them unfair, or not worth having?
+
+## Step 27: the swordswoman of the third floor
+
+The third floor has a boss of its own: the Unfinished Daughter. This step is her fight, and her body.
+
+Import first: open `~/Documents/Swordswoman/Swordswoman.fbx` in the 3D Importer (Scale Unit = Stud, the same settings as WardenReach). This one goes in **ReplicatedStorage > Art** (not ServerStorage), because each screen draws her. Make sure it is named `Swordswoman`. If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Without it she is a plain figure of blocks. If a piece is missing, the Output window says which one.
+
+- [ ] Her left half is rough stone with chisel marks, her right half is finished, and her coat closes at the front.
+- [ ] No gaps at her elbows, knees, hips or neck, and no knee comes through her coat, while she fights.
+- [ ] The light on the edge of her sword lies on the blade and not beside it.
+
+**To go straight to her**: set the Workspace attribute `TestDungeonRoom` to 12, then tick `TestDungeon`. `TestDungeonEasy` gives her a tenth of her health, `InfiniteHealth` lets you watch all of it.
+
+**How she moves**
+
+- [ ] She stands with her head bowed when the gate falls, looks up, says one line, and begins. She never stands still after that. The line is another one if you have fallen to her before, and another again once you have beaten her.
+- [ ] Her feet step when she walks, forwards and sideways, and nothing about her floats.
+- [ ] Her hair and her coat, in front too, trail after her and swing on when she stops. In a blow they fly.
+- [ ] Every blow has her sword arm out straight.
+- [ ] One cut flows into the next: her body goes first, the sword last, and what is left of a cut carries her on into the next one.
+- [ ] Nothing jumps from one place to another, or jerks, between two of her moves.
+
+**Her attacks.** A glint at the point of her sword comes a quarter of a second before each blow: that is when to dash.
+
+- [ ] Two cuts and a turn on her heel. The turn comes later than you expect.
+- [ ] One cut that she holds back, low on her left. If you dash at once, it catches you.
+- [ ] From far away: a lunge straight through where you stand. One step to the side is enough.
+- [ ] She leaps out of reach. Cracks run through the floor under her and follow you, and once they burn bright they stay where they are: get off them.
+- [ ] Stand too close, and she springs back and comes straight at you again.
+- [ ] Below about 70% of her health: the dance. She rises, holds her sword up, and comes at you in three storms of cuts with a breath between them. After it she is open for longer than at any other time.
+- [ ] What you see is what hits you: no blow lands while the sword is somewhere else.
+- [ ] Every blow of hers that lands gives her a little of her health back, and you see thin threads of light run from you to her.
+
+**What her blows leave in the air**
+
+- [ ] The edge of her sword lights up as she winds up, and gold comes off it as she strikes.
+- [ ] A cut leaves a crescent of light where the point of the sword went. The one she holds back gathers light first, and its crescent is the largest.
+- [ ] The lunge: a line of light along her whole way, chips of the floor on both sides, and her likeness here and there on it.
+- [ ] The leap: the cracks burn white as she lands, and slabs of stone break out of the floor and sink back.
+- [ ] The dance: crescents on every side of her.
+- [ ] You can still see her and her sword through all of it, and it runs smoothly, on a phone too (a phone gets less of it).
+
+**Her end**
+
+- [ ] She says two words, lowers her sword, grows still and turns back to stone. She stays standing there until you leave the room.
+
+**Tell me**
+
+- [ ] Too hard, too easy, or right for the end of a run? Which attack feels unfair?
+- [ ] Is the dance clear enough that you know what to do the second time?
+- [ ] The music there is Vivaldi's Winter for now. There are three others to choose from, one with a woman's voice.

@@ -120,7 +120,9 @@ function BossGlide.snap(g: Glide, at: Vector3, look: Vector3, lift: number?)
     g.root.CFrame = CFrame.lookAt(position, position + g.look)
 end
 
-function BossGlide.update(g: Glide, dt: number, arena: BossArena.Arena)
+-- One frame further. `inside` keeps a point where it may be; how high it is follows from its
+-- ground and how far it is off that.
+function BossGlide.move(g: Glide, dt: number, inside: (point: Vector3) -> Vector3)
     local position = g.root.Position
     local rush, path = g.rush, g.path
     if path ~= nil then
@@ -151,7 +153,8 @@ function BossGlide.update(g: Glide, dt: number, arena: BossArena.Arena)
         g.velocity += delta
         position += g.velocity * dt
     end
-    position = BossArena.clamp(arena, position, g.ground + g.height + g.lift)
+    local kept = inside(position)
+    position = Vector3.new(kept.X, g.ground + g.height + g.lift, kept.Z)
 
     local cross = g.look.X * g.facing.Z - g.look.Z * g.facing.X
     local angle = math.atan2(cross, math.clamp(g.look:Dot(g.facing), -1, 1))
@@ -162,6 +165,12 @@ function BossGlide.update(g: Glide, dt: number, arena: BossArena.Arena)
         g.look.X * math.sin(turn) + g.look.Z * math.cos(turn)
     ).Unit
     g.root.CFrame = CFrame.lookAt(position, position + g.look)
+end
+
+function BossGlide.update(g: Glide, dt: number, arena: BossArena.Arena)
+    BossGlide.move(g, dt, function(point: Vector3): Vector3
+        return BossArena.clamp(arena, point, point.Y)
+    end)
 end
 
 return BossGlide

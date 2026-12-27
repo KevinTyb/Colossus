@@ -32,7 +32,9 @@ local Enemies = require(Shared.Config.Enemies)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Remotes = require(Shared.Net.Remotes)
 local Twists = require(Shared.Dungeon.Twists)
+local DuelFight = require(Shared.Config.DuelFight)
 
+local Duelist = require(script.Parent.Parent.Boss.Duelist)
 local DungeonBuild = require(script.Parent.Parent.World.DungeonBuild)
 local DungeonPowers = require(script.Parent.DungeonPowers)
 local DungeonTwists = require(script.Parent.DungeonTwists)
@@ -60,6 +62,8 @@ local FALLEN_OUT = 25
 local LANDS_AWAY = 2.5
 local TEST, TEST_ROOM, TEST_EASY = "TestDungeon", "TestDungeonRoom", "TestDungeonEasy"
 local TEST_TWIST = "TestDungeonTwist"
+-- With the Hasty twist the swordswoman takes this share of her time for everything.
+local HASTY_PACE = 0.8
 
 type Run = {
     player: Player,
@@ -71,6 +75,8 @@ type Run = {
     number: number,
     cleared: number,
     -- The seconds of fighting so far.
+    -- The most rooms they had ever cleared before this run.
+    best: number,
     seconds: number,
     isBest: boolean,
     -- How the path has turned on this floor (Dungeon.turn).
@@ -91,8 +97,9 @@ type Run = {
     twist: DungeonTwists.Fight?,
 }
 
--- Something to bring out, with its strong moves (nil: the one it has).
-type Body = { definition: Enemies.EnemyDefinition, moves: { Enemies.Special }? }
+-- Something to bring out, with its strong moves (nil: the one it has). `duels`: she moves
+-- herself (Boss/Duelist).
+type Body = { definition: Enemies.EnemyDefinition, moves: { Enemies.Special }?, duels: boolean? }
 
 local DungeonService = {}
 
@@ -230,7 +237,15 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyServ
             definition = table.freeze(softer)
         end
         local machine: EnemyService.Enemy
+        local moved = if twist ~= nil and not isHelp
+            then function(special: Enemies.Special, from: Vector3, to: Vector3)
+                DungeonTwists.moved(twist, special, from, to)
+            end
+            else nil
         machine = EnemyService.spawn({
+            own = if body.duels
+                then { kind = DuelFight.Kind, build = Duelist.build, stays = DuelFight.FallSeconds }
+                else nil,
             definition = definition,
             at = spots[i],
             moves = body.moves,
@@ -252,11 +267,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyServ
                     DungeonTwists.struckHard(twist, machine)
                 end
                 else nil,
-            moved = if twist ~= nil and not isHelp
-                then function(special: Enemies.Special, from: Vector3, to: Vector3)
-                    DungeonTwists.moved(twist, special, from, to)
-                end
-                else nil,
+            moved = moved,
             fallen = function()
                 r.machines[machine] = nil
                 tell(r.player, "Count", countOf(r))
@@ -269,6 +280,19 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyServ
         })
         r.machines[machine] = true
         table.insert(list, machine)
+        if body.duels then
+            Duelist.begin({
+                enemy = machine,
+                player = r.player,
+                clamp = function(point: Vector3, margin: number): Vector3
+                    return DungeonBuild.clamp(room, point, margin)
+                end,
+                ground = room.entry.Position.Y,
+                pace = if twist ~= nil and twist.id == "Hasty" then HASTY_PACE else 1,
+                moves = body.moves or {},
+                moved = moved or function() end,
+            })
+        end
     end
     tell(r.player, "Count", countOf(r))
     return list
@@ -346,11 +370,11 @@ local function fightBoss(r: Run): boolean
     end
     local orders: { Body } = {}
     for _ = 1, boss.count do
-        table.insert(orders, { definition = definition, moves = moves })
+        table.insert(orders, { definition = definition, moves = moves, duels = boss.duels })
     end
     if id == "Doubled" then
         local smaller, itsMoves = Twists.copy(definition, moves)
-        table.insert(orders, { definition = smaller, moves = itsMoves })
+        table.insert(orders, { definition = smaller, moves = itsMoves, duels = boss.duels })
     end
     local bodies = bringOut(r, orders)
     if #bodies == 0 then
@@ -369,7 +393,9 @@ local function fightBoss(r: Run): boolean
         return left
     end
     local full = health()
-    tell(r.player, "Boss", name, title, boss.calls)
+    local words = boss.words
+    local greeting = Dungeon.greeting(boss, r.number, r.best)
+    tell(r.player, "Boss", name, title, boss.calls, if words ~= nil then { greeting, words.last } else nil)
     for _, enemy in bodies do
         enemy.model:GetAttributeChangedSignal("Health"):Connect(function()
             tell(r.player, "BossHealth", health() / full)
@@ -533,6 +559,7 @@ local function begin(player: Player, startAt: number)
         isLive = true,
         number = startAt - 1,
         cleared = 0,
+        best = data.Dungeon.rooms,
         seconds = 0,
         isBest = false,
         heading = turn,

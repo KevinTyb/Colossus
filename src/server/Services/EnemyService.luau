@@ -71,8 +71,15 @@ export type Enemy = {
     movedFrom: Vector3,
 }
 
+-- A body of its own, with whoever moves it elsewhere (Boss/Duelist): here it only has its
+-- health, and whatever hangs on that. `kind` is what the screens know it by, and it stays for
+-- so many seconds once it has fallen.
+export type Own = { kind: string, build: (position: Vector3, scale: number) -> EnemyModels.Built, stays: number }
+
 -- An enemy made for somebody. `at` is a point on the ground.
 export type Order = {
+    -- (nil: a machine like those in the valley, of the definition's type.)
+    own: Own?,
     definition: Enemies.EnemyDefinition,
     at: Vector3,
     -- If it has more than one second attack: it changes to another after each.
@@ -151,11 +158,12 @@ local function setCore(enemy: Enemy, windup: boolean)
     }):Play()
 end
 
-local function hitPlayer(enemy: Enemy, player: Player, damage: number?)
+-- False if the blow didn't reach them: they dashed, or are down already.
+local function hitPlayer(enemy: Enemy, player: Player, damage: number?): boolean
     local character = player.Character
     local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
     if character == nil or humanoid == nil or humanoid.Health <= 0 then
-        return
+        return false
     end
     -- A dash at the right moment dodges the hit.
     local guard = character:GetAttribute("GuardUntil")
@@ -164,7 +172,7 @@ local function hitPlayer(enemy: Enemy, player: Player, damage: number?)
         if order ~= nil and order.dodged ~= nil then
             order.dodged(player)
         end
-        return
+        return false
     end
     local amount = damage or enemy.definition.damage
     if order ~= nil and order.hurts ~= nil then
@@ -175,10 +183,16 @@ local function hitPlayer(enemy: Enemy, player: Player, damage: number?)
     end
     -- CombatService reads this to hold off health regen while the player is in a fight.
     character:SetAttribute("LastHitAt", os.clock())
+    return true
+end
+
+-- A blow of one that is moved elsewhere.
+function EnemyService.hit(enemy: Enemy, player: Player, damage: number): boolean
+    return hitPlayer(enemy, player, damage)
 end
 
 local spawnEnemy: (spawnPoint: BasePart) -> ()
-local create: (definition: Enemies.EnemyDefinition, position: Vector3) -> Enemy
+local create: (definition: Enemies.EnemyDefinition, position: Vector3, own: Own?) -> Enemy
 
 -- What else happens when a machine goes down (the expedition board counts them).
 type DefeatedCallback = (
@@ -249,7 +263,9 @@ local function defeat(enemy: Enemy)
             end
         end
     end)
-    task.delay(2, function()
+    local order = enemy.order
+    local own = if order ~= nil then order.own else nil
+    task.delay(if own ~= nil then own.stays else 2, function()
         enemy.model:Destroy()
     end)
     local spawnPoint = enemy.spawnPoint
@@ -260,7 +276,6 @@ local function defeat(enemy: Enemy)
             end
         end)
     end
-    local order = enemy.order
     if order ~= nil and order.fallen ~= nil then
         order.fallen()
     end
@@ -280,10 +295,13 @@ spawnEnemy = function(spawnPoint: BasePart)
     enemy.spawnPoint = spawnPoint
 end
 
-create = function(definition: Enemies.EnemyDefinition, position: Vector3): Enemy
+create = function(definition: Enemies.EnemyDefinition, position: Vector3, own: Own?): Enemy
     local built: EnemyModels.Built? = nil
+    if own ~= nil then
+        built = own.build(position, definition.scale)
+    end
     -- Final art when it has been imported; the greybox otherwise, or if the art fails.
-    local template = EnemyModels.template(definition.id)
+    local template = if built == nil then EnemyModels.template(definition.id) else nil
     if template ~= nil then
         local fromArt = if definition.id == "Sentinel"
             then EnemyModels.sentinelFromArt
@@ -306,7 +324,7 @@ create = function(definition: Enemies.EnemyDefinition, position: Vector3): Enemy
     local id = `{definition.id}{nextId}`
     built.model.Name = id
     built.model:SetAttribute("EnemyId", id)
-    built.model:SetAttribute("EnemyType", definition.id)
+    built.model:SetAttribute("EnemyType", if own ~= nil then own.kind else definition.id)
     built.model:SetAttribute("Variant", definition.variant)
     built.model:SetAttribute("Scale", definition.scale)
     built.model:SetAttribute("DisplayName", definition.displayName)
@@ -331,7 +349,9 @@ create = function(definition: Enemies.EnemyDefinition, position: Vector3): Enemy
     CollisionGroups.assign(built.model, CollisionGroups.Enemies)
     CollectionService:AddTag(built.model, ENEMY_TAG)
     built.model.Parent = folder
-    built.root:SetNetworkOwner(nil)
+    if not built.root.Anchored then
+        built.root:SetNetworkOwner(nil)
+    end
 
     -- Spawned enemies start their first stroll at different times.
     local brain = EnemyBrain.new(os.clock())
@@ -364,7 +384,8 @@ end
 -- Makes an enemy to order. Its model has everything a wild one has.
 function EnemyService.spawn(order: Order): Enemy
     -- (The markers of the wild ones stand a stud over the ground, and so does this.)
-    local enemy = create(order.definition, order.at + Vector3.yAxis)
+    local own = order.own
+    local enemy = create(order.definition, if own ~= nil then order.at else order.at + Vector3.yAxis, own)
     enemy.order = order
     return enemy
 end
@@ -505,6 +526,9 @@ end
 local function update(): boolean
     local now = os.clock()
     for _, enemy in enemies do
+        if enemy.order ~= nil and enemy.order.own ~= nil then
+            continue
+        end
         local position = enemy.root.Position
         local home = enemy.home
         local target, distance = closestPlayer(position)
