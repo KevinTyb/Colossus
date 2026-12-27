@@ -6,7 +6,8 @@
     Press J (keyboard), D-pad up (gamepad) or its button (touch) to open it. The Satchel holds
     what you carry and what it is for. Discoveries are the ten hidden things, with a hint for
     those still missing. Looks (LooksPage) are the titles, swords and colours you can wear, once
-    you have any. Once Echo is awake it has a page: what Echo does for you, and the old writing
+    you have any. Armour (ArmourPage) is what the dungeon's bosses leave, once you have been down
+    there. Once Echo is awake it has a page: what Echo does for you, and the old writing
     only Echo can read. The Guide holds the controls and the basics, the same as the notice board
     in the Camp.
 
@@ -30,6 +31,7 @@ local Satchel = require(Shared:WaitForChild("Ui"):WaitForChild("Satchel"))
 local UiArt = require(Shared:WaitForChild("Config"):WaitForChild("UiArt"))
 local Writings = require(Shared:WaitForChild("Config"):WaitForChild("Writings"))
 
+local ArmourPage = require(script.Parent.ArmourPage)
 local InputKind = require(script.Parent.InputKind)
 local Look = require(script.Parent.Look)
 local LooksPage = require(script.Parent.LooksPage)
@@ -39,7 +41,7 @@ local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
 
 type State = Remotes.StateSnapshot
-export type TabId = "Satchel" | "Discoveries" | "Looks" | "Echo" | "Guide"
+export type TabId = "Satchel" | "Discoveries" | "Looks" | "Armour" | "Echo" | "Guide"
 
 local ACTION = "Journal"
 local CARD_SECONDS = 6
@@ -241,6 +243,9 @@ local function tabs(): { Menu.Tab }
     if state ~= nil and LooksPage.isThere(state) then
         table.insert(all, { id = "Looks", name = "Looks", icon = "IconBlade" })
     end
+    if state ~= nil and ArmourPage.isThere(state) then
+        table.insert(all, { id = "Armour", name = "Armour", icon = "IconFist" })
+    end
     if state ~= nil and state.flags[OWL_FLAG] == true then
         table.insert(all, { id = "Echo", name = "Echo", icon = "IconOwl" })
     end
@@ -256,6 +261,8 @@ local function contentOf(tab: string): Menu.Content
         return discoveriesContent(state)
     elseif tab == "Looks" then
         return LooksPage.content(state)
+    elseif tab == "Armour" then
+        return ArmourPage.content(state)
     elseif tab == "Echo" then
         return echoContent(state)
     end
@@ -383,6 +390,7 @@ function JournalController.start(remotes: Folder)
     ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.J, Enum.KeyCode.DPadUp)
 
     LooksPage.start(remotes)
+    ArmourPage.start(remotes)
     local discovered = remotes:WaitForChild(Remotes.Discovered) :: RemoteEvent
     discovered.OnClientEvent:Connect(function(id: unknown, xp: unknown, completed: unknown)
         if Discoveries.isDiscoveryId(id) and type(xp) == "number" then

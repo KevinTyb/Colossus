@@ -1099,3 +1099,40 @@ The switches from Step 23 work as before. `TestDungeon` starts in the first room
 **The other floors** (`TestDungeonRoom` 5 and 9) have the same walls for now, without the foundry's things. Their own pieces come later.
 
 **On a phone**: does the first floor still run smoothly?
+
+## Step 28: armour from the bosses
+
+Every boss you beat in the dungeon leaves one thing now, with the chances you fixed. The shapes are plain stand-ins: judge how it works, and not how it looks. Nothing to import.
+
+**For trying things out** (Workspace attributes, as in Step 23):
+
+- `TestArmour`: write a rarity in it (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary` or `Restorer`), and every boss leaves a piece of that one. Empty it for the real chances.
+- `TestArmourAll`: tick it to be given all 64 pieces.
+- `TestDungeonRoom` 4, 8 and 12 are the three bosses, and `TestDungeonEasy` makes them quick.
+
+**After a boss**
+
+- [ ] A moment after it falls, the piece rises out of the floor between you and it, in the light of its rarity. It turns there, and then it comes to you.
+- [ ] Its name shows at the top, with the rarity over it in the same colour.
+- [ ] The first piece for a place (head, body, arms, legs) is on you at once. Later ones wait in the Journal.
+- [ ] A piece you have already falls apart, and you get resources for it.
+- [ ] Sometimes there is no piece, only resources.
+- [ ] When you come back up, the result names the new pieces you found.
+
+**On you**
+
+- [ ] It fits your figure, moves with your arms and legs, and stays on when you walk, dash, fight and come back after a fall.
+- [ ] A helmet hides your hair and hat, and they come back when you take it off. The Daughter's Circlet leaves your hair as it is.
+- [ ] Your sword and pick still hang on your back without cutting through the armour.
+
+**In the Journal**
+
+- [ ] The tab Armour is there once you have been in the dungeon.
+- [ ] Its first line, What the bosses leave, shows the chances for each floor, and how many bosses you have beaten since your last Legendary piece.
+- [ ] Choose a piece: you see yourself wearing it, turning slowly. Wear it and Take it off do what they say.
+- [ ] It is easy to read on a phone, too.
+
+**Tell me**
+
+- [ ] The names and the lines about the pieces are mine. Which of them don't fit your game?
+- [ ] Is the moment when a piece comes up big enough for a Legendary one?

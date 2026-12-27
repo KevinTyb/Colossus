@@ -18,8 +18,10 @@
     7. The Guardian's daily gift: when the last one was taken, and how many so far. Older saves have had none.
     8. The dungeon: the best run, and how many so far. Older saves have made none.
     9. What the player has bought of the Salvager's weekly goods. Older saves have bought nothing.
+    10. The dungeon's armour: what they have, and what they wear of it. Older saves have none.
 ]]
 
+local Armour = require("../Dungeon/Armour")
 local Colossi = require("../Config/Colossi")
 local Dialogue = require("../Config/Dialogue")
 local Dungeon = require("../Dungeon/Dungeon")
@@ -50,9 +52,10 @@ export type PlayerData = {
     GuardianGift: GuardianGift.State,
     Dungeon: Dungeon.Best,
     Goods: WeeklyGoods.State,
+    Armour: Armour.State,
 }
 
-local CURRENT_VERSION = 9
+local CURRENT_VERSION = 10
 
 local PlayerDataSchema = {}
 
@@ -75,6 +78,7 @@ function PlayerDataSchema.template(): PlayerData
         GuardianGift = GuardianGift.new(),
         Dungeon = Dungeon.new(),
         Goods = WeeklyGoods.new(),
+        Armour = Armour.new(),
     }
 end
 
@@ -131,6 +135,7 @@ function PlayerDataSchema.sanitize(raw: unknown): PlayerData
     data.GuardianGift = GuardianGift.sanitize(source.GuardianGift)
     data.Dungeon = Dungeon.sanitize(source.Dungeon)
     data.Goods = WeeklyGoods.sanitize(source.Goods)
+    data.Armour = Armour.sanitize(source.Armour)
 
     -- Version 1 had no XP: credit what the player already restored.
     local version = source.SchemaVersion

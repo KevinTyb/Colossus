@@ -35,6 +35,7 @@ local Twists = require(Shared.Dungeon.Twists)
 local DuelFight = require(Shared.Config.DuelFight)
 
 local Duelist = require(script.Parent.Parent.Boss.Duelist)
+local ArmourService = require(script.Parent.ArmourService)
 local DungeonBuild = require(script.Parent.Parent.World.DungeonBuild)
 local DungeonPowers = require(script.Parent.DungeonPowers)
 local DungeonTwists = require(script.Parent.DungeonTwists)
@@ -58,6 +59,8 @@ local AFTER_LAST, AFTER_BOSS = 0.6, 2
 local CLEAR_AFTER_FALL, OVER_AT_LAST = 3.2, 10
 -- Lower than this under the room they are in, somebody has fallen out of it.
 local FALLEN_OUT = 25
+-- What a boss leaves comes up this far from where it fell.
+local LEFT_AWAY = 7
 -- A leap lands at least this far from the scenery, for a machine of its usual size.
 local LANDS_AWAY = 2.5
 local TEST, TEST_ROOM, TEST_EASY = "TestDungeon", "TestDungeonRoom", "TestDungeonEasy"
@@ -74,9 +77,9 @@ type Run = {
     -- The room they are in (from 1; 0 before the first), and how many they have cleared.
     number: number,
     cleared: number,
-    -- The seconds of fighting so far.
     -- The most rooms they had ever cleared before this run.
     best: number,
+    -- The seconds of fighting so far.
     seconds: number,
     isBest: boolean,
     -- How the path has turned on this floor (Dungeon.turn).
@@ -95,6 +98,8 @@ type Run = {
     -- The twists that have come in this run, and what the fight under way has of one.
     twists: { [string]: boolean },
     twist: DungeonTwists.Fight?,
+    -- Where the last machine fell.
+    fellAt: Vector3?,
 }
 
 -- Something to bring out, with its strong moves (nil: the one it has). `duels`: she moves
@@ -270,6 +275,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyServ
             moved = moved,
             fallen = function()
                 r.machines[machine] = nil
+                r.fellAt = machine.root.Position
                 tell(r.player, "Count", countOf(r))
                 DungeonPowers.fell(r.player, machine.root.Position, definition.health)
                 if twist ~= nil and isHelp then
@@ -454,6 +460,23 @@ local function offerBlessings(r: Run, room: DungeonBuild.Room)
     end
 end
 
+-- What the boss leaves for them comes out of the floor between it and them.
+local function leaveArmour(r: Run, room: DungeonBuild.Room)
+    local left = ArmourService.drop(r.player, Dungeon.bossOf(Dungeon.floorAt(r.number)).id, Dungeon.floorAt(r.number))
+    if left == nil then
+        return
+    end
+    local ground = room.entry.Position.Y
+    local middle = room.entry * Vector3.new(0, 0, -room.deep / 2)
+    local fell = r.fellAt or middle
+    local root = Travel.livingRoot(r.player)
+    local towards = (if root ~= nil then root.Position else middle) - fell
+    local flat = Vector3.new(towards.X, 0, towards.Z)
+    local out = if flat.Magnitude > 0.1 then flat.Unit * math.min(flat.Magnitude, LEFT_AWAY) else Vector3.zero
+    local at = DungeonBuild.clamp(room, fell + out, LANDS_AWAY)
+    tell(r.player, "Armour", left.key, left.isNew, left.isWorn, Vector3.new(at.X, ground, at.Z))
+end
+
 -- One room: they walk in, the gate falls, they fight, and the way on opens.
 local function playRoom(r: Run)
     local room = r.nextRoom
@@ -499,6 +522,9 @@ local function playRoom(r: Run)
     end
     rest(r, if isBoss then Dungeon.BossRest else Dungeon.RoomRest)
     tell(player, "Cleared", number, r.seconds)
+    if isBoss then
+        leaveArmour(r, room)
+    end
     task.wait(if isBoss then AFTER_BOSS else AFTER_LAST)
     if not r.isLive then
         return
@@ -573,6 +599,7 @@ local function begin(player: Player, startAt: number)
         offerAt = {},
         twists = {},
         twist = nil,
+        fellAt = nil,
     }
     runs[player] = r
     DungeonPowers.begin(player)

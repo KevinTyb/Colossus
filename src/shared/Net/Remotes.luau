@@ -10,6 +10,7 @@
     and that they stand at a workbench.
 ]]
 
+local Armour = require("../Dungeon/Armour")
 local Dialogue = require("../Config/Dialogue")
 local Dungeon = require("../Dungeon/Dungeon")
 local ExpeditionBoard = require("../Expeditions/ExpeditionBoard")
@@ -37,6 +38,7 @@ export type StateSnapshot = {
     guardianGift: GuardianGift.State,
     dungeon: Dungeon.Best,
     goods: WeeklyGoods.State,
+    armour: Armour.State,
 }
 
 -- One XP orb as the server sends it to its owner's client.
@@ -159,12 +161,16 @@ local Remotes = {
     -- out, in how many seconds), "Count" (machines left), "Boss" (name, title, where it calls for
     -- help), "BossHealth" (share left), "Cleared" (number, seconds), "Light" (where), "Open"
     -- (where the gate lifts); "Bless" (three blessings and where they stand), "Blessed" (which),
-    -- "Fx" and "Twist" (what a blessing or the boss's twist just did, and where); and "Over" (rooms,
-    -- seconds, whether it is their best).
+    -- "Fx" and "Twist" (what a blessing or the boss's twist just did, and where); "Armour" (what
+    -- the boss left: the piece's key or nil, whether it is new, whether they wear it now, where);
+    -- and "Over" (rooms, seconds, whether it is their best).
     Dungeon = "Dungeon",
     -- Client -> server: the Salvager's weekly goods (action: "Buy" | "Wear", colour: string,
     -- BladeColours.Choice). "Buy" is done at his counter, "Wear" anywhere.
     Goods = "Goods",
+    -- Client -> server: the dungeon's armour (action: "Wear" and a piece's key, or "Off" and its
+    -- place; Dungeon/Armour).
+    Armour = "Armour",
 }
 
 return table.freeze(Remotes)

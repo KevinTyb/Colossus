@@ -16,11 +16,13 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ArmourBody = require(Shared:WaitForChild("Dungeon"):WaitForChild("ArmourBody"))
 local BladeColours = require(Shared:WaitForChild("Config"):WaitForChild("BladeColours"))
 local MenuLayout = require(Shared:WaitForChild("Ui"):WaitForChild("MenuLayout"))
 local UiArt = require(Shared:WaitForChild("Config"):WaitForChild("UiArt"))
 
 local BladeView = require(script.Parent.BladeView)
+local FigureView = require(script.Parent.FigureView)
 local InputKind = require(script.Parent.InputKind)
 local Look = require(script.Parent.Look)
 local Screens = require(script.Parent.Screens)
@@ -53,6 +55,8 @@ export type Paper = {
     rule: () -> (),
     -- Your own sword in this colour (BladeView).
     blade: (BladeColours.Colour) -> (),
+    -- You, turning slowly, in these pieces of the dungeon's armour (FigureView).
+    figure: (ArmourBody.Worn) -> (),
     -- A small mark or icon with words, and a note at the end of the line.
     line: (UiArt.SpriteName, string, string?, Color3?) -> (),
     button: (string, Look.KeyKind, (() -> ())?) -> (),
@@ -172,6 +176,13 @@ local function paper(parent: Instance, isSmall: boolean, wide: number): Paper
             holder.Size = UDim2.new(1, 0, 0, high)
             Look.smoke(holder, "Smoke", 0, 0)
             BladeView.fill(holder, wide, high, colour)
+        end,
+        figure = function(worn)
+            local holder = Look.holder("FigureView", parent)
+            holder.LayoutOrder = nextOrder()
+            holder.Size = UDim2.new(1, 0, 0, if isSmall then 240 else 270)
+            Look.smoke(holder, "Smoke", 0, 0)
+            FigureView.fill(holder, worn)
         end,
         line = function(icon, value, note, color)
             local size = 26 * k

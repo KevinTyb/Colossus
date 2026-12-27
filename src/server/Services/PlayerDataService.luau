@@ -18,6 +18,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 
 local Shared = ReplicatedStorage.Shared
+local Armour = require(Shared.Dungeon.Armour)
 local Dialogue = require(Shared.Config.Dialogue)
 local ExpeditionBoard = require(Shared.Expeditions.ExpeditionBoard)
 local Inventory = require(Shared.Inventory.Inventory)
@@ -204,6 +205,7 @@ function PlayerDataService.replicate(player: Player)
         guardianGift = table.clone(data.GuardianGift),
         dungeon = table.clone(data.Dungeon),
         goods = WeeklyGoods.snapshot(data.Goods),
+        armour = Armour.snapshot(data.Armour),
     }
     local title = Titles.worn(data.Wearing.title, data.Flags, data.Discoveries)
     player:SetAttribute(TITLE_ATTRIBUTE, if title ~= nil then title.name else nil)

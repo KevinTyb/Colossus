@@ -1,6 +1,7 @@
 --!strict
 
 local Armour = require("../src/shared/Dungeon/Armour")
+local ArmourLooks = require("../src/shared/Config/ArmourLooks")
 local Dungeon = require("../src/shared/Dungeon/Dungeon")
 local TestHelpers = require("./TestHelpers")
 
@@ -119,6 +120,68 @@ test("Only real pieces are saved", function()
     assertEqual(back.dry, 12, "counted")
     assertEqual(Armour.sanitize("nonsense").dry, 0, "nonsense")
     assert(#Dungeon.bosses >= 2, "sets to win")
+end)
+
+test("Every piece has a name, a line and a look, and each rarity adds to it", function()
+    local all = Armour.all()
+    assertEqual(#all, #Dungeon.bosses * #Armour.slots * 5 + #Armour.slots, "how many there are")
+    local seen: { [string]: true? } = {}
+    for _, piece in all do
+        local key = Armour.key(piece)
+        assert(seen[key] == nil, `{key}: twice`)
+        seen[key] = true
+        assert(Armour.piece(key) ~= nil, `{key}: a real one`)
+        assert(#ArmourLooks.name(piece) > 0 and #ArmourLooks.line(piece) > 0, `{key}: a name and a line`)
+        local step = ArmourLooks.step(piece.rarity)
+        local parts, before = 0, 0
+        for _, id: ArmourLooks.LimbId in ArmourLooks.Covers[piece.slot] do
+            local now = #ArmourLooks.blocks(piece.set, id, step)
+            assert(now > 0, `{key}: nothing on {id}`)
+            parts += now
+            before += #ArmourLooks.blocks(piece.set, id, step - 1)
+        end
+        assert(parts > before, `{key}: no more than the one below it`)
+    end
+end)
+
+test("No limb belongs to two pieces", function()
+    local whose: { [string]: string } = {}
+    for _, slot: Armour.SlotId in Armour.slots do
+        for _, id in ArmourLooks.Covers[slot] do
+            assert(whose[id] == nil, `{id}: {slot} and {whose[id]}`)
+            whose[id] = slot
+        end
+    end
+    for id in ArmourLooks.Limbs do
+        assert(whose[id] ~= nil, `{id}: bare`)
+    end
+end)
+
+test("Armour stays close to the body", function()
+    -- The sword and the pick hang this far behind the middle of the back.
+    local back = 0.68
+    for set: Armour.SetId in ArmourLooks.looks do
+        for _, block in ArmourLooks.blocks(set, "UpperTorso", 5) do
+            if block.at[2] < 0.7 then
+                assert(block.at[3] + block.size[3] / 2 <= back, `{set}: the sword would hang in it`)
+            end
+        end
+        for id: ArmourLooks.LimbId, limb in ArmourLooks.Limbs do
+            for _, block in ArmourLooks.blocks(set, id, 5) do
+                for i = 1, 3 do
+                    local far = math.abs(block.at[i]) + block.size[i] / 2 - limb.size[i] / 2
+                    assert(far <= 1.2, `{set}, {id}: stands out {far}`)
+                end
+            end
+        end
+    end
+end)
+
+test("A piece from the test aid is whose it should be", function()
+    assertEqual(Armour.pieceOf("ScrapKing", "Epic", 0).set, "ScrapKing", "the boss's")
+    assertEqual(Armour.pieceOf("ScrapKing", "Restorer", 0.99).set, "Restorer", "the Restorers'")
+    assertEqual(Armour.pieceOf("ScrapKing", "Epic", 0.99).slot, "Legs", "the last place")
+    assert(Armour.isRarity("Epic") and not Armour.isRarity("") and not Armour.isRarity(nil), "names")
 end)
 
 TestHelpers.finish("Armour")
