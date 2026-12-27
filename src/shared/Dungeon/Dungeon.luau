@@ -11,7 +11,7 @@
 
 local Enemies = require("../Config/Enemies")
 
-export type BossId = "ScrapKing" | "TwinSentinels"
+export type BossId = "ScrapKing" | "TwinSentinels" | "Swordswoman"
 
 -- A player's best run, as saved, and how many they have made.
 export type Best = { rooms: number, seconds: number, runs: number }
@@ -31,6 +31,8 @@ export type Boss = {
     title: string,
     -- What it is built from, how big, and how many of them there are.
     body: Enemies.EnemyTypeId,
+    -- She has a body and a mind of her own instead (Boss/Duelist).
+    duels: boolean?,
     scale: number,
     count: number,
     -- On the first floor (Dungeon.strength adds to it further down).
@@ -192,6 +194,52 @@ local bosses: { Boss } = {
                 radius = 21,
                 speed = 0,
                 height = 18,
+            }),
+        }),
+        calls = table.freeze({}),
+        callCount = 0,
+    }),
+    -- Her attacks are in Config/DuelFight. The two moves here say how hard and how far the
+    -- strongest of them go, for her twists.
+    table.freeze({
+        id = "Swordswoman" :: BossId,
+        name = "The Unfinished Daughter",
+        twisted = "The %s Daughter",
+        title = "They put down their tools, and she got up",
+        body = "Sentinel" :: Enemies.EnemyTypeId,
+        duels = true,
+        scale = 1.7,
+        count = 1,
+        health = 1950,
+        damage = 20,
+        walkSpeed = 13,
+        attackRange = 14,
+        windupSeconds = 0.7,
+        xp = 300,
+        moves = table.freeze({
+            move({
+                kind = "Slam",
+                minRange = 0,
+                maxRange = 90,
+                windupSeconds = 0.8,
+                activeSeconds = 0.5,
+                cooldownSeconds = 10,
+                damage = 40,
+                radius = 14,
+                speed = 0,
+                height = 24,
+            }),
+            move({
+                kind = "Charge",
+                minRange = 15,
+                maxRange = 62,
+                windupSeconds = 0.8,
+                activeSeconds = 0.26,
+                cooldownSeconds = 4.5,
+                damage = 32,
+                radius = 3,
+                speed = 90,
+                height = 0,
             }),
         }),
         calls = table.freeze({}),
