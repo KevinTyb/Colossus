@@ -35,14 +35,19 @@ local FOLLOWS = 3.2
 -- A word waits until the menu has closed, and then this long.
 local AFTER_MENU = 0.35
 local FADE = 0.25
+-- How often he looks whether a new day has brought new papers.
+local PAPERS_EVERY = 5
 
 -- A piece that turns round a joint. `rest` is where it is when it isn't turned.
 type Piece = { part: BasePart, joint: CFrame, rest: CFrame }
 type Him = { body: BasePart, head: Piece, arm: Piece, bell: Piece }
+-- The paper of each job (in the order of the jobs) on the board behind him.
+type Papers = { [TemplateId]: BasePart }
 
 local SalvagerController = {}
 
 local him: Him? = nil
+local papers: Papers = {}
 local yaw, nod = 0, 0
 local wavedAt, rangAt = -math.huge, -math.huge
 local calledAt = -math.huge
@@ -119,11 +124,23 @@ local function callOut()
     say(Salvager.pick(Salvager.met[Salvager.moodOf(ExpeditionDay.isUnlocked(), statuses())], ExpeditionDay.today()))
 end
 
+-- A paper hangs there until its job is paid.
+local function hangPapers()
+    for _, id: TemplateId in Expeditions.order do
+        local paper: BasePart? = papers[id]
+        if paper ~= nil then
+            local view = ExpeditionDay.view(id)
+            paper.Transparency = if view ~= nil and view.status ~= "Paid" then 0 else 1
+        end
+    end
+end
+
 -- A job just taken, or one just paid: he has a word about it.
 local function watchJobs()
     if StateController.get() == nil then
         return
     end
+    hangPapers()
     local day = ExpeditionDay.today()
     for _, id: TemplateId in Expeditions.order do
         local view = ExpeditionDay.view(id)
@@ -219,6 +236,14 @@ local function setUp(body: Instance)
     if head ~= nil and arm ~= nil and bell ~= nil then
         him = { body = body, head = head, arm = arm, bell = bell }
     end
+    local parent = body.Parent
+    for index, id: TemplateId in Expeditions.order do
+        local paper = if parent ~= nil then parent:WaitForChild(`Paper{index}`, 5) else nil
+        if paper ~= nil and paper:IsA("BasePart") then
+            papers[id] = paper
+        end
+    end
+    hangPapers()
 end
 
 function SalvagerController.start()
@@ -228,6 +253,12 @@ function SalvagerController.start()
     CollectionService:GetInstanceAddedSignal("Salvager"):Connect(setUp)
     StateController.subscribe(watchJobs)
     RunService.RenderStepped:Connect(step)
+    task.spawn(function()
+        while true do
+            task.wait(PAPERS_EVERY)
+            hangPapers()
+        end
+    end)
 end
 
 return SalvagerController
