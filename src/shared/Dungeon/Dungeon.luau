@@ -377,8 +377,12 @@ end
 
 -- Which way the path goes out of a room: -1 left, 0 straight on, 1 right, from a roll in
 -- [0, 1). `heading` is how it has turned so far (-1, 0 or 1): it never turns back on itself, so
--- no two rooms of a floor can meet.
-function Dungeon.turn(heading: number, roll: number): number
+-- no two rooms of a floor can meet. Out of a boss's room it always turns, because its largest
+-- piece of scenery (the foundry's furnace) stands straight ahead there.
+function Dungeon.turn(heading: number, roll: number, isBoss: boolean): number
+    if isBoss then
+        return if heading ~= 0 then -heading elseif roll < 0.5 then -1 else 1
+    end
     local least, most = math.max(-1 - heading, -1), math.min(1 - heading, 1)
     return math.min(least + math.floor(roll * (most - least + 1)), most)
 end

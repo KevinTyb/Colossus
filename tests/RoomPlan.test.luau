@@ -37,7 +37,9 @@ local function footprint(piece: RoomPlan.Piece): (number, number, number, number
     assert(solid ~= nil, piece.name)
     local yaw = math.rad(piece.yaw)
     local outX, outZ = math.sin(yaw), math.cos(yaw)
-    local x, z = piece.x + outX * solid.deep / 2, piece.z + outZ * solid.deep / 2
+    -- (A thing against a wall is placed by its back, and the others by their middle.)
+    local out = if piece.againstWall then solid.deep / 2 else 0
+    local x, z = piece.x + outX * out, piece.z + outZ * out
     local halfX = math.abs(outX) * solid.deep / 2 + math.abs(outZ) * solid.wide / 2
     local halfZ = math.abs(outZ) * solid.deep / 2 + math.abs(outX) * solid.wide / 2
     return x - halfX, x + halfX, z - halfZ, z + halfZ
@@ -108,6 +110,37 @@ test("Things on the floor don't stand in each other or before a door", function(
             end
         end
     end)
+end)
+
+test("The foundry's things stand between the pillars", function()
+    each(function(plan, _isBoss, _turn, what)
+        for _, piece in plan.pieces do
+            if piece.solid == nil or not piece.againstWall then
+                continue
+            end
+            local x1, x2, z1, z2 = footprint(piece)
+            for _, pier in plan.pieces do
+                if pier.name == "PierFoot" then
+                    local isApart = pier.x + 1.2 <= x1 or pier.x - 1.2 >= x2 or pier.z + 1.2 <= z1 or pier.z - 1.2 >= z2
+                    assert(isApart, `{what}: {piece.name} stands in a pillar`)
+                end
+            end
+        end
+    end)
+end)
+
+test("What hangs from the beams is out of the crane's way", function()
+    for _, isBoss in { false, true } do
+        local plan = RoomPlan.make(isBoss, 1, "Foundry", rolls(11))
+        for _, piece in plan.pieces do
+            if piece.name == "ChainHook" then
+                for seconds = 0, 104 do
+                    local crane = RoomPlan.craneAt(plan.size, seconds)
+                    assert(math.abs(crane - piece.z) > 3.5, `boss {isBoss}, after {seconds}`)
+                end
+            end
+        end
+    end
 end)
 
 test("Every wall is closed, except for the two doorways", function()

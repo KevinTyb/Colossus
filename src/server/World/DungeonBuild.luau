@@ -29,14 +29,22 @@ local MOLTEN = Color3.fromHex("#FF7A2E")
 -- The stone over a door: while its gate is shut, and once the way is open.
 local SHUT, OPEN = Color3.fromHex("#4A3A2C"), Palette.CoreTeal
 
+-- The colour of the kit's floors.
+local PAVING = Color3.fromHex("#8F8D88")
+-- The passages' roofs are this much wider, to lie on the walls' cut edges without a slit.
+local ROOF_WIDER = 1.021
+
 local THICK = RoomPlan.Thick
 local DOOR_WIDE, DOOR_HIGH = RoomPlan.DoorWide, RoomPlan.DoorHigh
 local GATE_SECONDS = 1.1
--- A gate hangs this far behind the face of the wall.
-local GATE_IN = 1.6
+-- A gate hangs this far behind the face of the wall, and lifts by this much, into the wall.
+local GATE_IN, GATE_LIFT = 0.5, DOOR_HIGH - 0.1
 local SHELL = "DungeonKit"
 -- Each kit's pieces are named with this before their own name.
 local PREFIX: { [string]: string } = { DungeonKit = "VV_DK_", FoundryKit = "VV_FY_" }
+-- A piece of each kit whose middle lies in front of its origin: if it lies behind, the importer
+-- has turned the whole kit half round.
+local TELLS: { [string]: string } = { DungeonKit = "VV_DK_DoorWall", FoundryKit = "VV_FY_Pipes_A" }
 -- These are solid themselves as well, because the camera only stops at what can be seen.
 local STOPS_CAMERA = { "Wall", "Floor", "Ceiling", "PassageWall", "PassageRoof", "PassageFloor" }
 -- Machines come out this far from the scenery and from the doors, at least.
@@ -91,9 +99,15 @@ local function stopsCamera(name: string): boolean
     return false
 end
 
+local function isTurned(kit: string): boolean
+    local middle = Kit.middle(kit, TELLS[kit])
+    return middle ~= nil and middle.Z < 0
+end
+
 -- A piece of a kit with its origin at `at`, or nil without that kit.
 local function kitPiece(kit: string, name: string, at: CFrame, scale: Vector3?, parent: Instance): BasePart?
-    local part = Kit.place(kit, PREFIX[kit] .. name, name, at, scale, parent)
+    local ground = if isTurned(kit) then at * CFrame.Angles(0, math.pi, 0) else at
+    local part = Kit.place(kit, PREFIX[kit] .. name, name, ground, scale, parent)
     if part ~= nil then
         part.CanTouch = false
         local isSolid = stopsCamera(name)
@@ -155,7 +169,7 @@ function DungeonBuild.move(which: Gate, open: boolean, seconds: number?)
     which.isOpen = open
     local info = TweenInfo.new(seconds or GATE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
     for part, shut in which.parts do
-        local goal = if open then shut + Vector3.yAxis * (DOOR_HIGH - 0.5) else shut
+        local goal = if open then shut + Vector3.yAxis * GATE_LIFT else shut
         TweenService:Create(part, info, { CFrame = goal }):Play()
     end
     if which.mark ~= nil then
@@ -231,11 +245,12 @@ local function passage(from: CFrame, length: number, down: number, metal: Color3
             local near = -THICK - each * (i - 1)
             local far = near - each
             local reachNear = if i == 1 then -1 else near
-            local reachFar = if i == count then -length + 1 else far
+            local reachFar = if i == count and down == 0 then -length + 1 else far
             local long = reachNear - reachFar
             local at = from * CFrame.new(0, high, (reachNear + reachFar) / 2)
             local stretch = Vector3.new(1, 1, long / 12)
-            kitPiece(SHELL, "PassageRoof", at * CFrame.new(0, DOOR_HIGH, 0), stretch, parent)
+            local roof = stretch * Vector3.new(ROOF_WIDER, 1, 1)
+            kitPiece(SHELL, "PassageRoof", at * CFrame.new(0, DOOR_HIGH, 0), roof, parent)
             for _, sign in { -1, 1 } do
                 kitPiece(
                     SHELL,
@@ -248,28 +263,40 @@ local function passage(from: CFrame, length: number, down: number, metal: Color3
             if down > 0 then
                 kitPiece(SHELL, "Stairs", from * CFrame.new(0, high, (near + far) / 2), nil, parent)
             end
-            if i > 1 then
-                kitPiece(SHELL, "PassageRib", from * CFrame.new(0, high, near), nil, parent)
-                if down > 0 then
-                    -- What shows over the arch, where the roof steps down.
-                    Build.part(
-                        "PassageStep",
-                        Vector3.new(DOOR_WIDE, drop + 1, 1),
-                        from * CFrame.new(0, high + DOOR_HIGH + (drop + 1) / 2 - 0.5, near),
-                        WALL,
-                        parent,
-                        { material = Enum.Material.Slate, canCollide = false }
-                    )
-                end
+            if i < count or down > 0 then
+                -- An arch at each joint. It is tall enough to close the step in the roof.
+                kitPiece(SHELL, "PassageRib", from * CFrame.new(0, high - drop, far), nil, parent)
             end
         end
         if down == 0 then
-            kitPiece(SHELL, "PassageFloor", middle, Vector3.new(1, 1, length / 12), parent)
+            -- (The doorways' own pieces are the first and the last stud of the floor.)
+            kitPiece(SHELL, "PassageFloor", middle, Vector3.new(1, 1, (length - 2) / 12), parent)
         else
-            -- The level ends of the stairs.
-            local short = Vector3.new(1, 1, THICK / 12)
-            kitPiece(SHELL, "PassageFloor", from * CFrame.new(0, 0, -THICK / 2), short, parent)
-            kitPiece(SHELL, "PassageFloor", to * CFrame.new(0, 0, THICK / 2), short, parent)
+            -- The level ends of the stairs, and what is around the lower one.
+            local rest = THICK - 1
+            local last = to * CFrame.new(0, 0, 1 + rest / 2)
+            for _, at in { from * CFrame.new(0, 0, -1 - rest / 2), last } do
+                -- (Plain, because the joints of the kit's floor would be squashed in so short a piece.)
+                Build.part(
+                    "PassageFloorEnd",
+                    Vector3.new(DOOR_WIDE, 1, rest),
+                    at * CFrame.new(0, -0.5, 0),
+                    PAVING,
+                    parent,
+                    { material = Enum.Material.Slate, castShadow = false }
+                )
+            end
+            local roof = Vector3.new(ROOF_WIDER, 1, rest / 12)
+            kitPiece(SHELL, "PassageRoof", last * CFrame.new(0, DOOR_HIGH, 0), roof, parent)
+            for _, sign in { -1, 1 } do
+                kitPiece(
+                    SHELL,
+                    "PassageWall",
+                    last * CFrame.new(sign * (DOOR_WIDE / 2 + 0.5), -5, 0) * CFrame.Angles(0, -sign * math.pi / 2, 0),
+                    Vector3.new(rest / 12, 1, 1),
+                    parent
+                )
+            end
         end
     end
     return to
@@ -312,7 +339,8 @@ local function dress(plan: RoomPlan.Plan, entry: CFrame, metal: Color3, folder: 
             at *= CFrame.new(0, 0, size.Z / 2)
         end
         local parent = if piece.isCrane then crane else folder
-        local part = kitPiece(piece.kit, piece.name, at, nil, parent)
+        local scale = if piece.stretch ~= 1 then Vector3.new(piece.stretch, 1, 1) else nil
+        local part = kitPiece(piece.kit, piece.name, at, scale, parent)
         isThere = isThere or piece.isCrane
         if part ~= nil and piece.hangs then
             CollectionService:AddTag(part, "DungeonSwing")
