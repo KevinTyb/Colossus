@@ -5,7 +5,7 @@
     itself to look at. The server dresses the players with it, and the client the copy of you on
     a page of the Journal.
 
-    The finished pieces are in ReplicatedStorage.Art.Armour, one mesh for every limb of a set
+    The finished pieces are in ReplicatedStorage.Art (KITS), one mesh for every limb of a set
     ("VV_AR_ScrapKing_LeftHand", and "..._Glow" for what shines on it). A set without any is built
     of the blocks in Config/ArmourLooks.
 
@@ -28,14 +28,13 @@ local HID = "HiddenByArmour"
 local HIDES: { [Armour.SlotId]: { Enum.AccessoryType } } = {
     Helmet = { Enum.AccessoryType.Hat, Enum.AccessoryType.Hair },
     Chest = {
-        Enum.AccessoryType.Shoulder,
         Enum.AccessoryType.Front,
         Enum.AccessoryType.Jacket,
         Enum.AccessoryType.Sweater,
         Enum.AccessoryType.Shirt,
         Enum.AccessoryType.TShirt,
     },
-    Arms = {},
+    Arms = { Enum.AccessoryType.Shoulder },
     Legs = {
         Enum.AccessoryType.Pants,
         Enum.AccessoryType.Shorts,
@@ -45,6 +44,9 @@ local HIDES: { [Armour.SlotId]: { Enum.AccessoryType } } = {
     },
 }
 
+-- The kits with the pieces: what the bosses and the Restorers wear, the other sets of the first
+-- day, and those that come on Mondays.
+local KITS = { "Armour", "ArmourFirstDay", "ArmourMondays" }
 local PREFIX = "VV_AR_"
 -- What the sets are called in the art, where that isn't their id.
 local ART_NAMES: { [string]: string } = { Swordswoman = "UnfinishedDaughter" }
@@ -100,14 +102,19 @@ end
 
 local function artOf(name: string): MeshPart?
     local art = ReplicatedStorage:FindFirstChild("Art")
-    local kit = if art ~= nil then art:FindFirstChild("Armour") else nil
-    local mesh = if kit ~= nil then kit:FindFirstChild(PREFIX .. name, true) else nil
-    return if mesh ~= nil and mesh:IsA("MeshPart") then mesh else nil
+    for _, kitName in KITS do
+        local kit = if art ~= nil then art:FindFirstChild(kitName) else nil
+        local mesh = if kit ~= nil then kit:FindFirstChild(PREFIX .. name, true) else nil
+        if mesh ~= nil and mesh:IsA("MeshPart") then
+            return mesh
+        end
+    end
+    return nil
 end
 
--- Whether the importer has turned the whole kit half round: the right arm belongs at +X.
-local function isTurned(): boolean
-    local right, left = artOf("ScrapKing_RightUpperArm"), artOf("ScrapKing_LeftUpperArm")
+-- Whether the importer has turned this set's kit half round: the right arm belongs at +X.
+local function isTurned(set: string): boolean
+    local right, left = artOf(`{set}_RightUpperArm`), artOf(`{set}_LeftUpperArm`)
     return right ~= nil and left ~= nil and right.Position.X < left.Position.X
 end
 
@@ -123,7 +130,7 @@ local function meshes(
     if artOf(`{set}_Head`) == nil then
         return nil
     end
-    local at = if isTurned() then limb * CFrame.Angles(0, math.pi, 0) else limb
+    local at = if isTurned(set) then limb * CFrame.Angles(0, math.pi, 0) else limb
     local parts: { BasePart } = {}
     for _, shines in { false, true } do
         local art = artOf(`{set}_{limbName}{if shines then "_Glow" else ""}`)

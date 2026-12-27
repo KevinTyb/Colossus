@@ -1113,13 +1113,24 @@ Every boss you beat in the dungeon leaves one thing now, with the chances you fi
 | Legendary | Unfinished Daughter | Sunforged (fourth) |
 | Restorer | What the Restorers wore | |
 
-The shapes are plain stand-ins until the art comes: judge how it works, and not how it looks. Nothing to import.
+**Import first**, all three into **ReplicatedStorage > Art**, with the 3D Importer (Scale Unit = Stud, and no "Import as Single Mesh"):
+
+1. `~/Documents/Armour/Armour.fbx`, named `Armour`: Scrap King, Two Sentinels, Unfinished Daughter, and what the Restorers wore.
+2. `~/Documents/ArmourFirstDay/ArmourFirstDay.fbx`, named `ArmourFirstDay`: Ashwalker, Tidebound, Bloomwarden, Stormcaller.
+3. `~/Documents/ArmourMondays/ArmourMondays.fbx`, named `ArmourMondays`: Lanternkeeper, Gearwright, Frostbound, Sunforged.
+4. Then run this once in the command bar, and save:
+
+```lua
+for _, k in { "Armour", "ArmourFirstDay", "ArmourMondays" } do for _, p in game.ReplicatedStorage.Art[k]:GetDescendants() do if p:IsA("MeshPart") then p.Anchored = true p.CanCollide = false p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end end
+```
+
+If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. A set that isn't imported is a plain stand-in of blocks.
 
 **For trying things out** (Workspace attributes, as in Step 23):
 
 - `TestArmour`: write a rarity in it (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary` or `Restorer`), and every boss leaves a piece of that one. Empty it for the real chances.
 - `TestArmourAll`: tick it to be given all 48 pieces.
-- `TestArmourSets`: how many of the four weekly sets are open. It is 0 until their art is in.
+- `TestArmourSets`: how many of the four Monday sets are open, 0 to 4. The Mondays start counting when the game is released: I set the date then.
 - `TestDungeonRoom` 4, 8 and 12 are the three bosses, and `TestDungeonEasy` makes them quick.
 
 **After a boss**
@@ -1134,7 +1145,8 @@ The shapes are plain stand-ins until the art comes: judge how it works, and not 
 **On you**
 
 - [ ] It fits your figure, moves with your arms and legs, and stays on when you walk, dash, fight and come back after a fall.
-- [ ] Pieces of different sets go together, without gaps between them.
+- [ ] Pieces of different sets go together, without gaps between them. The shoulders belong to the arms.
+- [ ] The Restorers' mantle and the Daughter's coat are stiff. Run, jump and dash in them: tell me if the legs come through so much that it bothers you.
 - [ ] A helmet hides your hair and hat, and they come back when you take it off. The Daughter's Circlet leaves your hair as it is.
 - [ ] Your sword and pick still hang on your back without cutting through the armour.
 

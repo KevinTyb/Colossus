@@ -71,8 +71,8 @@ ArmourLooks.Limbs = table.freeze(limbs)
 -- Which limbs a piece covers. No limb belongs to two.
 local covers: { [Armour.SlotId]: { LimbId } } = {
     Helmet = { "Head" },
-    Chest = { "UpperTorso", "LowerTorso", "UpperArm" },
-    Arms = { "LowerArm", "Hand" },
+    Chest = { "UpperTorso", "LowerTorso" },
+    Arms = { "UpperArm", "LowerArm", "Hand" },
     Legs = { "UpperLeg", "LowerLeg", "Foot" },
 }
 ArmourLooks.Covers = table.freeze(covers)
@@ -315,7 +315,7 @@ local looks: { [Armour.SetId]: Look } = {
             },
             Chest = {
                 name = "Frostbound Plate",
-                line = "The ice on the shoulder is older than the plate.",
+                line = "The ice at the collar is older than the plate.",
             },
             Arms = {
                 name = "Frostbound Grasp",

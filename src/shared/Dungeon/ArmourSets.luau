@@ -52,8 +52,8 @@ end
 
 -- So many of them belong to somebody, and so many are there from the first day.
 local OWNED, FROM_THE_START = 4, 8
--- The week (WeeklyGoods.weekOf) in which the first weekly one opens. Nil: not yet, because their
--- art isn't made.
+-- The week (WeeklyGoods.weekOf) in which the first weekly one opens. Nil until the game is
+-- released: then it is the week after that.
 local FIRST_WEEK: number? = nil
 -- How much more often this week's set comes than another one of its rarity.
 local WEEKS_OWN = 2
