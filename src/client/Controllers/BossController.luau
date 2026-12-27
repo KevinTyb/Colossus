@@ -58,6 +58,8 @@ local TRAIL = Color3.fromHex("#D9B46A")
 local WARDEN = Color3.fromHex("#F4A3B8")
 local GATEKEEPER = Color3.fromHex("#A8EEE2")
 local LION = Color3.fromHex("#E9DCC0")
+-- Whoever speaks in the dungeon.
+local DAUGHTER = Color3.fromHex("#F6E7BE")
 -- How long a spoken line stays up once it has been said.
 local HOLD = 0.8
 
@@ -540,7 +542,11 @@ local function showLine(text: string, speaker: string, seconds: number, style: s
     ui.subtitle.Text = shownText
     ui.subtitle.FontFace = garamond(knight)
     ui.subtitle.TextSize = if bellow then 40 elseif knight then 26 elseif lion then 30 else 32
-    ui.subtitle.TextColor3 = if knight then GATEKEEPER elseif lion then LION else WARDEN
+    ui.subtitle.TextColor3 = if knight
+        then GATEKEEPER
+        elseif lion then LION
+        elseif speaker == "Daughter" then DAUGHTER
+        else WARDEN
     ui.subtitle.MaxVisibleGraphemes = 0
     ui.subtitle.TextTransparency = if knight then 0.15 else 0
     local line = ui.subtitle:FindFirstChildOfClass("UIStroke")

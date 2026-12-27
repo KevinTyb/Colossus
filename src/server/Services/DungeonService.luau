@@ -75,6 +75,8 @@ type Run = {
     number: number,
     cleared: number,
     -- The seconds of fighting so far.
+    -- The most rooms they had ever cleared before this run.
+    best: number,
     seconds: number,
     isBest: boolean,
     -- How the path has turned on this floor (Dungeon.turn).
@@ -391,7 +393,9 @@ local function fightBoss(r: Run): boolean
         return left
     end
     local full = health()
-    tell(r.player, "Boss", name, title, boss.calls)
+    local words = boss.words
+    local greeting = Dungeon.greeting(boss, r.number, r.best)
+    tell(r.player, "Boss", name, title, boss.calls, if words ~= nil then { greeting, words.last } else nil)
     for _, enemy in bodies do
         enemy.model:GetAttributeChangedSignal("Health"):Connect(function()
             tell(r.player, "BossHealth", health() / full)
@@ -555,6 +559,7 @@ local function begin(player: Player, startAt: number)
         isLive = true,
         number = startAt - 1,
         cleared = 0,
+        best = data.Dungeon.rooms,
         seconds = 0,
         isBest = false,
         heading = turn,

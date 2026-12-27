@@ -118,6 +118,22 @@ local speakers: { [string]: Voice } = {
         mids = -2,
         highs = 6,
     } :: Voice),
+    -- The swordswoman of the dungeon: quiet and clear, in an empty hall.
+    Daughter = table.freeze({
+        voiceId = "2",
+        pitch = -1,
+        speed = 0.8,
+        volume = 2,
+        octave = 0,
+        under = 0.5,
+        distortion = 0,
+        warble = 0.05,
+        echo = 0.2,
+        reverb = 0.7,
+        lows = 0,
+        mids = 0,
+        highs = 1,
+    } :: Voice),
     -- The knight he was: his own voice, faint and far away.
     Gatekeeper = table.freeze({
         voiceId = "1",

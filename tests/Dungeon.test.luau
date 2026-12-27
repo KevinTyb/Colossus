@@ -34,6 +34,18 @@ test("Every room has its waves, never too many at once", function()
     assertEqual(#deeper[1], #first[1] + 1, "one more on the next floor")
 end)
 
+test("The swordswoman knows whether you have met", function()
+    local boss = Dungeon.bossOf(3)
+    local words = boss.words
+    assert(words ~= nil, "she can speak")
+    assertEqual(Dungeon.greeting(boss, 12, 0), words.first, "nobody has come this far")
+    assertEqual(Dungeon.greeting(boss, 12, 10), words.first, "they fell before her door")
+    assertEqual(Dungeon.greeting(boss, 12, 11), words.again, "they fell to her")
+    assertEqual(Dungeon.greeting(boss, 12, 12), words.beaten, "they have beaten her")
+    assertEqual(Dungeon.greeting(boss, 24, 11), words.beaten, "further down in the same run")
+    assertEqual(Dungeon.greeting(Dungeon.bossOf(1), 4, 4), nil, "a machine says nothing")
+end)
+
 test("Further down they last longer and hit harder", function()
     for floor = 1, 8 do
         local now, later = Dungeon.strength(floor), Dungeon.strength(floor + 1)

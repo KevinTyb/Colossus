@@ -1024,7 +1024,7 @@ The third floor has a boss of its own: the Unfinished Daughter. This step is her
 
 **How she moves**
 
-- [ ] She stands with her head bowed when the gate falls, looks up, and begins. She never stands still after that.
+- [ ] She stands with her head bowed when the gate falls, looks up, says one line, and begins. She never stands still after that. The line is another one if you have fallen to her before, and another again once you have beaten her.
 - [ ] Her feet step when she walks, forwards and sideways, and nothing about her floats.
 - [ ] Her hair and the tails of her coat trail after her and swing on when she stops.
 - [ ] Nothing jumps from one place to another, or jerks, between two of her moves.
@@ -1042,7 +1042,7 @@ The third floor has a boss of its own: the Unfinished Daughter. This step is her
 
 **Her end**
 
-- [ ] She lowers her sword, grows still and turns back to stone. She stays standing there until you leave the room.
+- [ ] She says two words, lowers her sword, grows still and turns back to stone. She stays standing there until you leave the room.
 
 **Tell me**
 

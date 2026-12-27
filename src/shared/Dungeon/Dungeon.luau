@@ -22,6 +22,11 @@ export type Strength = { health: number, damage: number }
 export type Machine = { type: Enemies.EnemyTypeId, variant: Enemies.Variant }
 export type Wave = { Machine }
 
+-- What one of them says: as you walk in for the first time, when you come back after it has
+-- felled you, and once you have beaten it before; and as it falls. (Config/Voices: "[0.8]" is a
+-- pause.)
+export type Words = { first: string, again: string, beaten: string, last: string }
+
 export type Boss = {
     id: BossId,
     name: string,
@@ -47,6 +52,8 @@ export type Boss = {
     -- It calls small machines when this share of its health is left, so many each time.
     calls: { number },
     callCount: number,
+    -- nil: it can't speak.
+    words: Words?,
 }
 
 local Dungeon = {}
@@ -244,6 +251,12 @@ local bosses: { Boss } = {
         }),
         calls = table.freeze({}),
         callCount = 0,
+        words = table.freeze({
+            first = "You are not one of them. [0.8] They said they would come back and finish me.",
+            again = "Back already? [0.7] Stand where you stood before.",
+            beaten = "You again. [0.7] I kept your place.",
+            last = "There. [1.1] Finished.",
+        }),
     }),
 }
 
@@ -277,6 +290,19 @@ end
 
 function Dungeon.bossOf(floor: number): Boss
     return bosses[(floor - 1) % #bosses + 1]
+end
+
+-- What this boss says to somebody whose best run cleared `best` rooms, as they walk into `room`.
+function Dungeon.greeting(boss: Boss, room: number, best: number): string?
+    local words = boss.words
+    if words == nil then
+        return nil
+    end
+    local met = (table.find(bosses, boss) or 1) * Dungeon.RoomsPerFloor
+    if room > met or best >= met then
+        return words.beaten
+    end
+    return if best >= met - 1 then words.again else words.first
 end
 
 -- The waves of a room, from a roll in [0, 1). Each floor further down adds a Scavenger to every
