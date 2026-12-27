@@ -427,7 +427,7 @@ end
 
 local function build(r: Run, number: number, entry: CFrame): DungeonBuild.Room
     local isBoss = Dungeon.isBossRoom(number)
-    local turn = Dungeon.turn(r.heading, r.random:NextNumber())
+    local turn = Dungeon.turn(r.heading, r.random:NextNumber(), isBoss)
     r.heading += turn
     local floor = Dungeon.floorAt(number)
     local room = DungeonBuild.room(entry, `Room{number}`, floor, isBoss, turn, r.random, r.folder)
@@ -547,9 +547,9 @@ local function begin(player: Player, startAt: number)
     folder.Parent = workspace
     local entry = CFrame.new(FIRST_PLACE + Vector3.yAxis * APART * (slot - 1))
     local random = Random.new()
-    local turn = Dungeon.turn(0, random:NextNumber())
     local floor = Dungeon.floorAt(startAt)
     local isBoss = Dungeon.isBossRoom(startAt)
+    local turn = Dungeon.turn(0, random:NextNumber(), isBoss)
     local first = DungeonBuild.room(entry, `Room{startAt}`, floor, isBoss, turn, random, folder)
     local r: Run = {
         player = player,

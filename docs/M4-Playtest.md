@@ -954,7 +954,7 @@ Something to do with all the material a finished player carries around. Every we
 
 ## Step 25: wider rooms, and a place for every floor
 
-The dungeon has a place for every floor now: the Buried Foundry, the Drowned Halls and the Unfinished Giants. The rooms are much wider, and the middle is kept free for you and them. **The walls are still bare.** The foundry's moulds, furnace, crane and glowing metal come as the next step, with their import. Nothing to import now.
+The dungeon has a place for every floor now: the Buried Foundry, the Drowned Halls and the Unfinished Giants. The rooms are much wider, and the middle is kept free for you and them. The walls are plain stone until you import the pieces of Step 27b.
 
 The switches from Step 23 work as before: `TestDungeonRoom` 4 is the first boss, 5 the Drowned Halls, 9 the Unfinished Giants.
 
@@ -1066,3 +1066,36 @@ Import first: open `~/Documents/Swordswoman/Swordswoman.fbx` in the 3D Importer 
 - [ ] Too hard, too easy, or right for the end of a run? Which attack feels unfair?
 - [ ] Is the dance clear enough that you know what to do the second time?
 - [ ] The music there is Vivaldi's Winter for now. There are three others to choose from, one with a woman's voice.
+
+## Step 27b: the Buried Foundry's rooms
+
+The dungeon gets its walls, floors, gates and stairs, and the first floor its moulds, its furnace, its crane and the glowing metal.
+
+**Import first**, both into **ServerStorage > Art**, with the 3D Importer (Scale Unit = Stud):
+
+1. `~/Documents/DungeonKit/DungeonKit.fbx`, named `DungeonKit`: what all the floors are made of.
+2. `~/Documents/FoundryKit/FoundryKit.fbx`, named `FoundryKit`: what stands in the first floor.
+3. Then run this once in the command bar, and save:
+
+```lua
+for _, k in { "DungeonKit", "FoundryKit" } do for _, p in game.ServerStorage.Art[k]:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end end
+```
+
+If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. There is no harm in a kit coming in turned half round: the game sees it and turns it back.
+
+The switches from Step 23 work as before. `TestDungeon` starts in the first room, and `TestDungeonRoom` 4 is the Scrap King's.
+
+**The rooms**
+
+- [ ] No gaps, nothing flickers, and nothing floats or stands inside something else. Look at the upper corners of a room too.
+- [ ] The gate drops behind you and lifts ahead of you, and disappears in the wall over the door. The stone over the door is dark while it is shut and turns teal when the way is open.
+- [ ] The metal runs down out of the wall and along both sides, and glows. The two grates lead over it to a door in a side wall.
+- [ ] The crane goes to and fro over your head, and what it carries swings with it. It doesn't run through the hooks.
+- [ ] The Scrap King's room has the furnace across from you, and the way out is always on one side.
+- [ ] You and he have the whole middle of the room. You can't get stuck behind a mould.
+- [ ] The way from room to room, and the stairs down to the next floor: no hole in the walls or the roof, and you walk down without bumps.
+- [ ] Is it bright enough to fight, and does it still feel like a foundry under the ground? Too dark, too orange or too grey, all of that is quickly changed.
+
+**The other floors** (`TestDungeonRoom` 5 and 9) have the same walls for now, without the foundry's things. Their own pieces come later.
+
+**On a phone**: does the first floor still run smoothly?

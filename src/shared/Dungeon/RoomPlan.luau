@@ -30,6 +30,8 @@ export type Piece = {
     y: number,
     z: number,
     yaw: number,
+    -- Stretched along its own X by this much (1: as it was made).
+    stretch: number,
     -- It has a part that glows, named "<name>_Glow".
     glows: boolean,
     -- Set against a wall by its back: its origin is this far out plus half its own depth.
@@ -72,10 +74,10 @@ RoomPlan.DoorWide, RoomPlan.DoorHigh = 14, 16
 RoomPlan.Thick = 3
 -- The way between two rooms, and the longer one that goes down to the next floor.
 RoomPlan.Passage, RoomPlan.SteepPassage, RoomPlan.SteepDown = 18, 42, 13
+-- The crane's rails are this high.
+local RAIL = 2
 -- The metal lies this far under the floor.
 local METAL_UNDER = 0.4
--- In front of a side door the strip stays free for this long.
-local DOOR_FREE = 16
 
 local ROOM: Size = table.freeze({ wide = 96, deep = 64, high = 39, free = 64 })
 local BOSS: Size = table.freeze({ wide = 128, deep = 128, high = 52, free = 96 })
@@ -107,35 +109,37 @@ local function walls(size: Size, turn: number): { Wall }
     }
 end
 
--- The big things of the foundry, and how long the place for each of them is.
+--[[
+    The things on the foundry's floor, as large as they were made. The pillars of the side walls
+    leave places between them: a long one in the middle (and in a boss's room two more), and one
+    in each corner that is as long as the narrow moulds.
+]]
+local THINGS: { [string]: Block } = table.freeze({
+    MouldHand = { wide = 14, high = 15.4, deep = 11.8 },
+    MouldHelm = { wide = 14, high = 14.6, deep = 11.8 },
+    MouldShut = { wide = 13.7, high = 14.5, deep = 6.9 },
+    MouldSword = { wide = 21.4, high = 6.4, deep = 7.3 },
+    ToolRack = { wide = 8.5, high = 10, deep = 2.3 },
+    Ingots = { wide = 7.6, high = 3.7, deep = 5.9 },
+    SlagHeap = { wide = 7.6, high = 3.2, deep = 6.5 },
+    Furnace = { wide = 32, high = 39, deep = 10.2 },
+}) :: any
 local MOULDS = table.freeze({ "MouldHand", "MouldHelm", "MouldSword", "MouldShut" })
-local SMALL = table.freeze({ "Ingots", "ToolRack", "SlagHeap" })
-local MOULD: Block = table.freeze({ wide = 22, high = 16, deep = 12 })
-local LITTLE: Block = table.freeze({ wide = 8, high = 8, deep = 8 })
-local FURNACE: Block = table.freeze({ wide = 32, high = 39, deep = 10 })
+local NARROW = table.freeze({ "MouldHand", "MouldHelm", "MouldShut" })
+local HEAPS = table.freeze({ "Ingots", "SlagHeap" })
+-- From a corner to the middle of the place in it.
+local CORNER = 7.15
 
--- The middles of the places for the moulds along a side wall, counted from the door behind you.
--- A door in the wall, or the furnace, keeps the middle of it (`middleTaken` long) free.
-function RoomPlan.places(length: number, middleTaken: number): { number }
-    local list: { number } = {}
-    local half = length / 2
-    local room = half - middleTaken / 2
-    if middleTaken == 0 then
-        -- Evenly over the whole wall, with room for a small thing between two of them.
-        local count = math.floor(length / (MOULD.wide + LITTLE.wide + 2))
-        for i = 1, count do
-            table.insert(list, length * (i - 0.5) / count)
-        end
-        return list
+-- Where the pillars of a wall stand along it, from its middle.
+function RoomPlan.piers(size: Size, isSide: boolean, hasDoor: boolean): { number }
+    if isSide then
+        return if size.deep > 64 then { -48, -16, 16, 48 } else { -16, 16 }
     end
-    local count = math.floor(room / (MOULD.wide + 2))
-    for i = 1, count do
-        table.insert(list, room * (i - 0.5) / count)
+    if size.wide <= 96 then
+        return { -16, 16 }
     end
-    for i = 1, count do
-        table.insert(list, half + middleTaken / 2 + room * (i - 0.5) / count)
-    end
-    return list
+    -- (Not at 48: there the metal comes out of the wall.)
+    return if hasDoor then { -32, -16, 16, 32 } else { -32, 32 }
 end
 
 --[[
@@ -156,6 +160,7 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
             y = y,
             z = z,
             yaw = yaw,
+            stretch = 1,
             glows = false,
             againstWall = false,
             hangs = false,
@@ -210,19 +215,17 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
                 put("DungeonKit", "Foot", x, 0, z, wall.yaw)
             end
             local x, z = at(a, 0.8)
-            put("DungeonKit", "Cornice", x, size.high - 2, z, wall.yaw)
+            -- (A hair lower at the sides, so that nothing flickers where two of them cross.)
+            put("DungeonKit", "Cornice", x, size.high - (if wall.alongX == 0 then 2.02 else 2), z, wall.yaw)
         end
-        for joint = 1, columns - 1 do
-            local a = (joint - columns / 2) * TILE
-            local isDoor = wall.hasDoor and a == 0
+        for _, a in RoomPlan.piers(size, wall.alongX == 0, wall.hasDoor) do
             local x, z = at(a, 1)
-            for row = if isDoor then 3 else 1, rows do
+            for row = 1, rows do
                 put("DungeonKit", "PierShaft", x, (row - 1) * ROW, z, wall.yaw)
             end
-            if not isDoor then
-                put("DungeonKit", "PierFoot", x, 0, z, wall.yaw)
-            end
-            put("DungeonKit", "PierHead", x, size.high - 4.6, z, wall.yaw)
+            x, z = at(a, 1.2)
+            put("DungeonKit", "PierFoot", x, 0, z, wall.yaw)
+            put("DungeonKit", "PierHead", x, size.high - 2.6, z, wall.yaw)
         end
         local full = wall.length + thick * 2
         if wall.hasDoor then
@@ -233,12 +236,12 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
                 along("Wall", sign * (RoomPlan.DoorWide + side) / 2, -thick / 2, size.high / 2, side, size.high, thick)
                 along(
                     "Trim",
-                    sign * (RoomPlan.DoorWide / 2 + 1),
-                    0.6,
+                    sign * (RoomPlan.DoorWide / 2 + 1.4),
+                    0.9,
                     RoomPlan.DoorHigh / 2 + 1,
-                    2,
+                    2.8,
                     RoomPlan.DoorHigh + 2,
-                    1.6
+                    2.2
                 )
             end
             local over = size.high - RoomPlan.DoorHigh
@@ -269,17 +272,13 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
             put("DungeonKit", "Beam", (i - 0.5) * TILE - size.wide / 2, size.high, z, 0)
         end
         for _, sign in { -1, 1 } do
-            put("DungeonKit", "Brace", sign * (size.wide / 2 - 2), size.high - 3, z, -90 * sign)
+            put("DungeonKit", "Brace", sign * (size.wide / 2 - 6), size.high - 11, z, -90 * sign)
         end
     end
 
     -- The strips at the sides ---------------------------------------------------------------
-    local furnace: Wall? = nil
-    if isBoss and theme == "Foundry" then
-        -- On the far wall, or if the way out is there on one of the sides.
-        local list = walls(size, turn)
-        furnace = if turn ~= 0 then list[3] else list[if rolls() < 0.5 then 2 else 4]
-    end
+    -- A boss's room has the furnace on the wall across from you, unless the way out is there.
+    local hasFurnace = isBoss and theme == "Foundry" and turn ~= 0
     for _, sign in { -1, 1 } do
         local isDoorSide = turn == sign
         local inner, wall = size.free / 2, size.wide / 2
@@ -299,7 +298,7 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
         for k = 1, size.deep / 8 do
             put("FoundryKit", "Channel", channelAt, 0, -(k - 0.5) * 8, 0).glows = true
         end
-        put("FoundryKit", "ChannelEnd", channelAt, 0, 0, 180)
+        put("FoundryKit", "ChannelEnd", channelAt, 0, -0.4, 180)
         local spout = put("FoundryKit", "Spout", channelAt, 0, -size.deep, 0)
         spout.glows, spout.againstWall = true, true
         if isDoorSide then
@@ -308,66 +307,97 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
                 put("FoundryKit", "Grate", channelAt, 0, middle + half * 4, 0)
             end
         end
-        local hasFurnace = furnace ~= nil and furnace.x == sign * wall
-        local taken = if hasFurnace then FURNACE.wide + 4 elseif isDoorSide then DOOR_FREE else 0
-        local places = RoomPlan.places(size.deep, taken)
+        -- What stands on the paving: `a` is along the wall from its middle, to the door behind
+        -- you, and `out` how far the middle of a thing in front of the others is from the wall.
+        local function stand(name: string, a: number, out: number?)
+            local thing = put("FoundryKit", name, sign * (wall - (out or 0)), 0, middle + a, yaw)
+            thing.againstWall, thing.solid = out == nil, THINGS[name]
+            thing.glows = out == nil and name ~= "MouldShut" and name ~= "ToolRack"
+        end
         local last = ""
-        for i, place in places do
-            -- (Never the same one twice in a row.)
-            local name = pick(MOULDS :: any)
+        -- (Never the same mould twice in a row.)
+        local function mould(list: { string }, a: number)
+            local name = pick(list)
             while name == last do
-                name = pick(MOULDS :: any)
+                name = pick(list)
             end
             last = name
-            local mould = put("FoundryKit", name, sign * wall, 0, -place, yaw)
-            mould.glows, mould.againstWall, mould.solid = name ~= "MouldShut", true, MOULD
-            local after = places[i + 1]
-            if after ~= nil and after - place >= MOULD.wide + LITTLE.wide and taken == 0 then
-                local little = put("FoundryKit", pick(SMALL :: any), sign * wall, 0, -(place + after) / 2, yaw)
-                little.againstWall, little.solid = true, LITTLE
-            end
+            stand(name, a)
+        end
+        local corner = size.deep / 2 - CORNER
+        mould(NARROW :: any, -corner)
+        if isBoss then
+            mould(MOULDS :: any, -2 * TILE)
+        end
+        if isDoorSide then
+            stand("SlagHeap", if rolls() < 0.5 then -12.4 else 12.4, 5.2)
+        else
+            mould(MOULDS :: any, 0)
+        end
+        if isBoss then
+            mould(MOULDS :: any, 2 * TILE)
+        end
+        local isShut = rolls() < 0.5 and last ~= "MouldShut"
+        if isShut then
+            stand("MouldShut", corner)
+        else
+            stand("ToolRack", corner - 1.8)
+            stand(pick(HEAPS :: any), corner - 0.8, 8.2)
         end
         for k = 1, size.deep / TILE do
             local z = -(k - 0.5) * TILE
             put("FoundryKit", "Rail", sign * wall, RoomPlan.railHeight(size), z, yaw).againstWall = true
-            if not (isDoorSide and math.abs(z - middle) < TILE) then
-                put("FoundryKit", pick({ "Pipes_A", "Pipes_B" }), sign * wall, ROW * 1.35, z, yaw).againstWall = true
-            end
         end
-        for k = 1, size.deep / TILE - 1, 2 do
-            local hook = put("FoundryKit", "ChainHook", sign * (inner + STRIP * 0.3), size.high - 3, -k * TILE, yaw)
-            hook.hangs = true
+        -- Pipes behind you, and across from you where nothing else is. (Their origin is at their
+        -- back.)
+        local pipes: { number } = if isBoss then { 40, 56 } else { 24, 40 }
+        for i, x in pipes do
+            if i == 2 and isShut then
+                -- The mould fills that corner.
+                continue
+            end
+            put("FoundryKit", pick({ "Pipes_A", "Pipes_B" }), sign * x, 0, 0, 180)
+        end
+        if not isBoss then
+            put("FoundryKit", pick({ "Pipes_A", "Pipes_B" }), sign * 24, 0, -size.deep, 0)
+        end
+        -- Hooks hang from the first beam and the last one, where the crane doesn't come.
+        for _, z in { -TILE, -size.deep + TILE } do
+            put("FoundryKit", "ChainHook", sign * (inner + STRIP * 0.3), size.high - 3, z, yaw).hangs = true
         end
     end
-    if furnace ~= nil then
-        local piece = put("FoundryKit", "Furnace", furnace.x, 0, furnace.z, furnace.yaw)
-        piece.glows, piece.againstWall, piece.solid = true, true, FURNACE
+    if hasFurnace then
+        local piece = put("FoundryKit", "Furnace", 0, 0, -size.deep, 0)
+        piece.glows, piece.againstWall, piece.solid = true, true, THINGS.Furnace
     end
     if theme == "Foundry" then
-        -- The crane: its beam across the whole room, and what it carries.
-        local y, z = RoomPlan.railHeight(size), RoomPlan.craneAt(size, 0)
+        -- The crane: its beam across the whole room on the two rails, a little shorter than the
+        -- room so that it passes the pillars, and what it carries.
+        local y, z = RoomPlan.railHeight(size) + RAIL, RoomPlan.craneAt(size, 0)
+        local stretch = (size.wide - 4.2) / size.wide
         for i = 1, size.wide / TILE do
-            put("FoundryKit", "CraneBeam", (i - 0.5) * TILE - size.wide / 2, y, z, 0).isCrane = true
+            local beam = put("FoundryKit", "CraneBeam", ((i - 0.5) * TILE - size.wide / 2) * stretch, y, z, 0)
+            beam.isCrane, beam.stretch = true, stretch
         end
         local x = (rolls() - 0.5) * size.free * 0.6
-        put("FoundryKit", "Trolley", x, y, z, 0).isCrane = true
-        local ladle = put("FoundryKit", "Ladle", x, y - 1, z, 0)
+        put("FoundryKit", "Trolley", x, y + 2.4, z, 0).isCrane = true
+        local ladle = put("FoundryKit", "Ladle", x, y + 0.3, z, 0)
         ladle.glows, ladle.hangs, ladle.isCrane = true, true, true
     end
-    local isAhead = furnace ~= nil and furnace.alongX ~= 0
-    local clear = if isAhead then size.deep - FURNACE.deep else size.deep
+    local clear = if hasFurnace then size.deep - THINGS.Furnace.deep else size.deep
     return { size = size, clear = clear, pieces = pieces, boxes = boxes }
 end
 
--- How high the crane's rails run.
+-- How high the crane's rails run: their undersides.
 function RoomPlan.railHeight(size: Size): number
-    return size.high - ROW
+    return size.high - ROW - RAIL
 end
 
 -- Where the crane is after so many seconds: it goes along the room and back, and rests at both
 -- ends.
 function RoomPlan.craneAt(size: Size, seconds: number): number
-    local near, far = -size.deep * 0.22, -size.deep * 0.78
+    local near = -math.max(size.deep * 0.22, TILE + 4.5)
+    local far = -size.deep - near
     local share = math.clamp(0.5 - 0.62 * math.cos(seconds * math.pi / 26), 0, 1)
     return near + (far - near) * share * share * (3 - 2 * share)
 end

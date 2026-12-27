@@ -70,10 +70,12 @@ test("The path never turns back on itself", function()
     for heading = -1, 1 do
         local seen: { [number]: boolean } = {}
         for roll = 0, 0.999, 0.01 do
-            local turn = Dungeon.turn(heading, roll)
+            local turn = Dungeon.turn(heading, roll, false)
             assert(turn >= -1 and turn <= 1, "left, on, or right")
             assert(math.abs(heading + turn) <= 1, `heading {heading} turned {turn}`)
             seen[turn] = true
+            local after = Dungeon.turn(heading, roll, true)
+            assert(after ~= 0 and math.abs(heading + after) <= 1, `heading {heading} left a boss by {after}`)
         end
         assert(seen[0], "straight on is always possible")
         assert(seen[1] or seen[-1], "and so is a turn")
