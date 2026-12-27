@@ -190,13 +190,35 @@ DuelFight.MarkStays = 0.32
 -- How close she comes with a cut or a thrust before she stops (studs).
 DuelFight.Stops = 7
 -- Every cut that lands gives her this share of her health back, and one of a flurry this.
-DuelFight.Heals, DuelFight.FlurryHeals = 0.012, 0.004
+DuelFight.Heals, DuelFight.FlurryHeals = 0.007, 0.002
 -- She stands still for so long once she has been beaten, before she is gone.
 DuelFight.FallSeconds = 3.2
 
 function DuelFight.kindOf(id: string, stepIndex: number): Kind?
     local kinds: { Kind }? = DuelFight.kinds[id]
     return if kinds ~= nil then kinds[stepIndex] else nil
+end
+
+-- How high she is `k` (0 to 1) of the way through a leap or a fall. nil for anything else. The
+-- server moves her by it and the screens draw her by it, so she lands when it hurts.
+function DuelFight.heightAt(id: string, stepIndex: number, k: number): number?
+    local kind = DuelFight.kindOf(id, stepIndex)
+    if kind == "Rise" then
+        return (if id == "Dance" then DuelFight.DanceHigh else DuelFight.High) * (1 - (1 - k) ^ 2)
+    elseif kind == "Fall" then
+        return DuelFight.High * (1 - math.min(1, k / DuelFight.FallLands) ^ 2)
+    end
+    return nil
+end
+
+-- How far a blow of hers reaches (studs, for a body nine studs tall).
+function DuelFight.reachOf(id: string, stepIndex: number): number
+    for _, one in DuelFight.brain.phases[1].attacks do
+        if one.id == id and one.steps[stepIndex] ~= nil then
+            return one.steps[stepIndex].reach
+        end
+    end
+    return 0
 end
 
 --[[

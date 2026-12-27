@@ -8,7 +8,8 @@
     She is one unseen block here, with what she is doing written on her model; every screen
     draws her from that (client DuelistActor):
       Move, MoveStep, MoveStage ("Tell" | "Strike" | "Recover"), MoveAt (the server's clock),
-      MoveSeconds, State, RootHeight (how high the block's middle is over her feet), Size.
+      MoveSeconds, State, RootHeight (how high the block's middle is over her feet), Floor (how
+      high the floor is), Size.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -116,6 +117,7 @@ function Duelist.build(position: Vector3, scale: number): EnemyModels.Built
             MoveAt = 0,
             MoveSeconds = 0,
             RootHeight = root.Size.Y / 2,
+            Floor = position.Y,
             Size = size,
         } :: { [string]: any }
     do
@@ -229,9 +231,9 @@ local function land(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep, 
             hit(d, target, step.damage, DuelFight.Heals, Vector3.new(attack.knockback, 30, 0))
         end
     end
-    for _, move in d.order.moves do
-        if move.kind == "Slam" then
-            d.order.moved(move, at, at)
+    for _, special in d.order.moves do
+        if special.kind == "Slam" then
+            d.order.moved(special, at, at)
         end
     end
 end
@@ -284,9 +286,9 @@ local function onEvent(d: Duelist, out: BossBrain.Output, target: BasePart?)
         -- What a thrust leaves behind it.
         local last = if out.event == "Tell" then out.stepIndex - 1 else #attack.steps
         if DuelFight.kindOf(attack.id, last) == "Thrust" then
-            for _, move in d.order.moves do
-                if move.kind == "Charge" then
-                    d.order.moved(move, d.from, BossGlide.place(d.glide))
+            for _, special in d.order.moves do
+                if special.kind == "Charge" then
+                    d.order.moved(special, d.from, BossGlide.place(d.glide))
                 end
             end
         end
@@ -434,6 +436,7 @@ function Duelist.begin(order: Order): Duelist
         from = Vector3.zero,
         connection = nil,
     }
+    set(d, "Floor", order.ground)
     BossBrain.awaken(d.brain, 0)
     d.connection = RunService.Heartbeat:Connect(function(dt: number)
         if enemy.root.Parent == nil then

@@ -1015,3 +1015,37 @@ No run is like the last one now. After every room you choose one of three blessi
 - [ ] Quaking: stones run out from where it lands. You can jump over them or dash through them.
 - [ ] Bursting: what it called bursts a moment after it falls, and the circle shows how far.
 - [ ] Is one of them unfair, or not worth having?
+
+## Step 27: the swordswoman of the third floor
+
+The third floor has a boss of its own: the Unfinished Daughter. This step is her fight. Her body is still a plain figure of blocks, so look at how she moves and how it feels to fight her, and not at how she looks. Nothing to import.
+
+**To go straight to her**: set the Workspace attribute `TestDungeonRoom` to 12, then tick `TestDungeon`. `TestDungeonEasy` gives her a tenth of her health, `InfiniteHealth` lets you watch all of it.
+
+**How she moves**
+
+- [ ] She stands with her head bowed when the gate falls, looks up, and begins. She never stands still after that.
+- [ ] Her feet step when she walks, forwards and sideways, and nothing about her floats.
+- [ ] Her hair and the tails of her coat trail after her and swing on when she stops.
+- [ ] Nothing jumps from one place to another, or jerks, between two of her moves.
+
+**Her attacks.** A glint at the point of her sword comes a quarter of a second before each blow: that is when to dash.
+
+- [ ] Two cuts and a turn on her heel. The turn comes later than you expect.
+- [ ] One cut that she holds back, low on her left. If you dash at once, it catches you.
+- [ ] From far away: a lunge straight through where you stand. One step to the side is enough.
+- [ ] She leaps out of reach. Cracks run through the floor under her and follow you, and once they burn bright they stay where they are: get off them.
+- [ ] Stand too close, and she springs back and comes straight at you again.
+- [ ] Below about 70% of her health: the dance. She rises, holds her sword up, and comes at you in three storms of cuts with a breath between them. After it she is open for longer than at any other time.
+- [ ] What you see is what hits you: no blow lands while the sword is somewhere else.
+- [ ] Every blow of hers that lands gives her a little of her health back, and you see a light go into her.
+
+**Her end**
+
+- [ ] She lowers her sword, grows still and turns back to stone. She stays standing there until you leave the room.
+
+**Tell me**
+
+- [ ] Too hard, too easy, or right for the end of a run? Which attack feels unfair?
+- [ ] Is the dance clear enough that you know what to do the second time?
+- [ ] The music there is Vivaldi's Winter for now. There are three others to choose from, one with a woman's voice.

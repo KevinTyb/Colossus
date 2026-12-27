@@ -58,7 +58,7 @@ local READY: Key = table.freeze({
     leftYaw = -42,
     leftOut = 1.7,
     leftUp = 4.6,
-    stride = 1,
+    stride = 1.5,
     tuck = 0,
 })
 DuelMoves.Ready = READY
@@ -74,7 +74,7 @@ end
 
 -- Drawn back over her right shoulder, and cut through to her left; and the way back.
 local FROM_RIGHT = key({
-    lift = -0.5,
+    lift = -0.7,
     lean = 4,
     twist = 58,
     gripYaw = 104,
@@ -85,10 +85,10 @@ local FROM_RIGHT = key({
     leftYaw = -20,
     leftOut = 2.4,
     leftUp = 6.2,
-    stride = 1.8,
+    stride = 2.5,
 })
 local TO_LEFT = key({
-    lift = -0.9,
+    lift = -1.2,
     ahead = 0.6,
     lean = 18,
     twist = -46,
@@ -101,7 +101,7 @@ local TO_LEFT = key({
     leftYaw = -110,
     leftOut = 2.2,
     leftUp = 4.4,
-    stride = -1.8,
+    stride = -3.4,
 })
 -- Wound up low on her left side, with her back half turned to you.
 local HELD_LOW = key({
@@ -118,10 +118,10 @@ local HELD_LOW = key({
     leftYaw = -64,
     leftOut = 1.8,
     leftUp = 4.6,
-    stride = -2,
+    stride = -2.9,
 })
 local FROM_LEFT = key({
-    lift = -0.6,
+    lift = -0.8,
     ahead = 0.3,
     lean = 8,
     twist = -58,
@@ -133,10 +133,10 @@ local FROM_LEFT = key({
     leftYaw = -80,
     leftOut = 2,
     leftUp = 4.2,
-    stride = -1.6,
+    stride = -2.4,
 })
 local TO_RIGHT = key({
-    lift = -0.8,
+    lift = -1.1,
     ahead = 0.6,
     lean = 16,
     twist = 48,
@@ -149,11 +149,11 @@ local TO_RIGHT = key({
     leftYaw = -28,
     leftOut = 2.6,
     leftUp = 5.6,
-    stride = 1.8,
+    stride = 3.2,
 })
 -- Drawn back level at her side, the point at you, and out to the end of her arm.
 local AIMED = key({
-    lift = -0.9,
+    lift = -1.2,
     lean = 6,
     twist = 62,
     bow = 2,
@@ -165,10 +165,10 @@ local AIMED = key({
     leftYaw = 4,
     leftOut = 2.9,
     leftUp = 6.6,
-    stride = 2,
+    stride = 3.2,
 })
 local RUN_THROUGH = key({
-    lift = -1.2,
+    lift = -1.6,
     ahead = 1,
     lean = 26,
     twist = -30,
@@ -181,7 +181,7 @@ local RUN_THROUGH = key({
     leftYaw = -142,
     leftOut = 2.8,
     leftUp = 6.4,
-    stride = -2.4,
+    stride = -4.4,
 })
 -- Down on one heel, and up with the blade over her.
 local CROUCHED = key({
@@ -231,7 +231,7 @@ local OVERHEAD = key({
     tuck = 0.7,
 })
 local STRUCK_DOWN = key({
-    lift = -1.9,
+    lift = -2,
     ahead = 0.8,
     lean = 38,
     twist = -8,
@@ -244,7 +244,7 @@ local STRUCK_DOWN = key({
     leftYaw = -120,
     leftOut = 2.7,
     leftUp = 5.6,
-    stride = -2.2,
+    stride = -3.8,
 })
 local SPRUNG_BACK = key({
     lift = -0.4,
@@ -280,9 +280,36 @@ local POISED = key({
     tuck = 0.35,
 })
 
+-- She has been beaten: the point of her sword goes down to the floor, her hand to her heart.
+local STILL = key({
+    lift = -0.1,
+    lean = 4,
+    twist = 10,
+    bow = 30,
+    gripYaw = 64,
+    gripOut = 1.5,
+    gripUp = 4.4,
+    yaw = 34,
+    pitch = -28,
+    leftYaw = 4,
+    leftOut = 1,
+    leftUp = 6.2,
+    stride = 0.5,
+})
+DuelMoves.Still = STILL
+
 local function turned(from: Key, spin: number): Key
     local made = table.clone(from)
     made.spin = spin
+    return table.freeze(made)
+end
+
+-- The same on her toes, her feet close together: for going all the way round.
+local function whirling(from: Key, spin: number): Key
+    local made = table.clone(from)
+    made.spin = spin
+    made.stride = 1.2
+    made.lift = -0.3
     return table.freeze(made)
 end
 
@@ -291,7 +318,7 @@ local shapes: { [string]: { StepShape } } = {
         { wind = FROM_RIGHT, hit = TO_LEFT },
         { wind = FROM_LEFT, hit = TO_RIGHT },
         -- All the way round on her heel, the blade held out to her right.
-        { wind = turned(TO_RIGHT, 40), hit = turned(TO_RIGHT, 400) },
+        { wind = whirling(TO_RIGHT, 40), hit = whirling(TO_RIGHT, 400) },
     },
     Late = {
         { wind = HELD_LOW, hit = TO_RIGHT },
@@ -310,9 +337,9 @@ local shapes: { [string]: { StepShape } } = {
     },
     Dance = {
         { wind = CROUCHED, hit = POISED },
-        { wind = POISED, hit = turned(TO_RIGHT, 720) },
-        { wind = POISED, hit = turned(TO_LEFT, -720) },
-        { wind = POISED, hit = turned(TO_RIGHT, 1080) },
+        { wind = POISED, hit = whirling(TO_RIGHT, 720) },
+        { wind = POISED, hit = whirling(TO_LEFT, -720) },
+        { wind = POISED, hit = whirling(TO_RIGHT, 1080) },
     },
 }
 DuelMoves.shapes = shapes

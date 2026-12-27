@@ -23,6 +23,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local BlackScreen = require(script.Parent.BlackScreen)
 local BossController = require(script.Parent.BossController)
+local DuelistActor = require(script.Parent.DuelistActor)
 local DungeonBlessings = require(script.Parent.DungeonBlessings)
 local DungeonFx = require(script.Parent.DungeonFx)
 local DungeonScenery = require(script.Parent.DungeonScenery)
@@ -487,6 +488,7 @@ function DungeonController.start(remotes: Folder)
     remote = event
     buildScreen()
     DungeonScenery.start()
+    DuelistActor.start()
     event.OnClientEvent:Connect(onRemote)
     for _, mark in CollectionService:GetTagged("DungeonDoor") do
         setUpDoor(mark)
