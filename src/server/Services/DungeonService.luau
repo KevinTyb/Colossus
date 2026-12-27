@@ -25,12 +25,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local Blessings = require(Shared.Dungeon.Blessings)
 local Dungeon = require(Shared.Dungeon.Dungeon)
 local Enemies = require(Shared.Config.Enemies)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Remotes = require(Shared.Net.Remotes)
 
 local DungeonBuild = require(script.Parent.Parent.World.DungeonBuild)
+local DungeonPowers = require(script.Parent.DungeonPowers)
 local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -77,6 +79,9 @@ type Run = {
     -- A light to go up by is there.
     canGoUp: boolean,
     light: Vector3?,
+    -- The blessings there are to choose from now, and where they stand.
+    offer: { Blessings.BlessingId },
+    offerAt: { Vector3 },
 }
 
 local DungeonService = {}
@@ -139,6 +144,7 @@ local function finish(r: Run, how: "Fell" | "Up" | "Gone")
     r.isLive = false
     local player = r.player
     runs[player] = nil
+    DungeonPowers.stop(player)
     if how == "Gone" then
         clearAway(r)
         return
@@ -220,9 +226,14 @@ local function bringOut(
             landing = function(point: Vector3): Vector3
                 return DungeonBuild.clamp(room, point, LANDS_AWAY * definition.scale)
             end,
+            hurts = function(player: Player, amount: number): number
+                return DungeonPowers.hurts(player, machine, amount)
+            end,
+            dodged = DungeonPowers.dodged,
             fallen = function()
                 r.machines[machine] = nil
                 tell(r.player, "Count", countOf(r))
+                DungeonPowers.fell(r.player, machine.root.Position, definition.health)
             end,
         })
         r.machines[machine] = true
@@ -328,6 +339,18 @@ local function rest(r: Run, share: number)
     end
 end
 
+-- Three blessings to choose from, side by side in the middle of the room they have cleared.
+local function offerBlessings(r: Run, room: DungeonBuild.Room)
+    local held = DungeonPowers.held(r.player)
+    r.offer = Blessings.offer(held, function()
+        return r.random:NextNumber()
+    end)
+    r.offerAt = DungeonBuild.choices(room, #r.offer)
+    if #r.offer > 0 then
+        tell(r.player, "Bless", r.offer, r.offerAt)
+    end
+end
+
 -- One room: they walk in, the gate falls, they fight, and the way on opens.
 local function playRoom(r: Run)
     local room = r.nextRoom
@@ -343,6 +366,7 @@ local function playRoom(r: Run)
     end
     r.number += 1
     r.canGoUp, r.light = false, nil
+    r.offer, r.offerAt = {}, {}
     r.room = room
     local player, number = r.player, r.number
     player:SetAttribute(Dungeon.Attribute, number)
@@ -381,6 +405,7 @@ local function playRoom(r: Run)
         r.canGoUp, r.light = true, light
         tell(player, "Light", light)
     end
+    offerBlessings(r, room)
     DungeonBuild.move(room.ahead, true)
     tell(player, "Open", room.ahead.at.Position)
 end
@@ -440,8 +465,11 @@ local function begin(player: Player, startAt: number)
         machines = {},
         canGoUp = false,
         light = nil,
+        offer = {},
+        offerAt = {},
     }
     runs[player] = r
+    DungeonPowers.begin(player)
     data.Dungeon.runs += 1
     player:SetAttribute(Dungeon.Attribute, startAt - 1)
     humanoid.Died:Once(function()
@@ -477,7 +505,22 @@ local function mayEnter(player: Player): boolean
         and Proximity.distanceTo(player, mark) <= Dungeon.DoorReach + SLACK
 end
 
-local function onRequest(player: Player, what: unknown)
+-- They take one of the blessings, and the others are gone.
+local function takeBlessing(r: Run, index: number)
+    local id: Blessings.BlessingId? = r.offer[index]
+    local at: Vector3? = r.offerAt[index]
+    local root = Travel.livingRoot(r.player)
+    if id == nil or at == nil or root == nil then
+        return
+    end
+    if (root.Position - at).Magnitude > Blessings.Reach + SLACK or not DungeonPowers.take(r.player, id) then
+        return
+    end
+    r.offer, r.offerAt = {}, {}
+    tell(r.player, "Blessed", id)
+end
+
+local function onRequest(player: Player, what: unknown, which: unknown)
     if what == "In" then
         if mayEnter(player) then
             begin(player, 1)
@@ -485,6 +528,10 @@ local function onRequest(player: Player, what: unknown)
         return
     end
     local r: Run? = runs[player]
+    if what == "Take" and r ~= nil and type(which) == "number" then
+        takeBlessing(r, which)
+        return
+    end
     if what == "Up" and r ~= nil and r.canGoUp then
         local root, light = Travel.livingRoot(player), r.light
         if root ~= nil and light ~= nil and (root.Position - light).Magnitude <= Dungeon.LightReach + SLACK then
@@ -519,6 +566,7 @@ local function watchStudioAids()
 end
 
 function DungeonService.start()
+    DungeonPowers.start()
     Net.event(Remotes.Dungeon).OnServerEvent:Connect(onRequest)
     Players.PlayerRemoving:Connect(function(player: Player)
         local r: Run? = runs[player]

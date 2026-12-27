@@ -153,12 +153,14 @@ local Remotes = {
     -- Client -> server: the light of the Guardian's daily gift has fallen into the bowl, and the
     -- player takes what is in it. No arguments; the server checks where they stand and the day.
     GuardianGift = "GuardianGift",
-    -- The dungeon (server DungeonService). Client to server: "In" at the door, or "Up" at the
-    -- light after a boss. Server to client: "Enter" and "Leave" (black screen), "Arrived" and
+    -- The dungeon (server DungeonService). Client to server: "In" at the door, "Up" at the light
+    -- after a boss, or "Take" (which of the blessings). Server to client: "Enter" and "Leave" (black screen), "Arrived" and
     -- "Left"; "Room" (its number, seconds so far, where the gate falls), "Wave" (where they come
     -- out, in how many seconds), "Count" (machines left), "Boss" (name, title, where it calls for
     -- help), "BossHealth" (share left), "Cleared" (number, seconds), "Light" (where), "Open"
-    -- (where the gate lifts); and "Over" (rooms, seconds, whether it is their best).
+    -- (where the gate lifts); "Bless" (three blessings and where they stand), "Blessed" (which),
+    -- "Fx" (what a blessing just did, and where); and "Over" (rooms,
+    -- seconds, whether it is their best).
     Dungeon = "Dungeon",
     -- Client -> server: the Salvager's weekly goods (action: "Buy" | "Wear", colour: string,
     -- BladeColours.Choice). "Buy" is done at his counter, "Wear" anywhere.

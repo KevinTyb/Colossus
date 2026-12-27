@@ -78,6 +78,10 @@ export type Order = {
     moves: { Enemies.Special }?,
     -- Where a leap at this point may land (nil: right there).
     landing: ((point: Vector3) -> Vector3)?,
+    -- What a blow of its does to this player (nil: all of it), and what else happens then.
+    hurts: ((player: Player, amount: number) -> number)?,
+    -- A blow of its went through a player who dashed.
+    dodged: ((player: Player) -> ())?,
     -- Runs once it has fallen.
     fallen: (() -> ())?,
 }
@@ -148,10 +152,20 @@ local function hitPlayer(enemy: Enemy, player: Player, damage: number?)
     end
     -- A dash at the right moment dodges the hit.
     local guard = character:GetAttribute("GuardUntil")
+    local order = enemy.order
     if type(guard) == "number" and os.clock() < guard then
+        if order ~= nil and order.dodged ~= nil then
+            order.dodged(player)
+        end
         return
     end
-    PlayerHealth.hurt(humanoid, damage or enemy.definition.damage)
+    local amount = damage or enemy.definition.damage
+    if order ~= nil and order.hurts ~= nil then
+        amount = order.hurts(player, amount)
+    end
+    if amount > 0 then
+        PlayerHealth.hurt(humanoid, amount)
+    end
     -- CombatService reads this to hold off health regen while the player is in a fight.
     character:SetAttribute("LastHitAt", os.clock())
 end

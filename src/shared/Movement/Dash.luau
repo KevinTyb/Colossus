@@ -17,11 +17,12 @@ function Dash.isUnlocked(level: number): boolean
     return level >= MovementConfig.DashUnlockLevel
 end
 
-function Dash.canDash(level: number, lastDashAt: number?, now: number): (boolean, FailReason?)
+-- `wait` is the share of the usual cooldown this player has to wait (nil: all of it).
+function Dash.canDash(level: number, lastDashAt: number?, now: number, wait: number?): (boolean, FailReason?)
     if not Dash.isUnlocked(level) then
         return false, "Locked"
     end
-    if not Cooldown.isReady(lastDashAt, now, MovementConfig.DashCooldownSeconds) then
+    if not Cooldown.isReady(lastDashAt, now, MovementConfig.DashCooldownSeconds * (wait or 1)) then
         return false, "Cooldown"
     end
     return true, nil

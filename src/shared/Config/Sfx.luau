@@ -724,6 +724,13 @@ Sfx.dungeon = table.freeze({
     bossRises = sound(METAL_GROAN, 1, 0.8, { everywhere = true, pitchJitter = 0, cut = 4 }),
     bossBeaten = sound(LEVEL_UP, 0.9, 0.6, ALL_OVER),
     lightRises = sound(BELL_TREE, 0.6, 0.8, { pitchJitter = 0, minDistance = 40, maxDistance = 260 }),
+    -- A blessing taken, and what they do in a fight: the wave, the leap from one machine to the
+    -- next, the burst, and the blow that should have felled you.
+    blessed = sound(LEVEL_UP, 0.6, 1.15, { everywhere = true, pitchJitter = 0, cut = 2.5 }),
+    wave = sound(AIRY_WHIP, 0.7, 1.1, { pitchJitter = 0.08, minDistance = 30, maxDistance = 200, cut = 0.8 }),
+    leap = sound(SPARKS, 0.45, 1.4, { pitchJitter = 0.12, minDistance = 20, maxDistance = 160, cut = 0.5 }),
+    burst = sound(FIRE_BURST, 0.7, 1.1, { pitchJitter = 0.12, minDistance = 25, maxDistance = 200, cut = 1 }),
+    notYet = sound(WARM_CHORD, 1, 1.2, ALL_OVER),
 })
 
 -- What a place of the dungeon sounds like while nothing else is going on: loops without end,

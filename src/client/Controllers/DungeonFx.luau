@@ -1,11 +1,13 @@
 --!strict
 
 --[[
-    What this screen alone draws in the Buried Foundry (DungeonController): embers where a
-    machine is about to come out, and the light that offers the way up after a boss.
+    What this screen alone draws in the dungeon: embers where a machine is about to come out, the
+    light that offers the way up after a boss (DungeonController), and the light and fire of the
+    blessings (DungeonBlessings).
 ]]
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 
 local Look = require(script.Parent.Look)
 
@@ -93,6 +95,74 @@ function DungeonFx.wayUp(at: Vector3, reach: number, words: string, onUsed: () -
     prompt.Triggered:Connect(onUsed)
     part.Parent = workspace
     return part
+end
+
+-- Light that stands on the floor, for a thing over it. Destroy it to put it out.
+function DungeonFx.glow(name: string, at: Vector3, size: number, color: Color3): Part
+    local part = patch(name, at, size)
+    rising(part, color, 0.45, NumberRange.new(1.2, 2.2), NumberRange.new(1.6, 2.8), 12)
+    lamp(part, color, 16, 1.5)
+    part.Parent = workspace
+    return part
+end
+
+-- A burst of sparks, once.
+function DungeonFx.sparks(at: Vector3, color: Color3, count: number)
+    local part = patch("DungeonSparks", at, 1)
+    local grains = rising(part, color, 0.9, NumberRange.new(0.3, 0.7), NumberRange.new(16, 30), 0)
+    grains.SpreadAngle = Vector2.new(80, 80)
+    grains.Drag = 3
+    part.Parent = workspace
+    grains:Emit(count)
+    Debris:AddItem(part, 1)
+end
+
+local function flamesOn(body: BasePart, color: Color3): ParticleEmitter
+    local flames = Instance.new("ParticleEmitter")
+    flames.Name = "Burning"
+    flames.Texture = SPARK
+    flames.Color = ColorSequence.new(color)
+    flames.LightEmission = 1
+    flames.LightInfluence = 0
+    flames.Size = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(1, 0),
+    })
+    flames.Lifetime = NumberRange.new(0.4, 0.8)
+    flames.Speed = NumberRange.new(3, 7)
+    flames.EmissionDirection = Enum.NormalId.Top
+    flames.SpreadAngle = Vector2.new(25, 25)
+    flames.Rate = 28
+    flames.Parent = body
+    return flames
+end
+
+-- This part burns for so many seconds. Struck again, it burns on.
+function DungeonFx.burning(body: BasePart, color: Color3, seconds: number)
+    local there = body:FindFirstChild("Burning")
+    local flames = if there ~= nil and there:IsA("ParticleEmitter") then there else flamesOn(body, color)
+    local ends = os.clock() + seconds
+    flames:SetAttribute("Ends", ends)
+    task.delay(seconds, function()
+        if flames:GetAttribute("Ends") == ends then
+            flames.Enabled = false
+            flames.Name = "BurntOut"
+            Debris:AddItem(flames, 1)
+        end
+    end)
+end
+
+-- A little light goes up round you: health came back.
+function DungeonFx.mended()
+    local character = Players.LocalPlayer.Character
+    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+    if root ~= nil and root:IsA("BasePart") then
+        local part = patch("DungeonMended", root.Position - Vector3.yAxis * 2.5, 3)
+        local grains = rising(part, Look.Light, 0.5, NumberRange.new(0.5, 0.9), NumberRange.new(4, 7), 0)
+        part.Parent = workspace
+        grains:Emit(10)
+        Debris:AddItem(part, 1.2)
+    end
 end
 
 return DungeonFx

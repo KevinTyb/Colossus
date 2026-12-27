@@ -4,7 +4,8 @@
     A run through the Buried Foundry on this player's own screen (server DungeonService, rules:
     Shared/Dungeon/Dungeon): the prompt at the door in the Lion's hall, the black screen on the
     way, the dungeon's own light and music, the line at the top (floor, room, machines left and
-    the clock), the boss's bar, the light after a boss, and how far you came.
+    the clock) with your blessings under it, the boss's bar, the light after a boss, and how far
+    you came.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -12,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Blessings = require(Shared:WaitForChild("Dungeon"):WaitForChild("Blessings"))
 local Dungeon = require(Shared:WaitForChild("Dungeon"):WaitForChild("Dungeon"))
 local DungeonPlaces = require(Shared:WaitForChild("Dungeon"):WaitForChild("DungeonPlaces"))
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
@@ -21,6 +23,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local BlackScreen = require(script.Parent.BlackScreen)
 local BossController = require(script.Parent.BossController)
+local DungeonBlessings = require(script.Parent.DungeonBlessings)
 local DungeonFx = require(script.Parent.DungeonFx)
 local DungeonScenery = require(script.Parent.DungeonScenery)
 local EnemyFxController = require(script.Parent.EnemyFxController)
@@ -48,6 +51,8 @@ local remote: RemoteEvent? = nil
 local entries: { [Instance]: ProximityPrompt } = {}
 local screen: ScreenGui? = nil
 local line: TextLabel? = nil
+-- The blessings they have, in words, under it.
+local heldLine: TextLabel? = nil
 
 local isIn = false
 -- The room they are in (0: on the way to the first), the machines left in it, the seconds of
@@ -59,14 +64,15 @@ local isCleared = false
 local here, lastPlace = DungeonPlaces.of(1), DungeonPlaces.of(1)
 local hereSince = 0
 local light: Part? = nil
+local held: Blessings.Held = {}
 -- Its attributes are what the boss's bar shows.
 local boss: Model? = nil
 -- Counts the runs, so that nothing late from one of them touches the next.
 local run = 0
 
-local function ask(what: "In" | "Up")
+local function ask(what: "In" | "Up" | "Take", which: number?)
     if remote ~= nil then
-        remote:FireServer(what)
+        remote:FireServer(what, which)
     end
 end
 
@@ -115,6 +121,10 @@ local function writeLine()
         return
     end
     label.Visible = isIn and number > 0
+    if heldLine ~= nil then
+        heldLine.Visible = label.Visible
+        heldLine.Text = Blessings.written(held)
+    end
     if not label.Visible then
         return
     end
@@ -144,12 +154,16 @@ local function buildScreen()
     local label = Look.text(gui, "", "Name", { size = 21, edged = true, align = Enum.TextXAlignment.Center })
     label.AnchorPoint = Vector2.new(0.5, 0)
     label.Visible = false
-    screen, line = gui, label
+    local under = Look.text(gui, "", "Quiet", { size = 16, edged = true, align = Enum.TextXAlignment.Center })
+    under.AnchorPoint = Vector2.new(0.5, 0)
+    under.Visible = false
+    screen, line, heldLine = gui, label, under
     UiScale.attach(gui, function()
         local camera = workspace.CurrentCamera
         if camera ~= nil then
             local place = HudLayout.runLine(camera.ViewportSize.X, camera.ViewportSize.Y)
             label.Position = UDim2.fromOffset(place.x, place.y)
+            under.Position = UDim2.fromOffset(place.x, place.y + 27)
         end
     end)
 end
@@ -269,6 +283,20 @@ local function hideBoss()
     end
 end
 
+-- What they chose, and what it does, for a moment.
+local function onBlessed(id: Blessings.BlessingId)
+    local mine = Blessings.get(id)
+    for i, stone in DungeonBlessings.offered() do
+        if stone == id then
+            DungeonBlessings.clear(i)
+        end
+    end
+    Blessings.take(held, id)
+    SoundPlayer.play(Sfx.dungeon.blessed, Vector3.zero)
+    showBanner("A blessing", mine.name, { mine.words }, "GemOn", BANNER_SECONDS)
+    writeLine()
+end
+
 local function goDark()
     PlayerControls.setEnabled(false)
     BlackScreen.fade(true)
@@ -283,6 +311,7 @@ end
 local function enter()
     run += 1
     isIn, number, left, fought, since, isCleared = true, 0, 0, 0, nil, false
+    held = {}
     refreshDoors()
     goDark()
 end
@@ -290,6 +319,7 @@ end
 -- The valley's own light and music again.
 local function leaveRooms()
     putOutLight()
+    DungeonBlessings.clear()
     hideBoss()
     DungeonScenery.hear(nil)
     WeatherController.setRealm(nil)
@@ -329,6 +359,7 @@ end
 local function onRoom(room: number, seconds: number, gate: Vector3)
     number, left, fought, since, isCleared = room, 0, seconds, os.clock(), false
     putOutLight()
+    DungeonBlessings.clear()
     goTo(Dungeon.floorAt(room), false)
     SoundPlayer.play(Sfx.dungeon.gateFalls, gate)
     EnemyFxController.shake(0.25, 0.3)
@@ -422,6 +453,14 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown)
         end
     elseif kind == "Light" and typeof(a) == "Vector3" then
         onLight(a)
+    elseif kind == "Bless" and type(a) == "table" and type(b) == "table" then
+        DungeonBlessings.offer(a :: any, b :: any, held, function(index: number)
+            ask("Take", index)
+        end)
+    elseif kind == "Blessed" and Blessings.isBlessing(a) then
+        onBlessed(a :: any)
+    elseif kind == "Fx" then
+        DungeonBlessings.show(a, b, c)
     elseif kind == "Open" and typeof(a) == "Vector3" then
         SoundPlayer.play(Sfx.dungeon.gateLifts, a)
     elseif kind == "Over" and type(a) == "number" and type(b) == "number" then

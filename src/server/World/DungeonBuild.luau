@@ -433,6 +433,16 @@ function DungeonBuild.clamp(room: Room, point: Vector3, margin: number): Vector3
     return room.entry * Vector3.new(x, p.Y, z)
 end
 
+-- Places for so many things to choose from, side by side across the room, a little past its
+-- middle. (In the middle of a boss's room stands the light that leads up.)
+function DungeonBuild.choices(room: Room, count: number): { Vector3 }
+    local list: { Vector3 } = {}
+    for i = 1, count do
+        table.insert(list, room.entry * Vector3.new((i - (count + 1) / 2) * 13, 0, -room.deep * 0.5 - 18))
+    end
+    return list
+end
+
 -- Places on the floor for so many machines, away from each other and from `from`.
 function DungeonBuild.spots(room: Room, count: number, from: { Vector3 }, random: Random): { Vector3 }
     local side = room.plan.size.free / 2 - SPOT_SIDE
