@@ -1018,7 +1018,13 @@ No run is like the last one now. After every room you choose one of three blessi
 
 ## Step 27: the swordswoman of the third floor
 
-The third floor has a boss of its own: the Unfinished Daughter. This step is her fight. Her body is still a plain figure of blocks, so look at how she moves and how it feels to fight her, and not at how she looks. Nothing to import.
+The third floor has a boss of its own: the Unfinished Daughter. This step is her fight, and her body.
+
+Import first: open `~/Documents/Swordswoman/Swordswoman.fbx` in the 3D Importer (Scale Unit = Stud, the same settings as WardenReach). This one goes in **ReplicatedStorage > Art** (not ServerStorage), because each screen draws her. Make sure it is named `Swordswoman`. If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. Without it she is a plain figure of blocks. If a piece is missing, the Output window says which one.
+
+- [ ] Her left half is rough stone with chisel marks, her right half is finished, and her coat closes at the front.
+- [ ] No gaps at her elbows, knees, hips or neck, and no knee comes through her coat, while she fights.
+- [ ] The light on the edge of her sword lies on the blade and not beside it.
 
 **To go straight to her**: set the Workspace attribute `TestDungeonRoom` to 12, then tick `TestDungeon`. `TestDungeonEasy` gives her a tenth of her health, `InfiniteHealth` lets you watch all of it.
 
