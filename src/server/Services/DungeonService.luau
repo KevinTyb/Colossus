@@ -5,11 +5,13 @@
     Shared/Dungeon/Dungeon, rooms: World/DungeonBuild, docs 20-Dungeon.md).
 
     Whoever has beaten the Lion can go down through the door beside him (tag "DungeonDoor"), as
-    often as they like. Every run has its own rooms, far from the valley, built one at a time as
+    often as they like; once they have been down there, also by the stone in the Camp
+    (World/DungeonStone). Every run has its own rooms, far from the valley, built one at a time as
     it goes on: the gate falls shut behind you, the machines come in waves (EnemyService makes
     them to order), and the gate ahead lifts when the last one is down. After each boss a light
-    offers the way back up. Whoever falls wakes at the door. How far they came is written down
-    after every room, so nothing is lost when somebody leaves the game.
+    offers the way back up. Whoever falls wakes where they went in. How far they came is written
+    down after every room, so nothing is lost when somebody leaves the game, and it goes onto the
+    boards (DungeonBoards) after every boss and at the end.
 
     For now a run is for one player.
 
@@ -36,6 +38,7 @@ local DuelFight = require(Shared.Config.DuelFight)
 
 local Duelist = require(script.Parent.Parent.Boss.Duelist)
 local ArmourService = require(script.Parent.ArmourService)
+local DungeonBoards = require(script.Parent.DungeonBoards)
 local DungeonBuild = require(script.Parent.Parent.World.DungeonBuild)
 local DungeonPowers = require(script.Parent.DungeonPowers)
 local DungeonTwists = require(script.Parent.DungeonTwists)
@@ -100,6 +103,10 @@ type Run = {
     twist: DungeonTwists.Fight?,
     -- Where the last machine fell.
     fellAt: Vector3?,
+    -- Where they stand when they come back up (nil: at the door), and whether it began in the
+    -- first room, so that it counts for the boards.
+    back: CFrame?,
+    isWhole: boolean,
 }
 
 -- Something to bring out, with its strong moves (nil: the one it has). `duels`: she moves
@@ -117,19 +124,25 @@ local function tell(player: Player, kind: string, ...: any)
     end
 end
 
-local function door(): BasePart?
-    for _, mark in CollectionService:GetTagged("DungeonDoor") do
-        if mark:IsA("BasePart") then
-            return mark
-        end
-    end
-    return nil
+-- Whether this way down is only for those who have been there before.
+local function isShortcut(mark: Instance): boolean
+    return mark:GetAttribute("KnowsTheWay") == true
 end
 
-local function outside(): CFrame?
-    local mark = door()
-    local at = if mark ~= nil then mark:GetAttribute("Outside") else nil
+local function outsideOf(mark: Instance): CFrame?
+    local at = mark:GetAttribute("Outside")
     return if typeof(at) == "CFrame" then at else nil
+end
+
+-- In front of the door in the Lion's hall, or of the stone in a place without a temple.
+local function outside(): CFrame?
+    local at: CFrame? = nil
+    for _, mark in CollectionService:GetTagged("DungeonDoor") do
+        if at == nil or not isShortcut(mark) then
+            at = outsideOf(mark) or at
+        end
+    end
+    return at
 end
 
 local function humanoidOf(player: Player): Humanoid?
@@ -158,6 +171,12 @@ local function clearAway(r: Run)
     slots[r.slot] = nil
 end
 
+local function writeOnBoards(r: Run)
+    if r.isWhole then
+        DungeonBoards.record(r.player, r.cleared, r.seconds)
+    end
+end
+
 -- The run is over: they fell, went up by the light, or left.
 local function finish(r: Run, how: "Fell" | "Up" | "Gone")
     if not r.isLive then
@@ -171,6 +190,7 @@ local function finish(r: Run, how: "Fell" | "Up" | "Gone")
     local player = r.player
     runs[player] = nil
     DungeonPowers.stop(player)
+    writeOnBoards(r)
     if how == "Gone" then
         clearAway(r)
         return
@@ -185,7 +205,7 @@ local function finish(r: Run, how: "Fell" | "Up" | "Gone")
         clearAway(r)
         tell(player, "Over", r.cleared, r.seconds, r.isBest)
     end
-    local to = outside()
+    local to = r.back or outside()
     if how == "Up" then
         if to == nil then
             -- No temple in this place (its kit isn't imported): back to the Camp.
@@ -524,6 +544,7 @@ local function playRoom(r: Run)
     tell(player, "Cleared", number, r.seconds)
     if isBoss then
         leaveArmour(r, room)
+        writeOnBoards(r)
     end
     task.wait(if isBoss then AFTER_BOSS else AFTER_LAST)
     if not r.isLive then
@@ -553,7 +574,7 @@ local function keepInside(r: Run)
     end
 end
 
-local function begin(player: Player, startAt: number)
+local function begin(player: Player, startAt: number, back: CFrame?)
     local data = PlayerDataService.getData(player)
     local humanoid = humanoidOf(player)
     if data == nil or humanoid == nil or humanoid.Health <= 0 or runs[player] ~= nil then
@@ -600,6 +621,8 @@ local function begin(player: Player, startAt: number)
         twists = {},
         twist = nil,
         fellAt = nil,
+        back = back,
+        isWhole = startAt == 1,
     }
     runs[player] = r
     DungeonPowers.begin(player)
@@ -629,13 +652,22 @@ local function begin(player: Player, startAt: number)
     end)
 end
 
-local function mayEnter(player: Player): boolean
+-- The way down they stand at and may take, or nil.
+local function wayDown(player: Player): Instance?
     local data = PlayerDataService.getData(player)
-    local mark = door()
-    return data ~= nil
-        and mark ~= nil
-        and data.Flags[NEEDS] == true
-        and Proximity.distanceTo(player, mark) <= Dungeon.DoorReach + SLACK
+    if data == nil or data.Flags[NEEDS] ~= true then
+        return nil
+    end
+    for _, mark in CollectionService:GetTagged("DungeonDoor") do
+        if
+            mark:IsA("BasePart")
+            and Proximity.distanceTo(player, mark) <= Dungeon.DoorReach + SLACK
+            and (not isShortcut(mark) or data.Dungeon.runs > 0)
+        then
+            return mark
+        end
+    end
+    return nil
 end
 
 -- They take one of the blessings, and the others are gone.
@@ -655,8 +687,9 @@ end
 
 local function onRequest(player: Player, what: unknown, which: unknown)
     if what == "In" then
-        if mayEnter(player) then
-            begin(player, 1)
+        local mark = wayDown(player)
+        if mark ~= nil then
+            begin(player, 1, outsideOf(mark))
         end
         return
     end
@@ -703,6 +736,7 @@ end
 
 function DungeonService.start()
     DungeonPowers.start()
+    DungeonBoards.start()
     Net.event(Remotes.Dungeon).OnServerEvent:Connect(onRequest)
     Players.PlayerRemoving:Connect(function(player: Player)
         local r: Run? = runs[player]

@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Build = require(script.Parent.Build)
 local Caverns = require(script.Parent.Caverns)
 local DiscoveryProps = require(script.Parent.DiscoveryProps)
+local DungeonStone = require(script.Parent.DungeonStone)
 local EchoWritings = require(script.Parent.EchoWritings)
 local Groundskeeper = require(script.Parent.Groundskeeper)
 local ArchiveInterior = require(script.Parent.ArchiveInterior)
@@ -1417,6 +1418,10 @@ local function buildCamp(world: Instance)
         camp,
         90
     )
+
+    -- The dungeon's stone, to the right behind you as you arrive (tidy ground is laid there).
+    local stoneSpot = campRing(30, 58)
+    DungeonStone.build(CFrame.lookAt(stoneSpot, Vector3.new(CAMP.X, 0, CAMP.Z)), camp)
 
     buildCampScatter(camp)
     buildCampExtras(camp)
