@@ -27,6 +27,8 @@ export type Wave = { Machine }
 -- pause.)
 export type Words = { first: string, again: string, beaten: string, last: string }
 
+export type Mind = "Duelist" | "King"
+
 export type Boss = {
     id: BossId,
     name: string,
@@ -36,8 +38,9 @@ export type Boss = {
     title: string,
     -- What it is built from, how big, and how many of them there are.
     body: Enemies.EnemyTypeId,
-    -- She has a body and a mind of her own instead (Boss/Duelist).
-    duels: boolean?,
+    -- It has a body and a mind of its own instead (nil: it is a machine like the others, bigger):
+    -- the swordswoman (Boss/Duelist), or the Scrap King (Boss/Brute, Config/KingFight).
+    mind: Mind?,
     scale: number,
     count: number,
     -- On the first floor (Dungeon.strength adds to it further down).
@@ -131,6 +134,8 @@ local function move(special: Enemies.Special): Enemies.Special
     return table.freeze(special)
 end
 
+-- (The attacks of one with a mind of its own are in a table of their own: Config/KingFight and
+-- Config/DuelFight. Its moves here say how hard and how far the strongest go, for its twists.)
 local bosses: { Boss } = {
     table.freeze({
         id = "ScrapKing" :: BossId,
@@ -138,6 +143,7 @@ local bosses: { Boss } = {
         twisted = "The %s Scrap King",
         title = "It wears whatever it has beaten",
         body = "Scavenger" :: Enemies.EnemyTypeId,
+        mind = "King" :: Mind,
         scale = 3.2,
         count = 1,
         health = 2200,
@@ -154,9 +160,9 @@ local bosses: { Boss } = {
                 windupSeconds = 1,
                 activeSeconds = 0.9,
                 cooldownSeconds = 4,
-                damage = 34,
+                damage = 32,
                 radius = 5,
-                speed = 72,
+                speed = 67,
                 height = 0,
             }),
             move({
@@ -166,10 +172,10 @@ local bosses: { Boss } = {
                 windupSeconds = 0.9,
                 activeSeconds = 1,
                 cooldownSeconds = 4.5,
-                damage = 38,
-                radius = 24,
+                damage = 40,
+                radius = 18,
                 speed = 0,
-                height = 22,
+                height = 20,
             }),
         }),
         calls = table.freeze({ 0.7, 0.35 }),
@@ -206,15 +212,13 @@ local bosses: { Boss } = {
         calls = table.freeze({}),
         callCount = 0,
     }),
-    -- Her attacks are in Config/DuelFight. The two moves here say how hard and how far the
-    -- strongest of them go, for her twists.
     table.freeze({
         id = "Swordswoman" :: BossId,
         name = "The Unfinished Daughter",
         twisted = "The %s Daughter",
         title = "They put down their tools, and she got up",
         body = "Sentinel" :: Enemies.EnemyTypeId,
-        duels = true,
+        mind = "Duelist" :: Mind,
         scale = 1.7,
         count = 1,
         health = 1950,

@@ -782,6 +782,37 @@ Sfx.duelist = table.freeze({
     ends = duelist(ROCK_CRACK, 0.9, 0.5, 4),
 })
 
+-- The Scrap King of its first floor (client KingActor): scrap, stone and a voice like a boiler.
+local HAMMERED: Many = { asset(9125670024) }
+local function king(id: string, volume: number, pitch: number, cut: number, others: Many?, lead: number?): Sound
+    return sound(id, volume, pitch, {
+        pitchJitter = 0.08,
+        minDistance = 34,
+        maxDistance = 240,
+        others = others,
+        lead = lead,
+        cut = cut,
+    })
+end
+Sfx.king = table.freeze({
+    -- He wakes, and he roars before the worst of what he does.
+    wakes = king(SENTINEL_ROAR, 1, 0.55, 4),
+    roars = king(SCAVENGER_SCREECH, 0.8, 0.5, 2),
+    -- He draws back, swings, comes down, digs in, slides and stops.
+    draws = king(METAL_GROAN, 0.45, 0.8, 1.2),
+    swings = king(WHOOSH, 0.9, 0.6, 1),
+    lands = king(ROCK_IMPACT, 1, 0.55, 2),
+    crashes = king(asset(9116675967), 0.7, 0.7, 1.6, HAMMERED),
+    slides = king(BOULDER, 0.8, 1.1, 1.6),
+    -- A fist set down as he walks, and the robe after it.
+    fist = sound(ROCK_IMPACT, 0.3, 0.7, { pitchJitter = 0.1, minDistance = 18, maxDistance = 130, cut = 0.6 }),
+    drags = sound(CHAINS, 0.16, 0.7, { pitchJitter = 0.15, minDistance = 14, maxDistance = 100, cut = 0.9 }),
+    struck = king(asset(9116675967), 0.35, 1.3, 0.5, HAMMERED),
+    -- One of the sleepers climbs out of the robe.
+    climbs = king(SCAVENGER_SCREECH, 0.5, 1.5, 1),
+    falls = king(METAL_GROAN, 0.9, 0.5, 4),
+})
+
 -- What a place of the dungeon sounds like while nothing else is going on: loops without end,
 -- and things heard from far off now and then.
 export type AirLoop = { id: string, volume: number, pitch: number }

@@ -35,7 +35,9 @@ local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Remotes = require(Shared.Net.Remotes)
 local Twists = require(Shared.Dungeon.Twists)
 local DuelFight = require(Shared.Config.DuelFight)
+local KingFight = require(Shared.Config.KingFight)
 
+local Brute = require(script.Parent.Parent.Boss.Brute)
 local Duelist = require(script.Parent.Parent.Boss.Duelist)
 local ArmourService = require(script.Parent.ArmourService)
 local DungeonBoards = require(script.Parent.DungeonBoards)
@@ -68,7 +70,9 @@ local LEFT_AWAY = 7
 local LANDS_AWAY = 2.5
 local TEST, TEST_ROOM, TEST_EASY = "TestDungeon", "TestDungeonRoom", "TestDungeonEasy"
 local TEST_TWIST = "TestDungeonTwist"
--- With the Hasty twist the swordswoman takes this share of her time for everything.
+-- What a boss calls climbs out this far from it (studs, for one of its usual size).
+local CLIMBS_OUT = 7
+-- With the Hasty twist a boss with a mind of its own takes this share of its time for everything.
 local HASTY_PACE = 0.8
 
 type Run = {
@@ -92,6 +96,8 @@ type Run = {
     -- The rooms still standing, oldest first.
     standing: { DungeonBuild.Room },
     machines: { [EnemyService.Enemy]: boolean },
+    -- The big ones among them that move themselves.
+    brutes: { [EnemyService.Enemy]: Brute.Brute },
     -- A light to go up by is there.
     canGoUp: boolean,
     light: Vector3?,
@@ -109,9 +115,20 @@ type Run = {
     isWhole: boolean,
 }
 
--- Something to bring out, with its strong moves (nil: the one it has). `duels`: she moves
--- herself (Boss/Duelist).
-type Body = { definition: Enemies.EnemyDefinition, moves: { Enemies.Special }?, duels: boolean? }
+-- Something to bring out, with its strong moves (nil: the one it has) and a mind of its own.
+type Body = { definition: Enemies.EnemyDefinition, moves: { Enemies.Special }?, mind: Dungeon.Mind? }
+
+-- The ones that move themselves, with a body of their own, and how each is built.
+local MINDS: { [Dungeon.Mind]: EnemyService.Own } = {
+    Duelist = { kind = DuelFight.Kind, build = Duelist.build, stays = DuelFight.FallSeconds },
+    King = {
+        kind = KingFight.kind,
+        build = function(position: Vector3, scale: number)
+            return Brute.build(KingFight, position, scale)
+        end,
+        stays = KingFight.stays,
+    },
+}
 
 local DungeonService = {}
 
@@ -238,16 +255,32 @@ local function isEasy(): boolean
     return RunService:IsStudio() and workspace:GetAttribute(TEST_EASY) == true
 end
 
+-- Where so many machines climb out round this one, from its left side round behind it to its right.
+local function around(r: Run, room: DungeonBuild.Room, from: EnemyService.Enemy, count: number): { Vector3 }
+    local at, look = from.root.Position, from.root.CFrame
+    local away = CLIMBS_OUT * from.root.Size.Y / KingFight.tall
+    local list: { Vector3 } = {}
+    for i = 1, count do
+        local turn = math.rad(-110 + 220 * (if count > 1 then (i - 1) / (count - 1) else 0.5))
+        local out = look:VectorToWorldSpace(Vector3.new(math.sin(turn), 0, math.cos(turn)))
+        local spot = DungeonBuild.clamp(room, at + out * away * r.random:NextNumber(0.9, 1.3), LANDS_AWAY)
+        table.insert(list, Vector3.new(spot.X, room.entry.Position.Y, spot.Z))
+    end
+    return list
+end
+
 -- Makes machines, after a glow has shown where. A boss's bodies have its twist in them; those
--- it calls (`isHelp`) only what happens when they fall.
-local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyService.Enemy }
+-- it calls (`isHelp`) only what happens when they fall. `caller`: they come out round this one.
+local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: EnemyService.Enemy?): { EnemyService.Enemy }
     local room = r.room
     local list: { EnemyService.Enemy } = {}
     if room == nil then
         return list
     end
     local root = Travel.livingRoot(r.player)
-    local spots = DungeonBuild.spots(room, #bodies, if root ~= nil then { root.Position } else {}, r.random)
+    local spots = if caller ~= nil
+        then around(r, room, caller, #bodies)
+        else DungeonBuild.spots(room, #bodies, if root ~= nil then { root.Position } else {}, r.random)
     tell(r.player, "Wave", spots, GLOW_SECONDS)
     task.wait(GLOW_SECONDS)
     if not r.isLive then
@@ -268,9 +301,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyServ
             end
             else nil
         machine = EnemyService.spawn({
-            own = if body.duels
-                then { kind = DuelFight.Kind, build = Duelist.build, stays = DuelFight.FallSeconds }
-                else nil,
+            own = if body.mind ~= nil then MINDS[body.mind] else nil,
             definition = definition,
             at = spots[i],
             moves = body.moves,
@@ -295,6 +326,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyServ
             moved = moved,
             fallen = function()
                 r.machines[machine] = nil
+                r.brutes[machine] = nil
                 r.fellAt = machine.root.Position
                 tell(r.player, "Count", countOf(r))
                 DungeonPowers.fell(r.player, machine.root.Position, definition.health)
@@ -306,15 +338,32 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?): { EnemyServ
         })
         r.machines[machine] = true
         table.insert(list, machine)
-        if body.duels then
+        local mind = body.mind
+        if mind == nil then
+            continue
+        end
+        local function clamp(point: Vector3, margin: number): Vector3
+            return DungeonBuild.clamp(room, point, margin)
+        end
+        local pace = if twist ~= nil and twist.id == "Hasty" then HASTY_PACE else 1
+        if mind == "Duelist" then
             Duelist.begin({
                 enemy = machine,
                 player = r.player,
-                clamp = function(point: Vector3, margin: number): Vector3
-                    return DungeonBuild.clamp(room, point, margin)
-                end,
+                clamp = clamp,
                 ground = room.entry.Position.Y,
-                pace = if twist ~= nil and twist.id == "Hasty" then HASTY_PACE else 1,
+                pace = pace,
+                moves = body.moves or {},
+                moved = moved or function() end,
+            })
+        else
+            r.brutes[machine] = Brute.begin({
+                enemy = machine,
+                player = r.player,
+                fight = KingFight,
+                clamp = clamp,
+                ground = room.entry.Position.Y,
+                pace = pace,
                 moves = body.moves or {},
                 moved = moved or function() end,
             })
@@ -396,11 +445,11 @@ local function fightBoss(r: Run): boolean
     end
     local orders: { Body } = {}
     for _ = 1, boss.count do
-        table.insert(orders, { definition = definition, moves = moves, duels = boss.duels })
+        table.insert(orders, { definition = definition, moves = moves, mind = boss.mind })
     end
     if id == "Doubled" then
         local smaller, itsMoves = Twists.copy(definition, moves)
-        table.insert(orders, { definition = smaller, moves = itsMoves, duels = boss.duels })
+        table.insert(orders, { definition = smaller, moves = itsMoves, mind = boss.mind })
     end
     local bodies = bringOut(r, orders)
     if #bodies == 0 then
@@ -434,14 +483,25 @@ local function fightBoss(r: Run): boolean
         local at: number? = boss.calls[called + 1]
         if at ~= nil and left > 0 and left <= full * at then
             called += 1
-            task.spawn(function()
-                local small: { Body } = {}
-                for _ = 1, callCount do
-                    local machine = Dungeon.machine({ type = "Scavenger", variant = "Small" }, floor)
-                    table.insert(small, { definition = machine, moves = nil })
+            local small: { Body } = {}
+            for _ = 1, callCount do
+                local machine = Dungeon.machine({ type = "Scavenger", variant = "Small" }, floor)
+                table.insert(small, { definition = machine })
+            end
+            -- (The first of its bodies that still stands calls, if it can.)
+            local first: EnemyService.Enemy? = nil
+            for _, enemy in bodies do
+                if first == nil and r.brutes[enemy] ~= nil then
+                    first = enemy
                 end
-                bringOut(r, small, true)
-            end)
+            end
+            if first ~= nil then
+                Brute.call(r.brutes[first], function()
+                    bringOut(r, small, true, first)
+                end)
+            else
+                task.spawn(bringOut, r, small, true)
+            end
         end
     end)
     if twist ~= nil then
@@ -614,6 +674,7 @@ local function begin(player: Player, startAt: number, back: CFrame?)
         nextRoom = first,
         standing = { first },
         machines = {},
+        brutes = {},
         canGoUp = false,
         light = nil,
         offer = {},
