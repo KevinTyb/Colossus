@@ -112,7 +112,7 @@ test("Things on the floor don't stand in each other or before a door", function(
     end)
 end)
 
-test("The foundry's things stand between the pillars", function()
+test("What stands at the walls is between the pillars", function()
     each(function(plan, _isBoss, _turn, what)
         for _, piece in plan.pieces do
             if piece.solid == nil or not piece.againstWall then
@@ -125,6 +125,35 @@ test("The foundry's things stand between the pillars", function()
                     assert(isApart, `{what}: {piece.name} stands in a pillar`)
                 end
             end
+        end
+    end)
+end)
+
+test("In the drowned halls lies one fallen face, and the river is on both sides", function()
+    each(function(plan, isBoss, turn, what)
+        local counts: { [string]: number } = {}
+        for _, piece in plan.pieces do
+            counts[piece.name] = (counts[piece.name] or 0) + 1
+        end
+        local isDrowned = string.sub(what, 1, 7) == "Drowned"
+        assertEqual(counts.FaceFallen or 0, if isDrowned then 1 else 0, what)
+        assertEqual(counts.Weeper or 0, if isDrowned and isBoss and turn ~= 0 then 1 else 0, what)
+        assertEqual(counts.Bridge or 0, if isDrowned and turn ~= 0 then 1 else 0, what)
+        local waters = 0
+        for _, box in plan.boxes do
+            if box.kind == "Water" then
+                waters += 1
+                assert(math.abs(box.x) - box.wide / 2 >= plan.size.free / 2 - 0.01, `{what}: water where they fight`)
+            elseif box.kind == "Bed" then
+                assert(box.y + box.high / 2 < 0.01, `{what}: the bed is over the floor`)
+            end
+        end
+        assertEqual(waters, if isDrowned then 2 else 0, what)
+        assert((#plan.falls > 0) == isDrowned, `{what}: water runs in every hall, and only there`)
+        assert((plan.light ~= nil) == isDrowned, `{what}: the light from above`)
+        for _, fall in plan.falls do
+            assert(fall.y > fall.foot + 1, `{what}: it falls down`)
+            assert(math.abs(fall.x) < plan.size.wide / 2 and -fall.z < plan.size.deep, `{what}: inside the room`)
         end
     end)
 end)

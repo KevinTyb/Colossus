@@ -576,6 +576,10 @@ local stream: Water = {
     maxDistance = 60,
 }
 Sfx.sanctuaryWater = table.freeze({ falls = falls, stream = stream })
+-- What pours into the drowned halls of the dungeon.
+local pours = table.clone(falls)
+pours.volume, pours.pitch, pours.maxDistance = 0.4, 1.12, 70
+Sfx.hallsFall = table.freeze(pours)
 
 --[[
     Echo (client EchoAwakening, EchoFollow): it only ever makes owl noises (Kevin's call), and

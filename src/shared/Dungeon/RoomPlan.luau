@@ -10,7 +10,7 @@
     all the scenery stands in the two strips beside it, against the side walls.
 ]]
 
-export type Kit = "DungeonKit" | "FoundryKit"
+export type Kit = "DungeonKit" | "FoundryKit" | "HallsKit"
 export type Theme = "Foundry" | "Drowned" | "Giants"
 
 export type Size = {
@@ -34,7 +34,8 @@ export type Piece = {
     stretch: number,
     -- It has a part that glows, named "<name>_Glow".
     glows: boolean,
-    -- Set against a wall by its back: its origin is this far out plus half its own depth.
+    -- Set against a wall by its back: its origin is this far out plus half its own depth. (In the
+    -- HallsKit the origin of such a piece is at its back already.)
     againstWall: boolean,
     -- It hangs from its origin and swings.
     hangs: boolean,
@@ -47,7 +48,11 @@ export type Piece = {
 export type Block = { wide: number, high: number, deep: number }
 
 -- What is solid, or stands there until the kits do: a plain box by its middle.
-export type BoxKind = "Wall" | "Floor" | "Trim" | "Metal"
+--   Water   the river in the drowned halls: you wade through it
+--   Bed     what is under the water, and the walls down there
+--   Kerb    the edge of the dry floor
+--   Walk    a way over the water
+export type BoxKind = "Wall" | "Floor" | "Trim" | "Metal" | "Water" | "Bed" | "Kerb" | "Walk"
 export type Box = {
     kind: BoxKind,
     x: number,
@@ -58,15 +63,38 @@ export type Box = {
     deep: number,
 }
 
+-- Water that falls: from this middle of its upper edge, turned like a piece, down to `foot`. By
+-- then it is `aside` to its right and `out` before it.
+export type Fall = {
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    wide: number,
+    foot: number,
+    aside: number,
+    out: number,
+    -- It ends in water (and not where the next one begins).
+    splashes: boolean,
+}
+
 -- `clear`: from the door behind you this far in, the middle of the room is empty.
-export type Plan = { size: Size, clear: number, pieces: { Piece }, boxes: { Box } }
+-- `light`: where the roof is broken and light comes down.
+export type Plan = {
+    size: Size,
+    clear: number,
+    pieces: { Piece },
+    boxes: { Box },
+    falls: { Fall },
+    light: { x: number, z: number }?,
+}
 
 local RoomPlan = {}
 
 -- The grid of the walls and floors.
 local TILE, ROW = 16, 13
 RoomPlan.Tile, RoomPlan.Row = TILE, ROW
--- The strip beside the empty middle, and the channel at its inner edge.
+-- The strip beside the empty middle, and the foundry's channel at its inner edge.
 local STRIP, CHANNEL = 16, 3.2
 RoomPlan.Strip, RoomPlan.Channel = STRIP, CHANNEL
 RoomPlan.DoorWide, RoomPlan.DoorHigh = 14, 16
@@ -78,6 +106,11 @@ RoomPlan.Passage, RoomPlan.SteepPassage, RoomPlan.SteepDown = 18, 42, 13
 local RAIL = 2
 -- The metal lies this far under the floor.
 local METAL_UNDER = 0.4
+-- The river in the drowned halls: how far under the floor its surface is, and what you wade on.
+local WATER_UNDER, BED_UNDER = 0.7, 1.5
+-- The edge of the dry floor is this wide, and lies before it.
+local KERB = 1.2
+RoomPlan.WaterUnder = WATER_UNDER
 
 local ROOM: Size = table.freeze({ wide = 96, deep = 64, high = 39, free = 64 })
 local BOSS: Size = table.freeze({ wide = 128, deep = 128, high = 52, free = 96 })
@@ -110,7 +143,7 @@ local function walls(size: Size, turn: number): { Wall }
 end
 
 --[[
-    The things on the foundry's floor, as large as they were made. The pillars of the side walls
+    The things that stand at the side walls, as large as they were made. The pillars of those walls
     leave places between them: a long one in the middle (and in a boss's room two more), and one
     in each corner that is as long as the narrow moulds.
 ]]
@@ -123,12 +156,47 @@ local THINGS: { [string]: Block } = table.freeze({
     Ingots = { wide = 7.6, high = 3.7, deep = 5.9 },
     SlagHeap = { wide = 7.6, high = 3.2, deep = 6.5 },
     Furnace = { wide = 32, high = 39, deep = 10.2 },
+    -- The drowned halls.
+    FaceFallen = { wide = 21.9, high = 15.8, deep = 10.7 },
+    HandOpen = { wide = 14, high = 12.6, deep = 9.3 },
+    Mason_A = { wide = 10.7, high = 13.2, deep = 8.3 },
+    Mason_B = { wide = 8.8, high = 11.4, deep = 9.1 },
+    ColumnFallen = { wide = 20.9, high = 6.4, deep = 5.9 },
+    ColumnBroken = { wide = 6, high = 12.1, deep = 7.3 },
+    Lamp = { wide = 2.3, high = 9.5, deep = 2.3 },
+    Weeper = { wide = 31.8, high = 39, deep = 9.9 },
 }) :: any
 local MOULDS = table.freeze({ "MouldHand", "MouldHelm", "MouldSword", "MouldShut" })
 local NARROW = table.freeze({ "MouldHand", "MouldHelm", "MouldShut" })
 local HEAPS = table.freeze({ "Ingots", "SlagHeap" })
 -- From a corner to the middle of the place in it.
 local CORNER = 7.15
+-- What can be in a long place of the drowned halls, besides the face.
+local LONG = table.freeze({ "Masons", "Column", "Hand" })
+-- The masons stand in the water, this far out of the wall by their middle. Behind them there is
+-- room for the roots, and this much of it at a corner.
+local MASON_OUT, ROOTS_DEEP = 8.6, 3.7
+-- The fallen column lies before the drain, its back this far out.
+local COLUMN_OUT = 4.8
+-- Where the river comes out of the broken drain: so high, so far out of the wall and so wide.
+local DRAIN = table.freeze({ high = 8.34, out = 2.9, wide = 2.7 })
+-- Out of the great face's eyes it runs down the cheeks and over the jaw into the trough, along
+-- these points: so far to its side, so high and so far out of the wall. (A hair before the stone.)
+type Point = { side: number, high: number, out: number }
+local TEARS: { Point } = {
+    { side = 3.95, high = 20.9, out = 5.35 },
+    { side = 3.9, high = 19, out = 5.6 },
+    { side = 3.65, high = 14, out = 4.65 },
+    { side = 3.6, high = 12.4, out = 4.3 },
+    { side = 3.5, high = 1, out = 3.9 },
+}
+local TEAR_WIDE = 0.6
+-- What hangs on the walls: ivy from this far under the roof, where the cornice hides its edge, and
+-- a lamp on a pillar's face.
+local IVY_UNDER, SCONCE_HIGH, PIER_OUT = 1.9, 9, 2
+-- The water's line on the walls ahead and behind you is a hair lower than at the sides: they cross
+-- in the corners, and would flicker.
+local LINE_LOWER = 0.03
 
 -- Where the pillars of a wall stand along it, from its middle.
 function RoomPlan.piers(size: Size, isSide: boolean, hasDoor: boolean): { number }
@@ -151,6 +219,8 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
     local thick = RoomPlan.Thick
     local pieces: { Piece } = {}
     local boxes: { Box } = {}
+    local falls: { Fall } = {}
+    local light: { x: number, z: number }? = nil
 
     local function put(kit: Kit, name: string, x: number, y: number, z: number, yaw: number): Piece
         local piece: Piece = {
@@ -255,6 +325,14 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
     -- The floor, the roof and its beams ---------------------------------------------------
     local middle = -size.deep / 2
     box("Floor", 0, -thick / 2, middle, size.free, thick, size.deep)
+    if theme == "Drowned" then
+        -- The roof is broken over the floor where you fight, never at the doors.
+        local across, along = size.free / TILE, size.deep / TILE - 2
+        light = {
+            x = (math.min(math.floor(rolls() * across), across - 1) + 0.5) * TILE - size.free / 2,
+            z = -(math.min(math.floor(rolls() * along), along - 1) + 1.5) * TILE,
+        }
+    end
     box("Wall", 0, size.high + thick / 2, middle, size.wide + thick * 2, thick, size.deep + thick * 2)
     for k = 1, size.deep / TILE do
         local z = -(k - 0.5) * TILE
@@ -263,7 +341,15 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
             if math.abs(x) < size.free / 2 then
                 put("DungeonKit", look("Floor"), x, 0, z, 90 * math.floor(rolls() * 4))
             end
-            put("DungeonKit", "Ceiling", x, size.high, z, 0)
+            local isBroken = light ~= nil and light.x == x and light.z == z
+            put(
+                if isBroken then "HallsKit" else "DungeonKit",
+                if isBroken then "CeilingBroken" else "Ceiling",
+                x,
+                size.high,
+                z,
+                0
+            )
         end
     end
     for k = 1, size.deep / TILE - 1, 2 do
@@ -277,16 +363,156 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
     end
 
     -- The strips at the sides ---------------------------------------------------------------
-    -- A boss's room has the furnace on the wall across from you, unless the way out is there.
-    local hasFurnace = isBoss and theme == "Foundry" and turn ~= 0
+    -- A boss's room has the furnace (or the great face) on the wall across from you, unless the way
+    -- out is there.
+    local great = if not isBoss or turn == 0
+        then nil
+        elseif theme == "Foundry" then "Furnace"
+        elseif theme == "Drowned" then "Weeper"
+        else nil
+
+    -- One side of the drowned halls. The river has it: whatever stands there, stands in the water.
+    local function drown(sign: number, hasFace: boolean)
+        local inner, wall, yaw = size.free / 2, size.wide / 2, -90 * sign
+        local isDoorSide = turn == sign
+        local stripAt = sign * (inner + STRIP / 2)
+        -- (The bed reaches under the floor and the walls, so that nothing is open down there.)
+        box("Bed", stripAt, -BED_UNDER - 1, middle, STRIP + 2, 2, size.deep + 2)
+        box("Bed", sign * (wall + 0.5), -BED_UNDER / 2, middle, 1, BED_UNDER, size.deep + 2)
+        for _, z in { 0.5, -size.deep - 0.5 } do
+            box("Bed", stripAt, -BED_UNDER / 2, z, STRIP, BED_UNDER, 1)
+        end
+        box("Kerb", sign * (inner + KERB / 2), -1.25, middle, KERB, 2.5, size.deep)
+        box("Water", stripAt, -WATER_UNDER - 0.1, middle, STRIP, 0.2, size.deep)
+        for k = 1, size.deep / 8 do
+            local z = -(k - 0.5) * 8
+            -- (The bridge brings its own.)
+            if not (isDoorSide and math.abs(z - middle) < 8) then
+                -- (No broken one beside it: the lamps stand there.)
+                local isPlain = rolls() < 0.8 or (isDoorSide and math.abs(z - middle) < TILE)
+                put("HallsKit", if isPlain then "Kerb_A" else "Kerb_B", sign * inner, 0, z, -yaw)
+            end
+        end
+        for k = 1, size.deep / TILE do
+            local a = (k - 0.5) * TILE
+            local isDoor = isDoorSide and math.abs(a - size.deep / 2) < TILE
+            put("HallsKit", if isDoor then "WaterlineLow" else "Waterline", sign * wall, 0, -a, yaw).againstWall = true
+        end
+        for _, a in RoomPlan.piers(size, true, isDoorSide) do
+            put("HallsKit", "PierWet", sign * wall, 0, middle + a, yaw).againstWall = true
+        end
+
+        -- `a` is along the wall from its middle, to the door behind you, and `out` how far the
+        -- middle of a thing in front of the others is from the wall.
+        local function stand(name: string, a: number, out: number?): Piece
+            local thing = put("HallsKit", name, sign * (wall - (out or 0)), 0, middle + a, yaw)
+            thing.againstWall, thing.solid = out == nil, THINGS[name]
+            thing.glows = name == "Lamp" or name == "Mason_B" or name == "ColumnBroken"
+            return thing
+        end
+
+        -- The broken drain, at this place on a wall, and what runs out of it.
+        local function drain(x: number, z: number, turned: number)
+            put("HallsKit", "Inflow", x, 0, z, turned).againstWall = true
+            table.insert(falls, {
+                x = x + math.sin(math.rad(turned)) * DRAIN.out,
+                y = DRAIN.high,
+                z = z + math.cos(math.rad(turned)) * DRAIN.out,
+                yaw = turned,
+                wide = DRAIN.wide,
+                foot = -WATER_UNDER,
+                aside = 0,
+                out = 1,
+                splashes = true,
+            })
+        end
+
+        -- The corners: roots on the wall behind you or ahead, or a hand under a drain. (Across from
+        -- the face there is always one, so that you hear and see the river in every room.)
+        local hasHand = false
+        for _, nearer in { -1, 1 } do
+            local z = if nearer == 1 then 0 else -size.deep
+            put("HallsKit", "Waterline", sign * (wall - TILE / 2), -LINE_LOWER, z, if nearer == 1 then 180 else 0).againstWall =
+                true
+            local corner = nearer * (size.deep / 2 - CORNER)
+            local isRoots = rolls() < 0.7
+            if isRoots and (nearer == 1 or hasFace) then
+                local roots = put(
+                    "HallsKit",
+                    pick({ "Roots_A", "Roots_B" }),
+                    sign * (wall - TILE / 2),
+                    0,
+                    z,
+                    if nearer == 1 then 180 else 0
+                )
+                roots.againstWall = true
+                local what = pick({ "Mason_A", "Mason_B", "ColumnBroken" })
+                stand(what, nearer * (size.deep / 2 - ROOTS_DEEP - THINGS[what].wide / 2), MASON_OUT)
+            else
+                stand("HandOpen", corner)
+                drain(sign * (wall - 11.6), z, if nearer == 1 then 180 else 0)
+                hasHand = true
+            end
+        end
+
+        -- The long places between the pillars.
+        local long: { number } = if isBoss then { -2 * TILE, 0, 2 * TILE } else { 0 }
+        local open: { number } = {}
+        for _, a in long do
+            if a == 0 and isDoorSide then
+                box("Walk", stripAt, -0.6, middle, STRIP, 1.2, RoomPlan.DoorWide)
+                put("HallsKit", "Bridge", sign * wall, 0, middle, yaw).againstWall = true
+                for _, half in { -1, 1 } do
+                    stand("Lamp", half * (RoomPlan.DoorWide / 2 + 1.8), 13)
+                end
+            else
+                table.insert(open, a)
+            end
+        end
+        if hasFace and #open > 0 then
+            stand("FaceFallen", table.remove(open, math.min(math.floor(rolls() * #open) + 1, #open)) :: number)
+        end
+        local left = table.clone(LONG :: any) :: { string }
+        if hasHand and not isBoss then
+            table.remove(left, table.find(left, "Hand"))
+        end
+        for _, a in open do
+            local what = pick(left)
+            table.remove(left, table.find(left, what))
+            if what == "Masons" then
+                stand("Mason_A", a - 6.2, MASON_OUT)
+                stand("Mason_B", a + 6.2, MASON_OUT)
+            elseif what == "Column" then
+                -- The drain is over it.
+                stand("ColumnFallen", a, COLUMN_OUT).againstWall = true
+                drain(sign * wall, middle + a, yaw)
+            else
+                stand("HandOpen", a - 4)
+                stand("Lamp", a + 9, 6)
+            end
+        end
+        -- And from the roof, between the beams.
+        for k = 1, size.deep / TILE, 2 do
+            local z = -(k - 0.5 + (if sign == 1 then 1 else 0)) * TILE
+            put("HallsKit", "RootsHanging", sign * (inner + STRIP * 0.45), size.high, z, yaw + rolls() * 40).hangs =
+                true
+        end
+    end
+
+    -- The great fallen face lies in every one of the halls, on one side of it.
+    local faceSide = if turn == 1 then -1 elseif turn == -1 then 1 elseif rolls() < 0.5 then -1 else 1
     for _, sign in { -1, 1 } do
+        if theme == "Drowned" then
+            drown(sign, sign == faceSide)
+            continue
+        end
         local isDoorSide = turn == sign
         local inner, wall = size.free / 2, size.wide / 2
         local channelAt = sign * (inner + CHANNEL / 2)
         local side = STRIP - CHANNEL
         local sideAt = sign * (inner + CHANNEL + side / 2)
         local yaw = -90 * sign
-        -- The metal (or the water) runs along the inner edge, and paving lies behind it.
+        -- The metal runs along the inner edge, and paving lies behind it.
         box("Metal", channelAt, -METAL_UNDER - 0.5, middle, CHANNEL, 1, size.deep)
         box("Floor", sign * (wall - side / 2 + thick / 2), -thick / 2, middle, side + thick, thick, size.deep)
         for k = 1, size.deep / TILE do
@@ -366,9 +592,57 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
             put("FoundryKit", "ChainHook", sign * (inner + STRIP * 0.3), size.high - 3, z, yaw).hangs = true
         end
     end
-    if hasFurnace then
-        local piece = put("FoundryKit", "Furnace", 0, 0, -size.deep, 0)
-        piece.glows, piece.againstWall, piece.solid = true, true, THINGS.Furnace
+    if great ~= nil then
+        local piece = put(if theme == "Foundry" then "FoundryKit" else "HallsKit", great, 0, 0, -size.deep, 0)
+        piece.glows, piece.againstWall, piece.solid = true, true, THINGS[great]
+    end
+    if great == "Weeper" then
+        for _, sign in { -1, 1 } do
+            for i = 2, #TEARS do
+                local from, to = TEARS[i - 1], TEARS[i]
+                table.insert(falls, {
+                    x = sign * from.side,
+                    y = from.high,
+                    z = -size.deep + from.out,
+                    yaw = 0,
+                    wide = TEAR_WIDE,
+                    foot = to.high,
+                    aside = sign * (to.side - from.side),
+                    out = to.out - from.out,
+                    splashes = i == #TEARS,
+                })
+            end
+        end
+    end
+    if theme == "Drowned" then
+        -- The dry walls, ahead and behind you: a lamp on each pillar, ivy between them, and where
+        -- nothing else is, the carving of the giants who walked into the river.
+        for _, wall in walls(size, turn) do
+            if wall.alongX == 0 then
+                continue
+            end
+            local function hang(name: string, a: number, y: number, out: number): Piece
+                local piece = put(
+                    "HallsKit",
+                    name,
+                    wall.x + wall.alongX * a,
+                    y,
+                    wall.z + math.cos(math.rad(wall.yaw)) * out,
+                    wall.yaw
+                )
+                piece.againstWall = true
+                return piece
+            end
+            for _, a in RoomPlan.piers(size, false, wall.hasDoor) do
+                hang("Sconce", a, SCONCE_HIGH, PIER_OUT).glows = true
+            end
+            for _, side in { -1, 1 } do
+                hang(pick({ "Ivy_A", "Ivy_B" }), side * 1.5 * TILE, size.high - IVY_UNDER, 0)
+            end
+            if not wall.hasDoor and great == nil then
+                hang("Relief", 0, 0, 0).glows = true
+            end
+        end
     end
     if theme == "Foundry" then
         -- The crane: its beam across the whole room on the two rails, a little shorter than the
@@ -384,8 +658,8 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
         local ladle = put("FoundryKit", "Ladle", x, y + 0.3, z, 0)
         ladle.glows, ladle.hangs, ladle.isCrane = true, true, true
     end
-    local clear = if hasFurnace then size.deep - THINGS.Furnace.deep else size.deep
-    return { size = size, clear = clear, pieces = pieces, boxes = boxes }
+    local clear = if great ~= nil then size.deep - THINGS[great].deep else size.deep
+    return { size = size, clear = clear, pieces = pieces, boxes = boxes, falls = falls, light = light }
 end
 
 -- How high the crane's rails run: their undersides.

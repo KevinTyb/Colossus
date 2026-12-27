@@ -1259,3 +1259,37 @@ Import first: open `~/Documents/TwoSentinels/TwoSentinels.fbx` in the 3D Importe
 
 - Is it clear which of the two attacks next?
 - Is it fun to get round the shield, or a nuisance?
+
+## Step 32: the Drowned Halls
+
+The second floor is no longer bare stone. A river runs along both sides of every room, and the stone masons who made the giants stand in it and still work.
+
+**Import first**: `~/Documents/HallsKit/HallsKit.fbx` into **ServerStorage > Art**, with the 3D Importer (Scale Unit = Stud), named `HallsKit`. Then run this once in the command bar, and save:
+
+```lua
+for _, p in game.ServerStorage.Art.HallsKit:GetDescendants() do if p:IsA("MeshPart") then p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end
+```
+
+It needs the `DungeonKit` from Step 27b too: that is what the walls and floors are made of.
+
+**To go straight there**: `TestDungeonRoom` 5 is the first of its rooms, 8 the Two Sentinels.
+
+**The rooms**
+
+- [ ] The dry floor in the middle is empty and as wide as in the Foundry. Dark water lies at both sides, behind a low edge of stone.
+- [ ] You can step into the water and out again anywhere. Where the way out is at a side, a bridge leads over it.
+- [ ] Every room has a fallen giant's face on one side, and a hand under a falling stream on the other.
+- [ ] No gaps under the walls, at the bridge or in the roof, and nothing flickers or floats.
+- [ ] Nobody can stand on the face, the hand or the masons.
+
+**The water and the light**
+
+- [ ] The streams come out of their openings and end in the river, not beside it.
+- [ ] Pale light comes down in one place where the roof is broken. It is soft at its edges.
+- [ ] The lamps give teal light on the walls near them.
+- [ ] In the boss's room the great face weeps. The water runs down its cheeks and falls into the trough.
+
+**Tell me**
+
+- Is it bright enough to fight in?
+- Is the falling water too loud next to the music?
