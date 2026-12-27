@@ -413,8 +413,6 @@ local function setUp(instance: Instance)
     prompt.MaxActivationDistance = TALK_DISTANCE
     prompt.RequiresLineOfSight = false
     prompt.KeyboardKeyCode = Enum.KeyCode.T
-    -- (X belongs to what they have for you: the Salvager's jobs.)
-    prompt.GamepadKeyCode = Enum.KeyCode.DPadLeft
     prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
     prompt.Parent = instance
     prompt.Triggered:Connect(function()

@@ -28,6 +28,8 @@ export type PlaylistId =
     | "GateLion"
     | "GateLionRage"
     | "GateLionIntro"
+    | "Dungeon"
+    | "DungeonBoss"
     | "GuardianAwakening"
     | "WardenVault"
     | "WardenDuel"
@@ -133,6 +135,14 @@ local playlists: { [PlaylistId]: Playlist } = {
     -- choice, with murmuring voices: "Afterworld Presence Constant 4" 9113048986.
     GateLionIntro = playlist(0.5, {
         { id = "rbxassetid://9125602748", name = "Heavenly Presence Eerie Choral Tones" },
+    }, true),
+    -- The Buried Foundry: only drums while the rooms are fought, and the whole orchestra for
+    -- its bosses (both APMOfficial, picked from their descriptions, unheard).
+    Dungeon = playlist(0.45, {
+        { id = "rbxassetid://9044583608", name = "Straight Through the Heart (Perc)" },
+    }, true),
+    DungeonBoss = playlist(0.55, {
+        { id = "rbxassetid://9043171470", name = "Edge Of Extinction" },
     }, true),
     -- Under the Guardian's awakening: a slow, swelling orchestral rise (APMOfficial,
     -- stand-in, also in the Caverns list). Kevin may send his own.

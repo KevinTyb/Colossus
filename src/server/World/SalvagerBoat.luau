@@ -8,9 +8,9 @@
     kit, blocks stand in.
 
     For the rest of the game:
-    - "ExpeditionGiver": an unseen block in him, where jobs are taken and paid (server
-      ExpeditionService, client ExpeditionController).
-    - "DialogueNpc" and "Salvager": his body. Beside it in the folder are his "Head", his "Arm"
+    - "ExpeditionGiver": an unseen block over his counter, where jobs are taken and paid (server
+      ExpeditionService, client ExpeditionController). There is nothing else to talk about.
+    - "Salvager": his body. Beside it in the folder are his "Head", his "Arm"
       and the "Bell", which the client moves (SalvagerController) round the points in the body's
       attributes Neck, Elbow and Hook. Its attribute "Facing" is the way he looks. "Paper1" and
       so on hang on the board behind him, one for each job of the day that isn't paid yet.
@@ -32,6 +32,8 @@ local STANDS = Vector3.new(0.09, 0.3, 1.52)
 local NECK, ELBOW = Vector3.new(0.09, 3.82, 1.58), Vector3.new(1.59, 2.74, 1.68)
 local HOOK = Vector3.new(-6.06, 9.11, 5.43)
 local LAMPS = { Vector3.new(-3.46, 7.81, 3.87), Vector3.new(2.84, 7.81, 3.87) }
+-- Over the front of the counter, left of him, so the prompt never covers his face.
+local JOBS = Vector3.new(-1.9, 2.5, 3.8)
 -- The pins in the board behind him, and the papers that hang on them.
 local PINS = { Vector3.new(-5.31, 6.15, -4.17), Vector3.new(-4.16, 6.15, -4.17), Vector3.new(-3.01, 6.15, -4.17) }
 local PAPER = Vector3.new(0.86, 1.15, 0.04)
@@ -164,17 +166,9 @@ function SalvagerBoat.build(ground: CFrame, parent: Instance)
     body:SetAttribute("Elbow", (ground * CFrame.new(ELBOW)).Position)
     body:SetAttribute("Hook", (ground * CFrame.new(HOOK)).Position)
     body:SetAttribute("Facing", ground.Rotation.ZVector)
-    body:SetAttribute("DialogueId", "Salvager")
-    local face = Instance.new("ObjectValue")
-    face.Name = "Face"
-    face.Value = pieces.head
-    face.Parent = body
-    CollectionService:AddTag(body, "DialogueNpc")
     CollectionService:AddTag(body, "Salvager")
 
-    -- Right in the middle of him, where the Talk prompt is, so the two always stand one above
-    -- the other.
-    CollectionService:AddTag(unseen("Jobs", ground:PointToObjectSpace(body.Position)), "ExpeditionGiver")
+    CollectionService:AddTag(unseen("Jobs", JOBS), "ExpeditionGiver")
 
     for index, pin in PINS do
         local hangs = CFrame.new(pin) * CFrame.Angles(0, 0, math.rad(PAPER_TILTS[index]))

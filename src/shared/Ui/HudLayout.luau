@@ -68,6 +68,14 @@ function HudLayout.bossBar(width: number, height: number): BarPlace
     return { x = wide / 2, y = high - 22 - HudLayout.BossBarHeight, width = BOSS_BAR_WIDEST }
 end
 
+-- Where a line about a run stands (the dungeon's room and clock): at the top, and under the
+-- boss's bar where that is there.
+function HudLayout.runLine(width: number, height: number): { x: number, y: number }
+    local bar = HudLayout.bossBar(width, height)
+    local high = height / HudLayout.compute(width, height).scale
+    return { x = bar.x, y = if bar.y > high / 2 then 16 else bar.y + HudLayout.BossBarHeight + 6 }
+end
+
 --[[
     How wide a card of writing is, for its longest line of so many letters: wide enough for a
     short line to stay whole, and never wider than the screen or than is easy to read.

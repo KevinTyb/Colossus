@@ -333,7 +333,8 @@ local function disconnectAll()
     table.clear(connections)
 end
 
-local function showBar(model: Model)
+-- `notches`: a dungeon boss brings its own.
+local function showBar(model: Model, notches: { number }?)
     local ui = bar
     if ui == nil then
         return
@@ -342,7 +343,7 @@ local function showBar(model: Model)
     disconnectAll()
     local display = model:GetAttribute("DisplayName")
     local title = model:GetAttribute("Title")
-    setNotches(ui.track, if isWarden(model) then WARDEN_NOTCHES else NOTCHES)
+    setNotches(ui.track, notches or (if isWarden(model) then WARDEN_NOTCHES else NOTCHES))
     ui.name.Text = if type(display) == "string" then display else model.Name
     ui.title.Text = if type(title) == "string" then title else ""
     setFill(ui, fraction(model), true)
@@ -379,6 +380,10 @@ local function hideBar(delay: number)
         end)
     end)
 end
+
+-- The dungeon's bosses use the same bar (DungeonController).
+BossController.showBar = showBar
+BossController.hideBar = hideBar
 
 -- The portcullis -------------------------------------------------------------------
 

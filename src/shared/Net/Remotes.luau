@@ -11,6 +11,7 @@
 ]]
 
 local Dialogue = require("../Config/Dialogue")
+local Dungeon = require("../Dungeon/Dungeon")
 local ExpeditionBoard = require("../Expeditions/ExpeditionBoard")
 local GuardianGift = require("../Restoration/GuardianGift")
 local Inventory = require("../Inventory/Inventory")
@@ -33,6 +34,7 @@ export type StateSnapshot = {
     wearing: Wearing.Wearing,
     expeditions: ExpeditionBoard.State,
     guardianGift: GuardianGift.State,
+    dungeon: Dungeon.Best,
 }
 
 -- One XP orb as the server sends it to its owner's client.
@@ -149,6 +151,13 @@ local Remotes = {
     -- Client -> server: the light of the Guardian's daily gift has fallen into the bowl, and the
     -- player takes what is in it. No arguments; the server checks where they stand and the day.
     GuardianGift = "GuardianGift",
+    -- The dungeon (server DungeonService). Client to server: "In" at the door, or "Up" at the
+    -- light after a boss. Server to client: "Enter" and "Leave" (black screen), "Arrived" and
+    -- "Left"; "Room" (its number, seconds so far, where the gate falls), "Wave" (where they come
+    -- out, in how many seconds), "Count" (machines left), "Boss" (name, title, where it calls for
+    -- help), "BossHealth" (share left), "Cleared" (number, seconds), "Light" (where), "Open"
+    -- (where the gate lifts); and "Over" (rooms, seconds, whether it is their best).
+    Dungeon = "Dungeon",
 }
 
 return table.freeze(Remotes)
