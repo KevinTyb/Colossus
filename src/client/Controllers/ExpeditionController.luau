@@ -2,8 +2,9 @@
 
 --[[
     The expeditions, taken at the Salvager's counter in the Camp (tagged "ExpeditionGiver"): the
-    day's three jobs on the left, and what the chosen one asks and pays on the right (Menu).
-    There are none before the Groundskeeper is awake; talking to him says so.
+    day's three jobs on the left, and what the chosen one asks and pays on the right (Menu). The
+    second page is what he sells this week (GoodsPage). There is nothing before the Groundskeeper
+    is awake.
 
     It only shows what the server last sent and asks it to take a job or to pay for one. The
     server checks everything again (ExpeditionService).
@@ -16,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Areas = require(Shared:WaitForChild("World"):WaitForChild("Areas"))
+local BladeColours = require(Config:WaitForChild("BladeColours"))
 local ExpeditionBoard = require(Shared:WaitForChild("Expeditions"):WaitForChild("ExpeditionBoard"))
 local Expeditions = require(Config:WaitForChild("Expeditions"))
 local Inventory = require(Shared:WaitForChild("Inventory"):WaitForChild("Inventory"))
@@ -27,6 +29,7 @@ local UiArt = require(Config:WaitForChild("UiArt"))
 local ExpeditionDay = require(script.Parent.ExpeditionDay)
 local ExpeditionPieces = require(script.Parent.ExpeditionPieces)
 local ExpeditionPylons = require(script.Parent.ExpeditionPylons)
+local GoodsPage = require(script.Parent.GoodsPage)
 local Look = require(script.Parent.Look)
 local Menu = require(script.Parent.Menu)
 local StateController = require(script.Parent.StateController)
@@ -44,6 +47,7 @@ local ExpeditionController = {}
 local prompts: { [Instance]: ProximityPrompt } = {}
 local openAt: BasePart? = nil
 local remote: RemoteEvent? = nil
+local goodsRemote: RemoteEvent? = nil
 local lastClick = 0
 
 local function ask(action: "Take" | "Hand", id: TemplateId)
@@ -51,6 +55,14 @@ local function ask(action: "Take" | "Hand", id: TemplateId)
     if remote ~= nil and now - lastClick >= CLICK_COOLDOWN then
         lastClick = now
         remote:FireServer(action, id)
+    end
+end
+
+local function askGoods(action: "Buy" | "Wear", choice: BladeColours.Choice)
+    local now = os.clock()
+    if goodsRemote ~= nil and now - lastClick >= CLICK_COOLDOWN then
+        lastClick = now
+        goodsRemote:FireServer(action, choice)
     end
 end
 
@@ -139,10 +151,13 @@ local function writeButton(view: View, paper: Menu.Paper)
     end
 end
 
-local function content(_tab: string): Menu.Content
+local function content(tab: string): Menu.Content
     local state = StateController.get()
     if state == nil then
         return { rows = {}, write = function() end }
+    end
+    if tab == "Goods" then
+        return GoodsPage.content(state, askGoods)
     end
     local rows: { Menu.Row } = {
         { name = "Expeditions", isTitle = true },
@@ -176,7 +191,10 @@ local function content(_tab: string): Menu.Content
 end
 
 local function tabs(): { Menu.Tab }
-    return { { id = "Expeditions", name = "Expeditions", icon = "IconGuide" } }
+    return {
+        { id = "Expeditions", name = "Jobs", icon = "IconGuide" },
+        { id = "Goods", name = "Goods", icon = "IconBlade" },
+    }
 end
 
 local function isNear(part: BasePart): boolean
@@ -191,6 +209,7 @@ end
 function ExpeditionController.start(remotes: Folder)
     local event = remotes:WaitForChild(Remotes.Expedition) :: RemoteEvent
     remote = event
+    goodsRemote = remotes:WaitForChild(Remotes.Goods) :: RemoteEvent
     local menu = Menu.new("Expeditions", tabs, content)
 
     local function setUp(instance: Instance)

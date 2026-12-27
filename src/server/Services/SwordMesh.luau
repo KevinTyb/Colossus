@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local SwordConfig = require(ReplicatedStorage.Shared.Config.SwordConfig)
+local BladeColours = require(ReplicatedStorage.Shared.Config.BladeColours)
 local SwordLooks = require(ReplicatedStorage.Shared.Config.SwordLooks)
 
 local SwordMesh = {}
@@ -77,7 +78,29 @@ export type Options = {
     holster: Holster?,
     -- The look its owner wears; their own blade if left out.
     look: SwordLooks.Look?,
+    -- The colour of its light, if not the look's own.
+    colour: BladeColours.Colour?,
 }
+
+type Light = { aura: Color3, glow: Color3, second: Color3 }
+
+-- The colours of a sword's aura, its seams and gems, and the second strand of the aura: those of
+-- the colour its owner bought, or of its look, or the usual ones.
+local function lightOf(look: SwordLooks.Look?, colour: BladeColours.Colour?, fused: boolean): Light
+    if colour ~= nil then
+        return {
+            aura = Color3.fromHex(colour.aura),
+            glow = Color3.fromHex(colour.glow),
+            second = Color3.fromHex(colour.second),
+        }
+    end
+    local aura = Color3.fromHex(if look ~= nil and look.aura ~= nil then look.aura else SwordConfig.AuraColorHex)
+    return {
+        aura = aura,
+        glow = if look ~= nil and look.glow ~= nil then Color3.fromHex(look.glow) elseif fused then aura else TEAL,
+        second = Color3.fromHex(if look ~= nil and look.second ~= nil then look.second else SwordConfig.DarkColorHex),
+    }
+end
 
 --[[
     Clones the tier's sword into the character's right hand. `level` sets how strong the
@@ -99,8 +122,8 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, opt
     if template == nil then
         return nil
     end
-    local auraColor = Color3.fromHex(if look ~= nil and look.aura ~= nil then look.aura else SwordConfig.AuraColorHex)
-    local second = Color3.fromHex(if look ~= nil and look.second ~= nil then look.second else SwordConfig.DarkColorHex)
+    local light = lightOf(look, options.colour, fused)
+    local auraColor, second = light.aura, light.second
     local gripHolder = SwordMesh.gripFor(character, holster)
     if gripHolder == nil then
         return nil
@@ -194,7 +217,7 @@ function SwordMesh.build(swordTier: number, level: number, character: Model, opt
     -- The awakened blade turns menacing: its seams and gems burn ember red, a red glow
     -- hugs the blade, it lights its surroundings and sheds dark embers. (Another look keeps
     -- its own light, and sheds that.)
-    local glow = if look ~= nil and look.glow ~= nil then Color3.fromHex(look.glow) elseif fused then auraColor else TEAL
+    local glow = light.glow
     local seams = placed.Seams
     seams.Material = Enum.Material.Neon
     seams.Color = glow

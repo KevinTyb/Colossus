@@ -925,3 +925,29 @@ You need a save in which the Gate Lion is beaten. Three switches sit on Workspac
 
 - [ ] Is it fun? Is one floor too easy, right, or too hard at your level? Which room or boss was the worst?
 - [ ] Is a floor too long or too short? (Playing it with the switches off, look at the time on the result.)
+
+## Step 24: the Salvager's weekly goods
+
+Something to do with all the material a finished player carries around. Every week he has five colours for your blade: one cheap, three that take most of a full storage, and one that also takes things you have to make first. Everybody sees the same five, and on Monday (midnight UTC) come five others. There are fifteen, so after three weeks they come round again. **Nothing to import.**
+
+`TestExpeditionDay` (Workspace, under **Attributes**) turns the weeks too: put 7 more on it, and he has next week's goods.
+
+**Buying**
+
+- [ ] His menu has two pages now: Jobs and Goods.
+- [ ] Goods shows five colours, each with a small stone in its colour, and a line says when the next ones come.
+- [ ] Choose one: on the right your own sword turns slowly in that colour. Is it easy to see, and all of it in the picture?
+- [ ] The price shows how much of each you have. What you have too little of is red, and then you can't buy it.
+- [ ] "Buy it" takes the material. The blade in your hand changes at once, the bell rings, and he has a word about it.
+
+**Wearing**
+
+- [ ] The Journal has a page called Looks, with your titles, your swords and your colours. (Titles and swords stood on Echo's page before.)
+- [ ] Change the colour there, on both of your swords. "Its own colour" brings back the red.
+- [ ] Swing, charge and dive: everything the sword leaves in the air has its colour. So do the seams, the gems and the light it throws.
+- [ ] Leave and come back: your colours and your choice are still there. Another player sees your colour too.
+
+**What I would like to know**
+
+- [ ] Which colours do you like, and which should go or change?
+- [ ] Are the prices right? They should be something to save up for, not something to grind.

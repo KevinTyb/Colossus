@@ -57,7 +57,8 @@ function ExpeditionService.today(): number
 end
 local today = ExpeditionService.today
 
-local function atCounter(player: Player): boolean
+-- Whether they stand at the Salvager's counter.
+function ExpeditionService.atCounter(player: Player): boolean
     for _, counter in CollectionService:GetTagged("ExpeditionGiver") do
         if counter:IsA("BasePart") and Proximity.distanceTo(player, counter) <= Expeditions.GiverReach + SLACK then
             return true
@@ -65,6 +66,8 @@ local function atCounter(player: Player): boolean
     end
     return false
 end
+
+local atCounter = ExpeditionService.atCounter
 
 local function atSpot(player: Player, job: Expeditions.Job, spot: number): boolean
     if job.template == "Restore" then

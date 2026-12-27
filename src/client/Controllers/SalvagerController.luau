@@ -3,8 +3,8 @@
 --[[
     The Salvager's bit of life, on this player's own screen (server World/SalvagerBoat): his
     head follows you, he waves his brass arm and calls something out as you walk up, and he has
-    a word when you take a job. When he pays you he rings the bell. What he says and how he
-    moves is in Config/Salvager.
+    a word when you take a job. When he pays you or you buy something he rings the bell. What he
+    says and how he moves is in Config/Salvager.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -17,6 +17,7 @@ local Config = Shared:WaitForChild("Config")
 local Expeditions = require(Config:WaitForChild("Expeditions"))
 local Salvager = require(Config:WaitForChild("Salvager"))
 local Sfx = require(Config:WaitForChild("Sfx"))
+local WeeklyGoods = require(Shared:WaitForChild("Expeditions"):WaitForChild("WeeklyGoods"))
 
 local ExpeditionDay = require(script.Parent.ExpeditionDay)
 local Look = require(script.Parent.Look)
@@ -55,6 +56,8 @@ local wasNear = false
 -- The newest thing he says: an older one steps aside for it.
 local saying = 0
 local seen: { [TemplateId]: Status } = {}
+-- How many colours they owned when the state last changed.
+local ownedBefore: number? = nil
 local seenDay = -1
 
 local function turn(piece: Piece, by: CFrame)
@@ -135,13 +138,28 @@ local function hangPapers()
     end
 end
 
--- A job just taken, or one just paid: he has a word about it.
+local function ring()
+    rangAt = os.clock()
+    local he = him
+    if he ~= nil then
+        SoundPlayer.play(Sfx.salvagerBell, he.bell.part)
+    end
+end
+
+-- A job just taken, or one just paid, or something bought: he has a word about it.
 local function watchJobs()
-    if StateController.get() == nil then
+    local state = StateController.get()
+    if state == nil then
         return
     end
     hangPapers()
     local day = ExpeditionDay.today()
+    local owned = #WeeklyGoods.ownedColours(state.goods)
+    if ownedBefore ~= nil and owned > ownedBefore then
+        say(Salvager.pick(Salvager.sold, owned))
+        ring()
+    end
+    ownedBefore = owned
     for _, id: TemplateId in Expeditions.order do
         local view = ExpeditionDay.view(id)
         if view == nil then
@@ -156,11 +174,7 @@ local function watchJobs()
             say(Salvager.pick(Salvager.taken[id], day))
         elseif before == "Ready" and now ~= "Ready" then
             say(Salvager.pick(Salvager.paid, day))
-            rangAt = os.clock()
-            local he = him
-            if he ~= nil then
-                SoundPlayer.play(Sfx.salvagerBell, he.bell.part)
-            end
+            ring()
         end
         -- (No greeting on top of that when you come back in a moment.)
         calledAt = os.clock()

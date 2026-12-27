@@ -20,6 +20,7 @@ local PlayerFlags = require("../Config/PlayerFlags")
 local QuestItemSet = require("../QuestItems/QuestItemSet")
 local Restoration = require("../Restoration/Restoration")
 local Wearing = require("../PlayerData/Wearing")
+local WeeklyGoods = require("../Expeditions/WeeklyGoods")
 
 export type StateSnapshot = {
     inventory: Inventory.Items,
@@ -35,6 +36,7 @@ export type StateSnapshot = {
     expeditions: ExpeditionBoard.State,
     guardianGift: GuardianGift.State,
     dungeon: Dungeon.Best,
+    goods: WeeklyGoods.State,
 }
 
 -- One XP orb as the server sends it to its owner's client.
@@ -158,6 +160,9 @@ local Remotes = {
     -- help), "BossHealth" (share left), "Cleared" (number, seconds), "Light" (where), "Open"
     -- (where the gate lifts); and "Over" (rooms, seconds, whether it is their best).
     Dungeon = "Dungeon",
+    -- Client -> server: the Salvager's weekly goods (action: "Buy" | "Wear", colour: string,
+    -- BladeColours.Choice). "Buy" is done at his counter, "Wear" anywhere.
+    Goods = "Goods",
 }
 
 return table.freeze(Remotes)

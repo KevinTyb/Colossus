@@ -5,9 +5,10 @@
 
     Press J (keyboard), D-pad up (gamepad) or its button (touch) to open it. The Satchel holds
     what you carry and what it is for. Discoveries are the ten hidden things, with a hint for
-    those still missing. Once Echo is awake it has a page: the titles and the swords you can
-    wear, what Echo does for you, and the old writing only Echo can read. The Guide holds the
-    controls and the basics, the same as the notice board in the Camp.
+    those still missing. Looks (LooksPage) are the titles, swords and colours you can wear, once
+    you have any. Once Echo is awake it has a page: what Echo does for you, and the old writing
+    only Echo can read. The Guide holds the controls and the basics, the same as the notice board
+    in the Camp.
 
     A find shows a short card, and once a discovery is in the Journal its Examine prompt is
     hidden for this player.
@@ -26,20 +27,19 @@ local Journal = require(Shared:WaitForChild("Discoveries"):WaitForChild("Journal
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 local Satchel = require(Shared:WaitForChild("Ui"):WaitForChild("Satchel"))
-local SwordLooks = require(Shared:WaitForChild("Config"):WaitForChild("SwordLooks"))
-local Titles = require(Shared:WaitForChild("Progression"):WaitForChild("Titles"))
 local UiArt = require(Shared:WaitForChild("Config"):WaitForChild("UiArt"))
 local Writings = require(Shared:WaitForChild("Config"):WaitForChild("Writings"))
 
 local InputKind = require(script.Parent.InputKind)
 local Look = require(script.Parent.Look)
+local LooksPage = require(script.Parent.LooksPage)
 local Menu = require(script.Parent.Menu)
 local Screens = require(script.Parent.Screens)
 local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
 
 type State = Remotes.StateSnapshot
-export type TabId = "Satchel" | "Discoveries" | "Echo" | "Guide"
+export type TabId = "Satchel" | "Discoveries" | "Looks" | "Echo" | "Guide"
 
 local ACTION = "Journal"
 local CARD_SECONDS = 6
@@ -52,8 +52,6 @@ local JournalController = {}
 local menu: Menu.Menu? = nil
 local cardGui: ScreenGui? = nil
 local cardGeneration = 0
-local wearTitle: RemoteEvent? = nil
-local wearBlade: RemoteEvent? = nil
 
 -- The rest of a line's id after `prefix`, or nil when it starts with something else.
 local function after(id: string, prefix: string): string?
@@ -153,40 +151,7 @@ local function discoveriesContent(state: State): Menu.Content
 end
 
 local function echoContent(state: State): Menu.Content
-    local rows: { Menu.Row } = { { name = "Titles" } }
-    local worn = Titles.worn(state.wearing.title, state.flags, state.discoveries)
-    for _, title in Titles.earned(state.flags, state.discoveries) do
-        local isWorn = worn ~= nil and worn.id == title.id
-        table.insert(rows, {
-            id = `Title:{title.id}`,
-            name = title.name,
-            icon = if isWorn then DONE else OPEN,
-            note = if isWorn then "Worn" else nil,
-            noteColor = Look.Light,
-        })
-    end
-    table.insert(rows, {
-        id = "Title:None",
-        name = "No title",
-        icon = if worn == nil then DONE else OPEN,
-        note = if worn == nil then "Worn" else nil,
-        noteColor = Look.Light,
-    })
-    table.insert(rows, { name = "Your sword" })
-    local blade = SwordLooks.worn(state.wearing.blade, state.flags)
-    for _, look in SwordLooks.all do
-        if SwordLooks.isEarned(look.id, state.flags) then
-            local isWorn = look.id == blade.id
-            table.insert(rows, {
-                id = `Blade:{look.id}`,
-                name = look.name,
-                icon = if isWorn then DONE else OPEN,
-                note = if isWorn then "Worn" else nil,
-                noteColor = Look.Light,
-            })
-        end
-    end
-    table.insert(rows, { name = "What Echo gives you" })
+    local rows: { Menu.Row } = { { name = "What Echo gives you" } }
     for i, gift in EchoGifts.all do
         table.insert(rows, { id = `Gift:{i}`, name = gift.name, icon = "IconOwl" })
     end
@@ -203,29 +168,6 @@ local function echoContent(state: State): Menu.Content
         })
     end
 
-    local function writeTitle(id: string, paper: Menu.Paper)
-        local name, earnedBy = "No title", "Nothing over your name but the sky."
-        for _, title in Titles.earned(state.flags, state.discoveries) do
-            if title.id == id then
-                name, earnedBy = title.name, title.earnedBy
-            end
-        end
-        paper.title(name)
-        paper.rule()
-        paper.body(earnedBy)
-        if id ~= "None" then
-            paper.quiet("Other players see it over your name.")
-        end
-    end
-    local function writeBlade(id: string, paper: Menu.Paper)
-        for _, look in SwordLooks.all do
-            if look.id == id then
-                paper.portrait("IconBlade", look.name, "")
-                paper.rule()
-                paper.body(look.line)
-            end
-        end
-    end
     local function writeWriting(id: string, paper: Menu.Paper)
         for _, writing in Writings.all do
             if writing.id == id then
@@ -246,13 +188,8 @@ local function echoContent(state: State): Menu.Content
     return {
         rows = rows,
         write = function(rowId, paper)
-            local title, look = after(rowId, "Title:"), after(rowId, "Blade:")
             local gift, writing = after(rowId, "Gift:"), after(rowId, "Writing:")
-            if title ~= nil then
-                writeTitle(title, paper)
-            elseif look ~= nil then
-                writeBlade(look, paper)
-            elseif gift ~= nil then
+            if gift ~= nil then
                 local given = EchoGifts.all[tonumber(gift) or 1]
                 paper.portrait("IconOwl", given.name, "")
                 paper.rule()
@@ -261,24 +198,7 @@ local function echoContent(state: State): Menu.Content
                 writeWriting(writing, paper)
             end
         end,
-        foot = function(rowId, paper)
-            local title, look = after(rowId, "Title:"), after(rowId, "Blade:")
-            if title == nil and look == nil then
-                return
-            end
-            local remote = if title ~= nil then wearTitle else wearBlade
-            local choice = title or look
-            local current: string = if title ~= nil then (if worn ~= nil then worn.id else "None") else blade.id
-            if choice == current then
-                paper.button("Worn now", "Stone", nil)
-            else
-                paper.button("Wear it", "Go", function()
-                    if remote ~= nil then
-                        remote:FireServer(choice)
-                    end
-                end)
-            end
-        end,
+        foot = nil,
     }
 end
 
@@ -318,6 +238,9 @@ local function tabs(): { Menu.Tab }
         { id = "Discoveries", name = "Discoveries", icon = "IconJournal" },
     }
     local state = StateController.get()
+    if state ~= nil and LooksPage.isThere(state) then
+        table.insert(all, { id = "Looks", name = "Looks", icon = "IconBlade" })
+    end
     if state ~= nil and state.flags[OWL_FLAG] == true then
         table.insert(all, { id = "Echo", name = "Echo", icon = "IconOwl" })
     end
@@ -331,6 +254,8 @@ local function contentOf(tab: string): Menu.Content
         return guideContent()
     elseif tab == "Discoveries" then
         return discoveriesContent(state)
+    elseif tab == "Looks" then
+        return LooksPage.content(state)
     elseif tab == "Echo" then
         return echoContent(state)
     end
@@ -457,8 +382,7 @@ function JournalController.start(remotes: Folder)
 
     ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.J, Enum.KeyCode.DPadUp)
 
-    wearTitle = remotes:WaitForChild(Remotes.WearTitle) :: RemoteEvent
-    wearBlade = remotes:WaitForChild(Remotes.WearBlade) :: RemoteEvent
+    LooksPage.start(remotes)
     local discovered = remotes:WaitForChild(Remotes.Discovered) :: RemoteEvent
     discovered.OnClientEvent:Connect(function(id: unknown, xp: unknown, completed: unknown)
         if Discoveries.isDiscoveryId(id) and type(xp) == "number" then

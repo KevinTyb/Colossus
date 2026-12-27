@@ -1,9 +1,9 @@
 --!strict
 
 --[[
-    The Salvager, who hands out the expeditions in the Camp: the short things he calls out as
-    you come and go (what he says when you talk to him is in Config/Dialogue), and how his
-    head and his brass arm move. Pure: tested in Lune.
+    The Salvager, who hands out the expeditions in the Camp and sells his weekly goods: the
+    short things he calls out as you come and go, and how his head and his brass arm move. Pure:
+    tested in Lune.
 ]]
 
 local Expeditions = require("./Expeditions")
@@ -26,7 +26,10 @@ local met: { [Mood]: { string } } = {
         "Ah, there you are. The valley broke a few more things.",
     },
     Busy = { "Still at it? Good. Things worth finding are never on top." },
-    Over = { "That's the lot for today. Come back tomorrow." },
+    Over = {
+        "That's the lot for today. Come back tomorrow.",
+        "No more work today. The jars are still for sale, mind.",
+    },
 }
 
 local taken: { [TemplateId]: { string } } = {
@@ -50,11 +53,18 @@ local paid: { string } = {
     "Back in one piece? Then that's two good things today.",
 }
 
+local sold: { string } = {
+    "Rub it in along the edge. Not with your thumb.",
+    "Heavy bags in, one small jar out. A fair trade.",
+    "It suits you. I'd say that anyway, but it does.",
+}
+
 local Salvager = {}
 
 Salvager.met = met
 Salvager.taken = taken
 Salvager.paid = paid
+Salvager.sold = sold
 
 -- He sees you from this near (studs), and calls out to you when you come this near. The next
 -- time not before this many seconds have passed.

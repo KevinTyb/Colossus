@@ -31,6 +31,7 @@ local QuestItemSet = require(Shared.QuestItems.QuestItemSet)
 local Remotes = require(Shared.Net.Remotes)
 local Restoration = require(Shared.Restoration.Restoration)
 local Titles = require(Shared.Progression.Titles)
+local WeeklyGoods = require(Shared.Expeditions.WeeklyGoods)
 
 local Net = require(script.Parent.Net)
 
@@ -202,6 +203,7 @@ function PlayerDataService.replicate(player: Player)
         expeditions = ExpeditionBoard.snapshot(data.Expeditions),
         guardianGift = table.clone(data.GuardianGift),
         dungeon = table.clone(data.Dungeon),
+        goods = WeeklyGoods.snapshot(data.Goods),
     }
     local title = Titles.worn(data.Wearing.title, data.Flags, data.Discoveries)
     player:SetAttribute(TITLE_ATTRIBUTE, if title ~= nil then title.name else nil)

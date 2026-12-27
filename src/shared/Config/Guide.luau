@@ -70,6 +70,7 @@ Guide.Sections = table.freeze({
             "Lost pieces glint in the ground, and the scanner finds them.",
             "A pylon that can be mended sparks. Bring what it needs.",
             "A job you have taken can still be finished the day after.",
+            "He also sells colours for your blade, for a lot of material. He has five others every Monday. The Journal keeps yours, under Looks.",
         }),
     }),
     table.freeze({

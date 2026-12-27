@@ -16,9 +16,11 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BladeColours = require(Shared:WaitForChild("Config"):WaitForChild("BladeColours"))
 local MenuLayout = require(Shared:WaitForChild("Ui"):WaitForChild("MenuLayout"))
 local UiArt = require(Shared:WaitForChild("Config"):WaitForChild("UiArt"))
 
+local BladeView = require(script.Parent.BladeView)
 local InputKind = require(script.Parent.InputKind)
 local Look = require(script.Parent.Look)
 local Screens = require(script.Parent.Screens)
@@ -29,6 +31,8 @@ export type Row = {
     id: string?,
     name: string,
     icon: UiArt.SpriteName?,
+    -- A small stone of this colour in place of an icon.
+    swatch: Color3?,
     note: string?,
     noteColor: Color3?,
     -- A note that small screens can do without.
@@ -47,6 +51,8 @@ export type Paper = {
     body: (string, Color3?) -> (),
     quiet: (string) -> (),
     rule: () -> (),
+    -- Your own sword in this colour (BladeView).
+    blade: (BladeColours.Colour) -> (),
     -- A small mark or icon with words, and a note at the end of the line.
     line: (UiArt.SpriteName, string, string?, Color3?) -> (),
     button: (string, Look.KeyKind, (() -> ())?) -> (),
@@ -112,8 +118,8 @@ local function scroller(parent: Instance, name: string): ScrollingFrame
     return scroll
 end
 
--- The tools a page is written with. `k` is how much bigger than usual its letters are.
-local function paper(parent: Instance, isSmall: boolean): Paper
+-- The tools a page of this width is written with. `k` is how much bigger than usual its letters are.
+local function paper(parent: Instance, isSmall: boolean, wide: number): Paper
     local order = 0
     local function nextOrder(): number
         order += 1
@@ -158,6 +164,14 @@ local function paper(parent: Instance, isSmall: boolean): Paper
         end,
         rule = function()
             Look.rule(parent, nextOrder())
+        end,
+        blade = function(colour)
+            local high = if isSmall then 96 else 124
+            local holder = Look.holder("BladeView", parent)
+            holder.LayoutOrder = nextOrder()
+            holder.Size = UDim2.new(1, 0, 0, high)
+            Look.smoke(holder, "Smoke", 0, 0)
+            BladeView.fill(holder, wide, high, colour)
         end,
         line = function(icon, value, note, color)
             local size = 26 * k
@@ -248,10 +262,10 @@ function Menu.new(name: string, tabs: () -> { Tab }, contentOf: (string) -> Cont
         scroll.CanvasPosition = Vector2.zero
         local footHeight = 0
         if id ~= nil then
-            show.write(id, paper(scroll, fit.small))
+            show.write(id, paper(scroll, fit.small, fit.page.width))
             local writeFoot = show.foot
             if writeFoot ~= nil then
-                writeFoot(id, paper(bottom, fit.small))
+                writeFoot(id, paper(bottom, fit.small, fit.page.width))
                 footHeight = if #bottom:GetChildren() > 1 then (if fit.small then 84 else 64) else 0
             end
         end
@@ -309,6 +323,22 @@ function Menu.new(name: string, tabs: () -> { Tab }, contentOf: (string) -> Cont
             icon.ZIndex = 2
             icon.ImageTransparency = if row.isDim then 0.45 else 0
             start += size + 11
+        elseif row.swatch ~= nil then
+            local stone = Instance.new("Frame")
+            stone.Name = "Swatch"
+            stone.AnchorPoint = Vector2.new(0.5, 0.5)
+            stone.Position = UDim2.new(0, start + 9 * k, 0.5, 0)
+            stone.Size = UDim2.fromOffset(12 * k, 12 * k)
+            stone.Rotation = 45
+            stone.BorderSizePixel = 0
+            stone.BackgroundColor3 = row.swatch
+            stone.ZIndex = 2
+            local edge = Instance.new("UIStroke")
+            edge.Color = Look.Brass
+            edge.Thickness = 1
+            edge.Parent = stone
+            stone.Parent = button
+            start += 18 * k + 11
         end
         local note = if isSmall and row.isAside then nil else row.note
         local label = Look.text(button, row.name, "Name", {
