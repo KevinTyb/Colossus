@@ -1148,7 +1148,7 @@ If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. A 
 - [ ] Pieces of different sets go together, without gaps between them. The shoulders belong to the arms.
 - [ ] The Restorers' mantle and the Daughter's coat are stiff. Run, jump and dash in them: tell me if the legs come through so much that it bothers you.
 - [ ] Bend and run: nothing of your own arms, legs or body sticks out of a finished piece, and all of it is back when you take the piece off.
-- [ ] A helmet hides your hair and hat, and they come back when you take it off. The Daughter's Circlet leaves your hair as it is.
+- [ ] A helmet hides your hair and hat, and they come back when you take it off. The Daughter's Circlet and the Gearwright's Eyeglass leave your hair as it is.
 - [ ] Your sword and pick still hang on your back without cutting through the armour.
 
 **In the Journal**

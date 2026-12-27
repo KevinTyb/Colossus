@@ -284,6 +284,7 @@ local looks: { [Armour.SetId]: Look } = {
     },
     Gearwright = {
         name = "The Gearwright's armour",
+        keepsHair = true,
         pieces = {
             Helmet = {
                 name = "Gearwright's Eyeglass",
