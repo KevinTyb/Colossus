@@ -6,17 +6,16 @@
     sold for Robux, and the game shows its chances.
     Pure: tested in Lune. The server rolls.
 
-    Each boss has a set of its own in five rarities, each a better version of the one before.
-    Restorer is one more set, which no boss made.
+    Every set is of one rarity (Dungeon/ArmourSets) and has four pieces, which come one at a time
+    and from any boss. They can be worn mixed.
 ]]
 
-local Dungeon = require("./Dungeon")
+local ArmourSets = require("./ArmourSets")
 local Inventory = require("../Inventory/Inventory")
 
 export type SlotId = "Helmet" | "Chest" | "Arms" | "Legs"
-export type RarityId = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Restorer"
--- Whose set it is: a boss's, or the Restorers' own.
-export type SetId = Dungeon.BossId | "Restorer"
+export type RarityId = ArmourSets.RarityId
+export type SetId = ArmourSets.SetId
 
 export type Rarity = {
     id: RarityId,
@@ -26,13 +25,16 @@ export type Rarity = {
 }
 export type Piece = { set: SetId, slot: SlotId, rarity: RarityId }
 
--- A player's armour, as saved. Pieces are written as their key ("ScrapKing.Helmet.Rare").
+-- A player's armour, as saved. Pieces are written as their key ("ScrapKing.Helmet").
 export type State = {
     owned: { [string]: boolean },
     worn: { [SlotId]: string },
     -- Bosses beaten since the last Legendary piece.
     dry: number,
 }
+
+-- The week it is, which decides what sets there are (ArmourSets.open).
+export type Week = { number: number, tryOut: number? }
 
 -- What a boss leaves behind: a piece, new or not, or only resources.
 export type Drop = { piece: Piece?, isNew: boolean, resources: Inventory.Cost? }
@@ -69,6 +71,8 @@ Armour.CertainAfter = 120
 -- What a boss leaves when it leaves no piece, times the floor.
 local ONLY: Inventory.Cost = table.freeze({ Iron = 60, Copper = 40, MechanicalScrap = 40 })
 local MOST_FLOORS = 5
+-- A piece this rare is always one they don't have, as long as there is one.
+local NEVER_DOUBLE: { [RarityId]: boolean? } = { Legendary = true, Restorer = true }
 
 local byId: { [string]: Rarity } = {}
 for _, rarity in rarities do
@@ -79,25 +83,17 @@ function Armour.rarity(id: RarityId): Rarity
     return byId[id]
 end
 
+function Armour.isRarity(id: unknown): boolean
+    return type(id) == "string" and byId[id] ~= nil
+end
+
 -- The chance (in a hundred) of each rarity on this floor.
 function Armour.chances(floor: number): { number }
     return CHANCES[math.clamp(floor, 1, #CHANCES)]
 end
 
 function Armour.key(piece: Piece): string
-    return `{piece.set}.{piece.slot}.{piece.rarity}`
-end
-
-local function isSet(id: string): boolean
-    if id == "Restorer" then
-        return true
-    end
-    for _, boss in Dungeon.bosses do
-        if boss.id == id then
-            return true
-        end
-    end
-    return false
+    return `{piece.set}.{piece.slot}`
 end
 
 -- The piece a key stands for, or nil if there is none like it.
@@ -106,12 +102,9 @@ function Armour.piece(key: unknown): Piece?
         return nil
     end
     local parts = string.split(key, ".")
-    local set, slot, rarity = parts[1], parts[2], parts[3]
-    if #parts ~= 3 or not isSet(set) or byId[rarity] == nil or table.find(slots, slot :: any) == nil then
-        return nil
-    end
-    -- The Restorers' set has one rarity, and it is only theirs.
-    if (set == "Restorer") ~= (rarity == "Restorer") then
+    local set, slot = parts[1], parts[2]
+    local rarity = ArmourSets.rarity(set)
+    if #parts ~= 2 or rarity == nil or table.find(slots, slot :: any) == nil then
         return nil
     end
     return { set = set :: any, slot = slot :: any, rarity = rarity :: any }
@@ -138,10 +131,55 @@ local function rarityFor(floor: number, dry: number, roll: number): RarityId?
 end
 
 --[[
-    What this boss leaves for this player, and writes it into their armour. `roll` gives numbers
-    in [0, 1). A piece they have already breaks up into resources by itself.
+    Gives them this piece. If they have it already it breaks up into resources by itself.
 ]]
-function Armour.drop(state: State, boss: Dungeon.BossId, floor: number, roll: () -> number): Drop
+function Armour.give(state: State, piece: Piece): Drop
+    local key = Armour.key(piece)
+    if state.owned[key] then
+        return { piece = piece, isNew = false, resources = Armour.rarity(piece.rarity).double }
+    end
+    state.owned[key] = true
+    return { piece = piece, isNew = true, resources = nil }
+end
+
+-- A piece of this rarity in this week: two more rolls say of which set, and where it is worn.
+function Armour.pieceOf(rarity: RarityId, week: Week, roll: () -> number): Piece
+    local slot: SlotId = slots[math.min(math.floor(roll() * #slots) + 1, #slots)]
+    return { set = ArmourSets.pick(rarity, week.number, week.tryOut, roll()), slot = slot, rarity = rarity }
+end
+
+-- The four pieces of a set.
+function Armour.ofSet(id: SetId): { Piece }
+    local list: { Piece } = {}
+    local rarity = ArmourSets.rarity(id)
+    if rarity ~= nil then
+        for _, slot: SlotId in slots do
+            table.insert(list, { set = id, slot = slot, rarity = rarity :: any })
+        end
+    end
+    return list
+end
+
+-- The same, but one they are missing. Nil if they have all of this rarity.
+local function missing(state: State, rarity: RarityId, week: Week, roll: () -> number): Piece?
+    local list: { Piece } = {}
+    for _, set in ArmourSets.open(week.number, week.tryOut) do
+        if set.rarity == rarity then
+            for _, piece in Armour.ofSet(set.id) do
+                if not state.owned[Armour.key(piece)] then
+                    table.insert(list, piece)
+                end
+            end
+        end
+    end
+    return if #list > 0 then list[math.min(math.floor(roll() * #list) + 1, #list)] else nil
+end
+
+--[[
+    What a boss on this floor leaves for this player, and writes it into their armour. `roll`
+    gives numbers in [0, 1).
+]]
+function Armour.drop(state: State, week: Week, floor: number, roll: () -> number): Drop
     local id: RarityId? = rarityFor(floor, state.dry, roll())
     state.dry = if id == "Legendary" then 0 else state.dry + 1
     if id == nil then
@@ -152,14 +190,8 @@ function Armour.drop(state: State, boss: Dungeon.BossId, floor: number, roll: ()
         end
         return { piece = nil, isNew = false, resources = resources }
     end
-    local slot: SlotId = slots[math.min(math.floor(roll() * #slots) + 1, #slots)]
-    local piece: Piece = { set = if id == "Restorer" then "Restorer" else boss, slot = slot, rarity = id }
-    local key = Armour.key(piece)
-    if state.owned[key] then
-        return { piece = piece, isNew = false, resources = Armour.rarity(id).double }
-    end
-    state.owned[key] = true
-    return { piece = piece, isNew = true, resources = nil }
+    local new = if NEVER_DOUBLE[id] then missing(state, id, week, roll) else nil
+    return Armour.give(state, new or Armour.pieceOf(id, week, roll))
 end
 
 -- Puts a piece on. False if they don't have it.
@@ -174,6 +206,26 @@ end
 
 function Armour.takeOff(state: State, slot: SlotId)
     state.worn[slot] = nil
+end
+
+function Armour.isSlot(id: unknown): boolean
+    return type(id) == "string" and table.find(slots, id :: any) ~= nil
+end
+
+-- How many pieces of a set they have.
+function Armour.count(state: State, id: SetId): number
+    local many = 0
+    for _, piece in Armour.ofSet(id) do
+        if state.owned[Armour.key(piece)] then
+            many += 1
+        end
+    end
+    return many
+end
+
+-- A copy to send to the player's own screen.
+function Armour.snapshot(state: State): State
+    return { owned = table.clone(state.owned), worn = table.clone(state.worn), dry = state.dry }
 end
 
 function Armour.new(): State

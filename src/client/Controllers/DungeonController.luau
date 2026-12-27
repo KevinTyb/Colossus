@@ -4,8 +4,8 @@
     A run through the Buried Foundry on this player's own screen (server DungeonService, rules:
     Shared/Dungeon/Dungeon): the prompt at the door in the Lion's hall, the black screen on the
     way, the dungeon's own light and music, the line at the top (floor, room, machines left and
-    the clock) with your blessings under it, the boss's bar, the light after a boss, and how far
-    you came.
+    the clock) with your blessings under it, the boss's bar, the light after a boss, the armour it
+    leaves, and how far you came.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -13,6 +13,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Armour = require(Shared:WaitForChild("Dungeon"):WaitForChild("Armour"))
+local ArmourLooks = require(Shared:WaitForChild("Config"):WaitForChild("ArmourLooks"))
 local Blessings = require(Shared:WaitForChild("Dungeon"):WaitForChild("Blessings"))
 local Dungeon = require(Shared:WaitForChild("Dungeon"):WaitForChild("Dungeon"))
 local DungeonPlaces = require(Shared:WaitForChild("Dungeon"):WaitForChild("DungeonPlaces"))
@@ -21,6 +23,7 @@ local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
 
+local ArmourDrop = require(script.Parent.ArmourDrop)
 local BlackScreen = require(script.Parent.BlackScreen)
 local BossController = require(script.Parent.BossController)
 local DuelistActor = require(script.Parent.DuelistActor)
@@ -44,6 +47,8 @@ local NEEDS: PlayerFlags.FlagId = "GateLionDefeated"
 local LIGHT_SECONDS = 4
 local DARK_SECONDS = 0.5
 local BANNER_SECONDS, RESULT_SECONDS = 3, 7
+-- The armour a boss leaves comes up so long after its end, and its name stays so long.
+local ARMOUR_AFTER, ARMOUR_SECONDS = 1.4, 5
 -- Whose voice a boss that speaks has (Config/Voices), and how long its words stay at least.
 local BOSS_VOICE, LINE_SECONDS = "Daughter", 3
 -- After a fall: a moment to see it, and then the dark until you wake at the door.
@@ -73,6 +78,10 @@ local held: Blessings.Held = {}
 local boss: Model? = nil
 -- What it says as it falls.
 local farewell: string? = nil
+-- The armour this run has brought, in words.
+local found: { string } = {}
+-- What server ArmourService says a boss left.
+type Left = { key: string?, isNew: boolean, isWorn: boolean, count: number }
 -- Counts the runs, so that nothing late from one of them touches the next.
 local run = 0
 
@@ -174,7 +183,14 @@ local function buildScreen()
     end)
 end
 
-local function showBanner(over: string?, title: string, under: { string }, gem: "Gem" | "GemOn", seconds: number)
+local function showBanner(
+    over: string?,
+    title: string,
+    under: { string },
+    gem: "Gem" | "GemOn",
+    seconds: number,
+    overColor: Color3?
+)
     local gui = screen
     if gui == nil then
         return
@@ -183,7 +199,7 @@ local function showBanner(over: string?, title: string, under: { string }, gem: 
     if before ~= nil then
         before:Destroy()
     end
-    local banner = Look.banner(gui, { over = over, title = title, under = under }, 1, gem)
+    local banner = Look.banner(gui, { over = over, overColor = overColor, title = title, under = under }, 1, gem)
     banner.AnchorPoint = Vector2.new(0.5, 0)
     banner.Position = UDim2.fromScale(0.5, 0.17)
     Look.fade(banner, 0, 0)
@@ -268,6 +284,9 @@ local function showResult(rooms: number, seconds: number, isBest: boolean)
     else
         table.insert(under, "The machines down there go on being made")
     end
+    if #found > 0 then
+        table.insert(under, `You found: {table.concat(found, ", ")}`)
+    end
     local title = if rooms > 0 then `You cleared {Dungeon.count(rooms)}` else "You are back up"
     showBanner(Dungeon.Name, title, under, "GemOn", RESULT_SECONDS)
 end
@@ -318,6 +337,7 @@ local function enter()
     run += 1
     isIn, number, left, fought, since, isCleared = true, 0, 0, 0, nil, false
     held = {}
+    found = {}
     refreshDoors()
     goDark()
 end
@@ -424,6 +444,34 @@ local function onLight(at: Vector3)
     HudFeed.say("The light leads back up. The open gate leads deeper.", "Info")
 end
 
+-- What the boss left. It has fallen a moment ago, and may still be speaking.
+local function onArmour(what: Left, at: Vector3)
+    local mine = run
+    task.wait(ARMOUR_AFTER)
+    if not isIn or mine ~= run then
+        return
+    end
+    local piece = Armour.piece(what.key)
+    if piece == nil then
+        HudFeed.say("It left no armour behind, only what it was made of.", "Info")
+        return
+    end
+    local name, color = ArmourLooks.name(piece), Color3.fromHex(Armour.rarity(piece.rarity).colorHex)
+    if what.isNew then
+        table.insert(found, name)
+    end
+    ArmourDrop.show(piece, what.isNew, at)
+    SoundPlayer.play(Sfx.dungeon.lightRises, at)
+    local under = if not what.isNew
+        then "You have it already, so it breaks up into resources"
+        elseif what.isWorn then "New, and you are wearing it"
+        else "New. Put it on in your Journal, under Armour"
+    local all = #Armour.slots
+    local set = ArmourLooks.looks[piece.set].name
+    local far = if what.count < all then `{set}: {what.count} of {all}` else `{set} is complete`
+    showBanner(piece.rarity, name, { under, far }, "GemOn", ARMOUR_SECONDS, color)
+end
+
 local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
     if kind == "Enter" then
         enter()
@@ -482,6 +530,8 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: un
         DungeonBlessings.show(a, b, c)
     elseif kind == "Twist" then
         DungeonTwistFx.show(a, b, c, d)
+    elseif kind == "Armour" and type(a) == "table" and typeof(b) == "Vector3" then
+        onArmour(a :: any, b)
     elseif kind == "Open" and typeof(a) == "Vector3" then
         SoundPlayer.play(Sfx.dungeon.gateLifts, a)
     elseif kind == "Over" and type(a) == "number" and type(b) == "number" then

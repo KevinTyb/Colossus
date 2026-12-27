@@ -1099,3 +1099,67 @@ The switches from Step 23 work as before. `TestDungeon` starts in the first room
 **The other floors** (`TestDungeonRoom` 5 and 9) have the same walls for now, without the foundry's things. Their own pieces come later.
 
 **On a phone**: does the first floor still run smoothly?
+
+## Step 28: armour from the bosses
+
+Every boss you beat in the dungeon leaves one thing now, with the chances you fixed. There are twelve sets of four pieces, and every set is of one rarity. Any boss can leave a piece of any set, one at a time, and you can wear them mixed.
+
+| Rarity | From the first day | Later, one each Monday |
+|---|---|---|
+| Common | Scrap King, Ashwalker | |
+| Uncommon | Two Sentinels, Tidebound | Lanternkeeper (first) |
+| Rare | Bloomwarden | Gearwright (second) |
+| Epic | Stormcaller | Frostbound (third) |
+| Legendary | Unfinished Daughter | Sunforged (fourth) |
+| Restorer | What the Restorers wore | |
+
+**Import first**, all three into **ReplicatedStorage > Art**, with the 3D Importer (Scale Unit = Stud, and no "Import as Single Mesh"):
+
+1. `~/Documents/Armour/Armour.fbx`, named `Armour`: Scrap King, Two Sentinels, Unfinished Daughter, and what the Restorers wore.
+2. `~/Documents/ArmourFirstDay/ArmourFirstDay.fbx`, named `ArmourFirstDay`: Ashwalker, Tidebound, Bloomwarden, Stormcaller.
+3. `~/Documents/ArmourMondays/ArmourMondays.fbx`, named `ArmourMondays`: Lanternkeeper, Gearwright, Frostbound, Sunforged.
+4. Then run this once in the command bar, and save:
+
+```lua
+for _, k in { "Armour", "ArmourFirstDay", "ArmourMondays" } do for _, p in game.ReplicatedStorage.Art[k]:GetDescendants() do if p:IsA("MeshPart") then p.Anchored = true p.CanCollide = false p.RenderFidelity = Enum.RenderFidelity.Precise p.CollisionFidelity = Enum.CollisionFidelity.Box end end end
+```
+
+If Studio says "429" or "RESOURCE_EXHAUSTED", wait a minute and import again. A set that isn't imported is a plain stand-in of blocks.
+
+**For trying things out** (Workspace attributes, as in Step 23):
+
+- `TestArmour`: write a rarity in it (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary` or `Restorer`), and every boss leaves a piece of that one. Empty it for the real chances.
+- `TestArmourAll`: tick it to be given all 48 pieces.
+- `TestArmourSets`: how many of the four Monday sets are open, 0 to 4. The Mondays start counting when the game is released: I set the date then.
+- `TestDungeonRoom` 4, 8 and 12 are the three bosses, and `TestDungeonEasy` makes them quick.
+
+**After a boss**
+
+- [ ] A moment after it falls, the piece rises out of the floor between you and it, in the light of its rarity. It turns there, and then it comes to you.
+- [ ] Its name shows at the top with the rarity over it in the same colour, and under it how much of its set you have.
+- [ ] The first piece for a place (head, body, arms, legs) is on you at once. Later ones wait in the Journal.
+- [ ] A piece you have already falls apart, and you get resources for it. A Legendary or Restorer piece is always one you are missing, until you have them all.
+- [ ] Sometimes there is no piece, only resources.
+- [ ] When you come back up, the result names the new pieces you found.
+
+**On you**
+
+- [ ] It fits your figure, moves with your arms and legs, and stays on when you walk, dash, fight and come back after a fall.
+- [ ] Pieces of different sets go together, without gaps between them. The shoulders belong to the arms.
+- [ ] The Restorers' mantle and the Daughter's coat are stiff. Run, jump and dash in them: tell me if the legs come through so much that it bothers you.
+- [ ] A helmet hides your hair and hat, and they come back when you take it off. The Daughter's Circlet leaves your hair as it is.
+- [ ] Your sword and pick still hang on your back without cutting through the armour.
+
+**In the Journal**
+
+- [ ] The tab Armour is there once you have been in the dungeon.
+- [ ] Its first line, What the bosses leave, shows the chances for each floor, this week's set (it comes twice as often as another of its rarity), and how many bosses you have beaten since your last Legendary piece.
+- [ ] The sets you have something of come first, the rarest on top, with what is still missing. The others wait below.
+- [ ] Choose a piece, or a whole set: you see yourself wearing it, turning slowly, also when you haven't found it yet. Wear it and Take it off do what they say.
+- [ ] `TestExpeditionDay` 7 is a week later: another set is this week's.
+- [ ] It is easy to read on a phone, too.
+
+**Tell me**
+
+- [ ] The names and the lines about the pieces are mine, and so is which set has which rarity. What would you change?
+- [ ] Is the moment when a piece comes up big enough for a Legendary one?

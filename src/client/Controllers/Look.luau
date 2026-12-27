@@ -330,7 +330,8 @@ function Look.divider(parent: Instance?, order: number, gem: ("Gem" | "GemOn")?,
     return divider
 end
 
-export type BannerWords = { over: string?, title: string, under: { string } }
+-- `overColor`: of the word over the name, where it isn't the usual light.
+export type BannerWords = { over: string?, overColor: Color3?, title: string, under: { string } }
 
 --[[
     A big name in the middle of the screen: a word over it, the name, a line of light, and what
@@ -347,7 +348,8 @@ function Look.banner(parent: Instance?, words: BannerWords, k: number, gem: ("Ge
     Look.list(holder, 2 * k).HorizontalAlignment = Enum.HorizontalAlignment.Center
     local middle = Enum.TextXAlignment.Center
     if over ~= nil then
-        Look.text(holder, over, "Body", { size = 19 * k, order = 1, align = middle, edged = true, color = Look.Light })
+        local color = words.overColor or Look.Light
+        Look.text(holder, over, "Body", { size = 19 * k, order = 1, align = middle, edged = true, color = color })
     end
     Look.text(holder, words.title, "Title", { size = 44 * k, order = 2, align = middle, edged = true })
     Look.divider(holder, 3, gem, k)
