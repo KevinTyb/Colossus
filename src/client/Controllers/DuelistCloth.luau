@@ -1,9 +1,9 @@
 --!strict
 
 --[[
-    What hangs loose on the swordswoman: her hair and the tails of her coat (the chains of
-    Config/DuelRig). Each is a string of points that fall, trail behind her when she moves and
-    swing on when she stops. They never go through her legs or the floor.
+    What hangs loose on the swordswoman: her hair, the tails of her coat and its two skirts in
+    front (the chains of Config/DuelRig). Each is a string of points that fall, trail behind her
+    when she moves and swing on when she stops. They never go through her legs or the floor.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +21,12 @@ local SHAPE = 2.2
 local STEP_SECONDS, STEPS_AT_MOST = 1 / 90, 6
 -- She was put somewhere else, rather than went there.
 local SNAP_DISTANCE = 12
--- How far behind her legs the coat stays, and how far over the floor.
+-- In a blow it all flies: this much of its weight and its shape is left.
+local FLYING_GRAVITY, FLYING_SHAPE = 0.42, 0.4
+-- It never stands up higher than this share of its length, unless she falls this fast (studs a
+-- second): then it streams up behind her.
+local STANDS_UP, FALLS_FAST = 0.3, 30
+-- How far behind her legs the coat stays (or in front of them), and how far over the floor.
 local OFF_LEGS, OFF_FLOOR = 0.42, 0.15
 -- Her hair stays behind her head (its own +Z).
 local OFF_HEAD = 0.3
@@ -43,9 +48,10 @@ type Strand = {
     straight: { CFrame },
     points: { Vector3 },
     before: { Vector3 },
-    isCoat: boolean,
+    -- Which side of her legs it hangs on: 1 behind them, -1 in front, 0 for her hair.
+    side: number,
 }
-export type Cloth = { strands: { Strand }, left: number, isPlaced: boolean, time: number }
+export type Cloth = { strands: { Strand }, left: number, isPlaced: boolean, time: number, height: number }
 export type Frames = { [string]: CFrame }
 
 local DuelistCloth = {}
@@ -81,14 +87,14 @@ function DuelistCloth.new(): Cloth
             straight = straight,
             points = table.clone(rest),
             before = table.clone(rest),
-            isCoat = chain.on == "Hips",
+            side = if chain.on ~= "Hips" then 0 elseif rest[1].Z < 0 then -1 else 1,
         })
     end
-    return { strands = strands, left = 0, isPlaced = false, time = 0 }
+    return { strands = strands, left = 0, isPlaced = false, time = 0, height = 0 }
 end
 
 -- How far back (her own +Z) a leg is at this height, between two of its joints.
-local function legBack(frames: Frames, side: string, y: number): number
+local function legAt(frames: Frames, side: string, y: number): number
     local thigh, shin, foot =
         frames[`Leg{side}_Thigh`].Position, frames[`Leg{side}_Shin`].Position, frames[`Leg{side}_Foot`].Position
     local from, to = thigh, shin
@@ -99,11 +105,11 @@ local function legBack(frames: Frames, side: string, y: number): number
     return from.Z + (to.Z - from.Z) * k
 end
 
--- A point of the coat, kept behind the leg it hangs over (all in her own frame).
-local function offLegs(frames: Frames, point: Vector3): Vector3
-    local right, left = legBack(frames, "R", point.Y), legBack(frames, "L", point.Y)
+-- A point of the coat, kept behind the leg it hangs over, or in front of it (all in her own frame).
+local function offLegs(frames: Frames, point: Vector3, side: number): Vector3
+    local right, left = legAt(frames, "R", point.Y) * side, legAt(frames, "L", point.Y) * side
     local least = if point.X > 0.3 then right elseif point.X < -0.3 then left else math.max(right, left)
-    return Vector3.new(point.X, point.Y, math.max(point.Z, least + OFF_LEGS))
+    return Vector3.new(point.X, point.Y, math.max(point.Z * side, least + OFF_LEGS) * side)
 end
 
 local function stepStrand(
@@ -113,27 +119,40 @@ local function stepStrand(
     frames: Frames,
     air: Vector3,
     dt: number,
-    floor: number
+    floor: number,
+    flies: number,
+    up: number
 )
     local points, before = strand.points, strand.before
     points[1] = from * strand.rest[1]
     before[1] = points[1]
     local kept = DRAG ^ dt
+    local gravity = GRAVITY * (1 + (FLYING_GRAVITY - 1) * flies)
+    local shape = SHAPE * (1 + (FLYING_SHAPE - 1) * flies)
     for i = 2, #points do
         local at = points[i]
         local speed = (at - before[i]) * kept
         before[i] = at
         local hangs = from * strand.rest[i]
-        local moved = at + speed + (air - Vector3.yAxis * GRAVITY) * dt * dt
-        points[i] = moved:Lerp(hangs, 1 - math.exp(-dt * SHAPE))
+        local moved = at + speed + (air - Vector3.yAxis * gravity) * dt * dt
+        points[i] = moved:Lerp(hangs, 1 - math.exp(-dt * shape))
     end
     for i = 2, #points do
         local way = points[i] - points[i - 1]
         if way.Magnitude > 0.001 then
-            points[i] = points[i - 1] + way.Unit * strand.long[i]
+            way = way.Unit
+            if way.Y > up then
+                way = Vector3.new(way.X, up, way.Z).Unit
+            end
+            points[i] = points[i - 1] + way * strand.long[i]
         end
-        if strand.isCoat then
-            points[i] = ground * offLegs(frames, ground:PointToObjectSpace(points[i]))
+        if strand.side ~= 0 then
+            points[i] = ground * offLegs(frames, ground:PointToObjectSpace(points[i]), strand.side)
+            -- (A knee drawn up in front of her lifts the skirt; it doesn't stretch it.)
+            local pushed = points[i] - points[i - 1]
+            if strand.side < 0 and pushed.Magnitude > strand.long[i] then
+                points[i] = points[i - 1] + pushed.Unit * strand.long[i]
+            end
         else
             local own = from:PointToObjectSpace(points[i])
             points[i] = from * Vector3.new(own.X, own.Y, math.max(own.Z, OFF_HEAD))
@@ -145,8 +164,9 @@ local function stepStrand(
 end
 
 -- One frame. `ground` is where she stands and which way she is turned, `frames` her joints in her
--- own frame, `floor` how high the floor is. Adds the joints of the chains to `frames`.
-function DuelistCloth.update(cloth: Cloth, ground: CFrame, frames: Frames, floor: number, dt: number)
+-- own frame, `floor` how high the floor is, `flies` (0 to 1) how much of a blow it is caught up in.
+-- Adds the joints of the chains to `frames`.
+function DuelistCloth.update(cloth: Cloth, ground: CFrame, frames: Frames, floor: number, dt: number, flies: number)
     cloth.time += dt
     cloth.left = math.min(cloth.left + dt, STEP_SECONDS * STEPS_AT_MOST)
     local time = cloth.time
@@ -159,13 +179,16 @@ function DuelistCloth.update(cloth: Cloth, ground: CFrame, frames: Frames, floor
             end
         end
     end
+    local falls = if cloth.isPlaced and dt > 0 then (cloth.height - ground.Position.Y) / dt / FALLS_FAST else 0
+    local up = STANDS_UP + (1 - STANDS_UP) * math.clamp(falls, 0, 1)
+    cloth.height = ground.Position.Y
     cloth.isPlaced = true
     while cloth.left >= STEP_SECONDS do
         cloth.left -= STEP_SECONDS
         for i, strand in cloth.strands do
             local sway = math.sin(time * 1.3 + i * 1.7) + 0.5 * math.sin(time * 2.9 + i)
             local air = ground:VectorToWorldSpace(Vector3.new(sway * BREEZE * 0.6, 0, BREEZE * (1 + 0.6 * sway)))
-            stepStrand(strand, ground * frames[strand.on], ground, frames, air, STEP_SECONDS, floor)
+            stepStrand(strand, ground * frames[strand.on], ground, frames, air, STEP_SECONDS, floor, flies, up)
         end
     end
     for _, strand in cloth.strands do

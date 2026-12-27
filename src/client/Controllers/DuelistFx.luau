@@ -1,19 +1,19 @@
 --!strict
 
 --[[
-    The effects of the swordswoman's fight (DuelistActor): the cracks that run through the floor
-    under her while she hangs over you, and the light that goes back into her when she cuts you.
+    The cracks that run through the floor under the swordswoman while she hangs over you
+    (DuelistActor). What her blows leave in the air is DuelistBlows.
 ]]
 
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
 
-local DungeonFx = require(script.Parent.DungeonFx)
-
 local WARNING = Color3.fromHex("#FF9A3C")
 local LIGHT = Color3.fromHex("#FFF1C9")
 -- The cracks of a mark: how many, and how wide.
 local CRACKS, CRACK_WIDE = 13, 0.5
+-- How long they burn once she is down (seconds).
+local BURNS = 0.9
 
 export type Mark = { parts: { Part }, turns: { number }, long: { number }, radius: number }
 
@@ -59,9 +59,15 @@ function DuelistFx.endMark(mark: Mark)
     end
 end
 
--- What she took from you.
-function DuelistFx.healed(at: Vector3)
-    DungeonFx.sparks(at, LIGHT, 14)
+-- She has come down on it: they burn white, and go out slowly.
+function DuelistFx.burnMark(mark: Mark)
+    for _, part in mark.parts do
+        part.Color = LIGHT
+        part.Transparency = 0
+        local info = TweenInfo.new(BURNS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        TweenService:Create(part, info, { Transparency = 1, Color = WARNING }):Play()
+        Debris:AddItem(part, BURNS + 0.1)
+    end
 end
 
 return DuelistFx

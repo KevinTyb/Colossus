@@ -6,8 +6,8 @@
     y = 0 and her right is +X. Her art has one mesh for each, with its origin on the joint;
     without it client DuelistBlocks stands in.
 
-    Her hair and the tails of her coat are chains: nobody poses them, they hang from her and
-    swing after her (client DuelistCloth).
+    Her hair, the tails of her coat and its two skirts in front are chains: nobody poses them,
+    they hang from her and swing after her (client DuelistCloth).
 ]]
 
 export type Joint = { name: string, parent: string?, at: { number } }
@@ -51,16 +51,23 @@ DuelRig.Joints = table.freeze({
     joint("CoatL_1", "Hips", -0.62, 4.9, 0.42),
     joint("CoatL_2", "CoatL_1", -0.72, 3.7, 0.52),
     joint("CoatL_3", "CoatL_2", -0.8, 2.5, 0.6),
-    joint("Hair_1", "Head", 0, 8, 0.5),
-    joint("Hair_2", "Hair_1", 0, 7.1, 0.7),
-    joint("Hair_3", "Hair_2", 0, 6.2, 0.75),
+    joint("CoatFR_1", "Hips", 0.5, 4.75, -0.46),
+    joint("CoatFR_2", "CoatFR_1", 0.56, 3.5, -0.54),
+    joint("CoatFL_1", "Hips", -0.5, 4.75, -0.46),
+    joint("CoatFL_2", "CoatFL_1", -0.56, 3.5, -0.54),
+    joint("Hair_1", "Head", 0, 8.08, 0.5),
+    joint("Hair_2", "Hair_1", 0, 6.97, 0.78),
+    joint("Hair_3", "Hair_2", 0, 5.83, 0.9),
+    joint("Hair_4", "Hair_3", 0, 4.68, 0.95),
 }) :: { Joint }
 
 DuelRig.Chains = table.freeze({
     table.freeze({ on = "Hips", joints = { "CoatR_1", "CoatR_2", "CoatR_3" }, tip = { 0.86, 1.3, 0.66 } }),
     table.freeze({ on = "Hips", joints = { "CoatM_1", "CoatM_2", "CoatM_3" }, tip = { 0, 1.2, 0.88 } }),
     table.freeze({ on = "Hips", joints = { "CoatL_1", "CoatL_2", "CoatL_3" }, tip = { -0.86, 1.3, 0.66 } }),
-    table.freeze({ on = "Head", joints = { "Hair_1", "Hair_2", "Hair_3" }, tip = { 0, 5.3, 0.75 } }),
+    table.freeze({ on = "Hips", joints = { "CoatFR_1", "CoatFR_2" }, tip = { 0.6, 2.2, -0.58 } }),
+    table.freeze({ on = "Hips", joints = { "CoatFL_1", "CoatFL_2" }, tip = { -0.6, 2.2, -0.58 } }),
+    table.freeze({ on = "Head", joints = { "Hair_1", "Hair_2", "Hair_3", "Hair_4" }, tip = { 0, 3.55, 0.98 } }),
 }) :: { Chain }
 
 -- Along the sword from the middle of its grip: where the blade begins, and its point.

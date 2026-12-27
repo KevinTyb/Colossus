@@ -29,7 +29,7 @@ end)
 test("Her right and her left are alike", function()
     for name, place in at do
         local twin: { number }? = nil
-        for _, pair in { { "R_", "L_" }, { "CoatR", "CoatL" } } do
+        for _, pair in { { "R_", "L_" }, { "CoatR", "CoatL" }, { "CoatFR", "CoatFL" } } do
             if string.find(name, pair[1], 1, true) ~= nil then
                 twin = at[(string.gsub(name, pair[1], pair[2]))]
                 assert(twin ~= nil, `{name} has a twin`)

@@ -46,6 +46,10 @@ local WRIST_GIVES = 0.45
 local APART, STEP, STANDS, STEP_HIGH = 0.5, 5.4, 0.58, 0.75
 -- Drawn up in the air.
 local TUCK_HIGH, TUCK_BACK = 1.7, 0.9
+-- How high a foot comes that passes the other in a blow.
+local PASS_HIGH = 0.8
+-- As good as straight: a joint that is all the way out snaps.
+local ARM_SLACK = 0.004
 
 local DuelistPose = {}
 
@@ -90,17 +94,29 @@ local function fist(from: Vector3, at: Vector3, along: Vector3): CFrame
     return turn + (at - turn * FIST)
 end
 
--- One arm, its fist at `at`. Returns where the fist really got to.
-local function arm(frames: Frames, side: string, chest: CFrame, at: Vector3, along: Vector3): Vector3
+-- One arm, its fist at `goal`, or stretched out straight in that direction the more `straight` (0
+-- to 1) says so. Returns where the fist really got to.
+local function arm(
+    frames: Frames,
+    side: string,
+    chest: CFrame,
+    goal: Vector3,
+    along: Vector3,
+    straight: number
+): Vector3
     local out = SIDES[side]
     local shoulder = chest * (AT[`Arm{side}_Upper`] - AT.Chest)
+    local way = goal - shoulder
+    local at = if way.Magnitude > 0.05
+        then goal:Lerp(shoulder + way.Unit * (UPPER_ARM + FOREARM + FIST.Magnitude), straight)
+        else goal
     -- Elbows out to the sides, down and a little back.
     local pole = chest:VectorToWorldSpace(Vector3.new(out, -0.8, 0.5))
     local elbow = shoulder + pole
     local grip, upper, fore = CFrame.identity, CFrame.identity, CFrame.identity
     for _ = 1, SETTLE do
         grip = fist(elbow, at, along)
-        upper, fore = limb(shoulder, grip.Position, UPPER_ARM, FOREARM, pole, 1)
+        upper, fore = limb(shoulder, grip.Position, UPPER_ARM, FOREARM, pole, 1, ARM_SLACK)
         elbow = shoulder - upper.YVector * UPPER_ARM
     end
     local wrist = elbow - fore.YVector * FOREARM
@@ -139,7 +155,7 @@ local function legs(frames: Frames, hips: CFrame, key: DuelMoves.Key, walk: Walk
         local foot = Vector3.new(out * APART, ankle + high, back - key.ahead * 0.4) + step
         -- In the air: one knee drawn up higher than the other, her feet behind her.
         local tuck = key.tuck * (if back <= 0 then 1 else 0.55)
-        foot += Vector3.new(0, tuck * TUCK_HIGH, tuck * TUCK_BACK)
+        foot += Vector3.new(0, tuck * TUCK_HIGH + math.max(0, key.pass * out) * PASS_HIGH, tuck * TUCK_BACK)
         local pole = FORWARD + Vector3.new(out * 0.16 - math.sin(twist) * -0.15, 0, 0)
         local thigh, shin = limb(socket, foot, THIGH, SHIN, pole, -1)
         local knee = socket - thigh.YVector * THIGH
@@ -178,13 +194,13 @@ function DuelistPose.solve(key: DuelMoves.Key, walk: Walk, edge: Vector3): Frame
     frames.Head = CFrame.new(neck * (AT.Head - AT.Neck)) * gaze
 
     local along = DuelistPose.along(key)
-    local grip = arm(frames, "R", chest, handAt(key.gripYaw, key.gripOut, key.gripUp, key), along)
+    local grip = arm(frames, "R", chest, handAt(key.gripYaw, key.gripOut, key.gripUp, key), along, key.straight)
     frames.Sword = DuelistPose.sword(grip, along, edge)
     -- Her other hand is open, and points the way it reaches.
     local left = handAt(key.leftYaw, key.leftOut, key.leftUp, key)
     local reach = left - chest * (AT.ArmL_Upper - AT.Chest)
     local thumb = across(Vector3.new(0, 0.7, -0.7), if reach.Magnitude > 0.05 then reach.Unit else FORWARD)
-    arm(frames, "L", chest, left, if thumb.Magnitude > 0.05 then thumb.Unit else Vector3.yAxis)
+    arm(frames, "L", chest, left, if thumb.Magnitude > 0.05 then thumb.Unit else Vector3.yAxis, 0)
     legs(frames, hips, key, walk)
     return frames
 end

@@ -16,6 +16,10 @@ local DuelistBlocks = require(script.Parent.DuelistBlocks)
 local ART_NAME, PREFIX = "Swordswoman", "VV_SW_"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 local EDGE_LIGHT, EDGE_GOLD = Color3.fromHex("#FFF6DC"), Color3.fromHex("#D9B056")
+-- The light on the edge of the blade while she strikes: how thick it is and how deep, and where it
+-- lies under the middle of the blade. And how far and how brightly it lights her.
+local EDGE_THICK, EDGE_DEEP, EDGE_UNDER = 0.13, 0.16, 0.18
+local LAMP_RANGE, LAMP_BRIGHT = 15, 2.4
 -- What is left of her when it is over.
 local STONE = Color3.fromHex("#8B8475")
 
@@ -26,8 +30,13 @@ export type Body = {
     parts: { BasePart },
     pieces: { Piece },
     places: { CFrame },
-    trail: Trail,
+    -- The light a cut leaves: a sheet behind the whole blade, and a thin line behind its point that
+    -- stays longer.
+    trails: { Trail },
     glint: ParticleEmitter,
+    edge: Part,
+    lamp: PointLight,
+    sword: Piece,
 }
 
 local DuelistBody = {}
@@ -122,21 +131,43 @@ local function onBlade(sword: Piece, along: number, size: number): Attachment
     return made
 end
 
--- The light the edge leaves in the air.
-local function trailOf(sword: Piece, size: number): (Trail, Attachment)
-    local from, to = onBlade(sword, DuelRig.BladeFrom + 1.6, size), onBlade(sword, DuelRig.BladeTo, size)
+-- The light the blade leaves in the air, from so far along it to its point.
+local function trailOf(sword: Piece, size: number, along: number, clear: number, seconds: number, thins: number): Trail
     local trail = Instance.new("Trail")
-    trail.Attachment0, trail.Attachment1 = from, to
+    trail.Attachment0, trail.Attachment1 = onBlade(sword, along, size), onBlade(sword, DuelRig.BladeTo, size)
     trail.Color = ColorSequence.new(EDGE_LIGHT, EDGE_GOLD)
-    trail.Transparency = NumberSequence.new(0.45, 1)
-    trail.LightEmission = 0.7
+    trail.Transparency = NumberSequence.new(clear, 1)
+    trail.WidthScale = NumberSequence.new(1, thins)
+    trail.LightEmission = 0.8
     trail.LightInfluence = 0
-    trail.Lifetime = 0.16
+    trail.Lifetime = seconds
     trail.MinLength = 0.2
     trail.FaceCamera = false
     trail.Enabled = false
     trail.Parent = sword.part
-    return trail, to
+    return trail
+end
+
+-- The edge itself, alight.
+local function edgeOf(model: Model, size: number): (Piece, PointLight)
+    local long = DuelRig.BladeTo - DuelRig.BladeFrom - 0.5
+    local part = Instance.new("Part")
+    part.Name = "Edge"
+    quiet(part)
+    part.CastShadow = false
+    part.Size = Vector3.new(EDGE_THICK, EDGE_DEEP, long) * size
+    part.Color = EDGE_LIGHT
+    part.Material = Enum.Material.Neon
+    part.Transparency = 1
+    part.Parent = model
+    local lamp = Instance.new("PointLight")
+    lamp.Color = EDGE_GOLD:Lerp(EDGE_LIGHT, 0.4)
+    lamp.Range = LAMP_RANGE * size
+    lamp.Brightness = 0
+    lamp.Shadows = false
+    lamp.Parent = part
+    local rest = CFrame.new(Vector3.new(0, -EDGE_UNDER, -DuelRig.BladeFrom - 0.25 - long / 2) * size)
+    return { part = part, joint = "Sword", rest = rest, color = EDGE_LIGHT, stone = false }, lamp
 end
 
 -- A glint at the point of the sword: the cut is about to come.
@@ -172,8 +203,12 @@ function DuelistBody.build(parent: Instance, size: number): Body
             sword = piece
         end
     end
-    local trail, point = trailOf(sword, size)
-    local glint = glintAt(point, size)
+    local edge, lamp = edgeOf(model, size)
+    table.insert(pieces, edge)
+    table.insert(parts, edge.part)
+    local sheet = trailOf(sword, size, DuelRig.BladeFrom + 1.6, 0.5, 0.18, 0.7)
+    local line = trailOf(sword, size, DuelRig.BladeTo - 0.8, 0.15, 0.26, 0.1)
+    local glint = glintAt(onBlade(sword, DuelRig.BladeTo, size), size)
     model.Parent = parent
     return {
         model = model,
@@ -181,8 +216,11 @@ function DuelistBody.build(parent: Instance, size: number): Body
         parts = parts,
         pieces = pieces,
         places = table.create(#pieces, CFrame.identity),
-        trail = trail,
+        trails = { sheet, line },
         glint = glint,
+        edge = edge.part :: Part,
+        lamp = lamp,
+        sword = sword,
     }
 end
 
@@ -194,6 +232,29 @@ function DuelistBody.pose(body: Body, ground: CFrame, frames: { [string]: CFrame
         body.places[i] = ground * (CFrame.new(frame.Position * size) * frame.Rotation) * piece.rest
     end
     workspace:BulkMoveTo(body.parts, body.places, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Where the point of her sword is, and the middle of its blade.
+function DuelistBody.blade(body: Body): (Vector3, Vector3)
+    local sword = body.sword
+    local grip = sword.part.CFrame * sword.rest:Inverse()
+    local function along(studs: number): Vector3
+        return grip * Vector3.new(0, 0, -studs * body.size)
+    end
+    return along(DuelRig.BladeTo), along((DuelRig.BladeFrom + DuelRig.BladeTo) / 2)
+end
+
+-- How brightly her blade burns, 0 to 1.
+function DuelistBody.glow(body: Body, k: number)
+    body.edge.Transparency = 1 - 0.95 * k
+    body.lamp.Brightness = LAMP_BRIGHT * k
+end
+
+-- Whether her sword leaves light behind it.
+function DuelistBody.leavesLight(body: Body, does: boolean)
+    for _, trail in body.trails do
+        trail.Enabled = does
+    end
 end
 
 -- How far she has turned back to stone, 0 to 1.

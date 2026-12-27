@@ -4,13 +4,15 @@
     The swordswoman of the dungeon on this screen (docs 20-Dungeon.md). The server moves an unseen
     block and says what she is doing (server Boss/Duelist); this draws her there, smoothly, in the
     shape of that moment of the move (Config/DuelMoves), with everything that goes with it: the
-    glint before a cut, the streak behind it, the cracks under her before she comes down.
+    glint before a cut, what each blow leaves in the air (DuelistBlows), the cracks under her before
+    she comes down.
 
     When she has been beaten she lowers her sword and turns back into the stone she was cut from.
     She stays there, standing, until you are gone.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -19,6 +21,7 @@ local DuelFight = require(Config:WaitForChild("DuelFight"))
 local DuelMoves = require(Config:WaitForChild("DuelMoves"))
 local Sfx = require(Config:WaitForChild("Sfx"))
 
+local DuelistBlows = require(script.Parent.DuelistBlows)
 local DuelistBody = require(script.Parent.DuelistBody)
 local DuelistCloth = require(script.Parent.DuelistCloth)
 local DuelistFx = require(script.Parent.DuelistFx)
@@ -45,6 +48,8 @@ local STEPS_MOST = 2.5
 local STONE_AFTER, STONE_SECONDS = 1, 1.6
 -- The statue she leaves is gone once you are this far away.
 local STATUE_SEEN = 300
+-- So many crescents hang in the air for each second of a storm of cuts.
+local STORM_CRESCENTS = 7
 -- How fast the edge turns into the cut (a share a second).
 local EDGE_RATE = 26
 
@@ -52,6 +57,9 @@ type Actor = {
     model: Model,
     body: DuelistBody.Body,
     cloth: DuelistCloth.Cloth,
+    blows: DuelistBlows.Blows,
+    -- The blow whose crescent is being drawn.
+    drawn: DuelistBlows.Look?,
     aim: Part,
     size: number,
     ground: CFrame,
@@ -63,6 +71,8 @@ type Actor = {
     edge: Vector3,
     along: Vector3,
     walk: DuelistPose.Walk,
+    -- How much her coat and her hair fly, 0 to 1.
+    flies: number,
     stageAt: number,
     hasGlinted: boolean,
     -- Which of a flurry's cuts was heard last.
@@ -124,9 +134,42 @@ local function endMark(actor: Actor)
     end
 end
 
+-- Where her chest is: what a crescent opens away from.
+local function heartOf(actor: Actor): Vector3
+    return actor.ground * Vector3.new(0, 6.4 * actor.size, 0)
+end
+
+local function endCut(actor: Actor)
+    local drawn = actor.drawn
+    if drawn ~= nil then
+        actor.drawn = nil
+        DuelistBlows.leave(actor.blows, drawn, heartOf(actor))
+    end
+end
+
+local function beginCut(actor: Actor, look: DuelistBlows.Look)
+    endCut(actor)
+    DuelistBlows.cut(actor.blows)
+    actor.drawn = look
+end
+
+-- What she took from you goes over to her.
+local function healed(actor: Actor)
+    SoundPlayer.play(Sfx.duelist.heals, actor.aim)
+    local character = Players.LocalPlayer.Character
+    local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+    if root ~= nil and root:IsA("BasePart") then
+        DuelistBlows.took(actor.blows, root.Position, function(): Vector3
+            return heartOf(actor)
+        end)
+    end
+end
+
 -- A stage of a step has begun.
 local function onStage(actor: Actor, now: Doing)
     actor.hasGlinted, actor.whirl = false, 0
+    endCut(actor)
+    DuelistBlows.thrustOver(actor.blows)
     local kind, stage = now.kind, now.stage
     local ground = actor.ground.Position
     -- (The mark stays until she is down.)
@@ -141,12 +184,15 @@ local function onStage(actor: Actor, now: Doing)
         end
     elseif stage == "Strike" then
         if kind == "Cut" then
+            beginCut(actor, if now.move == "Late" then DuelistBlows.Held else DuelistBlows.Cut)
             SoundPlayer.play(Sfx.duelist.cuts, actor.aim)
             EnemyFxController.dust(ground, 4, 8, 0.9)
         elseif kind == "Thrust" then
+            DuelistBlows.thrust(actor.blows)
             SoundPlayer.play(Sfx.duelist.thrusts, actor.aim)
             EnemyFxController.dust(ground, 10, 14, 1.4)
         elseif kind == "Rise" or kind == "Back" then
+            DuelistBlows.likeness(actor.blows)
             SoundPlayer.play(Sfx.duelist.leaps, actor.aim)
             EnemyFxController.dust(ground, 8, 12, 1.2)
         elseif kind == "Fall" then
@@ -172,17 +218,31 @@ local function during(actor: Actor, now: Doing)
             actor.body.glint:Emit(1)
             SoundPlayer.play(Sfx.duelist.glint, actor.aim)
         end
+    elseif stage == "Strike" and kind == "Thrust" and since < seconds then
+        DuelistBlows.thrusting(actor.blows, actor.ground.Position, actor.ground.LookVector)
     elseif stage == "Strike" and kind == "Flurry" then
-        local whirl = math.floor(since / seconds * 5) + 1
+        local whirl = math.floor(since * STORM_CRESCENTS) + 1
         if whirl > actor.whirl and since < seconds then
             actor.whirl = whirl
+            beginCut(actor, DuelistBlows.Storm)
             SoundPlayer.play(if whirl == 1 then Sfx.duelist.dances else Sfx.duelist.cuts, actor.aim, 0.8, 1.1)
+            EnemyFxController.dust(actor.ground.Position, 5, 9, 1)
+            if whirl % 2 == 1 then
+                DuelistBlows.likeness(actor.blows)
+            end
         end
     elseif stage == "Strike" and kind == "Fall" and actor.whirl == 0 and since >= seconds * DuelFight.FallLands then
         actor.whirl = 1
-        endMark(actor)
+        local radius = DuelFight.reachOf(now.move, now.step) * actor.size
+        local mark = actor.mark
+        if mark ~= nil then
+            DuelistFx.burnMark(mark)
+            DuelistBlows.shatter(actor.blows, actor.markAt, radius, mark.turns)
+            actor.mark = nil
+        end
+        DuelistBlows.fell(actor.blows, DuelFight.High, actor.markAt)
         SoundPlayer.play(Sfx.duelist.lands, actor.markAt)
-        EnemyFxController.shockwave(actor.markAt, DuelFight.reachOf(now.move, now.step) * actor.size)
+        EnemyFxController.shockwave(actor.markAt, radius)
     end
 end
 
@@ -226,14 +286,16 @@ local function draw(actor: Actor, dt: number, moves: boolean)
     -- (Her cloth is worked out for a body nine studs tall, like the rest of her.)
     local small = turned.Rotation + turned.Position / actor.size
     local floor = numberOf(actor.model, "Floor", actor.ground.Position.Y) / actor.size
-    DuelistCloth.update(actor.cloth, small, frames, floor, if moves then dt else 0)
+    DuelistCloth.update(actor.cloth, small, frames, floor, if moves then dt else 0, actor.flies)
     DuelistBody.pose(actor.body, turned, frames)
 end
 
 local function goOver(actor: Actor)
     actor.overAt = os.clock()
     endMark(actor)
-    actor.body.trail.Enabled = false
+    endCut(actor)
+    DuelistBlows.thrustOver(actor.blows)
+    DuelistBody.leavesLight(actor.body, false)
     -- (The server's model is gone in a moment.)
     actor.body.model.Parent = workspace
     SoundPlayer.play(Sfx.duelist.leaps, actor.ground.Position, 0.5)
@@ -244,12 +306,14 @@ local function remove(actor: Actor)
     endMark(actor)
     actor.body.model:Destroy()
     actor.aim:Destroy()
+    DuelistBlows.destroy(actor.blows)
 end
 
 -- What is left of her stands there until you are gone.
 local function leaveStatue(actor: Actor)
     actors[actor.model] = nil
     actor.aim:Destroy()
+    DuelistBlows.destroy(actor.blows)
     local statue, at = actor.body.model, actor.ground.Position
     task.spawn(function()
         repeat
@@ -273,6 +337,7 @@ local function updateOver(actor: Actor, dt: number, since: number)
         EnemyFxController.dust(actor.ground.Position, 16, 9, 1.5)
     end
     DuelistBody.stone(actor.body, stone)
+    DuelistBlows.update(actor.blows, dt, 0, false, false)
     step(actor, dt, false)
     if stone < 1 then
         draw(actor, dt * (1 - stone), true)
@@ -348,8 +413,7 @@ local function update(actor: Actor, dt: number)
     if health < actor.health then
         SoundPlayer.play(Sfx.duelist.struck, actor.aim)
     elseif health > actor.health + numberOf(model, "MaxHealth", 1) * DuelFight.FlurryHeals * 0.8 then
-        SoundPlayer.play(Sfx.duelist.heals, actor.aim)
-        DuelistFx.healed(actor.aim.Position)
+        healed(actor)
     end
     actor.health = health
 
@@ -366,7 +430,7 @@ local function update(actor: Actor, dt: number)
         during(actor, now)
     end
     -- (She may have turned all the way round since: the short way back.)
-    local key = table.clone(actor.key) :: any
+    local key = table.clone(DuelMoves.said(actor.key, shape)) :: any
     key.spin -= math.round((key.spin - shape.spin) / 360) * 360
     local rate = if isMoving then KEY_RATE else 7
     actor.key = DuelMoves.mix(key :: DuelMoves.Key, shape, 1 - math.exp(-dt * rate))
@@ -375,10 +439,15 @@ local function update(actor: Actor, dt: number)
         (actor.key :: any).spin = shape.spin
     end
 
-    actor.body.trail.Enabled = isBlow and now.kind ~= "Rise" and now.kind ~= "Back"
+    -- (They fly up with a blow at once, and come down again slowly.)
+    actor.flies = towards(actor.flies, if isBlow then 1 else 0, dt * (if isBlow then 14 else 1.8))
+    local cuts = now.kind ~= "Rise" and now.kind ~= "Back"
+    DuelistBody.leavesLight(actor.body, isBlow and cuts)
     step(actor, dt, not isMoving or (now.stage == "Recover" and now.through > 0.5))
     turnEdge(actor, dt)
     draw(actor, dt, true)
+    local winds = if now.stage == "Tell" and cuts then now.through else 0
+    DuelistBlows.update(actor.blows, dt, winds, now.move == "Late", isBlow and cuts)
 end
 
 local function add(instance: Instance)
@@ -401,6 +470,8 @@ local function add(instance: Instance)
         model = model,
         body = body,
         cloth = DuelistCloth.new(),
+        blows = DuelistBlows.new(body),
+        drawn = nil,
         aim = SkyParts.quiet("Aim", Vector3.new(3, 9, 3) * size, ground, model),
         size = size,
         ground = ground,
@@ -410,6 +481,7 @@ local function add(instance: Instance)
         edge = -Vector3.yAxis,
         along = DuelistPose.along(DuelMoves.Still),
         walk = { velocity = Vector3.zero, phase = 0, much = 0 },
+        flies = 0,
         stageAt = numberOf(model, "MoveAt", 0),
         hasGlinted = false,
         whirl = 0,

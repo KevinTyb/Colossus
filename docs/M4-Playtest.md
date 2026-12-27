@@ -1026,7 +1026,9 @@ The third floor has a boss of its own: the Unfinished Daughter. This step is her
 
 - [ ] She stands with her head bowed when the gate falls, looks up, says one line, and begins. She never stands still after that. The line is another one if you have fallen to her before, and another again once you have beaten her.
 - [ ] Her feet step when she walks, forwards and sideways, and nothing about her floats.
-- [ ] Her hair and the tails of her coat trail after her and swing on when she stops.
+- [ ] Her hair and her coat, in front too, trail after her and swing on when she stops. In a blow they fly.
+- [ ] Every blow has her sword arm out straight.
+- [ ] One cut flows into the next: her body goes first, the sword last, and what is left of a cut carries her on into the next one.
 - [ ] Nothing jumps from one place to another, or jerks, between two of her moves.
 
 **Her attacks.** A glint at the point of her sword comes a quarter of a second before each blow: that is when to dash.
@@ -1038,7 +1040,16 @@ The third floor has a boss of its own: the Unfinished Daughter. This step is her
 - [ ] Stand too close, and she springs back and comes straight at you again.
 - [ ] Below about 70% of her health: the dance. She rises, holds her sword up, and comes at you in three storms of cuts with a breath between them. After it she is open for longer than at any other time.
 - [ ] What you see is what hits you: no blow lands while the sword is somewhere else.
-- [ ] Every blow of hers that lands gives her a little of her health back, and you see a light go into her.
+- [ ] Every blow of hers that lands gives her a little of her health back, and you see thin threads of light run from you to her.
+
+**What her blows leave in the air**
+
+- [ ] The edge of her sword lights up as she winds up, and gold comes off it as she strikes.
+- [ ] A cut leaves a crescent of light where the point of the sword went. The one she holds back gathers light first, and its crescent is the largest.
+- [ ] The lunge: a line of light along her whole way, chips of the floor on both sides, and her likeness here and there on it.
+- [ ] The leap: the cracks burn white as she lands, and slabs of stone break out of the floor and sink back.
+- [ ] The dance: crescents on every side of her.
+- [ ] You can still see her and her sword through all of it, and it runs smoothly, on a phone too (a phone gets less of it).
 
 **Her end**
 

@@ -54,17 +54,18 @@ end
 
 -- A limb of two bones from `root` to `goal`: how each bone is turned. `pole` is the way
 -- its middle joint points; `forward` is +1 for an elbow (closing towards the front of
--- the bone, its own -Z) and -1 for a knee.
+-- the bone, its own -Z) and -1 for a knee. `slack` is what a stretched limb is short of straight.
 local function limb(
     root: Vector3,
     goal: Vector3,
     first: number,
     second: number,
     pole: Vector3,
-    forward: number
+    forward: number,
+    slack: number?
 ): (CFrame, CFrame)
     local way = goal - root
-    local distance = math.clamp(way.Magnitude, math.abs(first - second) + 1.2, first + second - 0.02)
+    local distance = math.clamp(way.Magnitude, math.abs(first - second) + 1.2, first + second - (slack or 0.02))
     local u = if way.Magnitude > 0.01 then way.Unit else -Vector3.yAxis
     local out = across(pole, u)
     out = if out.Magnitude > 0.01 then out.Unit else across(Vector3.xAxis, u).Unit

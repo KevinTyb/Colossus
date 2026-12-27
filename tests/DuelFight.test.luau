@@ -69,6 +69,7 @@ test("One shape goes over into the next without a jump", function()
     for _, attack in attacks do
         local last = DuelMoves.Ready
         local function near(key: DuelMoves.Key, what: string)
+            last = DuelMoves.said(last, key)
             for name, value in key :: any do
                 local before = (last :: any)[name]
                 if name == "spin" then
@@ -89,6 +90,25 @@ test("One shape goes over into the next without a jump", function()
         near(DuelMoves.at(attack.id, #attack.steps, "Recover", 0), `{attack.id} recover`)
         last = DuelMoves.at(attack.id, #attack.steps, "Recover", 1)
         near(DuelMoves.Ready, `{attack.id} back`)
+    end
+end)
+
+test("A blow hits with her arm out straight, and none of it stands still before it's over", function()
+    for _, attack in attacks do
+        for i in attack.steps do
+            local kind = DuelFight.kindOf(attack.id, i)
+            if kind == "Cut" or kind == "Thrust" or kind == "Flurry" then
+                for k = 0.55, 1, 0.05 do
+                    local shape = DuelMoves.at(attack.id, i, "Strike", k, kind == "Flurry")
+                    assert(shape.straight > 0.98, `{attack.id} {i} at {k}: {shape.straight}`)
+                end
+            end
+            if kind == "Cut" then
+                local before = DuelMoves.blade(DuelMoves.at(attack.id, i, "Strike", 0.9))
+                local after = DuelMoves.blade(DuelMoves.at(attack.id, i, "Strike", 1))
+                assert(math.abs(after - before) > 10, `{attack.id} {i}: stops dead`)
+            end
+        end
     end
 end)
 
