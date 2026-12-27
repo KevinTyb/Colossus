@@ -1,13 +1,19 @@
 --!strict
 
 --[[
-    Builds the dungeon's armour out of parts (shapes and colours: Config/ArmourLooks): on a
-    figure, stretched to the size of its limbs, or a piece by itself to look at. The server
-    dresses the players with it, and the client the copy of you on a page of the Journal.
+    Builds the dungeon's armour: on a figure, stretched to the size of its limbs, or a piece by
+    itself to look at. The server dresses the players with it, and the client the copy of you on
+    a page of the Journal.
+
+    The finished pieces are in ReplicatedStorage.Art.Armour, one mesh for every limb and step
+    ("VV_AR_ScrapKing_LeftHand_1", and "..._Glow" for what shines on it). A step only holds what
+    it adds to the ones below. A set without any is built of the blocks in Config/ArmourLooks.
 
     A helmet hides the hats and mostly the hair under it, and the other pieces hide the clothes
     that would show through. They come back when the piece is taken off.
 ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Armour = require(script.Parent.Armour)
 local ArmourLooks = require(script.Parent.Parent.Config.ArmourLooks)
@@ -38,6 +44,13 @@ local HIDES: { [Armour.SlotId]: { Enum.AccessoryType } } = {
         Enum.AccessoryType.RightShoe,
     },
 }
+
+local PREFIX = "VV_AR_"
+-- What the sets are called in the art, where that isn't their id.
+local ART_NAMES: { [string]: string } = { Swordswoman = "UnfinishedDaughter" }
+-- What shines from Epic on, whatever else shines on the set.
+local GEM = Color3.fromHex("#B58CFF")
+local GEMS_FROM = 4
 
 local ArmourBody = {}
 
@@ -88,7 +101,59 @@ local function build(
     return part
 end
 
--- Every block of a piece on one limb, on the side it is on (1 right, -1 left).
+local function artOf(name: string): MeshPart?
+    local art = ReplicatedStorage:FindFirstChild("Art")
+    local kit = if art ~= nil then art:FindFirstChild("Armour") else nil
+    local mesh = if kit ~= nil then kit:FindFirstChild(PREFIX .. name, true) else nil
+    return if mesh ~= nil and mesh:IsA("MeshPart") then mesh else nil
+end
+
+-- Whether the importer has turned the whole kit half round: the right arm belongs at +X.
+local function isTurned(): boolean
+    local right, left = artOf("ScrapKing_RightUpperArm_1"), artOf("ScrapKing_LeftUpperArm_1")
+    return right ~= nil and left ~= nil and right.Position.X < left.Position.X
+end
+
+-- The meshes of a piece on one limb. Nil if the set has none.
+local function meshes(
+    piece: Armour.Piece,
+    limbName: string,
+    limb: CFrame,
+    stretch: Vector3,
+    parent: Instance
+): { BasePart }?
+    local set = ART_NAMES[piece.set] or piece.set
+    if artOf(`{set}_Head_1`) == nil then
+        return nil
+    end
+    local at = if isTurned() then limb * CFrame.Angles(0, math.pi, 0) else limb
+    local parts: { BasePart } = {}
+    for step = 1, ArmourLooks.step(piece.rarity) do
+        for _, shines in { false, true } do
+            local art = artOf(`{set}_{limbName}_{step}{if shines then "_Glow" else ""}`)
+            if art == nil then
+                continue
+            end
+            local part = art:Clone()
+            local pivot = part.PivotOffset.Position * stretch
+            part.Size *= stretch
+            part.PivotOffset = CFrame.new(pivot)
+            part.CFrame = at * CFrame.new(-pivot)
+            part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+            part.Anchored, part.Massless = false, true
+            if shines then
+                part.Material = Enum.Material.Neon
+                part.Color = if step >= GEMS_FROM then GEM else Color3.fromHex(ArmourLooks.looks[piece.set].light)
+                part.CastShadow = false
+            end
+            part.Parent = parent
+            table.insert(parts, part)
+        end
+    end
+    return parts
+end
+
+-- Everything of a piece on one limb, on the side it is on (1 right, -1 left).
 local function onLimb(
     piece: Armour.Piece,
     id: ArmourLooks.LimbId,
@@ -96,8 +161,13 @@ local function onLimb(
     stretch: Vector3,
     side: number,
     parent: Instance
-): { Part }
-    local parts: { Part } = {}
+): { BasePart }
+    local limbName = if ArmourLooks.Limbs[id].isPair then (if side == 1 then "Right" else "Left") .. id else id
+    local made = meshes(piece, limbName, limb, stretch, parent)
+    if made ~= nil then
+        return made
+    end
+    local parts: { BasePart } = {}
     for _, block in ArmourLooks.blocks(piece.set, id, ArmourLooks.step(piece.rarity)) do
         table.insert(parts, build(piece, block, limb, stretch, side, parent))
         if block.pair then
