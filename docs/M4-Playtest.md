@@ -954,7 +954,7 @@ Something to do with all the material a finished player carries around. Every we
 
 ## Step 25: wider rooms, and a place for every floor
 
-The dungeon has a place for every floor now: the Buried Foundry, the Drowned Halls and the Unfinished Giants. The rooms are much wider, and the middle is kept free for you and them. **The walls are still bare.** The foundry's moulds, furnace, crane and glowing metal come as the next step, with their import. The music and most sounds are stand-ins until then. Nothing to import now.
+The dungeon has a place for every floor now: the Buried Foundry, the Drowned Halls and the Unfinished Giants. The rooms are much wider, and the middle is kept free for you and them. **The walls are still bare.** The foundry's moulds, furnace, crane and glowing metal come as the next step, with their import. Nothing to import now.
 
 The switches from Step 23 work as before: `TestDungeonRoom` 4 is the first boss, 5 the Drowned Halls, 9 the Unfinished Giants.
 
@@ -969,6 +969,13 @@ The switches from Step 23 work as before: `TestDungeonRoom` 4 is the first boss,
 
 - [ ] The name of each floor shows as you come into it, and the light goes over into the new one.
 - [ ] Every floor has music of its own, and so has its boss.
+
+**The sounds.** I chose them by their descriptions and could not listen to them, so your ears decide.
+
+- [ ] The gate falling and lifting, the hiss before a machine comes out, the last one down, the boss coming, the boss beaten.
+- [ ] Between fights you hear the place itself: burners and hammers in the Foundry, drips and wind in the Drowned Halls, a hollow wind around the Giants.
+- [ ] Is anything too loud, too quiet, or wrong for what it is? Its name in the list above is enough.
+- [ ] The music, for each floor: does it fit? The third floor's boss already has the music I would give the swordswoman, a fast violin by Vivaldi. `TestDungeonRoom` 12 takes you there.
 
 ## Step 26: blessings and twists
 
