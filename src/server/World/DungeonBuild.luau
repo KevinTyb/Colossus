@@ -7,7 +7,8 @@
     A room stands at its `entry`: the middle of its doorway on the floor, looking in (-Z). What
     stands where in it is worked out in Shared/Dungeon/RoomPlan. Everything solid is a plain
     block. With the kits in ServerStorage.Art (DungeonKit for the walls and floors of every
-    floor, FoundryKit for the first one) the blocks can't be seen; without them they are stone.
+    floor, FoundryKit for the first one, HallsKit for the second) the blocks can't be seen; without
+    them they are stone.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -29,6 +30,23 @@ local MOLTEN = Color3.fromHex("#FF7A2E")
 -- The stone over a door: while its gate is shut, and once the way is open.
 local SHUT, OPEN = Color3.fromHex("#4A3A2C"), Palette.CoreTeal
 
+-- The river in the drowned halls, and the stone under it.
+local WATER, WET = Color3.fromHex("#12403E"), Color3.fromHex("#26322F")
+-- The light from above.
+local SKY = Color3.fromHex("#BFEDE3")
+-- What gives light in a room: how far, and how brightly.
+local LAMPS: { [string]: { number } } = table.freeze({
+    Furnace = { 46, 2 },
+    Spout = { 24, 1.2 },
+    Ladle = { 22, 1.2 },
+    Weeper = { 46, 1.6 },
+    Lamp = { 30, 1.7 },
+    Mason_B = { 28, 1.5 },
+    ColumnBroken = { 18, 0.8 },
+    Sconce = { 26, 1.3 },
+    Relief = { 20, 0.8 },
+})
+
 -- The colour of the kit's floors.
 local PAVING = Color3.fromHex("#8F8D88")
 -- The passages' roofs are this much wider, to lie on the walls' cut edges without a slit.
@@ -41,10 +59,11 @@ local GATE_SECONDS = 1.1
 local GATE_IN, GATE_LIFT = 0.5, DOOR_HIGH - 0.1
 local SHELL = "DungeonKit"
 -- Each kit's pieces are named with this before their own name.
-local PREFIX: { [string]: string } = { DungeonKit = "VV_DK_", FoundryKit = "VV_FY_" }
+local PREFIX: { [string]: string } = { DungeonKit = "VV_DK_", FoundryKit = "VV_FY_", HallsKit = "VV_HL_" }
 -- A piece of each kit whose middle lies in front of its origin: if it lies behind, the importer
 -- has turned the whole kit half round.
-local TELLS: { [string]: string } = { DungeonKit = "VV_DK_DoorWall", FoundryKit = "VV_FY_Pipes_A" }
+local TELLS: { [string]: string } =
+    { DungeonKit = "VV_DK_DoorWall", FoundryKit = "VV_FY_Pipes_A", HallsKit = "VV_HL_Roots_A" }
 -- These are solid themselves as well, because the camera only stops at what can be seen.
 local STOPS_CAMERA = { "Wall", "Floor", "Ceiling", "PassageWall", "PassageRoof", "PassageFloor" }
 -- Machines come out this far from the scenery and from the doors, at least.
@@ -307,7 +326,7 @@ function DungeonBuild.landing(entry: CFrame, floor: number, parent: Instance): C
     local folder = Build.folder("Landing", parent)
     local long = RoomPlan.Passage
     local from = entry * CFrame.new(0, 0, long)
-    passage(from, long, 0, Color3.fromHex(DungeonPlaces.of(floor).metal), folder)
+    passage(from, long, 0, Color3.fromHex(DungeonPlaces.of(floor).glow), folder)
     stone(
         "LandingBack",
         Vector3.new(DOOR_WIDE + THICK * 2, DOOR_HIGH + 2, THICK),
@@ -323,7 +342,7 @@ function DungeonBuild.landing(entry: CFrame, floor: number, parent: Instance): C
 end
 
 -- What stands in the room, piece by piece. Returns the stones over its doors, by the wall's yaw.
-local function dress(plan: RoomPlan.Plan, entry: CFrame, metal: Color3, folder: Instance): { [number]: BasePart }
+local function dress(plan: RoomPlan.Plan, entry: CFrame, glowing: Color3, folder: Instance): { [number]: BasePart }
     local marks: { [number]: BasePart } = {}
     local crane = Build.folder("Crane", folder)
     crane:SetAttribute("Entry", entry)
@@ -335,7 +354,8 @@ local function dress(plan: RoomPlan.Plan, entry: CFrame, metal: Color3, folder: 
             continue
         end
         local at = entry * CFrame.new(piece.x, piece.y, piece.z) * CFrame.Angles(0, math.rad(piece.yaw), 0)
-        if piece.againstWall then
+        local isHalls = piece.kit == "HallsKit"
+        if piece.againstWall and not isHalls then
             at *= CFrame.new(0, 0, size.Z / 2)
         end
         local parent = if piece.isCrane then crane else folder
@@ -347,28 +367,30 @@ local function dress(plan: RoomPlan.Plan, entry: CFrame, metal: Color3, folder: 
         end
         if piece.glows then
             local isDoor = piece.name == "DoorWall"
-            local glow = kitGlow(piece.kit, piece.name, at, if isDoor then SHUT else metal, parent)
+            local glow = kitGlow(piece.kit, piece.name, at, if isDoor then SHUT else glowing, parent)
             if glow ~= nil then
                 if isDoor then
                     marks[piece.yaw] = glow
                 elseif piece.hangs then
                     CollectionService:AddTag(glow, "DungeonSwing")
-                    lamp(glow, metal, 22, 1.2)
-                elseif piece.name == "Furnace" then
-                    lamp(glow, metal, 46, 2)
-                elseif piece.name == "Spout" then
-                    lamp(glow, metal, 24, 1.2)
+                end
+                local given: { number }? = LAMPS[piece.name]
+                if given ~= nil then
+                    lamp(glow, glowing, given[1], given[2])
                 end
             end
         end
         local solid = piece.solid
         if solid ~= nil then
             -- Up to the roof, so that nobody waits out a fight on top of it.
-            local wide, deep = math.min(size.X, solid.wide), math.min(size.Z, solid.deep)
+            local wide, deep = math.min(size.X, solid.wide), solid.deep
+            if not isHalls then
+                deep = math.min(size.Z, deep)
+            end
             Build.part(
                 "Solid",
                 Vector3.new(wide, plan.size.high, deep),
-                at * CFrame.new(0, plan.size.high / 2, 0),
+                at * CFrame.new(0, plan.size.high / 2, if isHalls and piece.againstWall then deep / 2 else 0),
                 Palette.Ink,
                 folder,
                 { transparency = 1, castShadow = false }
@@ -381,6 +403,51 @@ local function dress(plan: RoomPlan.Plan, entry: CFrame, metal: Color3, folder: 
         crane:Destroy()
     end
     return marks
+end
+
+-- The river, and what is under it and at its edge. The bed is never hidden: no kit has it.
+local WETS: { [RoomPlan.BoxKind]: boolean } = { Water = true, Bed = true, Kerb = true, Walk = true }
+local HAS: { [RoomPlan.BoxKind]: string } = { Kerb = "Kerb_A", Walk = "Bridge" }
+local function wetBox(kind: RoomPlan.BoxKind, size: Vector3, at: CFrame, parent: Instance)
+    if kind == "Water" then
+        local water = Build.part("Water", size, at, WATER, parent, {
+            material = Enum.Material.Glass,
+            transparency = 0.12,
+            canCollide = false,
+            castShadow = false,
+        })
+        water.Reflectance = 0.12
+        water.CanQuery = false
+        CollectionService:AddTag(water, "DungeonWater")
+        return
+    end
+    local piece: string? = HAS[kind]
+    local isHidden = piece ~= nil and Kit.has("HallsKit", PREFIX.HallsKit .. piece)
+    Build.part(kind, size, at, if kind == "Bed" then WET else TRIM, parent, {
+        material = Enum.Material.Slate,
+        transparency = if isHidden then 1 else 0,
+        castShadow = false,
+    })
+end
+
+-- Light that comes down through the broken roof, from the lake over the halls. (Each screen draws
+-- the light in the air: client HallsWater.)
+local function skylight(at: CFrame, high: number, parent: Instance)
+    local hole = Build.part("Skylight", Vector3.new(11, 0.2, 11), at * CFrame.new(0, 1.2, 0), SKY, parent, {
+        material = Enum.Material.Neon,
+        canCollide = false,
+        castShadow = false,
+    })
+    hole.CanQuery = false
+    local light = Instance.new("SpotLight")
+    light.Face = Enum.NormalId.Bottom
+    light.Angle = 34
+    light.Range = 60
+    light.Brightness = 2.6
+    light.Color = SKY
+    light.Parent = hole
+    hole:SetAttribute("High", high)
+    CollectionService:AddTag(hole, "DungeonSkylight")
 end
 
 --[[
@@ -398,7 +465,7 @@ function DungeonBuild.room(
 ): Room
     local folder = Build.folder(name, parent)
     local place = DungeonPlaces.of(floor)
-    local metal = Color3.fromHex(place.metal)
+    local metal, glowing = Color3.fromHex(place.metal), Color3.fromHex(place.glow)
     local plan = RoomPlan.make(isBoss, turn, place.theme, function()
         return random:NextNumber()
     end)
@@ -408,7 +475,10 @@ function DungeonBuild.room(
     for _, box in plan.boxes do
         local at = entry * CFrame.new(box.x, box.y, box.z)
         local measures = Vector3.new(box.wide, box.high, box.deep)
-        if box.kind ~= "Metal" then
+        if WETS[box.kind] then
+            wetBox(box.kind, measures, at, folder)
+            continue
+        elseif box.kind ~= "Metal" then
             local color = if box.kind == "Wall" then WALL elseif box.kind == "Trim" then TRIM else FLOOR
             stone(box.kind, measures, at, color, folder)
             continue
@@ -425,14 +495,31 @@ function DungeonBuild.room(
             lamp(holder, metal, 32, if place.isGlowing then 1.3 else 0.8)
         end
     end
-    local marks = dress(plan, entry, metal, folder)
+    for _, fall in plan.falls do
+        -- (Each screen draws what falls there: client HallsWater.)
+        local lip = Build.part(
+            "Fall",
+            Vector3.new(fall.wide, 0.2, 0.2),
+            entry * CFrame.new(fall.x, fall.y, fall.z) * CFrame.Angles(0, math.rad(fall.yaw), 0),
+            WATER,
+            folder,
+            { transparency = 1, canCollide = false, castShadow = false }
+        )
+        lip:SetAttribute("Way", Vector3.new(fall.aside, fall.foot - fall.y, fall.out))
+        lip:SetAttribute("Splashes", fall.splashes)
+        CollectionService:AddTag(lip, "DungeonFall")
+    end
+    if plan.light ~= nil then
+        skylight(entry * CFrame.new(plan.light.x, size.high, plan.light.z), size.high, folder)
+    end
+    local marks = dress(plan, entry, glowing, folder)
 
     -- Out of the door ahead.
     local side = turn * size.wide / 2
     local ahead = if turn == 0 then -size.deep else -size.deep / 2
     local out = entry * CFrame.new(side, 0, ahead) * CFrame.Angles(0, -turn * math.pi / 2, 0)
     local long = if isBoss then RoomPlan.SteepPassage else RoomPlan.Passage
-    local nextEntry = passage(out, long, if isBoss then RoomPlan.SteepDown else 0, metal, folder)
+    local nextEntry = passage(out, long, if isBoss then RoomPlan.SteepDown else 0, glowing, folder)
     -- (The front of a gate looks into the room.)
     local back = gate(entry * CFrame.new(0, 0, GATE_IN) * CFrame.Angles(0, math.pi, 0), marks[180], folder)
     DungeonBuild.move(back, true, 0)

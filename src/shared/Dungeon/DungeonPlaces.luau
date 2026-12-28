@@ -28,6 +28,8 @@ export type Place = {
     -- What runs in the channels at the sides, and the light that comes off it.
     metal: string,
     isGlowing: boolean,
+    -- What is alight there: the lamps, and the strips along the ways between the rooms.
+    glow: string,
     light: Light,
     -- While the rooms are fought, and for the boss.
     music: Music.PlaylistId,
@@ -46,6 +48,7 @@ local places: { Place } = {
         words = "Nobody ever told it to stop",
         metal = "#FF7A2E",
         isGlowing = true,
+        glow = "#FF7A2E",
         light = {
             brightness = 0.4,
             exposure = 0.15,
@@ -64,6 +67,7 @@ local places: { Place } = {
         words = "The river came in, and they went on working",
         metal = "#1E6E68",
         isGlowing = false,
+        glow = "#4FE3CF",
         light = {
             brightness = 0.35,
             exposure = 0.15,
@@ -82,6 +86,7 @@ local places: { Place } = {
         words = "Only one of them was ever finished",
         metal = "#39424F",
         isGlowing = false,
+        glow = "#39424F",
         light = {
             brightness = 0.4,
             exposure = 0.15,
