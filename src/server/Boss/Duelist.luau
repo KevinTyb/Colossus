@@ -23,11 +23,11 @@ local DuelMoves = require(Shared.Config.DuelMoves)
 local Enemies = require(Shared.Config.Enemies)
 local Remotes = require(Shared.Net.Remotes)
 
+local Aim = require(script.Parent.Aim)
 local BossGlide = require(script.Parent.BossGlide)
 local EnemyModels = require(script.Parent.Parent.World.EnemyModels)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
 local Net = require(script.Parent.Parent.Services.Net)
-local Travel = require(script.Parent.Parent.Services.Travel)
 
 -- Her body is this big at a scale of 1.7 (Dungeon.bosses): nine studs.
 local USUAL_SCALE, TALL = 1.7, 9
@@ -43,7 +43,8 @@ local TURNS, TURNS_BACK, TURNS_LATE = 6, 9, 0.6
 
 export type Order = {
     enemy: EnemyService.Enemy,
-    player: Player,
+    -- Everybody she fights.
+    players: () -> { Player },
     -- Keeps a point inside the room, so far from its walls.
     clamp: (point: Vector3, margin: number) -> Vector3,
     -- How high its floor is.
@@ -56,10 +57,11 @@ export type Order = {
     moved: (special: Enemies.Special, from: Vector3, to: Vector3) -> (),
 }
 
-type Sweep = { from: number, hasHit: boolean }
+type Sweep = { from: number, hit: { [Player]: boolean } }
 
 export type Duelist = {
     order: Order,
+    aim: Aim.Aim,
     glide: BossGlide.Glide,
     brain: BossBrain.Brain,
     size: number,
@@ -150,8 +152,8 @@ local function move(d: Duelist, dt: number)
     end)
 end
 
-local function hit(d: Duelist, target: BasePart, damage: number, heals: number, push: Vector3?): boolean
-    local enemy, player = d.order.enemy, d.order.player
+local function hit(d: Duelist, whom: Aim.Standing, damage: number, heals: number, push: Vector3?): boolean
+    local enemy, player, target = d.order.enemy, whom.player, whom.root
     local much = damage * enemy.definition.damage / DuelFight.Damage
     if not EnemyService.hit(enemy, player, math.round(much)) then
         return false
@@ -176,59 +178,66 @@ local function towards(d: Duelist, target: BasePart): (number?, number)
     return flat(offset).Magnitude, math.deg(math.atan2(own.X, -own.Z))
 end
 
-local function updateCut(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep, target: BasePart, k: number)
+local function updateCut(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep, k: number)
     local s = d.sweep
     if s == nil then
         return
     end
     local to = DuelMoves.blade(DuelMoves.at(attack.id, d.brain.stepIndex, "Strike", k))
-    local distance, angle = towards(d, target)
-    if not s.hasHit and distance ~= nil then
+    for _, whom in Aim.all(d.aim) do
+        local distance, angle = towards(d, whom.root)
+        if s.hit[whom.player] or distance == nil then
+            continue
+        end
         local isNear = distance <= step.reach * d.size + PLAYER_RADIUS
         if isNear and math.abs(angle) <= step.width / 2 and DuelFight.passes(s.from, to, angle) then
             -- (A dash goes through it for good: a blade passes once.)
-            s.hasHit = true
-            hit(d, target, step.damage, DuelFight.Heals, Vector3.new(attack.knockback, 18, 0))
+            s.hit[whom.player] = true
+            hit(d, whom, step.damage, DuelFight.Heals, Vector3.new(attack.knockback, 18, 0))
         end
     end
     s.from = to
 end
 
-local function updateThrust(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep, target: BasePart)
+local function updateThrust(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep)
     local s = d.sweep
-    if s == nil or s.hasHit then
+    if s == nil then
         return
     end
-    local distance, angle = towards(d, target)
-    if distance == nil then
-        return
-    end
-    local side = math.sin(math.rad(angle)) * distance
-    local ahead = math.cos(math.rad(angle)) * distance
-    if DuelFight.fromBlade(side, ahead, 2 * d.size, step.reach * d.size) <= step.width + PLAYER_RADIUS then
-        s.hasHit = true
-        hit(d, target, step.damage, DuelFight.Heals, Vector3.new(attack.knockback, 22, 0))
+    for _, whom in Aim.all(d.aim) do
+        local distance, angle = towards(d, whom.root)
+        if s.hit[whom.player] or distance == nil then
+            continue
+        end
+        local side = math.sin(math.rad(angle)) * distance
+        local ahead = math.cos(math.rad(angle)) * distance
+        if DuelFight.fromBlade(side, ahead, 2 * d.size, step.reach * d.size) <= step.width + PLAYER_RADIUS then
+            s.hit[whom.player] = true
+            hit(d, whom, step.damage, DuelFight.Heals, Vector3.new(attack.knockback, 22, 0))
+        end
     end
 end
 
-local function updateFlurry(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep, target: BasePart)
+local function updateFlurry(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep)
     if d.clock < d.nextTick then
         return
     end
     d.nextTick += attack.tick or 0.2
-    local distance = towards(d, target)
-    if distance ~= nil and distance <= step.reach * d.size + PLAYER_RADIUS then
-        hit(d, target, step.damage, DuelFight.FlurryHeals, nil)
+    for _, whom in Aim.all(d.aim) do
+        local distance = towards(d, whom.root)
+        if distance ~= nil and distance <= step.reach * d.size + PLAYER_RADIUS then
+            hit(d, whom, step.damage, DuelFight.FlurryHeals, nil)
+        end
     end
 end
 
-local function land(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep, target: BasePart?)
+local function land(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackStep)
     d.hasLanded = true
     local at = Vector3.new(d.glide.root.Position.X, d.order.ground, d.glide.root.Position.Z)
-    if target ~= nil then
-        local offset = target.Position - at
+    for _, whom in Aim.all(d.aim) do
+        local offset = whom.root.Position - at
         if flat(offset).Magnitude <= step.reach * d.size + PLAYER_RADIUS and math.abs(offset.Y) < HIT_HEIGHT then
-            hit(d, target, step.damage, DuelFight.Heals, Vector3.new(attack.knockback, 30, 0))
+            hit(d, whom, step.damage, DuelFight.Heals, Vector3.new(attack.knockback, 30, 0))
         end
     end
     for _, special in d.order.moves do
@@ -254,11 +263,11 @@ local function onStrike(d: Duelist, attack: Bosses.Attack, step: Bosses.AttackSt
     if kind == "Cut" then
         BossGlide.rush(g, way, math.clamp(distance - DuelFight.Stops * d.size, 0, step.lunge), seconds)
         local first = DuelMoves.at(attack.id, d.brain.stepIndex, "Strike", 0)
-        d.sweep = { from = DuelMoves.blade(first), hasHit = false }
+        d.sweep = { from = DuelMoves.blade(first), hit = {} }
     elseif kind == "Thrust" then
         -- Through where they stood and a little past it.
         BossGlide.rush(g, g.look, math.clamp(distance + 6, 14, step.lunge), seconds)
-        d.sweep = { from = 0, hasHit = false }
+        d.sweep = { from = 0, hit = {} }
     elseif kind == "Rise" then
         local high = if attack.id == "Dance" then DuelFight.DanceHigh else DuelFight.High
         BossGlide.fly(g, inside(d, g.root.Position, high), seconds, smoothly)
@@ -294,6 +303,9 @@ local function onEvent(d: Duelist, out: BossBrain.Output, target: BasePart?)
         end
         d.sweep = nil
         BossGlide.stop(d.glide, STOP_ACCEL)
+        if out.event == "AttackEnd" then
+            Aim.change(d.aim)
+        end
     end
     if out.event == "Tell" then
         set(d, "Move", attack.id)
@@ -349,8 +361,8 @@ end
 local function update(d: Duelist, dt: number)
     d.clock += dt / d.order.pace
     local enemy = d.order.enemy
-    local target = Travel.livingRoot(d.order.player)
     local g = d.glide
+    local target = Aim.root(d.aim, g.root.Position)
     local out = BossBrain.step(d.brain, DuelFight.brain, {
         now = d.clock,
         targetDistance = if target ~= nil then flat(target.Position - g.root.Position).Magnitude else nil,
@@ -379,12 +391,12 @@ local function update(d: Duelist, dt: number)
             local kind = DuelFight.kindOf(attack.id, d.brain.stepIndex)
             BossGlide.hold(g)
             if kind == "Cut" then
-                updateCut(d, attack, step, target, math.clamp(since / step.active, 0, 1))
+                updateCut(d, attack, step, math.clamp(since / step.active, 0, 1))
             elseif kind == "Thrust" then
-                updateThrust(d, attack, step, target)
+                updateThrust(d, attack, step)
             elseif kind == "Flurry" then
                 BossGlide.face(g, target.Position, TURNS_LATE)
-                updateFlurry(d, attack, step, target)
+                updateFlurry(d, attack, step)
             end
         elseif mode == "Recover" then
             BossGlide.face(g, target.Position, 1.6)
@@ -393,7 +405,7 @@ local function update(d: Duelist, dt: number)
     if attack ~= nil and step ~= nil and mode == "Active" and not d.hasLanded then
         local isFall = DuelFight.kindOf(attack.id, d.brain.stepIndex) == "Fall"
         if isFall and since >= step.active * DuelFight.FallLands then
-            land(d, attack, step, target)
+            land(d, attack, step)
         end
     end
     move(d, dt)
@@ -424,6 +436,7 @@ function Duelist.begin(order: Order): Duelist
     local size = enemy.definition.scale / USUAL_SCALE
     local d: Duelist = {
         order = order,
+        aim = Aim.new(order.players),
         glide = BossGlide.new(enemy.root, TALL * size / 2, order.ground),
         brain = BossBrain.new(0),
         size = size,

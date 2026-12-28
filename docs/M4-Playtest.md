@@ -1332,3 +1332,41 @@ After the first and the second room of every floor there are two gates now, and 
 - [ ] The first time you go down on a day (days change at 00:00 UTC, like the expeditions), the prompt says that it pays double, and so does a line as you arrive.
 - [ ] On such a run every machine gives twice the experience, and the resources of bosses and quiet rooms are twice as many. Armour comes no more often than otherwise.
 - [ ] It is used up once you have beaten the first boss. If you fall before that, the next run still pays double.
+
+## Step 34: going down with friends
+
+Up to four can go down into the dungeon together. Nothing to import. In Studio you can play both sides yourself:
+
+1. In the dropdown of testing modes at the top, choose **Server & Clients**, with 2 clients.
+2. Press Play (F7). Three windows open: one is the server, the other two are the players.
+3. The two players are new and have beaten nobody. In the server's window, click Workspace and tick `TestDungeonOpen`: now both may go down, and the stone in the Camp lets them.
+4. To stop, press End Session in any of the windows.
+
+`TestDungeon` (in the server's window too) takes everybody who is there straight in, and `TestDungeonRoom`, `TestDungeonGate` and `TestDungeonEasy` work as before.
+
+**At the door**
+
+- [ ] Alone at the door you go down at once, as before.
+- [ ] With somebody else near who has beaten the Lion too, the first one to press waits twelve seconds. The prompt counts down, and says how many are coming.
+- [ ] The others read who is going down, and their prompt says "Go with" and the name. Once all of them have said yes, you go at once.
+- [ ] Whoever waits can press again to go without the others. Whoever walks away stays behind.
+
+**Down there**
+
+- [ ] All of you see the same rooms, machines, clock and gates. The gate falls once everybody is inside; whoever is slow is brought after the others in ten seconds.
+- [ ] Each of you chooses blessings of your own, and nobody can take somebody else's.
+- [ ] Whoever holds E at a gate chooses it for everybody.
+- [ ] Machines and bosses last longer than for one player, but not twice as long for two. They don't strike harder.
+- [ ] A boss turns from one of you to the other between two attacks. What it swings hits everybody it reaches.
+- [ ] Each of you gets experience for every machine, and a roll of your own for armour.
+
+**When somebody is felled**
+
+- [ ] As long as a friend still stands, they don't leave the run. They lie there in a light, with their name over them, and nothing hurts them.
+- [ ] A friend holds E beside them for two and a half seconds, and they are up with less than half of their health.
+- [ ] The end of the fight gets them up too.
+- [ ] When the last one who stands is felled, the run is over for all of you.
+- [ ] One of you can go up by the light after a boss, or leave the game, and the others go on.
+- [ ] Does somebody who lies there look right, or strange? (They lie on their back.)
+
+Runs with friends count for your own best, but not for the boards: those are for whoever goes alone.

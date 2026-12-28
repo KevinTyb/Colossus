@@ -14,28 +14,30 @@ local Enemies = require(Shared.Config.Enemies)
 local Remotes = require(Shared.Net.Remotes)
 local Twists = require(Shared.Dungeon.Twists)
 
+local Downed = require(script.Parent.Downed)
 local DungeonPowers = require(script.Parent.DungeonPowers)
 local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
 local PlayerHealth = require(script.Parent.PlayerHealth)
-local Travel = require(script.Parent.Travel)
 
 local TICK = 0.1
 -- Fire and the ring reach this high over the floor; a blast a little higher.
 local FIRE_HIGH, BLAST_HIGH = 5, 10
 
 type Fire = { at: Vector3, radius: number, ends: number }
-type Ring = { at: Vector3, radius: number, began: number, damage: number, hasHit: boolean }
+type Ring = { at: Vector3, radius: number, began: number, damage: number, hit: { [Player]: boolean } }
 type Plate = { isClosed: boolean, changesAt: number }
 
 export type Fight = {
-    player: Player,
+    -- Everybody in this fight.
+    players: () -> { Player },
     id: Twists.TwistId,
     -- The boss's usual blow.
     damage: number,
     bodies: { EnemyService.Enemy },
     fires: { Fire },
-    burnsNext: number,
+    -- When fire can hurt each of them again.
+    burnsNext: { [Player]: number },
     rings: { Ring },
     plates: { [EnemyService.Enemy]: Plate },
     lastHurt: { [EnemyService.Enemy]: number },
@@ -45,14 +47,16 @@ export type Fight = {
 local DungeonTwists = {}
 
 local function show(fight: Fight, what: string, ...: any)
-    if fight.player.Parent ~= nil then
-        Net.event(Remotes.Dungeon):FireClient(fight.player, "Twist", what, ...)
+    for _, player in fight.players() do
+        if player.Parent ~= nil then
+            Net.event(Remotes.Dungeon):FireClient(player, "Twist", what, ...)
+        end
     end
 end
 
--- Where their feet are, if they are alive.
+-- Where their feet are, if they are on them.
 local function feetOf(player: Player): Vector3?
-    local root = Travel.livingRoot(player)
+    local root = Downed.standingRoot(player)
     return if root ~= nil then root.Position - Vector3.yAxis * 3 else nil
 end
 
@@ -61,8 +65,8 @@ local function flat(offset: Vector3): number
 end
 
 -- False if they dashed through it, or are down already.
-local function hurt(fight: Fight, amount: number): boolean
-    local character = fight.player.Character
+local function hurt(player: Player, amount: number): boolean
+    local character = player.Character
     local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
     if character == nil or humanoid == nil or humanoid.Health <= 0 then
         return false
@@ -71,7 +75,7 @@ local function hurt(fight: Fight, amount: number): boolean
     if type(guard) == "number" and os.clock() < guard then
         return false
     end
-    local left = DungeonPowers.hurts(fight.player, nil, amount)
+    local left = DungeonPowers.hurts(player, nil, amount)
     if left > 0 then
         PlayerHealth.hurt(humanoid, left)
         character:SetAttribute("LastHitAt", os.clock())
@@ -92,19 +96,18 @@ local function burn(fight: Fight, now: number)
             table.remove(fight.fires, i)
         end
     end
-    if now < fight.burnsNext then
-        return
-    end
-    local feet = feetOf(fight.player)
-    if feet == nil then
-        return
-    end
-    for _, fire in fight.fires do
-        local offset = feet - fire.at
-        if flat(offset) <= fire.radius and math.abs(offset.Y) < FIRE_HIGH then
-            fight.burnsNext = now + Twists.Fire.every
-            hurt(fight, fight.damage * Twists.Fire.damage)
-            return
+    for _, player in fight.players() do
+        local feet = feetOf(player)
+        if feet == nil or now < (fight.burnsNext[player] or 0) then
+            continue
+        end
+        for _, fire in fight.fires do
+            local offset = feet - fire.at
+            if flat(offset) <= fire.radius and math.abs(offset.Y) < FIRE_HIGH then
+                fight.burnsNext[player] = now + Twists.Fire.every
+                hurt(player, fight.damage * Twists.Fire.damage)
+                break
+            end
         end
     end
 end
@@ -116,16 +119,19 @@ local function runRings(fight: Fight, now: number)
         local out = if since >= 0 then Twists.ringAt(ring.radius, since) else 0
         if out == nil then
             table.remove(fight.rings, i)
-        elseif since >= 0 and not ring.hasHit then
-            local feet = feetOf(fight.player)
-            if feet ~= nil then
+        elseif since >= 0 then
+            for _, player in fight.players() do
+                local feet = feetOf(player)
+                if feet == nil or ring.hit[player] then
+                    continue
+                end
                 local offset = feet - ring.at
                 -- (It moves on between two looks.)
                 local behind = out - flat(offset)
                 local isThere = behind >= -Twists.Quake.wide / 2
                     and behind <= Twists.Quake.wide / 2 + Twists.Quake.speed * TICK
                 if isThere and math.abs(offset.Y) < Twists.Quake.high then
-                    ring.hasHit = hurt(fight, ring.damage)
+                    ring.hit[player] = hurt(player, ring.damage)
                 end
             end
         end
@@ -139,14 +145,14 @@ local function close(fight: Fight, enemy: EnemyService.Enemy, plate: Plate, isCl
 end
 
 -- Begins with the fight. `bodies` are filled in once they are there (DungeonTwists.has).
-function DungeonTwists.begin(player: Player, id: Twists.TwistId, damage: number): Fight
+function DungeonTwists.begin(players: () -> { Player }, id: Twists.TwistId, damage: number): Fight
     return {
-        player = player,
+        players = players,
         id = id,
         damage = damage,
         bodies = {},
         fires = {},
-        burnsNext = 0,
+        burnsNext = {},
         rings = {},
         plates = {},
         lastHurt = {},
@@ -193,13 +199,13 @@ function DungeonTwists.takes(fight: Fight, enemy: EnemyService.Enemy, amount: nu
     return if plate ~= nil and plate.isClosed then math.max(1, math.round(amount * Twists.Plate.takes)) else amount
 end
 
--- A charged blow has landed on it: armour that is closed breaks.
-function DungeonTwists.struckHard(fight: Fight, enemy: EnemyService.Enemy)
+-- A charged blow of this player's has landed on it: armour that is closed breaks.
+function DungeonTwists.struckHard(fight: Fight, enemy: EnemyService.Enemy, player: Player)
     local plate: Plate? = fight.plates[enemy]
     if plate ~= nil and plate.isClosed and enemy.health > 0 then
         close(fight, enemy, plate, false, os.clock())
         show(fight, "Breaks", enemy.root.Position, enemy.definition.scale)
-        EnemyService.damage(enemy, fight.player, math.round(enemy.definition.health * Twists.Plate.breaks))
+        EnemyService.damage(enemy, player, math.round(enemy.definition.health * Twists.Plate.breaks))
     end
 end
 
@@ -224,7 +230,7 @@ function DungeonTwists.moved(fight: Fight, special: Enemies.Special, from: Vecto
             radius = special.radius,
             began = os.clock() + Twists.Quake.after,
             damage = special.damage * Twists.Quake.damage,
-            hasHit = false,
+            hit = {},
         })
         show(fight, "Quake", to, special.radius)
     end
@@ -242,9 +248,11 @@ function DungeonTwists.helperFell(fight: Fight, at: Vector3)
             return
         end
         show(fight, "Blast", at, blast.radius)
-        local feet = feetOf(fight.player)
-        if feet ~= nil and flat(feet - at) <= blast.radius and math.abs(feet.Y - at.Y) < BLAST_HIGH then
-            hurt(fight, fight.damage * blast.damage)
+        for _, player in fight.players() do
+            local feet = feetOf(player)
+            if feet ~= nil and flat(feet - at) <= blast.radius and math.abs(feet.Y - at.Y) < BLAST_HIGH then
+                hurt(player, fight.damage * blast.damage)
+            end
         end
     end)
 end

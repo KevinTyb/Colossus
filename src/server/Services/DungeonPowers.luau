@@ -13,6 +13,7 @@ local Blessings = require(Shared.Dungeon.Blessings)
 local Remotes = require(Shared.Net.Remotes)
 local WeeklyGoods = require(Shared.Expeditions.WeeklyGoods)
 
+local Downed = require(script.Parent.Downed)
 local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
 
@@ -28,14 +29,18 @@ local BURST_AFTER = 0.18
 -- Reaching up and down this far.
 local LEVEL = 12
 
+-- A second mending gets them up at once, or they lie there until a friend helps them up, or they
+-- fall and the run is over for them.
+export type Felled = "Mending" | "Down" | "Falls"
+
 type Fire = { target: EnemyService.Target, perSecond: number, ends: number }
 type State = {
     held: Blessings.Held,
     powers: Blessings.Powers,
     -- "Not yet" is still to come.
     lives: number,
-    -- Uses their second mending up, if they have one (DungeonService).
-    mend: () -> boolean,
+    -- What becomes of them when a blow fells them (DungeonService).
+    felled: () -> Felled,
     fires: { [string]: Fire },
     -- The dash whose dodge was paid for last (its GuardUntil).
     paidDash: number,
@@ -54,7 +59,7 @@ end
 local function humanoidOf(player: Player): (Model?, Humanoid?)
     local character = player.Character
     local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
-    if character == nil or humanoid == nil or humanoid.Health <= 0 then
+    if character == nil or humanoid == nil or humanoid.Health <= 0 or Downed.is(player) then
         return nil, nil
     end
     return character, humanoid
@@ -99,9 +104,10 @@ function DungeonPowers.of(player: Player): Blessings.Powers?
 end
 
 -- A run begins, without any, or ends.
-function DungeonPowers.begin(player: Player, mend: () -> boolean)
+function DungeonPowers.begin(player: Player, felled: () -> Felled)
     local held: Blessings.Held = {}
-    states[player] = { held = held, powers = Blessings.powers(held), lives = 0, mend = mend, fires = {}, paidDash = 0 }
+    states[player] =
+        { held = held, powers = Blessings.powers(held), lives = 0, felled = felled, fires = {}, paidDash = 0 }
 end
 
 function DungeonPowers.stop(player: Player)
@@ -236,8 +242,11 @@ function DungeonPowers.hurts(player: Player, enemy: EnemyService.Enemy?, amount:
     local isNotYet = state.lives > 0
     if isNotYet then
         state.lives -= 1
-    elseif not state.mend() then
-        return left
+    else
+        local becomes = state.felled()
+        if becomes ~= "Mending" then
+            return if becomes == "Down" then 0 else left
+        end
     end
     humanoid.Health = humanoid.MaxHealth * (if isNotYet then Blessings.LifeShare else WeeklyGoods.MendingShare)
     -- (No dash, so nothing to pay for.)

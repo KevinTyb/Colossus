@@ -27,6 +27,7 @@ local Drops = require(Shared.Combat.Drops)
 local EnemyBrain = require(Shared.Combat.EnemyBrain)
 local Enemies = require(Shared.Config.Enemies)
 local Inventory = require(Shared.Inventory.Inventory)
+local Party = require(Shared.Dungeon.Party)
 local Remotes = require(Shared.Net.Remotes)
 local Items = require(Shared.Config.Items)
 local PlayerDataSchema = require(Shared.PlayerData.PlayerDataSchema)
@@ -90,14 +91,16 @@ export type Order = {
     hurts: ((player: Player, amount: number) -> number)?,
     -- A blow of its went through a player who dashed.
     dodged: ((player: Player) -> ())?,
-    -- What is left of a blow it takes (nil: all of it).
-    takes: ((amount: number) -> number)?,
-    -- A charged blow has landed on it.
-    struckHard: (() -> ())?,
+    -- What is left of a blow of this player's (nil: all of it).
+    takes: ((amount: number, player: Player) -> number)?,
+    -- A charged blow of theirs has landed on it.
+    struckHard: ((player: Player) -> ())?,
     -- A second attack is over, and this is the way it took, on the ground.
     moved: ((special: Enemies.Special, from: Vector3, to: Vector3) -> ())?,
-    -- Runs once it has fallen.
-    fallen: (() -> ())?,
+    -- Runs once it has fallen, by this player's blow.
+    fallen: ((player: Player) -> ())?,
+    -- Who gets its experience, and how many times over.
+    pays: () -> { [Player]: number },
 }
 
 -- Anything else the player's strike can hit, such as a boss (BossService): it lands
@@ -120,6 +123,9 @@ local random = Random.new()
 local function rootOf(player: Player): BasePart?
     local character = player.Character
     if character == nil then
+        return nil
+    end
+    if character:GetAttribute(Party.Down) == true then
         return nil
     end
     local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -162,7 +168,7 @@ end
 local function hitPlayer(enemy: Enemy, player: Player, damage: number?): boolean
     local character = player.Character
     local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
-    if character == nil or humanoid == nil or humanoid.Health <= 0 then
+    if character == nil or humanoid == nil or humanoid.Health <= 0 or character:GetAttribute(Party.Down) == true then
         return false
     end
     -- A dash at the right moment dodges the hit.
@@ -209,11 +215,18 @@ function EnemyService.onDefeated(callback: DefeatedCallback)
 end
 
 local function reward(enemy: Enemy)
+    local order = enemy.order
+    if order ~= nil then
+        for player, times in order.pays() do
+            if player.Parent ~= nil and PlayerDataService.getData(player) ~= nil then
+                XpOrbService.drop(player, enemy.root.Position, enemy.definition.xp * times)
+            end
+        end
+        return
+    end
     for player in enemy.attackers do
         local data = if player.Parent ~= nil then PlayerDataService.getData(player) else nil
-        if data ~= nil and enemy.order ~= nil then
-            XpOrbService.drop(player, enemy.root.Position, enemy.definition.xp)
-        elseif data ~= nil then
+        if data ~= nil then
             local capacity = PlayerDataService.getCapacity(player)
             local rolled = Drops.roll(enemy.definition.drops, function()
                 return random:NextNumber()
@@ -234,7 +247,7 @@ local function reward(enemy: Enemy)
     end
 end
 
-local function defeat(enemy: Enemy)
+local function defeat(enemy: Enemy, by: Player)
     enemies[enemy.id] = nil
     reward(enemy)
     enemy.model:SetAttribute("State", "Defeated")
@@ -277,7 +290,7 @@ local function defeat(enemy: Enemy)
         end)
     end
     if order ~= nil and order.fallen ~= nil then
-        order.fallen()
+        order.fallen(by)
     end
 end
 
@@ -659,7 +672,7 @@ function EnemyService.damage(enemy: Enemy, player: Player, amount: number)
     end
     enemy.attackers[player] = true
     local order = enemy.order
-    local left = if order ~= nil and order.takes ~= nil then order.takes(amount) else amount
+    local left = if order ~= nil and order.takes ~= nil then order.takes(amount, player) else amount
     local health, defeated = Strike.applyDamage(enemy.health, left)
     enemy.health = health
     enemy.model:SetAttribute("Health", health)
@@ -669,16 +682,16 @@ function EnemyService.damage(enemy: Enemy, player: Player, amount: number)
         enemy.brain.modeSince = os.clock()
     end
     if defeated then
-        defeat(enemy)
+        defeat(enemy, player)
     end
 end
 
--- A charged blow has landed on it (its damage is dealt already).
-function EnemyService.struckHard(id: string)
+-- A charged blow of this player's has landed on it (its damage is dealt already).
+function EnemyService.struckHard(id: string, player: Player)
     local enemy: Enemy? = enemies[id]
     local order = if enemy ~= nil then enemy.order else nil
     if order ~= nil and order.struckHard ~= nil then
-        order.struckHard()
+        order.struckHard(player)
     end
 end
 

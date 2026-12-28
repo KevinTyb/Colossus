@@ -29,6 +29,7 @@ local Health = require(Shared.Combat.Health)
 local Remotes = require(Shared.Net.Remotes)
 local Strike = require(Shared.Combat.Strike)
 
+local Downed = require(script.Parent.Downed)
 local DungeonPowers = require(script.Parent.DungeonPowers)
 local EnemyService = require(script.Parent.EnemyService)
 local GauntletService = require(script.Parent.GauntletService)
@@ -109,7 +110,7 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
     end
     local data = PlayerDataService.getData(player)
     local character, _, root = characterParts(player)
-    if data == nil or character == nil or root == nil then
+    if data == nil or character == nil or root == nil or Downed.is(player) then
         return
     end
     -- Striking always draws the weapon (the pick goes on the back).
@@ -200,7 +201,7 @@ local function onStrike(player: Player, charged: unknown, aim: unknown)
             end
         end
         for _, enemy in hits do
-            EnemyService.struckHard(enemy.id)
+            EnemyService.struckHard(enemy.id, player)
         end
         DungeonPowers.struck(player, hits, damage, origin, look, "Charged")
         if #hits == 0 and not ShaftService.onStrike(player, data) then

@@ -15,10 +15,17 @@
     down after every room, so nothing is lost when somebody leaves the game, and it goes onto the
     boards (DungeonBoards) after every boss and at the end.
 
-    For now a run is for one player.
+    Up to four go down together (rules: Shared/Dungeon/Party): whoever wants to go down while
+    others stand near waits a moment, and they can come along. They share the rooms, the clock and
+    the gates; each has blessings, armour and pay of their own. Whoever is felled while a friend
+    still stands lies there (Downed) until one helps them up or the room is cleared. The boards
+    are only for those who go alone.
 
     Studio aids (Workspace attributes):
-    - TestDungeon: tick it to go straight in, whatever you have beaten. It unticks itself.
+    - TestDungeon: tick it to go straight in, everybody who is there, whatever you have beaten. It
+      unticks itself.
+    - TestDungeonOpen: tick it, and everybody who is there has beaten the Lion and knows the way
+      (for the new players of a test with several clients). It unticks itself.
     - TestDungeonRoom: the room that run starts in (4 is the first boss, 5 the second floor).
     - TestDungeonEasy: everything in there has a tenth of its health.
     - TestDungeonTwist: the twist every boss has (its name, such as Burning; empty: as usual).
@@ -37,6 +44,7 @@ local Dungeon = require(Shared.Dungeon.Dungeon)
 local Enemies = require(Shared.Config.Enemies)
 local Inventory = require(Shared.Inventory.Inventory)
 local Items = require(Shared.Config.Items)
+local Party = require(Shared.Dungeon.Party)
 local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Remotes = require(Shared.Net.Remotes)
 local Twists = require(Shared.Dungeon.Twists)
@@ -50,6 +58,7 @@ local PairFight = require(Shared.Config.PairFight)
 local Brute = require(script.Parent.Parent.Boss.Brute)
 local Duelist = require(script.Parent.Parent.Boss.Duelist)
 local ArmourService = require(script.Parent.ArmourService)
+local Downed = require(script.Parent.Downed)
 local DungeonBoards = require(script.Parent.DungeonBoards)
 local DungeonBuild = require(script.Parent.Parent.World.DungeonBuild)
 local DungeonPowers = require(script.Parent.DungeonPowers)
@@ -80,7 +89,8 @@ local LEFT_AWAY = 7
 -- A leap lands at least this far from the scenery, for a machine of its usual size.
 local LANDS_AWAY = 2.5
 local TEST, TEST_ROOM, TEST_EASY = "TestDungeon", "TestDungeonRoom", "TestDungeonEasy"
-local TEST_TWIST, TEST_GATE = "TestDungeonTwist", "TestDungeonGate"
+local TEST_OPEN = "TestDungeonOpen"
+local TEST_TWIST, TEST_GATE, INFINITE = "TestDungeonTwist", "TestDungeonGate", "InfiniteHealth"
 -- The room behind a gate is there this long before the gate lifts, and the next blessings of a
 -- champion come so long after the first.
 local BEFORE_GATE, NEXT_BLESSINGS = 0.6, 0.9
@@ -91,8 +101,31 @@ local CLIMBS_OUT = 7
 -- With the Hasty twist a boss with a mind of its own takes this share of its time for everything.
 local HASTY_PACE = 0.8
 
-type Run = {
+-- One of those who are down there together.
+type Member = {
     player: Player,
+    -- They stand in the rooms, and are no longer on the way down.
+    isHere: boolean,
+    -- The most rooms they had ever cleared before this run, and whether this is their best now.
+    best: number,
+    isBest: boolean,
+    -- The first run of the day pays more: so many times the usual.
+    pays: number,
+    -- Their second mending has been used.
+    isMended: boolean,
+    -- The blessings there are for them to choose from now, and where those stand.
+    offer: { Blessings.BlessingId },
+    offerAt: { Vector3 },
+    -- How many more times they choose after this one.
+    offersLeft: number,
+    -- Where they stand when they come back up (nil: at the door).
+    back: CFrame?,
+}
+
+type Run = {
+    -- Everybody who is still in it, and the same as players.
+    members: { Member },
+    players: () -> { Player },
     slot: number,
     folder: Folder,
     random: Random,
@@ -100,11 +133,8 @@ type Run = {
     -- The room they are in (from 1; 0 before the first), and how many they have cleared.
     number: number,
     cleared: number,
-    -- The most rooms they had ever cleared before this run.
-    best: number,
     -- The seconds of fighting so far.
     seconds: number,
-    isBest: boolean,
     -- How the path has turned on this floor, up to the last room that stands (Dungeon.turn).
     heading: number,
     room: DungeonBuild.Room?,
@@ -115,10 +145,6 @@ type Run = {
     -- What is written over the gates they can choose from now.
     ways: { Ways.WayId },
     hadQuiet: boolean,
-    -- The first run of the day pays more: so many times the usual.
-    pays: number,
-    -- The second mending has been used.
-    isMended: boolean,
     -- The rooms still standing, oldest first.
     standing: { DungeonBuild.Room },
     machines: { [EnemyService.Enemy]: boolean },
@@ -127,19 +153,12 @@ type Run = {
     -- A light to go up by is there.
     canGoUp: boolean,
     light: Vector3?,
-    -- The blessings there are to choose from now, and where they stand.
-    offer: { Blessings.BlessingId },
-    offerAt: { Vector3 },
-    -- How many more times they choose after this one.
-    offersLeft: number,
     -- The twists that have come in this run, and what the fight under way has of one.
     twists: { [string]: boolean },
     twist: DungeonTwists.Fight?,
     -- Where the last machine fell.
     fellAt: Vector3?,
-    -- Where they stand when they come back up (nil: at the door), and whether it began in the
-    -- first room, so that it counts for the boards.
-    back: CFrame?,
+    -- It began in the first room and with one player, so it counts for the boards.
     isWhole: boolean,
 }
 
@@ -171,11 +190,39 @@ local DungeonService = {}
 
 local runs: { [Player]: Run } = {}
 local slots: { [number]: boolean } = {}
+-- Those who wait at a way down until the others have come.
+local gatherings: { [Instance]: { Player } } = {}
 
 local function tell(player: Player, kind: string, ...: any)
     if player.Parent ~= nil then
         Net.event(Remotes.Dungeon):FireClient(player, kind, ...)
     end
+end
+
+local function tellAll(r: Run, kind: string, ...: any)
+    for _, player in r.players() do
+        tell(player, kind, ...)
+    end
+end
+
+local function memberOf(r: Run, player: Player): Member?
+    for _, member in r.members do
+        if member.player == player then
+            return member
+        end
+    end
+    return nil
+end
+
+-- Those who are on their feet down there, except for one.
+local function standing(r: Run, except: Player?): { Member }
+    local list: { Member } = {}
+    for _, member in r.members do
+        if member.player ~= except and Downed.standingRoot(member.player) ~= nil then
+            table.insert(list, member)
+        end
+    end
+    return list
 end
 
 -- Whether this way down is only for those who have been there before.
@@ -225,30 +272,52 @@ local function clearAway(r: Run)
     slots[r.slot] = nil
 end
 
-local function writeOnBoards(r: Run)
+local function writeOnBoards(r: Run, player: Player)
     if r.isWhole then
-        DungeonBoards.record(r.player, r.cleared, r.seconds)
+        DungeonBoards.record(player, r.cleared, r.seconds)
     end
 end
 
--- The run is over: they fell, went up by the light, or left.
-local function finish(r: Run, how: "Fell" | "Up" | "Gone")
-    if not r.isLive then
+-- The run is over for one of them: they fell, went up by the light, or left. It goes on for the
+-- others, and ends with the last.
+local function leave(r: Run, member: Member, how: "Fell" | "Up" | "Gone")
+    local at = table.find(r.members, member)
+    if at == nil then
         return
     end
-    r.isLive = false
-    if r.twist ~= nil then
-        DungeonTwists.stop(r.twist)
-        r.twist = nil
+    table.remove(r.members, at)
+    local player = member.player
+    local isLast = #r.members == 0
+    if isLast then
+        r.isLive = false
+        if r.twist ~= nil then
+            DungeonTwists.stop(r.twist)
+            r.twist = nil
+        end
     end
-    local player = r.player
     runs[player] = nil
     DungeonPowers.stop(player)
-    writeOnBoards(r)
+    writeOnBoards(r, player)
+    tellAll(r, "Parted", player.DisplayName, how)
+    if #standing(r) == 0 then
+        -- Nobody is left to help those who lie there.
+        for _, other in r.members do
+            local humanoid = if Downed.is(other.player) then humanoidOf(other.player) else nil
+            if humanoid ~= nil then
+                humanoid.Health = 0
+            end
+        end
+    end
+    local function clearRooms()
+        if isLast then
+            clearAway(r)
+        end
+    end
     if how == "Gone" then
-        clearAway(r)
+        clearRooms()
         return
     end
+    local cleared, seconds = r.cleared, r.seconds
     local isOver = false
     local function over()
         if isOver then
@@ -256,11 +325,12 @@ local function finish(r: Run, how: "Fell" | "Up" | "Gone")
         end
         isOver = true
         player:SetAttribute(Dungeon.Attribute, nil)
-        clearAway(r)
-        tell(player, "Over", r.cleared, r.seconds, r.isBest)
+        clearRooms()
+        tell(player, "Over", cleared, seconds, member.isBest)
     end
-    local to = r.back or outside()
+    local to = member.back or outside()
     if how == "Up" then
+        Downed.raise(player, Party.HelpShare)
         if to == nil then
             -- No temple in this place (its kit isn't imported): back to the Camp.
             player:LoadCharacterAsync()
@@ -273,7 +343,7 @@ local function finish(r: Run, how: "Fell" | "Up" | "Gone")
         return
     end
     -- The screen is dark by now, and whoever leaves instead of waking up leaves no rooms behind.
-    task.delay(CLEAR_AFTER_FALL, clearAway, r)
+    task.delay(CLEAR_AFTER_FALL, clearRooms)
     player.CharacterAdded:Once(function(character: Model)
         local root = character:WaitForChild("HumanoidRootPart", 10)
         -- (Roblox puts them on the Camp's pad first.)
@@ -314,11 +384,17 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
     if room == nil then
         return list
     end
-    local root = Travel.livingRoot(r.player)
+    local theirs: { Vector3 } = {}
+    for _, player in r.players() do
+        local root = Travel.livingRoot(player)
+        if root ~= nil then
+            table.insert(theirs, root.Position)
+        end
+    end
     local spots = if caller ~= nil
         then around(r, room, caller, #bodies)
-        else DungeonBuild.spots(room, #bodies, if root ~= nil then { root.Position } else {}, r.random)
-    tell(r.player, "Wave", spots, GLOW_SECONDS)
+        else DungeonBuild.spots(room, #bodies, theirs, r.random)
+    tellAll(r, "Wave", spots, GLOW_SECONDS)
     task.wait(GLOW_SECONDS)
     if not r.isLive then
         return list
@@ -326,10 +402,8 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
     local twist = r.twist
     for i, body in bodies do
         local changed = table.clone(body.definition)
-        changed.xp *= r.pays
-        if isEasy() then
-            changed.health = math.max(1, math.round(changed.health / 10))
-        end
+        local share = Party.health(#r.members) * (if isEasy() then 0.1 else 1)
+        changed.health = math.max(1, math.round(changed.health * share))
         local definition: Enemies.EnemyDefinition = table.freeze(changed)
         local machine: EnemyService.Enemy
         local moved = if twist ~= nil and not isHelp
@@ -352,29 +426,36 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
             dodged = DungeonPowers.dodged,
             takes = if isHelp
                 then nil
-                else function(amount: number): number
+                else function(amount: number, player: Player): number
                     local brute: Brute.Brute? = r.brutes[machine]
-                    local left = if brute ~= nil then Brute.takes(brute, amount) else amount
+                    local left = if brute ~= nil then Brute.takes(brute, amount, player) else amount
                     return if twist ~= nil then DungeonTwists.takes(twist, machine, left) else left
                 end,
             struckHard = if isHelp
                 then nil
-                else function()
+                else function(player: Player)
                     local brute: Brute.Brute? = r.brutes[machine]
                     if brute ~= nil then
                         Brute.struckHard(brute)
                     end
                     if twist ~= nil then
-                        DungeonTwists.struckHard(twist, machine)
+                        DungeonTwists.struckHard(twist, machine, player)
                     end
                 end,
             moved = moved,
-            fallen = function()
+            pays = function(): { [Player]: number }
+                local times: { [Player]: number } = {}
+                for _, member in r.members do
+                    times[member.player] = member.pays
+                end
+                return times
+            end,
+            fallen = function(by: Player)
                 r.machines[machine] = nil
                 r.brutes[machine] = nil
                 r.fellAt = machine.root.Position
-                tell(r.player, "Count", countOf(r))
-                DungeonPowers.fell(r.player, machine.root.Position, definition.health)
+                tellAll(r, "Count", countOf(r))
+                DungeonPowers.fell(by, machine.root.Position, definition.health)
                 if twist ~= nil and isHelp then
                     local at = machine.root.Position
                     DungeonTwists.helperFell(twist, Vector3.new(at.X, room.entry.Position.Y, at.Z))
@@ -395,7 +476,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
         if fight == nil then
             Duelist.begin({
                 enemy = machine,
-                player = r.player,
+                players = r.players,
                 clamp = clamp,
                 ground = room.entry.Position.Y,
                 pace = pace,
@@ -405,7 +486,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
         else
             r.brutes[machine] = Brute.begin({
                 enemy = machine,
-                player = r.player,
+                players = r.players,
                 fight = fight,
                 clamp = clamp,
                 ground = room.entry.Position.Y,
@@ -415,7 +496,7 @@ local function bringOut(r: Run, bodies: { Body }, isHelp: boolean?, caller: Enem
             })
         end
     end
-    tell(r.player, "Count", countOf(r))
+    tellAll(r, "Count", countOf(r))
     return list
 end
 
@@ -452,7 +533,8 @@ local function fightMachines(r: Run): boolean
     return r.isLive
 end
 
--- The twist of the boss in this room: none the first time they meet it. A champion always has one.
+-- The twist of the boss in this room: none the first time one of them meets it. A champion always
+-- has one.
 local function twistFor(r: Run, boss: Dungeon.Boss, isChampion: boolean): Twists.TwistId?
     if RunService:IsStudio() then
         local given = workspace:GetAttribute(TEST_TWIST)
@@ -460,9 +542,11 @@ local function twistFor(r: Run, boss: Dungeon.Boss, isChampion: boolean): Twists
             return given :: any
         end
     end
-    local data = PlayerDataService.getData(r.player)
-    if data == nil or (not isChampion and data.Dungeon.rooms < r.number) then
-        return nil
+    for _, player in r.players() do
+        local data = PlayerDataService.getData(player)
+        if data == nil or (not isChampion and data.Dungeon.rooms < r.number) then
+            return nil
+        end
     end
     local id: Twists.TwistId? = Twists.draw(boss, r.twists, r.random:NextNumber())
     if id ~= nil then
@@ -484,7 +568,7 @@ local function fightBoss(r: Run, boss: Dungeon.Boss, isChampion: boolean): boole
         local named = table.clone(definition)
         named.displayName = name
         definition = table.freeze(named)
-        r.twist = DungeonTwists.begin(r.player, id, definition.damage)
+        r.twist = DungeonTwists.begin(r.players, id, definition.damage)
         if id == "Loud" then
             callCount *= Twists.Loud
         end
@@ -521,11 +605,14 @@ local function fightBoss(r: Run, boss: Dungeon.Boss, isChampion: boolean): boole
     end
     local full = health()
     local words = boss.words
-    local greeting = Dungeon.greeting(boss, r.number, r.best)
-    tell(r.player, "Boss", name, title, boss.calls, if words ~= nil then { greeting, words.last } else nil)
+    for _, member in r.members do
+        local greeting = Dungeon.greeting(boss, r.number, member.best)
+        local says = if words ~= nil then { greeting, words.last } else nil
+        tell(member.player, "Boss", name, title, boss.calls, says)
+    end
     for _, enemy in bodies do
         enemy.model:GetAttributeChangedSignal("Health"):Connect(function()
-            tell(r.player, "BossHealth", health() / full)
+            tellAll(r, "BossHealth", health() / full)
         end)
     end
     local called = 0
@@ -579,22 +666,27 @@ local function build(r: Run, number: number, exit: DungeonBuild.Exit): DungeonBu
     return room
 end
 
+-- The fight is over: whoever lies there gets up, and all of them mend a little.
 local function rest(r: Run, share: number)
-    local humanoid = humanoidOf(r.player)
-    if humanoid ~= nil and humanoid.Health > 0 then
-        humanoid.Health = Dungeon.rested(humanoid.Health, humanoid.MaxHealth, share)
+    for _, player in r.players() do
+        Downed.raise(player, Party.HelpShare)
+        local humanoid = humanoidOf(player)
+        if humanoid ~= nil and humanoid.Health > 0 then
+            humanoid.Health = Dungeon.rested(humanoid.Health, humanoid.MaxHealth, share)
+        end
     end
 end
 
--- Three blessings to choose from, side by side in the middle of the room they have cleared.
-local function offerBlessings(r: Run, room: DungeonBuild.Room)
-    local held = DungeonPowers.held(r.player)
-    r.offer = Blessings.offer(held, function()
+-- Three blessings for one of them to choose from, side by side in the middle of the room they have
+-- cleared. (Everybody has three of their own there, and sees no others.)
+local function offerBlessings(r: Run, member: Member, room: DungeonBuild.Room)
+    local held = DungeonPowers.held(member.player)
+    member.offer = Blessings.offer(held, function()
         return r.random:NextNumber()
     end)
-    r.offerAt = DungeonBuild.choices(room, #r.offer)
-    if #r.offer > 0 then
-        tell(r.player, "Bless", r.offer, r.offerAt)
+    member.offerAt = DungeonBuild.choices(room, #member.offer)
+    if #member.offer > 0 then
+        tell(member.player, "Bless", member.offer, member.offerAt)
     end
 end
 
@@ -613,14 +705,14 @@ local function offerWays(r: Run, room: DungeonBuild.Room)
         DungeonBuild.sign(exit.gate, Color3.fromHex(Ways.get(id).colorHex))
         table.insert(at, exit.gate.at.Position)
     end
-    tell(r.player, "Ways", r.ways, at)
+    tellAll(r, "Ways", r.ways, at)
 end
 
--- They open one of the two, and the other stays shut.
-local function takeWay(r: Run, index: number)
+-- One of them opens one of the two, and the other stays shut.
+local function takeWay(r: Run, player: Player, index: number)
     local room = r.room
     local id: Ways.WayId? = r.ways[index]
-    local root = Travel.livingRoot(r.player)
+    local root = Travel.livingRoot(player)
     if room == nil or id == nil or root == nil or r.nextRoom ~= nil then
         return
     end
@@ -631,11 +723,11 @@ local function takeWay(r: Run, index: number)
     r.ways, r.way = {}, id
     r.hadQuiet = r.hadQuiet or id == "Quiet"
     r.nextRoom = build(r, r.number + 1, exit)
-    tell(r.player, "Way", id)
+    tellAll(r, "Way", id)
     task.wait(BEFORE_GATE)
     if r.isLive then
         DungeonBuild.move(exit.gate, true)
-        tell(r.player, "Open", exit.gate.at.Position)
+        tellAll(r, "Open", exit.gate.at.Position)
     end
 end
 
@@ -645,38 +737,69 @@ local function restAWhile(r: Run): boolean
     if not r.isLive then
         return false
     end
-    local found: Inventory.Cost = {}
-    for item: Items.ItemId, amount in Ways.found(Dungeon.floorAt(r.number)) do
-        found[item] = amount * r.pays
+    for _, member in r.members do
+        local found: Inventory.Cost = {}
+        for item: Items.ItemId, amount in Ways.found(Dungeon.floorAt(r.number)) do
+            found[item] = amount * member.pays
+        end
+        ArmourService.pay(member.player, found)
+        tell(member.player, "Found", found)
     end
-    ArmourService.pay(r.player, found)
-    tell(r.player, "Found", found)
     return true
 end
 
--- What the boss leaves for them comes out of the floor between it and them.
-local function leaveArmour(r: Run, room: DungeonBuild.Room)
-    local left = ArmourService.drop(r.player, Dungeon.floorAt(r.number), r.pays)
+-- What the boss leaves for one of them comes out of the floor between it and them.
+local function leaveArmour(r: Run, member: Member, room: DungeonBuild.Room)
+    local left = ArmourService.drop(member.player, Dungeon.floorAt(r.number), member.pays)
     if left == nil then
         return
     end
     local ground = room.entry.Position.Y
     local middle = room.entry * Vector3.new(0, 0, -room.deep / 2)
     local fell = r.fellAt or middle
-    local root = Travel.livingRoot(r.player)
+    local root = Travel.livingRoot(member.player)
     local towards = (if root ~= nil then root.Position else middle) - fell
     local flat = Vector3.new(towards.X, 0, towards.Z)
     local out = if flat.Magnitude > 0.1 then flat.Unit * math.min(flat.Magnitude, LEFT_AWAY) else Vector3.zero
     local at = DungeonBuild.clamp(room, fell + out, LANDS_AWAY)
-    tell(r.player, "Armour", left, Vector3.new(at.X, ground, at.Z))
+    tell(member.player, "Armour", left, Vector3.new(at.X, ground, at.Z))
 end
 
--- The next room, once there is one and they are inside. nil if the run ended first.
+-- The next room, once there is one and all of them are inside. nil if the run ended first. Whoever
+-- is slow is brought after the others.
 local function untilInside(r: Run): DungeonBuild.Room?
+    local since: number? = nil
     while r.isLive do
-        local root, room = Travel.livingRoot(r.player), r.nextRoom
-        if root ~= nil and room ~= nil and DungeonBuild.isInside(room, root.Position) then
+        local room = r.nextRoom
+        local inside: { Player }, behind: { Member } = {}, {}
+        for _, member in r.members do
+            local root = Travel.livingRoot(member.player)
+            if root ~= nil and room ~= nil and member.isHere and DungeonBuild.isInside(room, root.Position) then
+                table.insert(inside, member.player)
+            else
+                table.insert(behind, member)
+            end
+        end
+        if room ~= nil and #inside > 0 and #behind == 0 then
             return room
+        elseif room ~= nil and #inside > 0 then
+            if since == nil then
+                since = os.clock()
+                for _, member in behind do
+                    tell(member.player, "Follow", inside[1].DisplayName, Party.FollowSeconds)
+                end
+                for _, player in inside do
+                    tell(player, "Waits", behind[1].player.DisplayName)
+                end
+            elseif os.clock() - since > Party.FollowSeconds then
+                for _, member in behind do
+                    local character = member.player.Character
+                    if character ~= nil and member.isHere and Travel.livingRoot(member.player) ~= nil then
+                        character:PivotTo(Travel.beside(member.player, room.entry * CFrame.new(0, 4, -12)))
+                    end
+                end
+                return room
+            end
         end
         task.wait(WATCH_SECONDS)
     end
@@ -691,15 +814,17 @@ local function playRoom(r: Run)
     end
     r.number += 1
     r.canGoUp, r.light = false, nil
-    r.offer, r.offerAt, r.offersLeft = {}, {}, 0
     r.room = room
-    local player, number, way = r.player, r.number, Ways.get(r.way)
-    player:SetAttribute(Dungeon.Attribute, number)
+    local number, way = r.number, Ways.get(r.way)
+    for _, member in r.members do
+        member.offer, member.offerAt, member.offersLeft = {}, {}, 0
+        member.player:SetAttribute(Dungeon.Attribute, number)
+    end
     DungeonBuild.move(room.back, false)
     -- Where there is one way on, the next room stands ready behind its gate.
     local only = if #room.exits == 1 then room.exits[1] else nil
     r.nextRoom = if only ~= nil then build(r, number + 1, only) else nil
-    tell(player, "Room", number, r.seconds, room.back.at.Position, way.id)
+    tellAll(r, "Room", number, r.seconds, room.back.at.Position, way.id)
 
     local began = os.clock()
     local isBoss = Dungeon.isBossRoom(number)
@@ -724,20 +849,26 @@ local function playRoom(r: Run)
     r.seconds += if way.id == "Quiet" then 0 else os.clock() - began
     r.cleared += 1
     r.way = "Machines"
-    local data = PlayerDataService.getData(player)
-    if data ~= nil then
-        r.isBest = Dungeon.record(data.Dungeon, { rooms = r.cleared, seconds = r.seconds }) or r.isBest
-        if isBoss and r.pays > 1 then
+    for _, member in r.members do
+        local data = PlayerDataService.getData(member.player)
+        if data == nil then
+            continue
+        end
+        local result: Dungeon.Result = { rooms = r.cleared, seconds = r.seconds }
+        member.isBest = Dungeon.record(data.Dungeon, result) or member.isBest
+        if isBoss and member.pays > 1 then
             -- (Whoever falls before the first boss has their double pay still to come.)
             data.Dungeon.day = ExpeditionService.today()
         end
-        PlayerDataService.replicate(player)
+        PlayerDataService.replicate(member.player)
     end
     rest(r, if isBoss then Dungeon.BossRest else way.rest)
-    tell(player, "Cleared", number, r.seconds)
+    tellAll(r, "Cleared", number, r.seconds)
     if isBoss then
-        leaveArmour(r, room)
-        writeOnBoards(r)
+        for _, member in r.members do
+            leaveArmour(r, member, room)
+            writeOnBoards(r, member.player)
+        end
     end
     task.wait(if isBoss then AFTER_BOSS else AFTER_LAST)
     if not r.isLive then
@@ -746,28 +877,30 @@ local function playRoom(r: Run)
     if isBoss then
         local light = room.entry * Vector3.new(0, 0, -room.deep / 2)
         r.canGoUp, r.light = true, light
-        tell(player, "Light", light)
+        tellAll(r, "Light", light)
     end
-    r.offersLeft = if isBoss then 1 else way.blessings
-    if r.offersLeft > 0 then
-        r.offersLeft -= 1
-        offerBlessings(r, room)
+    for _, member in r.members do
+        member.offersLeft = if isBoss then 1 else way.blessings
+        if member.offersLeft > 0 then
+            member.offersLeft -= 1
+            offerBlessings(r, member, room)
+        end
     end
     if only ~= nil then
         DungeonBuild.move(only.gate, true)
-        tell(player, "Open", only.gate.at.Position)
+        tellAll(r, "Open", only.gate.at.Position)
     else
         offerWays(r, room)
     end
 end
 
 -- Somebody who got out of the rooms is put back into the one they were in.
-local function keepInside(r: Run)
-    local root = Travel.livingRoot(r.player)
+local function keepInside(r: Run, player: Player)
+    local root = Travel.livingRoot(player)
     local next = r.nextRoom
     local room = r.room or next
-    local character = r.player.Character
-    if root == nil or character == nil or room == nil or Travel.isTravelling(r.player) then
+    local character = player.Character
+    if root == nil or character == nil or room == nil or Travel.isTravelling(player) then
         return
     end
     local lowest = math.min(room.entry.Position.Y, if next ~= nil then next.entry.Position.Y else math.huge)
@@ -777,29 +910,75 @@ local function keepInside(r: Run)
     end
 end
 
--- The second mending, once a run and if they have one. False: they fall.
-local function useMending(r: Run): boolean
-    local data = PlayerDataService.getData(r.player)
-    if data == nil or r.isMended or not WeeklyGoods.useMending(data.Goods) then
-        return false
+-- A blow would fell this one. Their second mending gets them up, once a run and if they have one;
+-- or they lie there as long as a friend still stands.
+local function felled(r: Run, member: Member): DungeonPowers.Felled
+    local player, room = member.player, r.room
+    if RunService:IsStudio() and workspace:GetAttribute(INFINITE) == true then
+        return "Falls"
     end
-    r.isMended = true
-    PlayerDataService.replicate(r.player)
-    return true
+    local data = PlayerDataService.getData(player)
+    if data ~= nil and not member.isMended and WeeklyGoods.useMending(data.Goods) then
+        member.isMended = true
+        PlayerDataService.replicate(player)
+        return "Mending"
+    end
+    if room == nil or #standing(r, player) == 0 then
+        return "Falls"
+    end
+    Downed.put(player, room.entry.Position.Y)
+    tellAll(r, "Down", player.DisplayName)
+    return "Down"
 end
 
-local function begin(player: Player, startAt: number, back: CFrame?)
-    local data = PlayerDataService.getData(player)
-    local humanoid = humanoidOf(player)
-    if data == nil or humanoid == nil or humanoid.Health <= 0 or runs[player] ~= nil then
-        return
+-- One of them helps another one up.
+local function help(r: Run, player: Player, userId: number)
+    local root = Downed.standingRoot(player)
+    for _, member in r.members do
+        local other = member.player
+        local lies = if Downed.is(other) then Travel.livingRoot(other) else nil
+        if other.UserId ~= userId or lies == nil or root == nil then
+            continue
+        end
+        if (lies.Position - root.Position).Magnitude <= Party.HelpReach + SLACK then
+            Downed.raise(other, Party.HelpShare)
+            tellAll(r, "Helped", other.DisplayName, player.DisplayName)
+        end
     end
+end
+
+-- They go down, from the first of them on. `back`: where they come up again.
+local function begin(players: { Player }, startAt: number, back: CFrame?)
     local slot = 1
     while slots[slot] do
         slot += 1
     end
-    if slot > MOST_RUNS then
-        PlayerDataService.notify(player, "The Foundry is full. Wait until somebody comes back up.", "Warning")
+    local members: { Member } = {}
+    for _, player in players do
+        local data = PlayerDataService.getData(player)
+        if data == nil or Travel.livingRoot(player) == nil or runs[player] ~= nil or Travel.isTravelling(player) then
+            continue
+        end
+        if slot > MOST_RUNS then
+            PlayerDataService.notify(player, "The Foundry is full. Wait until somebody comes back up.", "Warning")
+            continue
+        end
+        local isDouble = Dungeon.paysDouble(data.Dungeon, ExpeditionService.today())
+        table.insert(members, {
+            player = player,
+            isHere = false,
+            best = data.Dungeon.rooms,
+            isBest = false,
+            pays = if isDouble then Dungeon.DoublePay else 1,
+            isMended = false,
+            offer = {},
+            offerAt = {},
+            offersLeft = 0,
+            back = if back ~= nil then Travel.beside(player, back) else nil,
+        })
+        data.Dungeon.runs += 1
+    end
+    if #members == 0 then
         return
     end
     slots[slot] = true
@@ -812,54 +991,61 @@ local function begin(player: Player, startAt: number, back: CFrame?)
     local isBoss = Dungeon.isBossRoom(startAt)
     local turns = Ways.turns(startAt, 0, random:NextNumber())
     local first = DungeonBuild.room(entry, `Room{startAt}`, floor, isBoss, turns, random, folder)
-    local isDouble = Dungeon.paysDouble(data.Dungeon, ExpeditionService.today())
     local r: Run = {
-        player = player,
+        members = members,
+        players = function(): { Player }
+            local list: { Player } = {}
+            for _, member in members do
+                table.insert(list, member.player)
+            end
+            return list
+        end,
         slot = slot,
         folder = folder,
         random = random,
         isLive = true,
         number = startAt - 1,
         cleared = 0,
-        best = data.Dungeon.rooms,
         seconds = 0,
-        isBest = false,
         heading = 0,
         room = nil,
         nextRoom = first,
         way = "Machines",
         ways = {},
         hadQuiet = false,
-        pays = if isDouble then Dungeon.DoublePay else 1,
-        isMended = false,
         standing = { first },
         machines = {},
         brutes = {},
         canGoUp = false,
         light = nil,
-        offer = {},
-        offerAt = {},
-        offersLeft = 0,
         twists = {},
         twist = nil,
         fellAt = nil,
-        back = back,
-        isWhole = startAt == 1,
+        isWhole = startAt == 1 and #members == 1,
     }
-    runs[player] = r
-    DungeonPowers.begin(player, function(): boolean
-        return useMending(r)
-    end)
-    data.Dungeon.runs += 1
-    player:SetAttribute(Dungeon.Attribute, startAt - 1)
-    humanoid.Died:Once(function()
-        finish(r, "Fell")
-    end)
     local landing = DungeonBuild.landing(entry, floor, folder)
-    Travel.go(player, landing, Net.event(Remotes.Dungeon), "Enter", "Arrived", function()
-        if isDouble then
-            tell(player, "Double")
+    for _, member in table.clone(members) do
+        local player = member.player
+        runs[player] = r
+        DungeonPowers.begin(player, function(): DungeonPowers.Felled
+            return felled(r, member)
+        end)
+        player:SetAttribute(Dungeon.Attribute, startAt - 1)
+        local humanoid = humanoidOf(player)
+        if humanoid ~= nil then
+            humanoid.Died:Once(function()
+                leave(r, member, "Fell")
+            end)
         end
+        local to = if #members > 1 then Travel.beside(player, landing) else landing
+        Travel.go(player, to, Net.event(Remotes.Dungeon), "Enter", "Arrived", function()
+            member.isHere = true
+            if member.pays > 1 then
+                tell(player, "Double")
+            end
+        end)
+    end
+    task.spawn(function()
         while r.isLive do
             local ok, err = pcall(function(): string?
                 playRoom(r)
@@ -867,55 +1053,128 @@ local function begin(player: Player, startAt: number, back: CFrame?)
             end)
             if not ok then
                 warn(`[DungeonService] {err}`)
-                finish(r, "Up")
+                for _, member in table.clone(r.members) do
+                    leave(r, member, "Up")
+                end
             end
         end
     end)
     task.spawn(function()
         while r.isLive do
-            keepInside(r)
+            for _, player in r.players() do
+                keepInside(r, player)
+            end
             task.wait(WATCH_SECONDS * 2)
         end
     end)
 end
 
--- The way down they stand at and may take, or nil.
-local function wayDown(player: Player): Instance?
+-- Whether they may take this way down, and stand no further from it than this.
+local function mayTake(player: Player, mark: BasePart, reach: number): boolean
     local data = PlayerDataService.getData(player)
-    if data == nil or data.Flags[NEEDS] ~= true then
-        return nil
-    end
+    return data ~= nil
+        and runs[player] == nil
+        and data.Flags[NEEDS] == true
+        and (not isShortcut(mark) or data.Dungeon.runs > 0)
+        and Proximity.distanceTo(player, mark) <= reach
+end
+
+-- The way down they stand at and may take, or nil.
+local function wayDown(player: Player): BasePart?
     for _, mark in CollectionService:GetTagged("DungeonDoor") do
-        if
-            mark:IsA("BasePart")
-            and Proximity.distanceTo(player, mark) <= Dungeon.DoorReach + SLACK
-            and (not isShortcut(mark) or data.Dungeon.runs > 0)
-        then
+        if mark:IsA("BasePart") and mayTake(player, mark, Dungeon.DoorReach + SLACK) then
             return mark
         end
     end
     return nil
 end
 
--- They take one of the blessings, and the others are gone.
-local function takeBlessing(r: Run, index: number)
-    local id: Blessings.BlessingId? = r.offer[index]
-    local at: Vector3? = r.offerAt[index]
-    local root = Travel.livingRoot(r.player)
+-- Those who have gathered here go down, as far as they are still near.
+local function goDown(mark: BasePart)
+    local gathered = gatherings[mark]
+    if gathered == nil then
+        return
+    end
+    gatherings[mark] = nil
+    mark:SetAttribute(Party.Leader, nil)
+    local coming: { Player } = {}
+    for _, player in gathered do
+        if player.Parent ~= nil and mayTake(player, mark, Party.Near + SLACK) then
+            table.insert(coming, player)
+        end
+    end
+    begin(coming, 1, outsideOf(mark))
+end
+
+-- The others who stand near and could come along.
+local function othersNear(mark: BasePart, gathered: { Player }): number
+    local count = 0
+    for _, player in Players:GetPlayers() do
+        if table.find(gathered, player) == nil and mayTake(player, mark, Party.Near) then
+            count += 1
+        end
+    end
+    return count
+end
+
+-- Alone they go down at once. With others near they wait for those, who can come along; pressed
+-- again by the first of them, or once nobody else is near or there is no room, they go.
+local function gather(player: Player, mark: BasePart)
+    local gathered = gatherings[mark]
+    if gathered ~= nil and table.find(gathered, player) ~= nil then
+        if gathered[1] == player then
+            goDown(mark)
+        end
+        return
+    end
+    if gathered == nil then
+        local begun = { player }
+        if othersNear(mark, begun) == 0 then
+            begin(begun, 1, outsideOf(mark))
+            return
+        end
+        gathered = begun
+        gatherings[mark] = begun
+        mark:SetAttribute(Party.LeaderName, player.DisplayName)
+        mark:SetAttribute(Party.Goes, workspace:GetServerTimeNow() + Party.GatherSeconds)
+        mark:SetAttribute(Party.Count, 1)
+        -- (Last: the screens look when this changes.)
+        mark:SetAttribute(Party.Leader, player.UserId)
+        task.delay(Party.GatherSeconds, function()
+            if gatherings[mark] == begun then
+                goDown(mark)
+            end
+        end)
+        return
+    end
+    table.insert(gathered, player)
+    mark:SetAttribute(Party.Count, #gathered)
+    tell(player, "Coming")
+    if #gathered >= Party.Most or othersNear(mark, gathered) == 0 then
+        goDown(mark)
+    end
+end
+
+-- One of them takes one of their blessings, and the others are gone.
+local function takeBlessing(r: Run, member: Member, index: number)
+    local player = member.player
+    local id: Blessings.BlessingId? = member.offer[index]
+    local at: Vector3? = member.offerAt[index]
+    local root = Travel.livingRoot(player)
     if id == nil or at == nil or root == nil then
         return
     end
-    if (root.Position - at).Magnitude > Blessings.Reach + SLACK or not DungeonPowers.take(r.player, id) then
+    if (root.Position - at).Magnitude > Blessings.Reach + SLACK or not DungeonPowers.take(player, id) then
         return
     end
-    r.offer, r.offerAt = {}, {}
-    tell(r.player, "Blessed", id)
+    member.offer, member.offerAt = {}, {}
+    tell(player, "Blessed", id)
     local room = r.room
-    if r.offersLeft > 0 and room ~= nil then
-        r.offersLeft -= 1
+    if member.offersLeft > 0 and room ~= nil then
+        member.offersLeft -= 1
         task.wait(NEXT_BLESSINGS)
-        if r.isLive and r.room == room then
-            offerBlessings(r, room)
+        if r.room == room and runs[player] == r then
+            offerBlessings(r, member, room)
         end
     end
 end
@@ -924,24 +1183,28 @@ local function onRequest(player: Player, what: unknown, which: unknown)
     if what == "In" then
         local mark = wayDown(player)
         if mark ~= nil then
-            begin(player, 1, outsideOf(mark))
+            gather(player, mark)
         end
         return
     end
     local r: Run? = runs[player]
-    if what == "Take" and r ~= nil and type(which) == "number" then
-        takeBlessing(r, which)
+    local member = if r ~= nil then memberOf(r, player) else nil
+    if r == nil or member == nil then
         return
     end
-    if what == "Gate" and r ~= nil and type(which) == "number" then
-        takeWay(r, which)
-        return
-    end
-    if what == "Up" and r ~= nil and r.canGoUp then
+    if what == "Up" and r.canGoUp then
         local root, light = Travel.livingRoot(player), r.light
         if root ~= nil and light ~= nil and (root.Position - light).Magnitude <= Dungeon.LightReach + SLACK then
-            finish(r, "Up")
+            leave(r, member, "Up")
         end
+    elseif type(which) ~= "number" then
+        return
+    elseif what == "Take" then
+        takeBlessing(r, member, which)
+    elseif what == "Gate" then
+        takeWay(r, player, which)
+    elseif what == "Help" then
+        help(r, player, which)
     end
 end
 
@@ -949,7 +1212,7 @@ local function watchStudioAids()
     if not RunService:IsStudio() then
         return
     end
-    for _, name in { TEST, TEST_EASY } do
+    for _, name in { TEST, TEST_EASY, TEST_OPEN } do
         if workspace:GetAttribute(name) == nil then
             workspace:SetAttribute(name, false)
         end
@@ -962,16 +1225,27 @@ local function watchStudioAids()
     if workspace:GetAttribute(TEST_ROOM) == nil then
         workspace:SetAttribute(TEST_ROOM, 1)
     end
+    workspace:GetAttributeChangedSignal(TEST_OPEN):Connect(function()
+        if workspace:GetAttribute(TEST_OPEN) ~= true then
+            return
+        end
+        workspace:SetAttribute(TEST_OPEN, false)
+        for _, player in Players:GetPlayers() do
+            local data = PlayerDataService.getData(player)
+            if data ~= nil then
+                data.Flags[NEEDS] = true
+                data.Dungeon.runs = math.max(data.Dungeon.runs, 1)
+                PlayerDataService.replicate(player)
+            end
+        end
+    end)
     workspace:GetAttributeChangedSignal(TEST):Connect(function()
         if workspace:GetAttribute(TEST) ~= true then
             return
         end
         workspace:SetAttribute(TEST, false)
-        local first = Players:GetPlayers()[1]
         local room = workspace:GetAttribute(TEST_ROOM)
-        if first ~= nil then
-            begin(first, if type(room) == "number" then math.max(1, math.floor(room)) else 1)
-        end
+        begin(Players:GetPlayers(), if type(room) == "number" then math.max(1, math.floor(room)) else 1)
     end)
 end
 
@@ -981,8 +1255,9 @@ function DungeonService.start()
     Net.event(Remotes.Dungeon).OnServerEvent:Connect(onRequest)
     Players.PlayerRemoving:Connect(function(player: Player)
         local r: Run? = runs[player]
-        if r ~= nil then
-            finish(r, "Gone")
+        local member = if r ~= nil then memberOf(r, player) else nil
+        if r ~= nil and member ~= nil then
+            leave(r, member, "Gone")
         end
     end)
     watchStudioAids()
