@@ -5,7 +5,7 @@
     Shared/Dungeon/Dungeon): the prompt at the door in the Lion's hall and, for those who have been
     down before, at the stone in the Camp; the black screen on the
     way, the dungeon's own light and music, the line at the top (floor, room, machines left and
-    the clock) with your blessings under it, the boss's bar, the light after a boss, the armour it
+    the clock), the two gates to choose from (DungeonGates) with your blessings under it, the boss's bar, the light after a boss, the armour it
     leaves, and how far you came.
 ]]
 
@@ -23,6 +23,9 @@ local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFl
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
+local Inventory = require(Shared:WaitForChild("Inventory"):WaitForChild("Inventory"))
+local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
+local Ways = require(Shared:WaitForChild("Dungeon"):WaitForChild("Ways"))
 
 local ArmourDrop = require(script.Parent.ArmourDrop)
 local BlackScreen = require(script.Parent.BlackScreen)
@@ -30,10 +33,12 @@ local BossController = require(script.Parent.BossController)
 local DuelistActor = require(script.Parent.DuelistActor)
 local DungeonBlessings = require(script.Parent.DungeonBlessings)
 local DungeonFx = require(script.Parent.DungeonFx)
+local DungeonGates = require(script.Parent.DungeonGates)
 local DungeonStoneController = require(script.Parent.DungeonStoneController)
 local DungeonScenery = require(script.Parent.DungeonScenery)
 local DungeonTwistFx = require(script.Parent.DungeonTwistFx)
 local EnemyFxController = require(script.Parent.EnemyFxController)
+local ExpeditionDay = require(script.Parent.ExpeditionDay)
 local HallsWater = require(script.Parent.HallsWater)
 local HudFeed = require(script.Parent.HudFeed)
 local KingActor = require(script.Parent.KingActor)
@@ -74,6 +79,9 @@ local isIn = false
 local number, left, fought = 0, 0, 0
 local since: number? = nil
 local isCleared = false
+-- What waited behind the gate they came in by, and whether their second mending is used up.
+local way: Ways.WayId = "Machines"
+local isMended = false
 -- The place they are in, the one before it, and since when.
 local here, lastPlace = DungeonPlaces.of(1), DungeonPlaces.of(1)
 local hereSince = 0
@@ -90,7 +98,7 @@ type Left = { key: string?, isNew: boolean, isWorn: boolean, count: number }
 -- Counts the runs, so that nothing late from one of them touches the next.
 local run = 0
 
-local function ask(what: "In" | "Up" | "Take", which: number?)
+local function ask(what: "In" | "Up" | "Take" | "Gate", which: number?)
     if remote ~= nil then
         remote:FireServer(what, which)
     end
@@ -108,9 +116,11 @@ local function refreshDoors()
             entries[mark] = nil
         else
             prompt.Enabled = isOpen and (knowsTheWay or mark:GetAttribute("KnowsTheWay") ~= true)
-            prompt.ObjectText = if best > 0
-                then `{Dungeon.Name}  ·  your best: {Dungeon.count(best)}`
-                else Dungeon.Name
+            local words = if best > 0 then `{Dungeon.Name}  ·  your best: {Dungeon.count(best)}` else Dungeon.Name
+            if state ~= nil and knowsTheWay and Dungeon.paysDouble(state.dungeon, ExpeditionDay.today()) then
+                words ..= "  ·  today's first run pays double"
+            end
+            prompt.ObjectText = words
         end
     end
 end
@@ -134,6 +144,15 @@ local function setUpDoor(mark: Instance)
     refreshDoors()
 end
 
+-- The blessings they have, and the second mending as long as it can still get them up.
+local function carried(): string
+    local words, state = Blessings.written(held), StateController.get()
+    if isMended or state == nil or state.goods.mendings == 0 then
+        return words
+    end
+    return if words == "" then "A second mending" else `{words}   ·   A second mending`
+end
+
 -- On the screen ----------------------------------------------------------------------
 
 local function writeLine()
@@ -144,7 +163,7 @@ local function writeLine()
     label.Visible = isIn and number > 0
     if heldLine ~= nil then
         heldLine.Visible = label.Visible
-        heldLine.Text = Blessings.written(held)
+        heldLine.Text = carried()
     end
     if not label.Visible then
         return
@@ -157,7 +176,12 @@ local function writeLine()
         Dungeon.time(seconds),
     }
     if isCleared then
-        table.insert(parts, 3, "The way on is open")
+        table.insert(parts, 3, if DungeonGates.isChoosing() then "Choose a gate" else "The way on is open")
+    elseif way ~= "Machines" then
+        table.insert(parts, 3, Ways.get(way).name)
+        if left > 0 then
+            table.insert(parts, 4, `{left} left`)
+        end
     elseif left > 0 and not Dungeon.isBossRoom(number) then
         table.insert(parts, 3, `{left} left`)
     end
@@ -342,6 +366,7 @@ end
 local function enter()
     run += 1
     isIn, number, left, fought, since, isCleared = true, 0, 0, 0, nil, false
+    way, isMended = "Machines", false
     held = {}
     found = {}
     refreshDoors()
@@ -352,6 +377,7 @@ end
 local function leaveRooms()
     putOutLight()
     DungeonBlessings.clear()
+    DungeonGates.clear()
     hideBoss()
     DungeonScenery.hear(nil)
     WeatherController.setRealm(nil)
@@ -388,15 +414,19 @@ end
 
 -- What the server tells ------------------------------------------------------------------
 
-local function onRoom(room: number, seconds: number, gate: Vector3)
-    number, left, fought, since, isCleared = room, 0, seconds, os.clock(), false
+local function onRoom(room: number, seconds: number, gate: Vector3, waits: Ways.WayId)
+    -- (Nobody fights in a quiet room, so the clock stands.)
+    local from = if waits ~= "Quiet" then os.clock() else nil
+    number, left, fought, since, isCleared = room, 0, seconds, from, false
+    way = waits
     putOutLight()
     DungeonBlessings.clear()
+    DungeonGates.clear()
     goTo(Dungeon.floorAt(room), false)
     SoundPlayer.play(Sfx.dungeon.gateFalls, gate)
     EnemyFxController.shake(0.25, 0.3)
     writeLine()
-    if Dungeon.isBossRoom(room) then
+    if Dungeon.isBossRoom(room) or waits == "Champion" then
         MusicController.override(here.bossMusic)
     else
         MusicController.override(here.music)
@@ -404,6 +434,20 @@ local function onRoom(room: number, seconds: number, gate: Vector3)
             showFloor(room)
         end
     end
+end
+
+-- What lay in a quiet room.
+local function onFound(what: Inventory.Items)
+    local under: { string } = {}
+    for _, item: Items.ItemId in Items.order do
+        local amount = Inventory.get(what, item)
+        if amount > 0 then
+            table.insert(under, `{amount} {Items.get(item).displayName}`)
+        end
+    end
+    SoundPlayer.play(Sfx.dungeon.lightRises, Vector3.zero)
+    DungeonFx.mended()
+    showBanner("Nothing wakes in here", "You rest a while", { table.concat(under, "  ·  ") }, "GemOn", ARMOUR_SECONDS)
 end
 
 local function onWave(spots: { unknown }, seconds: number)
@@ -498,7 +542,7 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: un
         leaveRooms()
         lightAgain()
     elseif kind == "Room" and type(a) == "number" and type(b) == "number" and typeof(c) == "Vector3" then
-        onRoom(a, b, c)
+        onRoom(a, b, c, if Ways.isWay(d) then d :: any else "Machines")
     elseif kind == "Wave" and type(a) == "table" and type(b) == "number" then
         onWave(a :: any, b)
     elseif kind == "Count" and type(a) == "number" then
@@ -518,7 +562,7 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: un
         fought, since, left, isCleared = b, nil, 0, true
         hideBoss()
         writeLine()
-        if Dungeon.isBossRoom(a) then
+        if Dungeon.isBossRoom(a) or way == "Champion" then
             MusicController.override(here.music)
             SoundPlayer.play(Sfx.dungeon.bossBeaten, Vector3.zero)
         else
@@ -532,7 +576,24 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: un
         end)
     elseif kind == "Blessed" and Blessings.isBlessing(a) then
         onBlessed(a :: any)
+    elseif kind == "Ways" and type(a) == "table" and type(b) == "table" then
+        DungeonGates.offer(a :: any, b :: any, function(index: number)
+            ask("Gate", index)
+        end)
+        writeLine()
+    elseif kind == "Way" then
+        DungeonGates.clear()
+        writeLine()
+    elseif kind == "Found" and type(a) == "table" then
+        onFound(a :: any)
+    elseif kind == "Double" then
+        HudFeed.say("Your first run today: everything pays double", "Success")
     elseif kind == "Fx" then
+        if a == "Mending" then
+            isMended = true
+            HudFeed.say("Your second mending got you up again", "Success")
+            writeLine()
+        end
         DungeonBlessings.show(a, b, c)
     elseif kind == "Twist" then
         DungeonTwistFx.show(a, b, c, d)

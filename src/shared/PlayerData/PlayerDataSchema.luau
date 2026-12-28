@@ -19,6 +19,8 @@
     8. The dungeon: the best run, and how many so far. Older saves have made none.
     9. What the player has bought of the Salvager's weekly goods. Older saves have bought nothing.
     10. The dungeon's armour: what they have, and what they wear of it. Older saves have none.
+    11. The day whose first run in the dungeon has paid double, and the second mendings bought
+        from the Salvager. Older saves have neither.
 ]]
 
 local Armour = require("../Dungeon/Armour")
@@ -55,7 +57,7 @@ export type PlayerData = {
     Armour: Armour.State,
 }
 
-local CURRENT_VERSION = 10
+local CURRENT_VERSION = 11
 
 local PlayerDataSchema = {}
 

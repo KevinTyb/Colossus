@@ -58,7 +58,7 @@ local function ask(action: "Take" | "Hand", id: TemplateId)
     end
 end
 
-local function askGoods(action: "Buy" | "Wear", choice: BladeColours.Choice)
+local function askGoods(action: "Buy" | "Wear", choice: BladeColours.Choice | "Mending")
     local now = os.clock()
     if goodsRemote ~= nil and now - lastClick >= CLICK_COOLDOWN then
         lastClick = now

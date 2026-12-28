@@ -2,6 +2,7 @@
 
 local Dungeon = require("../src/shared/Dungeon/Dungeon")
 local RoomPlan = require("../src/shared/Dungeon/RoomPlan")
+local Ways = require("../src/shared/Dungeon/Ways")
 local TestHelpers = require("./TestHelpers")
 
 local test = TestHelpers.test
@@ -17,14 +18,22 @@ local function rolls(seed: number): () -> number
     end
 end
 
--- Every kind of room there can be, a few times over.
-local function each(visit: (RoomPlan.Plan, boolean, number, string) -> ())
+-- The ways out of a room: one, or for an ordinary room also two to choose from.
+local ONE: { { number } } = { { -1 }, { 0 }, { 1 } }
+local TWO: { { number } } = { { -1 }, { 0 }, { 1 }, { 0, -1 }, { 0, 1 } }
+
+-- Every kind of room there can be, a few times over: its plan, whether it is a boss's, the side
+-- a way out lies at (0: none), what it is in words, and how many ways out it has.
+local function each(visit: (RoomPlan.Plan, boolean, number, string, number) -> ())
     for _, theme: RoomPlan.Theme in THEMES do
         for _, isBoss in { false, true } do
-            for turn = -1, 1 do
+            local ways: { { number } } = if isBoss then ONE else TWO
+            for _, turns: { number } in ways do
+                local side = turns[#turns]
                 for seed = 1, 12 do
-                    local plan = RoomPlan.make(isBoss, turn, theme, rolls(seed * 7919))
-                    visit(plan, isBoss, turn, `{theme}, boss {isBoss}, turn {turn}, seed {seed}`)
+                    local plan = RoomPlan.make(isBoss, turns, theme, rolls(seed * 7919))
+                    local what = `{theme}, boss {isBoss}, ways {table.concat(turns, " and ")}, seed {seed}`
+                    visit(plan, isBoss, side, what, #turns)
                 end
             end
         end
@@ -76,7 +85,7 @@ end)
 
 test("Bosses have room, whatever they do", function()
     for _, boss in Dungeon.bosses do
-        local plan = RoomPlan.make(true, 1, "Foundry", rolls(3))
+        local plan = RoomPlan.make(true, { 1 }, "Foundry", rolls(3))
         local size = plan.size
         for _, move in boss.moves do
             -- Two of its shockwaves fit side by side, so there is always somewhere to stand.
@@ -160,7 +169,7 @@ end)
 
 test("What hangs from the beams is out of the crane's way", function()
     for _, isBoss in { false, true } do
-        local plan = RoomPlan.make(isBoss, 1, "Foundry", rolls(11))
+        local plan = RoomPlan.make(isBoss, { 1 }, "Foundry", rolls(11))
         for _, piece in plan.pieces do
             if piece.name == "ChainHook" then
                 for seconds = 0, 104 do
@@ -172,8 +181,8 @@ test("What hangs from the beams is out of the crane's way", function()
     end
 end)
 
-test("Every wall is closed, except for the two doorways", function()
-    each(function(plan, _isBoss, _turn, what)
+test("Every wall is closed, except for the doorways", function()
+    each(function(plan, _isBoss, _turn, what, ways)
         local size = plan.size
         local columns = 2 * (size.wide + size.deep) / RoomPlan.Tile * (size.high / RoomPlan.Row)
         local count, doors = 0, 0
@@ -184,13 +193,13 @@ test("Every wall is closed, except for the two doorways", function()
                 doors += 1
             end
         end
-        assertEqual(doors, 2, what)
-        assertEqual(count, columns - 8, what)
+        assertEqual(doors, 1 + ways, what)
+        assertEqual(count, columns - 4 * (1 + ways), what)
     end)
 end)
 
 test("A leap lands on the empty floor", function()
-    local plan = RoomPlan.make(true, 1, "Foundry", rolls(5))
+    local plan = RoomPlan.make(true, { 1 }, "Foundry", rolls(5))
     local x, z = RoomPlan.clamp(plan, 200, -500, 8)
     assertEqual(x, plan.size.free / 2 - 8, "not in the strip")
     assertEqual(z, -plan.clear + 8, "not in the furnace")
@@ -214,7 +223,8 @@ end)
 
 --[[
     Rooms are only built while the path goes on: the one you are in, the one before and the next
-    one stand at the same time. Whatever way the path turns, none of them may meet.
+    one stand at the same time. Whatever way the path turns, none of them may meet, nor may one
+    stand in the passage behind the gate that stayed shut.
 ]]
 type Spot = { x: number, z: number, heading: number, isBoss: boolean }
 
@@ -249,6 +259,62 @@ local function after(spot: Spot, turn: number, isBoss: boolean): Spot
     local long = if spot.isBoss then RoomPlan.SteepPassage else RoomPlan.Passage
     return { x = x - math.sin(outYaw) * long, z = z - math.cos(outYaw) * long, heading = heading, isBoss = isBoss }
 end
+
+local function meets(a: { number }, b: { number }): boolean
+    return not (a[2] <= b[1] or b[2] <= a[1] or a[4] <= b[3] or b[4] <= a[3])
+end
+
+-- The passage out of a room that way, with its walls.
+local function passage(spot: Spot, turn: number): { number }
+    local to = after(spot, turn, false)
+    local yaw = -to.heading * math.pi / 2
+    local aheadX, aheadZ = -math.sin(yaw), -math.cos(yaw)
+    local fromX, fromZ = to.x - aheadX * RoomPlan.Passage, to.z - aheadZ * RoomPlan.Passage
+    local half = RoomPlan.DoorWide / 2 + RoomPlan.Thick
+    local acrossX, acrossZ = math.abs(aheadZ) * half, math.abs(aheadX) * half
+    return {
+        math.min(fromX, to.x) - acrossX,
+        math.max(fromX, to.x) + acrossX,
+        math.min(fromZ, to.z) - acrossZ,
+        math.max(fromZ, to.z) + acrossZ,
+    }
+end
+
+test("The gate that stays shut leads nowhere near another room", function()
+    -- Room one, two and three of a floor, and what comes behind the third.
+    local function walk(path: { Spot }, shut: { { number } })
+        local at = #path
+        local spot = path[at]
+        for i, stub in shut do
+            -- (Three rooms stand at once.)
+            for later = i + 1, math.min(at, i + 2) do
+                assert(not meets(stub, { corners(path[later]) }), `the shut way out of {i} meets room {later}`)
+            end
+        end
+        if at == 4 then
+            return
+        end
+        for roll = 0, 0.9, 0.3 do
+            local turns = Ways.turns(at, spot.heading, roll)
+            for _, turn in turns do
+                local longer, more = table.clone(path), table.clone(shut)
+                table.insert(longer, after(spot, turn, Dungeon.isBossRoom(at + 1)))
+                for _, other in turns do
+                    if other ~= turn then
+                        table.insert(more, passage(spot, other))
+                        for before = math.max(1, at - 1), at - 1 do
+                            assert(not meets(more[at], { corners(path[before]) }), "nor the room before")
+                        end
+                    end
+                end
+                walk(longer, more)
+            end
+        end
+    end
+    for heading = -1, 1 do
+        walk({ { x = 0, z = 0, heading = heading, isBoss = false } }, {})
+    end
+end)
 
 test("Rooms that stand at the same time never meet", function()
     -- All ways the path can take through six rooms, wherever the boss is among them.

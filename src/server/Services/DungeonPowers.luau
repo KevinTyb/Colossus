@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Blessings = require(Shared.Dungeon.Blessings)
 local Remotes = require(Shared.Net.Remotes)
+local WeeklyGoods = require(Shared.Expeditions.WeeklyGoods)
 
 local EnemyService = require(script.Parent.EnemyService)
 local Net = require(script.Parent.Net)
@@ -33,6 +34,8 @@ type State = {
     powers: Blessings.Powers,
     -- "Not yet" is still to come.
     lives: number,
+    -- Uses their second mending up, if they have one (DungeonService).
+    mend: () -> boolean,
     fires: { [string]: Fire },
     -- The dash whose dodge was paid for last (its GuardUntil).
     paidDash: number,
@@ -96,9 +99,9 @@ function DungeonPowers.of(player: Player): Blessings.Powers?
 end
 
 -- A run begins, without any, or ends.
-function DungeonPowers.begin(player: Player)
+function DungeonPowers.begin(player: Player, mend: () -> boolean)
     local held: Blessings.Held = {}
-    states[player] = { held = held, powers = Blessings.powers(held), lives = 0, fires = {}, paidDash = 0 }
+    states[player] = { held = held, powers = Blessings.powers(held), lives = 0, mend = mend, fires = {}, paidDash = 0 }
 end
 
 function DungeonPowers.stop(player: Player)
@@ -227,16 +230,21 @@ function DungeonPowers.hurts(player: Player, enemy: EnemyService.Enemy?, amount:
             EnemyService.damage(enemy, player, back)
         end)
     end
-    if left >= humanoid.Health and state.lives > 0 then
-        state.lives -= 1
-        humanoid.Health = humanoid.MaxHealth * Blessings.LifeShare
-        -- (No dash, so nothing to pay for.)
-        state.paidDash = os.clock() + Blessings.LifeSeconds
-        character:SetAttribute("GuardUntil", state.paidDash)
-        show(player, "NotYet")
-        return 0
+    if left < humanoid.Health then
+        return left
     end
-    return left
+    local isNotYet = state.lives > 0
+    if isNotYet then
+        state.lives -= 1
+    elseif not state.mend() then
+        return left
+    end
+    humanoid.Health = humanoid.MaxHealth * (if isNotYet then Blessings.LifeShare else WeeklyGoods.MendingShare)
+    -- (No dash, so nothing to pay for.)
+    state.paidDash = os.clock() + Blessings.LifeSeconds
+    character:SetAttribute("GuardUntil", state.paidDash)
+    show(player, if isNotYet then "NotYet" else "Mending")
+    return 0
 end
 
 -- A blow went through them as they dashed. Each dash is paid for once.

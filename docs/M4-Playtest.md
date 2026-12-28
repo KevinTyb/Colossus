@@ -1293,3 +1293,42 @@ It needs the `DungeonKit` from Step 27b too: that is what the walls and floors a
 
 - Is it bright enough to fight in?
 - Is the falling water too loud next to the music?
+
+## Step 33: two gates, a second mending, and double pay
+
+After the first and the second room of every floor there are two gates now, and you choose. Nothing to import.
+
+**For trying things out** (Workspace attributes, as in Step 23):
+
+- `TestDungeonGate`: write `Machines`, `Swarm`, `Champion` or `Quiet` in it, and that is what waits behind the gate straight ahead. Empty it for the usual way.
+- `TestDungeonRoom` still says which room you start in, and `TestDungeonEasy` makes everything fall quickly.
+
+**Two gates**
+
+- [ ] Once a room is cleared, its name stands over each of the two gates in its own colour, with what waits there and what it gives. You can read both from the middle of the room.
+- [ ] Hold E at one of them and it lifts. The other stays shut for good, and the writing over both is gone.
+- [ ] The game doesn't stutter at that moment (the next room is built just then).
+- [ ] The third room of a floor and the boss's room have one gate, as before.
+- [ ] No gate stands behind a pillar, a hand or a mould, on any of the floors.
+
+**What waits behind them**
+
+- [ ] Machines: the room as you know it, and one blessing.
+- [ ] A Swarm: three waves of small ones, a great many. Afterwards half of what you lost comes back, and you choose one blessing.
+- [ ] A Champion: one large machine with a name, a bar, the boss's music and always a twist. There are two of them, the Counter (a Sentinel) and the Hoarder (a Scavenger). You choose a blessing twice, one after the other.
+- [ ] A Quiet Room: nothing comes. After a moment most of your health is back and you find resources. No blessing, and the clock at the top stands still. There is one on a floor at most.
+- [ ] Is one of the four always the best choice, or never worth it?
+- [ ] Is a champion too strong for the first floor, or over too quickly?
+
+**A second mending**
+
+- [ ] The Salvager's page "Goods" has "A second mending" at the bottom, once you have been down in the dungeon. You can have three.
+- [ ] In a run it stands in small letters under the line at the top.
+- [ ] The blow that would fell you gets you up again with half your health instead, once in a run. "Not Yet" is used up before it.
+- [ ] If you are never felled, you keep it for the next run.
+
+**Double pay**
+
+- [ ] The first time you go down on a day (days change at 00:00 UTC, like the expeditions), the prompt says that it pays double, and so does a line as you arrive.
+- [ ] On such a run every machine gives twice the experience, and the resources of bosses and quiet rooms are twice as many. Armour comes no more often than otherwise.
+- [ ] It is used up once you have beaten the first boss. If you fall before that, the next run still pays double.
