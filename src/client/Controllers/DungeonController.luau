@@ -20,7 +20,6 @@ local Blessings = require(Shared:WaitForChild("Dungeon"):WaitForChild("Blessings
 local Dungeon = require(Shared:WaitForChild("Dungeon"):WaitForChild("Dungeon"))
 local DungeonPlaces = require(Shared:WaitForChild("Dungeon"):WaitForChild("DungeonPlaces"))
 local Party = require(Shared:WaitForChild("Dungeon"):WaitForChild("Party"))
-local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes"))
@@ -54,7 +53,8 @@ local StateController = require(script.Parent.StateController)
 local UiScale = require(script.Parent.UiScale)
 local WeatherController = require(script.Parent.WeatherController)
 
-local NEEDS: PlayerFlags.FlagId = "GateLionDefeated"
+-- (Studio: anybody can go down. Server DungeonService.)
+local TEST_OPEN = "TestDungeonOpen"
 -- The light of one place goes over into the next one's in this many seconds.
 local LIGHT_SECONDS = 4
 local DARK_SECONDS = 0.5
@@ -72,8 +72,9 @@ local remote: RemoteEvent? = nil
 local entries: { [Instance]: ProximityPrompt } = {}
 local screen: ScreenGui? = nil
 local line: TextLabel? = nil
--- The blessings they have, in words, under it.
-local heldLine: TextLabel? = nil
+-- The blessings they have, each in its colour, under it, and what it says now.
+local heldLine: Frame? = nil
+local heldWords = ""
 
 local isIn = false
 -- They go down with whoever waits at the door.
@@ -112,16 +113,16 @@ end
 
 local function refreshDoors()
     local state = StateController.get()
-    local isOpen = state ~= nil and not isIn and state.flags[NEEDS] == true
+    local hasBlade = state ~= nil and state.gauntletTier >= Dungeon.NeedsTier
+    local isOpen = not isIn and (hasBlade or workspace:GetAttribute(TEST_OPEN) == true)
     local best = if state ~= nil then state.dungeon.rooms else 0
-    local knowsTheWay = state ~= nil and state.dungeon.runs > 0
     for mark, prompt in entries do
         if mark.Parent == nil then
             entries[mark] = nil
         else
-            prompt.Enabled = isOpen and (knowsTheWay or mark:GetAttribute("KnowsTheWay") ~= true)
+            prompt.Enabled = isOpen
             local words = if best > 0 then `{Dungeon.Name}  ·  your best: {Dungeon.count(best)}` else Dungeon.Name
-            if state ~= nil and knowsTheWay and Dungeon.paysDouble(state.dungeon, ExpeditionDay.today()) then
+            if state ~= nil and best > 0 and Dungeon.paysDouble(state.dungeon, ExpeditionDay.today()) then
                 words ..= "  ·  today's first run pays double"
             end
             local gathering = DungeonFriends.gathering(mark, isComing)
@@ -167,12 +168,35 @@ local function setUpDoor(mark: Instance)
 end
 
 -- The blessings they have, and the second mending as long as it can still get them up.
-local function carried(): string
-    local words, state = Blessings.written(held), StateController.get()
-    if isMended or state == nil or state.goods.mendings == 0 then
-        return words
+local function writeHeld()
+    local under, state = heldLine, StateController.get()
+    if under == nil then
+        return
     end
-    return if words == "" then "A second mending" else `{words}   ·   A second mending`
+    local parts: { { words: string, color: Color3 } } = {}
+    for _, id: Blessings.BlessingId in Blessings.taken(held) do
+        local words = Blessings.called(id, Blessings.countOf(held, id))
+        table.insert(parts, { words = words, color = DungeonBlessings.color(id) })
+    end
+    if not isMended and state ~= nil and state.goods.mendings > 0 then
+        table.insert(parts, { words = "A second mending", color = Look.Ink })
+    end
+    local all = ""
+    for _, part in parts do
+        all ..= part.words
+    end
+    if all == heldWords then
+        return
+    end
+    heldWords = all
+    for _, child in under:GetChildren() do
+        if child:IsA("TextLabel") then
+            child:Destroy()
+        end
+    end
+    for i, part in parts do
+        Look.text(under, part.words, "Quiet", { size = 16, edged = true, fits = true, color = part.color, order = i })
+    end
 end
 
 -- On the screen ----------------------------------------------------------------------
@@ -185,7 +209,7 @@ local function writeLine()
     label.Visible = isIn and number > 0
     if heldLine ~= nil then
         heldLine.Visible = label.Visible
-        heldLine.Text = carried()
+        writeHeld()
     end
     if not label.Visible then
         return
@@ -221,9 +245,21 @@ local function buildScreen()
     local label = Look.text(gui, "", "Name", { size = 21, edged = true, align = Enum.TextXAlignment.Center })
     label.AnchorPoint = Vector2.new(0.5, 0)
     label.Visible = false
-    local under = Look.text(gui, "", "Quiet", { size = 16, edged = true, align = Enum.TextXAlignment.Center })
+    local under = Instance.new("Frame")
+    under.Name = "Blessings"
+    under.BackgroundTransparency = 1
     under.AnchorPoint = Vector2.new(0.5, 0)
+    under.Size = UDim2.new(0.94, 0, 0, 20)
+    under.AutomaticSize = Enum.AutomaticSize.Y
     under.Visible = false
+    local row = Instance.new("UIListLayout")
+    row.FillDirection = Enum.FillDirection.Horizontal
+    row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    row.SortOrder = Enum.SortOrder.LayoutOrder
+    row.Padding = UDim.new(0, 14)
+    row.Wraps = true
+    row.Parent = under
+    under.Parent = gui
     screen, line, heldLine = gui, label, under
     UiScale.attach(gui, function()
         local camera = workspace.CurrentCamera
@@ -362,7 +398,6 @@ end
 
 -- What they chose, and what it does, for a moment.
 local function onBlessed(id: Blessings.BlessingId)
-    local mine = Blessings.get(id)
     for i, stone in DungeonBlessings.offered() do
         if stone == id then
             DungeonBlessings.clear(i)
@@ -370,7 +405,16 @@ local function onBlessed(id: Blessings.BlessingId)
     end
     Blessings.take(held, id)
     SoundPlayer.play(Sfx.dungeon.blessed, Vector3.zero)
-    showBanner("A blessing", mine.name, { mine.words }, "GemOn", BANNER_SECONDS)
+    local count = Blessings.countOf(held, id)
+    local color = DungeonBlessings.color(id)
+    showBanner(
+        "A blessing",
+        Blessings.called(id, count),
+        { Blessings.words(id, count) },
+        "GemOn",
+        BANNER_SECONDS,
+        color
+    )
     writeLine()
 end
 
@@ -469,7 +513,7 @@ local function onFound(what: Inventory.Items)
         end
     end
     SoundPlayer.play(Sfx.dungeon.lightRises, Vector3.zero)
-    DungeonFx.mended()
+    DungeonFx.mended(Look.Light)
     showBanner("Nothing wakes in here", "You rest a while", { table.concat(under, "  ·  ") }, "GemOn", ARMOUR_SECONDS)
 end
 
@@ -665,6 +709,7 @@ function DungeonController.start(remotes: Folder)
     end
     CollectionService:GetInstanceAddedSignal("DungeonDoor"):Connect(setUpDoor)
     StateController.subscribe(refreshDoors)
+    workspace:GetAttributeChangedSignal(TEST_OPEN):Connect(refreshDoors)
     local me = Players.LocalPlayer
     me.CharacterAdded:Connect(watchCharacter)
     if me.Character ~= nil then

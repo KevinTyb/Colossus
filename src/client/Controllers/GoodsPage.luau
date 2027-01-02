@@ -84,7 +84,7 @@ local function writeMending(state: State, paper: Menu.Paper)
     paper.quiet("<i>The Restorers never went down without one. He doesn't say where he found so many.</i>")
     paper.quiet(
         "It goes down into the dungeon with you by itself. When a blow would fell you, it gets you up "
-            .. "again with half your health. Once in a run, and then it is used up."
+            .. "again with 50% health. Once in a run, and then it is used up."
     )
     paper.quiet(`You have {state.goods.mendings} of {WeeklyGoods.MostMendings}.`)
     paper.heading("He wants for it")

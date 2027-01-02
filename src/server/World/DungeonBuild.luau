@@ -1,8 +1,7 @@
 --!strict
 
 --[[
-    Builds the rooms of the dungeon (server DungeonService), one at a time as a run goes on, and
-    the door to it in the Gate Lion's hall.
+    Builds the rooms of the dungeon (server DungeonService), one at a time as a run goes on.
 
     A room stands at its `entry`: the middle of its doorway on the floor, looking in (-Z). What
     stands where in it is worked out in Shared/Dungeon/RoomPlan. Everything solid is a plain
@@ -26,7 +25,6 @@ local Palette = require(script.Parent.Palette)
 local WALL = Palette.TerrainRock
 local TRIM = Palette.TerrainSlate
 local FLOOR = Palette.TerrainCobble
-local MOLTEN = Color3.fromHex("#FF7A2E")
 -- The stone over a door: while its gate is shut, and once the way is open.
 local SHUT, OPEN = Color3.fromHex("#4A3A2C"), Palette.CoreTeal
 
@@ -596,46 +594,6 @@ function DungeonBuild.spots(room: Room, count: number, from: { Vector3 }, random
         table.insert(list, best)
     end
     return list
-end
-
-local function doorStone(name: string, size: Vector3, at: CFrame, parent: Instance)
-    Build.part(name, size, at, TRIM, parent, { material = Enum.Material.Slate })
-end
-
---[[
-    The door down, in the Lion's hall. `frame` stands on the floor against the wall and looks
-    into the hall. The client gives it a prompt (tag "DungeonDoor") for whoever has beaten him.
-]]
-function DungeonBuild.door(frame: CFrame, parent: Instance)
-    local folder = Build.folder("DungeonDoor", parent)
-    for _, sign in { -1, 1 } do
-        doorStone("DoorPost", Vector3.new(2.4, 13, 2.6), frame * CFrame.new(sign * 5.7, 6.5, -1.1), folder)
-    end
-    doorStone("DoorLintel", Vector3.new(16, 2.6, 3), frame * CFrame.new(0, 14.2, -1.2), folder)
-    doorStone("DoorSill", Vector3.new(14, 0.5, 4), frame * CFrame.new(0, 0.25, -1.8), folder)
-    -- Dark, with the glow of the metal far below in it.
-    Build.part("DoorDark", Vector3.new(9, 13, 0.6), frame * CFrame.new(0, 6.5, -0.2), Color3.new(0, 0, 0), folder)
-    local glow = Build.part(
-        "DoorGlow",
-        Vector3.new(9, 0.35, 0.3),
-        frame * CFrame.new(0, 0.7, -0.6),
-        MOLTEN,
-        folder,
-        { material = Enum.Material.Neon, canCollide = false, castShadow = false }
-    )
-    lamp(glow, MOLTEN, 20, 1.4)
-    local mark = Build.part(
-        "DungeonDoorMark",
-        Vector3.one,
-        frame * CFrame.new(0, 4, -1.5),
-        MOLTEN,
-        folder,
-        { transparency = 1, canCollide = false, castShadow = false }
-    )
-    mark.CanQuery = false
-    -- Where you stand when you come back up.
-    mark:SetAttribute("Outside", frame * CFrame.new(0, 3, -9) * CFrame.Angles(0, math.pi, 0))
-    CollectionService:AddTag(mark, "DungeonDoor")
 end
 
 return DungeonBuild

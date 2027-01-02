@@ -83,13 +83,13 @@ Guide.Sections = table.freeze({
     table.freeze({
         title = "The Buried Foundry",
         lines = table.freeze({
-            "Once the Gate Lion is beaten, a door in his hall leads down to where the giants were made. It never stopped making machines.",
+            "The stone in the Camp leads down to where the giants were made. It never stopped making machines. All you need is the Restorer's Blade, but level 8 is a good level to start with.",
             "Three rooms full of them, and then a boss: that is one floor. Each floor is harder than the last, and there is no end to them.",
             "No health comes back while you fight. A little does when a room is cleared, and more after a boss.",
             "After every room you choose one of three blessings. They are yours until the run ends.",
             "A boss you have beaten before comes back with a twist. Its name says which one.",
             "After a boss you can go back up by the light, or deeper through the open gate.",
-            "Your best run is kept. If you fall, you wake at the door and lose nothing.",
+            "Your best run is kept. If you fall, you wake at the stone and lose nothing.",
         }),
     }),
     table.freeze({

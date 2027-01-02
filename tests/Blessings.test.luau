@@ -99,10 +99,54 @@ test("Quick feet dash again sooner", function()
     assertEqual((Dash.canDash(level, 0, full * 0.6, wait)), true, "but with it")
 end)
 
-test("They are written in one line", function()
-    assertEqual(Blessings.written({}), "", "none")
+test("What they do is said in percentages, more of it each time", function()
+    for _, blessing in Blessings.list do
+        local before = ""
+        for count = 1, blessing.most do
+            local words = Blessings.words(blessing.id, count)
+            assert(string.find(words, "%d%%") ~= nil, `{blessing.name}: "{words}" has no number`)
+            assert(words ~= before, `{blessing.name} {count} says the same as before`)
+            assert(#words <= 62, `{blessing.name}: "{words}" is too long for its sign`)
+            before = words
+        end
+    end
+    assertEqual(Blessings.words("SharpEdge", 1), "+20% damage")
+    assertEqual(Blessings.words("StoneSkin", 1), "-16% damage taken")
+    assertEqual(Blessings.words("StoneSkin", 2), "-29% damage taken")
+    assertEqual(Blessings.words("Harvest", 1), "Every machine that falls: +2.5% health")
+    assertEqual(Blessings.words("HeavyHand", 1), "Charged blows: +25% damage, +25% reach")
+    assertEqual(Blessings.words("QuickFeet", 2), "Your dash is ready 75% sooner")
+end)
+
+test("Each has a colour of its own, and none is the old light's or the Warden's", function()
+    local function parts(hex: string): (number, number, number)
+        local function at(i: number): number
+            return tonumber(string.sub(hex, i, i + 1), 16) or 0
+        end
+        return at(2), at(4), at(6)
+    end
+    local function apart(one: string, two: string): number
+        local r, g, b = parts(one)
+        local r2, g2, b2 = parts(two)
+        return math.sqrt((r - r2) ^ 2 + (g - g2) ^ 2 + (b - b2) ^ 2)
+    end
+    for i, one in Blessings.list do
+        for j = i + 1, #Blessings.list do
+            local two = Blessings.list[j]
+            assert(apart(one.colorHex, two.colorHex) > 70, `{one.name} and {two.name} look the same`)
+        end
+        for _, taken in { "#3EF2D0", "#E8345F" } do
+            assert(apart(one.colorHex, taken) > 70, `{one.name} looks like {taken}`)
+        end
+    end
+end)
+
+test("They are called by their names", function()
+    assertEqual(#Blessings.taken({}), 0, "none")
     local held = { Ember = 2, Wave = 1 } :: any
-    assertEqual(Blessings.written(held), "Wave  ·  Ember II", "in the order of the list")
+    assertEqual(table.concat(Blessings.taken(held), " "), "Wave Ember", "in the order of the list")
+    assertEqual(Blessings.called("Ember", 2), "Ember II", "the second time")
+    assertEqual(Blessings.called("Wave", 1), "Wave", "the first time")
     assertEqual(Blessings.isBlessing("Wave"), true, "one of them")
     assertEqual(Blessings.isBlessing("Money"), false, "not one of them")
 end)

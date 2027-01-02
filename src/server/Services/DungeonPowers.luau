@@ -65,11 +65,11 @@ local function humanoidOf(player: Player): (Model?, Humanoid?)
     return character, humanoid
 end
 
-local function heal(player: Player, amount: number)
+local function heal(player: Player, amount: number, by: Blessings.BlessingId)
     local _, humanoid = humanoidOf(player)
     if humanoid ~= nil and amount > 0 and humanoid.Health < humanoid.MaxHealth then
         humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
-        show(player, "Heal")
+        show(player, "Heal", by)
     end
 end
 
@@ -205,7 +205,7 @@ function DungeonPowers.fell(player: Player, at: Vector3, health: number)
     if state == nil then
         return
     end
-    heal(player, state.powers.fallHeals)
+    heal(player, state.powers.fallHeals, "Harvest")
     if state.powers.burst <= 0 then
         return
     end
@@ -231,6 +231,7 @@ function DungeonPowers.hurts(player: Player, enemy: EnemyService.Enemy?, amount:
     local left = amount * state.powers.hurt
     if state.powers.thorns > 0 and enemy ~= nil then
         local back = math.round(amount * state.powers.thorns)
+        show(player, "Thorns", enemy.root.Position)
         -- (Not while the machines are being gone through.)
         task.defer(function()
             EnemyService.damage(enemy, player, back)
@@ -266,7 +267,7 @@ function DungeonPowers.dodged(player: Player)
     local guard = character:GetAttribute("GuardUntil")
     if type(guard) == "number" and guard ~= state.paidDash then
         state.paidDash = guard
-        heal(player, state.powers.dodgeHeals)
+        heal(player, state.powers.dodgeHeals, "CleanStep")
     end
 end
 

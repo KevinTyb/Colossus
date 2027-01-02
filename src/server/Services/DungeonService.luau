@@ -1,12 +1,12 @@
 --!strict
 
 --[[
-    Runs through the Buried Foundry, the dungeon under the Gate Lion's hall (rules:
+    Runs through the Buried Foundry, the dungeon under the valley (rules:
     Shared/Dungeon/Dungeon, rooms: World/DungeonBuild, docs 20-Dungeon.md).
 
-    Whoever has beaten the Lion can go down through the door beside him (tag "DungeonDoor"), as
-    often as they like; once they have been down there, also by the stone in the Camp
-    (World/DungeonStone). Every run has its own rooms, far from the valley, built one at a time as
+    Whoever has the Restorer's Blade can go down by the stone in the Camp (World/DungeonStone, tag
+    "DungeonDoor"), as often as they like and whatever their level. Every run has its own rooms, far
+    from the valley, built one at a time as
     it goes on: the gate falls shut behind you, the machines come in waves (EnemyService makes
     them to order), and when the last one is down there is a gate ahead that lifts, or two to
     choose from (Shared/Dungeon/Ways). The first run of a day pays double, and a second mending
@@ -24,8 +24,8 @@
     Studio aids (Workspace attributes):
     - TestDungeon: tick it to go straight in, everybody who is there, whatever you have beaten. It
       unticks itself.
-    - TestDungeonOpen: tick it, and everybody who is there has beaten the Lion and knows the way
-      (for the new players of a test with several clients). It unticks itself.
+    - TestDungeonOpen: while it is ticked anybody can go down, also without the blade (for the
+      new players of a test with several clients).
     - TestDungeonRoom: the room that run starts in (4 is the first boss, 5 the second floor).
     - TestDungeonEasy: everything in there has a tenth of its health.
     - TestDungeonTwist: the twist every boss has (its name, such as Burning; empty: as usual).
@@ -45,7 +45,6 @@ local Enemies = require(Shared.Config.Enemies)
 local Inventory = require(Shared.Inventory.Inventory)
 local Items = require(Shared.Config.Items)
 local Party = require(Shared.Dungeon.Party)
-local PlayerFlags = require(Shared.Config.PlayerFlags)
 local Remotes = require(Shared.Net.Remotes)
 local Twists = require(Shared.Dungeon.Twists)
 local Ways = require(Shared.Dungeon.Ways)
@@ -70,7 +69,6 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local Proximity = require(script.Parent.Proximity)
 local Travel = require(script.Parent.Travel)
 
-local NEEDS: PlayerFlags.FlagId = "GateLionDefeated"
 -- A little more than the prompts allow, for a slow connection.
 local SLACK = 8
 -- Each run stands this high over the last, far east of the valley.
@@ -225,25 +223,15 @@ local function standing(r: Run, except: Player?): { Member }
     return list
 end
 
--- Whether this way down is only for those who have been there before.
-local function isShortcut(mark: Instance): boolean
-    return mark:GetAttribute("KnowsTheWay") == true
-end
-
 local function outsideOf(mark: Instance): CFrame?
     local at = mark:GetAttribute("Outside")
     return if typeof(at) == "CFrame" then at else nil
 end
 
--- In front of the door in the Lion's hall, or of the stone in a place without a temple.
+-- In front of the stone.
 local function outside(): CFrame?
-    local at: CFrame? = nil
-    for _, mark in CollectionService:GetTagged("DungeonDoor") do
-        if at == nil or not isShortcut(mark) then
-            at = outsideOf(mark) or at
-        end
-    end
-    return at
+    local mark: Instance? = CollectionService:GetTagged("DungeonDoor")[1]
+    return if mark ~= nil then outsideOf(mark) else nil
 end
 
 local function humanoidOf(player: Player): Humanoid?
@@ -1074,8 +1062,7 @@ local function mayTake(player: Player, mark: BasePart, reach: number): boolean
     local data = PlayerDataService.getData(player)
     return data ~= nil
         and runs[player] == nil
-        and data.Flags[NEEDS] == true
-        and (not isShortcut(mark) or data.Dungeon.runs > 0)
+        and (data.GauntletTier >= Dungeon.NeedsTier or workspace:GetAttribute(TEST_OPEN) == true)
         and Proximity.distanceTo(player, mark) <= reach
 end
 
@@ -1225,20 +1212,6 @@ local function watchStudioAids()
     if workspace:GetAttribute(TEST_ROOM) == nil then
         workspace:SetAttribute(TEST_ROOM, 1)
     end
-    workspace:GetAttributeChangedSignal(TEST_OPEN):Connect(function()
-        if workspace:GetAttribute(TEST_OPEN) ~= true then
-            return
-        end
-        workspace:SetAttribute(TEST_OPEN, false)
-        for _, player in Players:GetPlayers() do
-            local data = PlayerDataService.getData(player)
-            if data ~= nil then
-                data.Flags[NEEDS] = true
-                data.Dungeon.runs = math.max(data.Dungeon.runs, 1)
-                PlayerDataService.replicate(player)
-            end
-        end
-    end)
     workspace:GetAttributeChangedSignal(TEST):Connect(function()
         if workspace:GetAttribute(TEST) ~= true then
             return

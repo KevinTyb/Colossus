@@ -888,18 +888,17 @@ Until it is imported, a boat and a man of plain blocks stand there, and everythi
 
 ## Step 23: the Buried Foundry, first floor to play
 
-A dungeon under the Gate Lion's hall. A floor is three rooms full of machines and then a boss, every floor is harder than the last, and there is no end to them. This step has no new art: the rooms are plain stone and the machines are the ones we have, made bigger, stronger and more. It is here to find out whether the fighting is fun. **Nothing to import.**
+A dungeon under the valley. A floor is three rooms full of machines and then a boss, every floor is harder than the last, and there is no end to them. This step has no new art: the rooms are plain stone and the machines are the ones we have, made bigger, stronger and more. It is here to find out whether the fighting is fun. **Nothing to import.**
 
-You need a save in which the Gate Lion is beaten. Three switches sit on Workspace, under **Attributes**, once the game runs:
+(Since Step 35 the only way down is the stone in the Camp, and all you need is the Restorer's Blade.) Three switches sit on Workspace, under **Attributes**, once the game runs:
 
 - `TestDungeon`: tick it to go straight in, whatever you have beaten and wherever you are. It unticks itself.
 - `TestDungeonRoom`: the room that run starts in. 4 is the first boss, 5 is the second floor, 8 is the second boss.
 - `TestDungeonEasy`: tick it first, and everything in there has a tenth of its health.
 
-**The door**
+**The way down**
 
-- [ ] In the Lion's hall, in the wall to the right as you come in, past the last brazier, is a dark doorway with a glow at its foot. Nothing stands in front of it.
-- [ ] "Go down" (E) shows once the Lion is beaten, and not before. The screen goes black, and you stand in a short passage that looks into the first room.
+- [ ] "Go down" (E) shows at the stone in the Camp. The screen goes black, and you stand in a short passage that looks into the first room.
 
 **A room**
 
@@ -917,9 +916,9 @@ You need a save in which the Gate Lion is beaten. Three switches sit on Workspac
 
 **The end of a run**
 
-- [ ] If you fall, you wake in front of the door in the Lion's hall, not in the Camp, and you see how far you came and whether it is your best.
-- [ ] The door shows your best run. It is still there after you leave and come back.
-- [ ] Afterwards the hall's own light and the valley's music are back.
+- [ ] If you fall, you wake in front of the stone in the Camp, and you see how far you came and whether it is your best.
+- [ ] The prompt at the stone shows your best run. It is still there after you leave and come back.
+- [ ] Afterwards the valley's own light and music are back.
 
 **What I would like to know**
 
@@ -1172,8 +1171,7 @@ A stone stands in the Camp now, behind you to the right as you arrive. It shows 
 **In Studio.** The board needs Studio to be allowed to save: Game Settings, Security, "Enable Studio Access to API Services". Studio has a board of its own, so nothing you try gets onto the real one.
 
 - [ ] The stone doesn't stand in anybody's way, and nothing of the Camp runs into it.
-- [ ] Before you have ever been in the dungeon it only shows the board. Once you have, "Go down" is there too.
-- [ ] When you go in by the stone you come back up at the stone, also after a fall. When you go in by the door in the Lion's hall you come back up there.
+- [ ] When you go in by the stone you come back up at the stone, also after a fall.
 - [ ] A run that begins in room 1 is on the stone a few seconds after its first boss, or when it ends. (`TestDungeonRoom` has to be 1 for that.)
 - [ ] A longer run is higher, and between two of the same length the faster one. A worse run changes nothing.
 - [ ] Your own line is teal. You can read it all from where the board catches your eye.
@@ -1324,7 +1322,7 @@ After the first and the second room of every floor there are two gates now, and 
 
 - [ ] The Salvager's page "Goods" has "A second mending" at the bottom, once you have been down in the dungeon. You can have three.
 - [ ] In a run it stands in small letters under the line at the top.
-- [ ] The blow that would fell you gets you up again with half your health instead, once in a run. "Not Yet" is used up before it.
+- [ ] The blow that would fell you gets you up again with 50% health instead, once in a run. "Not Yet" is used up before it.
 - [ ] If you are never felled, you keep it for the next run.
 
 **Double pay**
@@ -1339,15 +1337,15 @@ Up to four can go down into the dungeon together. Nothing to import. In Studio y
 
 1. In the dropdown of testing modes at the top, choose **Server & Clients**, with 2 clients.
 2. Press Play (F7). Three windows open: one is the server, the other two are the players.
-3. The two players are new and have beaten nobody. In the server's window, click Workspace and tick `TestDungeonOpen`: now both may go down, and the stone in the Camp lets them.
+3. The two players are new and have no blade yet. In the server's window, click Workspace and tick `TestDungeonOpen`: while it is ticked, the stone in the Camp lets anybody go down.
 4. To stop, press End Session in any of the windows.
 
 `TestDungeon` (in the server's window too) takes everybody who is there straight in, and `TestDungeonRoom`, `TestDungeonGate` and `TestDungeonEasy` work as before.
 
-**At the door**
+**At the stone**
 
-- [ ] Alone at the door you go down at once, as before.
-- [ ] With somebody else near who has beaten the Lion too, the first one to press waits twelve seconds. The prompt counts down, and says how many are coming.
+- [ ] Alone at the stone you go down at once, as before.
+- [ ] With somebody else near who may go down too, the first one to press waits twelve seconds. The prompt counts down, and says how many are coming.
 - [ ] The others read who is going down, and their prompt says "Go with" and the name. Once all of them have said yes, you go at once.
 - [ ] Whoever waits can press again to go without the others. Whoever walks away stays behind.
 
@@ -1370,3 +1368,35 @@ Up to four can go down into the dungeon together. Nothing to import. In Studio y
 - [ ] Does somebody who lies there look right, or strange? (They lie on their back.)
 
 Runs with friends count for your own best, but not for the boards: those are for whoever goes alone.
+
+## Step 35: one way down, and blessings in their colours
+
+Your wishes of 2 January. Nothing to import.
+
+**The way down**
+
+- [ ] The dark doorway in the Gate Lion's hall is gone, and the wall behind it is whole.
+- [ ] The stone in the Camp is the only way down. "Go down" (E) shows as soon as you have the Restorer's Blade (the Groundskeeper's gift), whatever your level and whether the Lion is beaten or not.
+- [ ] Without the blade there is no "Go down". The last line on the stone says what you need, and from which level it is a fair fight.
+- [ ] You come back up at the stone, also after a fall.
+
+**The colours**
+
+- [ ] Each of the three stones after a room has a colour of its own, and so have its name and the light on the floor. The same blessing has the same colour every time.
+- [ ] The line at the top shows the ones you have in the same colours.
+- [ ] What they do has that colour too: the Wave is blue, Ember orange, Leap yellow, Burst red. Harvest is a green light round you, Clean Step a violet one, and Thorns strike back with purple sparks.
+- [ ] You can tell them apart on all three floors.
+
+| Colour | Blessing | Colour | Blessing |
+| --- | --- | --- | --- |
+| Blue | Wave | Lime | Quick Feet |
+| Orange | Ember | Violet | Clean Step |
+| Yellow | Leap | Green | Harvest |
+| Red | Burst | Grey | Stone Skin |
+| White | Sharp Edge | Purple | Thorns |
+| Bronze | Heavy Hand | Pink | Not Yet |
+
+**The words**
+
+- [ ] Every blessing says its number, such as "+20% damage" or "-16% damage taken". When you have it already, the stone shows what both together give ("+40% damage").
+- [ ] The gates say how much of your lost health comes back, in percent.

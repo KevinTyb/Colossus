@@ -6,6 +6,8 @@
     Pure: tested in Lune. The server (DungeonPowers) carries them out.
 ]]
 
+local CombatConfig = require("../Config/CombatConfig")
+
 export type BlessingId =
     "Wave"
     | "Ember"
@@ -23,8 +25,9 @@ export type BlessingId =
 export type Blessing = {
     id: BlessingId,
     name: string,
-    -- What it does, in one line.
-    words: string,
+    -- Its own colour, wherever you meet it: its stone, its name, and what it does in a fight. (No
+    -- teal, which is the old light, and no magenta, which is the Warden's.)
+    colorHex: string,
     -- It can be taken this many times; each time it gets stronger.
     most: number,
 }
@@ -73,20 +76,22 @@ Blessings.BurstReach = 12
 Blessings.EmberSeconds, Blessings.EmberEvery = 3, 0.5
 -- "Not yet" leaves you with this share of your health, and nothing hurts you for this long.
 Blessings.LifeShare, Blessings.LifeSeconds = 0.35, 2
+-- How far a charged blow reaches without any (studs).
+local CHARGED_REACH = CombatConfig.StrikeRange + CombatConfig.ChargeRangeBonus
 
 local list: { Blessing } = {
-    { id = "Wave", name = "Wave", words = "Your third blow throws a wave of light", most = 2 },
-    { id = "Ember", name = "Ember", words = "What you strike goes on burning", most = 3 },
-    { id = "Leap", name = "Leap", words = "Your blows jump on to another machine", most = 3 },
-    { id = "Burst", name = "Burst", words = "A machine that falls hurts those around it", most = 2 },
-    { id = "SharpEdge", name = "Sharp Edge", words = "You hit a fifth harder", most = 3 },
-    { id = "HeavyHand", name = "Heavy Hand", words = "Charged blows hit harder, reach further and throw", most = 2 },
-    { id = "QuickFeet", name = "Quick Feet", words = "Your dash is ready again much sooner", most = 2 },
-    { id = "CleanStep", name = "Clean Step", words = "Dashing through a blow heals you", most = 2 },
-    { id = "Harvest", name = "Harvest", words = "Every machine that falls gives you health", most = 3 },
-    { id = "StoneSkin", name = "Stone Skin", words = "Blows hurt you a sixth less", most = 3 },
-    { id = "Thorns", name = "Thorns", words = "Whoever hits you is hurt too", most = 2 },
-    { id = "NotYet", name = "Not Yet", words = "Once, the blow that would fell you doesn't", most = 1 },
+    { id = "Wave", name = "Wave", colorHex = "#5AA9FF", most = 2 },
+    { id = "Ember", name = "Ember", colorHex = "#FF7A2A", most = 3 },
+    { id = "Leap", name = "Leap", colorHex = "#FFE94F", most = 3 },
+    { id = "Burst", name = "Burst", colorHex = "#F52619", most = 2 },
+    { id = "SharpEdge", name = "Sharp Edge", colorHex = "#F5F7FF", most = 3 },
+    { id = "HeavyHand", name = "Heavy Hand", colorHex = "#A8703A", most = 2 },
+    { id = "QuickFeet", name = "Quick Feet", colorHex = "#B4F03C", most = 2 },
+    { id = "CleanStep", name = "Clean Step", colorHex = "#6A4DFF", most = 2 },
+    { id = "Harvest", name = "Harvest", colorHex = "#3FC457", most = 3 },
+    { id = "StoneSkin", name = "Stone Skin", colorHex = "#8D9AAE", most = 3 },
+    { id = "Thorns", name = "Thorns", colorHex = "#B65CF0", most = 2 },
+    { id = "NotYet", name = "Not Yet", colorHex = "#FFB4CE", most = 1 },
 }
 for _, blessing in list do
     table.freeze(blessing)
@@ -149,7 +154,7 @@ function Blessings.powers(held: Held): Powers
     return {
         damage = 1 + 0.2 * of("SharpEdge"),
         charged = 1 + 0.25 * of("HeavyHand"),
-        chargedReach = 4 * of("HeavyHand"),
+        chargedReach = CHARGED_REACH * 0.25 * of("HeavyHand"),
         hurt = 0.84 ^ of("StoneSkin"),
         dashWait = 0.5 ^ of("QuickFeet"),
         dodgeHeals = 7 * of("CleanStep"),
@@ -164,16 +169,59 @@ function Blessings.powers(held: Held): Powers
     }
 end
 
--- "Wave, Ember II", in the order of the list.
-function Blessings.written(held: Held): string
-    local parts: { string } = {}
+local function percent(share: number): string
+    -- (One place behind the point, if there is anything there.)
+    return `{math.round(share * 1000) / 10}%`
+end
+
+-- What it does once you have taken it so many times, all of them together, in one short line.
+function Blessings.words(id: BlessingId, count: number): string
+    local powers = Blessings.powers({ [id] = count } :: any)
+    -- (Health is counted in hundredths of all you have.)
+    local full = CombatConfig.PlayerMaxHealth
+    if id == "Wave" then
+        return `Your third blow throws a wave: {percent(powers.wave)} damage`
+    elseif id == "Ember" then
+        return `What you strike burns: +{percent(powers.ember * Blessings.EmberSeconds)} damage`
+    elseif id == "Leap" then
+        local others = if powers.leaps == 1 then "1 more machine" else `{powers.leaps} more machines`
+        return `Your blows jump to {others}: {percent(powers.leap)} damage`
+    elseif id == "Burst" then
+        return `A falling machine deals {percent(powers.burst)} of its health around it`
+    elseif id == "SharpEdge" then
+        return `+{percent(powers.damage - 1)} damage`
+    elseif id == "HeavyHand" then
+        local more = percent(powers.charged - 1)
+        return `Charged blows: +{more} damage, +{percent(powers.chargedReach / CHARGED_REACH)} reach`
+    elseif id == "QuickFeet" then
+        return `Your dash is ready {percent(1 - powers.dashWait)} sooner`
+    elseif id == "CleanStep" then
+        return `Dashing through a blow: +{percent(powers.dodgeHeals / full)} health`
+    elseif id == "Harvest" then
+        return `Every machine that falls: +{percent(powers.fallHeals / full)} health`
+    elseif id == "StoneSkin" then
+        return `-{math.round((1 - powers.hurt) * 100)}% damage taken`
+    elseif id == "Thorns" then
+        return `{percent(powers.thorns)} of the damage you take goes back`
+    end
+    return `The first blow that would fell you leaves you {percent(Blessings.LifeShare)} health`
+end
+
+-- "Ember II": what it is called once you have it so many times.
+function Blessings.called(id: BlessingId, count: number): string
+    local name = Blessings.get(id).name
+    return if count > 1 then `{name} {string.rep("I", count)}` else name
+end
+
+-- Those you have, in the order of the list.
+function Blessings.taken(held: Held): { BlessingId }
+    local ids: { BlessingId } = {}
     for _, blessing in list do
-        local count = Blessings.countOf(held, blessing.id)
-        if count > 0 then
-            table.insert(parts, blessing.name .. (if count > 1 then ` {string.rep("I", count)}` else ""))
+        if Blessings.countOf(held, blessing.id) > 0 then
+            table.insert(ids, blessing.id)
         end
     end
-    return table.concat(parts, "  ·  ")
+    return ids
 end
 
 return table.freeze(Blessings)

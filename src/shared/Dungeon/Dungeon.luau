@@ -1,7 +1,7 @@
 --!strict
 
 --[[
-    The rules of the Buried Foundry, the dungeon under the Gate Lion's hall (docs 20-Dungeon.md).
+    The rules of the Buried Foundry, the dungeon under the valley (docs 20-Dungeon.md).
     Pure: tested in Lune.
 
     A floor is three rooms full of machines and then a room with its boss, and each floor is
@@ -71,10 +71,14 @@ Dungeon.RoomsPerFloor = 4
 Dungeon.Attribute = "Dungeon"
 -- The share of the health you have lost that comes back when a room is cleared, and after a boss.
 Dungeon.RoomRest, Dungeon.BossRest = 0.2, 0.5
--- How near you must stand to the door in the Lion's hall, and to the light after a boss (studs).
+-- How near you must stand to the stone in the Camp, and to the light after a boss (studs).
 Dungeon.DoorReach, Dungeon.LightReach = 12, 14
 -- No more machines than this at once.
 Dungeon.MostAtOnce = 10
+
+-- Nobody is too low in level to go down, but without the Restorer's Blade (this tier) there is
+-- nothing you could do down there.
+Dungeon.NeedsTier = 2
 
 local FIRST_LEVEL, LEVELS_PER_FLOOR = 8, 2
 -- The first floor's strength, what each further one adds, and where it stops.
