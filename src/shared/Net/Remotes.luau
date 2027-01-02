@@ -156,18 +156,23 @@ local Remotes = {
     -- player takes what is in it. No arguments; the server checks where they stand and the day.
     GuardianGift = "GuardianGift",
     -- The dungeon (server DungeonService). Client to server: "In" at the door, "Up" at the light
-    -- after a boss, "Take" (which of the blessings), or "Gate" (which of the two gates). Server to client: "Enter" and "Leave" (black screen), "Arrived" and
-    -- "Left"; "Room" (its number, seconds so far, where the gate falls, what waits in it), "Wave" (where they come
-    -- out, in how many seconds), "Count" (machines left), "Boss" (name, title, where it calls for
-    -- help), "BossHealth" (share left), "Cleared" (number, seconds), "Light" (where), "Open"
-    -- (where the gate lifts); "Ways" (what waits behind the two gates, and where they are), "Way"
-    -- (the one they opened), "Found" (what lay in a quiet room), "Double" (this run pays double); "Bless" (three blessings and where they stand), "Blessed" (which),
-    -- "Fx" and "Twist" (what a blessing or the boss's twist just did, and where); "Armour" (what
-    -- the boss left, as in server ArmourService, and where);
-    -- and "Over" (rooms, seconds, whether it is their best).
+    -- after a boss, "Take" (which of the blessings), "Gate" (which of the two gates), or "Help"
+    -- (the UserId of a friend who lies there). Server to client: "Enter" and "Leave" (black
+    -- screen), "Arrived" and "Left"; "Double" (this run pays double); "Room" (its number, seconds
+    -- so far, where the gate falls, what waits in it), "Wave" (where they come out, in how many
+    -- seconds), "Count" (machines left), "Boss" (name, title, where it calls for help, what it
+    -- says), "BossHealth" (share left), "Found" (what lay in a quiet room), "Cleared" (number,
+    -- seconds), "Light" (where), "Open" (where the gate lifts); "Ways" (what waits behind the two
+    -- gates, and where they are), "Way" (the one that was opened); "Bless" (three blessings and
+    -- where they stand), "Blessed" (which), "Fx" and "Twist" (what a blessing or the boss's twist
+    -- just did, and where); "Armour" (what the boss left, as in server ArmourService, and where);
+    -- of friends, by name: "Coming" (you go along with whoever waits), "Down", "Helped" (whom,
+    -- by whom), "Follow" (whom, in how many seconds), "Waits" (for whom), "Parted" (who, how); and "Over" (rooms,
+    -- seconds, whether it is their best).
     Dungeon = "Dungeon",
     -- Client -> server: the Salvager's weekly goods (action: "Buy" | "Wear", colour: string,
-    -- BladeColours.Choice, or WeeklyGoods.MendingId to buy). "Buy" is done at his counter, "Wear" anywhere.
+    -- BladeColours.Choice, or WeeklyGoods.MendingId to buy). "Buy" is done at his counter, "Wear"
+    -- anywhere.
     Goods = "Goods",
     -- Client -> server: the dungeon's armour (action: "Wear" and a piece's key, or "Off" and its
     -- place; Dungeon/Armour).

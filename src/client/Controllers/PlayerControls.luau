@@ -44,6 +44,14 @@ function PlayerControls.hold(seconds: number)
     end)
 end
 
+-- Lets go of you before that.
+function PlayerControls.free()
+    heldUntil = 0
+    if not Cinematic.isPlaying() then
+        PlayerControls.setEnabled(true)
+    end
+end
+
 function PlayerControls.isHeld(): boolean
     return os.clock() < heldUntil
 end

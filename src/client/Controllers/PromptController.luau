@@ -44,6 +44,9 @@ local ICONS: { [string]: UiArt.SpriteName } = {
     ["Place Energy Conduit"] = "IconEnergyConduit",
     ["Talk to it"] = "IconOwl",
     ["Go down"] = "IconBlade",
+    ["Go now"] = "IconBlade",
+    ["Go this way"] = "IconGuide",
+    ["Help up"] = "IconGuardianCore",
     ["All runs"] = "IconGuide",
     ["Go back up"] = "IconGuardianCore",
 }

@@ -26,11 +26,12 @@ local BruteFight = require(Shared.Combat.BruteFight)
 local Enemies = require(Shared.Config.Enemies)
 local Remotes = require(Shared.Net.Remotes)
 
+local Aim = require(script.Parent.Aim)
 local BossGlide = require(script.Parent.BossGlide)
 local EnemyModels = require(script.Parent.Parent.World.EnemyModels)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
 local Net = require(script.Parent.Parent.Services.Net)
-local Travel = require(script.Parent.Parent.Services.Travel)
+local Downed = require(script.Parent.Parent.Services.Downed)
 
 local PLAYER_RADIUS = 1.5
 -- The middle of a player is this high over their feet, near enough.
@@ -52,7 +53,8 @@ local KNOCK_UP = { Sweep = 24, Thrust = 24, Slam = 34, Slide = 34, Leap = 36 }
 
 export type Order = {
     enemy: EnemyService.Enemy,
-    player: Player,
+    -- Everybody it fights.
+    players: () -> { Player },
     fight: BruteFight.Fight,
     -- Keeps a point inside the room, so far from its walls.
     clamp: (point: Vector3, margin: number) -> Vector3,
@@ -68,14 +70,15 @@ export type Order = {
 
 export type Brute = {
     order: Order,
+    aim: Aim.Aim,
     glide: BossGlide.Glide,
     brain: BossBrain.Brain,
     size: number,
     -- Its own time, which runs quicker with less pace.
     clock: number,
-    -- The blow under way: where a sweep was last, whether it has hit, whether it has come down.
+    -- The blow under way: where a sweep was last, whom it has hit, whether it has come down.
     sweptTo: number,
-    hasHit: boolean,
+    hits: { [Player]: boolean },
     hasLanded: boolean,
     -- The spot it will come down on, once that is fixed, and how far it goes on the way.
     mark: Vector3?,
@@ -167,13 +170,20 @@ local function inside(b: Brute, point: Vector3): Vector3
     return Vector3.new(at.X, b.order.ground, at.Z)
 end
 
-local function hit(b: Brute, kind: BruteFight.Kind, attack: Bosses.Attack, step: Bosses.AttackStep, from: Vector3)
-    local enemy, player = b.order.enemy, b.order.player
+local function hit(
+    b: Brute,
+    player: Player,
+    kind: BruteFight.Kind,
+    attack: Bosses.Attack,
+    step: Bosses.AttackStep,
+    from: Vector3
+)
+    local enemy = b.order.enemy
     local much = step.damage * enemy.definition.damage / b.order.fight.damage
     if not EnemyService.hit(enemy, player, math.round(much)) then
         return
     end
-    local target = Travel.livingRoot(player)
+    local target = Downed.standingRoot(player)
     if target == nil then
         return
     end
@@ -224,16 +234,17 @@ local function fixMark(b: Brute, step: Bosses.AttackStep, how: BruteFight.Step, 
     set(b, "MarkAt", workspace:GetServerTimeNow())
 end
 
-local function land(b: Brute, attack: Bosses.Attack, step: Bosses.AttackStep, how: BruteFight.Step, target: BasePart?)
+local function land(b: Brute, attack: Bosses.Attack, step: Bosses.AttackStep, how: BruteFight.Step)
     local mark = b.mark
     b.hasLanded = true
     if mark == nil then
         return
     end
     local reach = step.reach * b.size
-    if target ~= nil and heightOf(b, target) < DOWN_HIGH * b.size then
-        if flat(target.Position - mark).Magnitude <= reach + PLAYER_RADIUS then
-            hit(b, how.kind, attack, step, mark)
+    for _, whom in Aim.all(b.aim) do
+        local isNear = flat(whom.root.Position - mark).Magnitude <= reach + PLAYER_RADIUS
+        if isNear and heightOf(b, whom.root) < DOWN_HIGH * b.size then
+            hit(b, whom.player, how.kind, attack, step, mark)
         end
     end
     local special = specialOf(b, "Slam", reach)
@@ -248,7 +259,7 @@ local function onStrike(b: Brute, step: Bosses.AttackStep, how: BruteFight.Step,
     local distance = if target ~= nil then flat(target.Position - at).Magnitude else 0
     local seconds = step.active * b.pace
     b.from = BossGlide.place(g)
-    b.hasHit, b.hasLanded = false, false
+    b.hits, b.hasLanded = {}, false
     if how.kind == "Thrust" then
         local short = step.reach * 0.7 * b.size
         BossGlide.rush(g, g.look, math.clamp(distance - short, 0, step.lunge), seconds)
@@ -262,14 +273,40 @@ local function onStrike(b: Brute, step: Bosses.AttackStep, how: BruteFight.Step,
     end
 end
 
-local function whileStriking(
+-- Whether what it swings, thrusts or throws itself at them with is where they are. `from` and
+-- `to`: how far a sweep has come round since the last look.
+local function meets(
     b: Brute,
-    attack: Bosses.Attack,
     step: Bosses.AttackStep,
     how: BruteFight.Step,
-    target: BasePart?,
-    k: number
-)
+    target: BasePart,
+    from: number,
+    to: number
+): boolean
+    -- (What is thrust straight ahead is higher than what goes over the floor.)
+    local high = if how.kind == "Thrust" then DOWN_HIGH else LOW_HIGH
+    if heightOf(b, target) > high * b.size then
+        return false
+    end
+    local g = b.glide
+    local offset = flat(target.Position - g.root.Position)
+    if how.kind == "Slide" then
+        return offset.Magnitude <= step.width * b.size + PLAYER_RADIUS
+    end
+    local own = g.root.CFrame:VectorToObjectSpace(offset)
+    if how.kind == "Thrust" then
+        local ahead = -own.Z
+        local isThere = ahead > -1 and ahead <= step.reach * b.size + PLAYER_RADIUS
+        return isThere and math.abs(own.X) <= step.width * b.size + PLAYER_RADIUS
+    elseif how.kind == "Sweep" then
+        local angle = math.deg(math.atan2(own.X, -own.Z))
+        local isNear = offset.Magnitude <= step.reach * b.size + PLAYER_RADIUS
+        return isNear and BruteFight.passes(from, to, angle)
+    end
+    return false
+end
+
+local function whileStriking(b: Brute, attack: Bosses.Attack, step: Bosses.AttackStep, how: BruteFight.Step, k: number)
     local g = b.glide
     if how.kind == "Leap" then
         local mark = b.mark
@@ -281,38 +318,16 @@ local function whileStriking(
     end
     local lands = BruteFight.landsAt(how.kind)
     if lands ~= nil and not b.hasLanded and k >= lands then
-        land(b, attack, step, how, target)
+        land(b, attack, step, how)
     end
-    -- (What is thrust straight ahead is higher than what goes over the floor.)
-    local high = if how.kind == "Thrust" then DOWN_HIGH else LOW_HIGH
-    if target == nil or b.hasHit or heightOf(b, target) > high * b.size then
-        return
-    end
-    local offset = flat(target.Position - g.root.Position)
-    if how.kind == "Slide" then
-        if offset.Magnitude <= step.width * b.size + PLAYER_RADIUS then
-            b.hasHit = true
-            hit(b, how.kind, attack, step, g.root.Position)
+    local from, to = b.sweptTo, if how.kind == "Sweep" then BruteFight.sweepAt(how, k) else 0
+    b.sweptTo = to
+    for _, whom in Aim.all(b.aim) do
+        -- (A dash goes through it for good: it passes once.)
+        if not b.hits[whom.player] and meets(b, step, how, whom.root, from, to) then
+            b.hits[whom.player] = true
+            hit(b, whom.player, how.kind, attack, step, g.root.Position)
         end
-    elseif how.kind == "Thrust" then
-        local own = g.root.CFrame:VectorToObjectSpace(offset)
-        local ahead = -own.Z
-        local isThere = ahead > -1 and ahead <= step.reach * b.size + PLAYER_RADIUS
-        if isThere and math.abs(own.X) <= step.width * b.size + PLAYER_RADIUS then
-            b.hasHit = true
-            hit(b, how.kind, attack, step, g.root.Position)
-        end
-    elseif how.kind == "Sweep" then
-        local to = BruteFight.sweepAt(how, k)
-        local own = g.root.CFrame:VectorToObjectSpace(offset)
-        local angle = math.deg(math.atan2(own.X, -own.Z))
-        local isNear = offset.Magnitude <= step.reach * b.size + PLAYER_RADIUS
-        if isNear and BruteFight.passes(b.sweptTo, to, angle) then
-            -- (A dash goes through it for good: it passes once.)
-            b.hasHit = true
-            hit(b, how.kind, attack, step, g.root.Position)
-        end
-        b.sweptTo = to
     end
 end
 
@@ -337,6 +352,9 @@ local function onEvent(b: Brute, out: BossBrain.Output, target: BasePart?)
         end
         b.mark, b.lunge = nil, 0
         BossGlide.stop(b.glide, STOP_ACCEL)
+        if out.event == "AttackEnd" then
+            Aim.change(b.aim)
+        end
     end
     if out.event == "Tell" then
         set(b, "Move", attack.id)
@@ -426,7 +444,7 @@ local function answer(b: Brute, to: Bosses.Attack)
     if id == nil or b.brain.mode ~= "Stalk" or random:NextNumber() > ANSWERS then
         return
     end
-    local target = Travel.livingRoot(b.order.player)
+    local target = Aim.root(b.aim, b.glide.root.Position)
     local attack = BruteFight.attackOf(b.order.fight, id)
     if attack == nil or target == nil then
         return
@@ -460,8 +478,8 @@ end
 local function update(b: Brute, dt: number)
     b.clock += dt / b.pace
     local fight, enemy = b.order.fight, b.order.enemy
-    local target = Travel.livingRoot(b.order.player)
     local g = b.glide
+    local target = Aim.root(b.aim, g.root.Position)
     local call = fight.call
     if #b.calls > 0 and call ~= nil and b.brain.mode == "Stalk" then
         BossBrain.begin(b.brain, call, b.clock)
@@ -495,7 +513,7 @@ local function update(b: Brute, dt: number)
     local mode = b.brain.mode
     if mode == "Active" and attack ~= nil and step ~= nil and how ~= nil then
         BossGlide.hold(g)
-        whileStriking(b, attack, step, how, target, math.clamp(since / step.active, 0, 1))
+        whileStriking(b, attack, step, how, math.clamp(since / step.active, 0, 1))
     elseif target == nil then
         BossGlide.stop(g, STOP_ACCEL)
     elseif mode == "Awaken" then
@@ -546,9 +564,9 @@ end
 
 -- What is left of a blow of theirs: its shield takes most of what comes from the front while it
 -- isn't swinging that itself.
-function Brute.takes(b: Brute, amount: number): number
+function Brute.takes(b: Brute, amount: number, player: Player): number
     local guards = b.order.fight.guards
-    local target = Travel.livingRoot(b.order.player)
+    local target = Downed.standingRoot(player)
     local mode = b.brain.mode
     if guards == nil or target == nil or b.openUntil > 0 or (mode ~= "Stalk" and mode ~= "Awaken") then
         return amount
@@ -587,12 +605,13 @@ function Brute.begin(order: Order): Brute
     local size = enemy.definition.scale / order.fight.scale
     local b: Brute = {
         order = order,
+        aim = Aim.new(order.players),
         glide = BossGlide.new(enemy.root, order.fight.tall * size / 2, order.ground),
         brain = BossBrain.new(0),
         size = size,
         clock = 0,
         sweptTo = 0,
-        hasHit = false,
+        hits = {},
         hasLanded = false,
         mark = nil,
         lunge = 0,
@@ -604,7 +623,7 @@ function Brute.begin(order: Order): Brute
         openUntil = 0,
         connection = nil,
     }
-    local target = Travel.livingRoot(order.player)
+    local target = Aim.root(b.aim, enemy.root.Position)
     if target ~= nil then
         BossGlide.snap(b.glide, enemy.root.Position, target.Position - enemy.root.Position)
     end

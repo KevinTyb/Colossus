@@ -5,7 +5,7 @@
     Shared/Dungeon/Dungeon): the prompt at the door in the Lion's hall and, for those who have been
     down before, at the stone in the Camp; the black screen on the
     way, the dungeon's own light and music, the line at the top (floor, room, machines left and
-    the clock), the two gates to choose from (DungeonGates) with your blessings under it, the boss's bar, the light after a boss, the armour it
+    the clock), the two gates to choose from (DungeonGates), your friends (DungeonFriends) with your blessings under it, the boss's bar, the light after a boss, the armour it
     leaves, and how far you came.
 ]]
 
@@ -19,6 +19,7 @@ local ArmourLooks = require(Shared:WaitForChild("Config"):WaitForChild("ArmourLo
 local Blessings = require(Shared:WaitForChild("Dungeon"):WaitForChild("Blessings"))
 local Dungeon = require(Shared:WaitForChild("Dungeon"):WaitForChild("Dungeon"))
 local DungeonPlaces = require(Shared:WaitForChild("Dungeon"):WaitForChild("DungeonPlaces"))
+local Party = require(Shared:WaitForChild("Dungeon"):WaitForChild("Party"))
 local PlayerFlags = require(Shared:WaitForChild("Config"):WaitForChild("PlayerFlags"))
 local Sfx = require(Shared:WaitForChild("Config"):WaitForChild("Sfx"))
 local HudLayout = require(Shared:WaitForChild("Ui"):WaitForChild("HudLayout"))
@@ -32,6 +33,7 @@ local BlackScreen = require(script.Parent.BlackScreen)
 local BossController = require(script.Parent.BossController)
 local DuelistActor = require(script.Parent.DuelistActor)
 local DungeonBlessings = require(script.Parent.DungeonBlessings)
+local DungeonFriends = require(script.Parent.DungeonFriends)
 local DungeonFx = require(script.Parent.DungeonFx)
 local DungeonGates = require(script.Parent.DungeonGates)
 local DungeonStoneController = require(script.Parent.DungeonStoneController)
@@ -74,6 +76,8 @@ local line: TextLabel? = nil
 local heldLine: TextLabel? = nil
 
 local isIn = false
+-- They go down with whoever waits at the door.
+local isComing = false
 -- The room they are in (0: on the way to the first), the machines left in it, the seconds of
 -- fighting before it, and since when they fight in it (nil: the clock stands).
 local number, left, fought = 0, 0, 0
@@ -98,7 +102,7 @@ type Left = { key: string?, isNew: boolean, isWorn: boolean, count: number }
 -- Counts the runs, so that nothing late from one of them touches the next.
 local run = 0
 
-local function ask(what: "In" | "Up" | "Take" | "Gate", which: number?)
+local function ask(what: "In" | "Up" | "Take" | "Gate" | "Help", which: number?)
     if remote ~= nil then
         remote:FireServer(what, which)
     end
@@ -120,6 +124,12 @@ local function refreshDoors()
             if state ~= nil and knowsTheWay and Dungeon.paysDouble(state.dungeon, ExpeditionDay.today()) then
                 words ..= "  ·  today's first run pays double"
             end
+            local gathering = DungeonFriends.gathering(mark, isComing)
+            if gathering ~= nil then
+                prompt.Enabled = prompt.Enabled and gathering.canPress
+                words = gathering.words
+            end
+            prompt.ActionText = if gathering ~= nil then gathering.action else "Go down"
             prompt.ObjectText = words
         end
     end
@@ -141,6 +151,18 @@ local function setUpDoor(mark: Instance)
         ask("In")
     end)
     entries[mark] = prompt
+    mark:GetAttributeChangedSignal(Party.Leader):Connect(function()
+        isComing = false
+        refreshDoors()
+        if not isIn then
+            DungeonFriends.announce(mark)
+        end
+        -- (The seconds run.)
+        while mark:GetAttribute(Party.Leader) ~= nil do
+            task.wait(0.5)
+            refreshDoors()
+        end
+    end)
     refreshDoors()
 end
 
@@ -365,6 +387,7 @@ end
 
 local function enter()
     run += 1
+    isComing = false
     isIn, number, left, fought, since, isCleared = true, 0, 0, 0, nil, false
     way, isMended = "Machines", false
     held = {}
@@ -588,6 +611,12 @@ local function onRemote(kind: unknown, a: unknown, b: unknown, c: unknown, d: un
         onFound(a :: any)
     elseif kind == "Double" then
         HudFeed.say("Your first run today: everything pays double", "Success")
+    elseif kind == "Coming" then
+        isComing = true
+        refreshDoors()
+        DungeonFriends.onRemote(kind, a, b)
+    elseif kind == "Down" or kind == "Helped" or kind == "Follow" or kind == "Waits" or kind == "Parted" then
+        DungeonFriends.onRemote(kind, a, b)
     elseif kind == "Fx" then
         if a == "Mending" then
             isMended = true
@@ -627,6 +656,9 @@ function DungeonController.start(remotes: Folder)
     KingActor.start()
     SentinelActor.start()
     DungeonStoneController.start()
+    DungeonFriends.start(function(userId: number)
+        ask("Help", userId)
+    end)
     event.OnClientEvent:Connect(onRemote)
     for _, mark in CollectionService:GetTagged("DungeonDoor") do
         setUpDoor(mark)
