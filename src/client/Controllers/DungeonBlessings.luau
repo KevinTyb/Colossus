@@ -3,7 +3,8 @@
 --[[
     The blessings of a run in the dungeon on this screen (server DungeonPowers): three stones of
     old light to choose from once a room is cleared, and what the ones you have do as you fight:
-    the wave, the fire, what leaps from one machine to the next, the burst.
+    the wave, the fire, what leaps from one machine to the next, the burst. Each has one colour
+    (Blessings), in its stone, its name and its effects.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,7 +28,6 @@ local RISE_SECONDS, RISE_APART = 0.9, 0.18
 local ON_CORNER = CFrame.Angles(math.atan(1 / math.sqrt(2)), 0, 0) * CFrame.Angles(0, 0, math.pi / 4)
 -- The wave: a bow of blades that runs out over the floor.
 local WAVE_SECONDS, WAVE_BLADES, WAVE_BEND = 0.38, 7, 0.9
-local EMBER = Color3.fromHex("#FF8A3A")
 
 type Stone = { id: Blessings.BlessingId, part: Part, holder: Part, at: Vector3, phase: number, from: number }
 
@@ -35,6 +35,11 @@ local DungeonBlessings = {}
 
 local stones: { Stone } = {}
 local connection: RBXScriptConnection? = nil
+
+-- The colour of one of them, everywhere.
+function DungeonBlessings.color(id: Blessings.BlessingId): Color3
+    return Color3.fromHex(Blessings.get(id).colorHex)
+end
 
 local function lightPart(name: string, size: Vector3, at: CFrame, color: Color3): Part
     local part = Instance.new("Part")
@@ -111,7 +116,6 @@ function DungeonBlessings.offered(): { Blessings.BlessingId }
 end
 
 local function sign(id: Blessings.BlessingId, count: number, holder: Part)
-    local blessing = Blessings.get(id)
     local eye = Instance.new("Attachment")
     eye.Position = Vector3.new(0, HIGH + 2.6, 0)
     eye.Parent = holder
@@ -123,9 +127,9 @@ local function sign(id: Blessings.BlessingId, count: number, holder: Part)
     board.AlwaysOnTop = true
     board.Adornee = eye
     board.Parent = holder
-    local name = if count > 0 then `{blessing.name} {string.rep("I", count + 1)}` else blessing.name
-    Look.floating(board, name, 25, Look.Light).Size = UDim2.new(1, 0, 0, 28)
-    local words = Look.floating(board, blessing.words, 16, Look.Ink)
+    local name = Look.floating(board, Blessings.called(id, count + 1), 25, DungeonBlessings.color(id))
+    name.Size = UDim2.new(1, 0, 0, 28)
+    local words = Look.floating(board, Blessings.words(id, count + 1), 16, Look.Ink)
     words.Position = UDim2.fromOffset(0, 28)
     words.Size = UDim2.new(1, 0, 1, -28)
     words.TextWrapped = true
@@ -142,8 +146,9 @@ function DungeonBlessings.offer(
     DungeonBlessings.clear()
     for i, id: Blessings.BlessingId in ids do
         local at = places[i]
-        local holder = DungeonFx.glow("Blessing", at, 1.6, Look.Light)
-        local part = lightPart("BlessingStone", Vector3.one * STONE, CFrame.new(at), Look.Light)
+        local color = DungeonBlessings.color(id)
+        local holder = DungeonFx.glow("Blessing", at, 1.6, color)
+        local part = lightPart("BlessingStone", Vector3.one * STONE, CFrame.new(at), color)
         sign(id, Blessings.countOf(held, id), holder)
         local hand = Instance.new("Attachment")
         hand.Position = Vector3.new(0, 3, 0)
@@ -181,12 +186,13 @@ local function wave(from: Vector3, look: Vector3)
     SoundPlayer.play(Sfx.dungeon.wave, from)
     local start = CFrame.lookAt(from, from + look) * CFrame.new(0, -0.6, -3)
     local each = Blessings.WaveWide / WAVE_BLADES
+    local color = DungeonBlessings.color("Wave")
     for i = 1, WAVE_BLADES do
         local side = (i - (WAVE_BLADES + 1) / 2) / ((WAVE_BLADES - 1) / 2)
         local at = start
             * CFrame.new(side * Blessings.WaveWide / 2, 0, side * side * 3)
             * CFrame.Angles(0, -side * WAVE_BEND, 0)
-        local blade = lightPart("Wave", Vector3.new(each * 1.25, 2.6 - 1.6 * math.abs(side), 0.25), at, Look.Light)
+        local blade = lightPart("Wave", Vector3.new(each * 1.25, 2.6 - 1.6 * math.abs(side), 0.25), at, color)
         blade.Transparency = 0.25
         local far = CFrame.new(look * (Blessings.WaveReach - 3)) * at
         fadeOut(blade, WAVE_SECONDS, { CFrame = far, Size = Vector3.new(each * 1.25, 0.4, 0.15) })
@@ -197,15 +203,14 @@ end
 local function leap(from: Vector3, to: Vector3)
     SoundPlayer.play(Sfx.dungeon.leap, to)
     local last = from
-    local count = 4
+    local count, color = 4, DungeonBlessings.color("Leap")
     for i = 1, count do
         local loose = if i == count then 0 else 1.6
         local at = from:Lerp(to, i / count)
             + Vector3.new(math.random() - 0.5, math.random() - 0.2, math.random() - 0.5) * loose
         local long = (at - last).Magnitude
         if long > 0.05 then
-            local piece =
-                lightPart("Leap", Vector3.new(0.3, 0.3, long), CFrame.lookAt(last:Lerp(at, 0.5), at), Look.Light)
+            local piece = lightPart("Leap", Vector3.new(0.3, 0.3, long), CFrame.lookAt(last:Lerp(at, 0.5), at), color)
             fadeOut(piece, 0.3, { Size = Vector3.new(0.05, 0.05, long) })
         end
         last = at
@@ -216,7 +221,7 @@ local function burst(at: Vector3)
     SoundPlayer.play(Sfx.dungeon.burst, at)
     EnemyFxController.shake(0.15, 0.2)
     EnemyFxController.dust(at, 8, 22, 1.6)
-    DungeonFx.sparks(at, EMBER, 26)
+    DungeonFx.sparks(at, DungeonBlessings.color("Burst"), 26)
 end
 
 function DungeonBlessings.show(what: unknown, a: unknown, b: unknown)
@@ -228,12 +233,14 @@ function DungeonBlessings.show(what: unknown, a: unknown, b: unknown)
         burst(a)
     elseif what == "Ember" and typeof(a) == "Instance" and type(b) == "number" then
         if a:IsA("Model") and a.PrimaryPart ~= nil then
-            DungeonFx.burning(a.PrimaryPart, EMBER, b)
+            DungeonFx.burning(a.PrimaryPart, DungeonBlessings.color("Ember"), b)
         end
-    elseif what == "Heal" then
-        DungeonFx.mended()
+    elseif what == "Thorns" and typeof(a) == "Vector3" then
+        DungeonFx.sparks(a, DungeonBlessings.color("Thorns"), 10)
+    elseif what == "Heal" and Blessings.isBlessing(a) then
+        DungeonFx.mended(DungeonBlessings.color(a :: Blessings.BlessingId))
     elseif what == "NotYet" or what == "Mending" then
-        DungeonFx.mended()
+        DungeonFx.mended(if what == "NotYet" then DungeonBlessings.color("NotYet") else Look.Light)
         EnemyFxController.shake(0.5, 0.5)
         SoundPlayer.play(Sfx.dungeon.notYet, Vector3.zero)
     end

@@ -2,8 +2,7 @@
 
 --[[
     The stone in the Camp: the ten best runs of the week on it (client DungeonStoneController,
-    server DungeonBoards), and a quick way down for whoever has been in the dungeon before. It
-    has the shape of the door in the Lion's hall. Plain parts until its art is made.
+    server DungeonBoards), and the way down into the dungeon. A little sister of the temple's doors. Plain parts until its art is made.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -59,9 +58,8 @@ function DungeonStone.build(frame: CFrame, parent: Instance)
         { transparency = 1, canCollide = false, castShadow = false }
     )
     mark.CanQuery = false
-    -- Where you stand when you come back up, and that it is only for those who know the way.
+    -- Where you stand when you come back up.
     mark:SetAttribute("Outside", frame * CFrame.new(0, 3, -10) * CFrame.Angles(0, math.pi, 0))
-    mark:SetAttribute("KnowsTheWay", true)
     CollectionService:AddTag(mark, "DungeonDoor")
 end
 

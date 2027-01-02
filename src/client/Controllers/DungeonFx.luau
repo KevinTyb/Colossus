@@ -165,13 +165,13 @@ function DungeonFx.flames(at: Vector3, radius: number, seconds: number)
     Debris:AddItem(part, seconds + 0.8)
 end
 
--- A little light goes up round you: health came back.
-function DungeonFx.mended()
+-- A little light of this colour goes up round you: health came back.
+function DungeonFx.mended(color: Color3)
     local character = Players.LocalPlayer.Character
     local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
     if root ~= nil and root:IsA("BasePart") then
         local part = patch("DungeonMended", root.Position - Vector3.yAxis * 2.5, 3)
-        local grains = rising(part, Look.Light, 0.5, NumberRange.new(0.5, 0.9), NumberRange.new(4, 7), 0)
+        local grains = rising(part, color, 0.5, NumberRange.new(0.5, 0.9), NumberRange.new(4, 7), 0)
         part.Parent = workspace
         grains:Emit(10)
         Debris:AddItem(part, 1.2)

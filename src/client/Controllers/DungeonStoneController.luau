@@ -53,6 +53,8 @@ local function draw(slab: BasePart)
     local middle = Enum.TextXAlignment.Center
     put(Look.text(gui, Dungeon.Name, "Title", { size = 36, align = middle }), EDGE, 24, inner, 42)
     put(Look.text(gui, "The ten best of this week", "Quiet", { size = 22, align = middle }), EDGE, 70, inner, 28)
+    local advice = `The Restorer's Blade, and best from level {Dungeon.levelAt(1)}`
+    put(Look.text(gui, advice, "Quiet", { size = 17, align = middle }), EDGE, FIRST + STEP * 10 + 3, inner, 22)
 
     local entries = DungeonBoard.parse(slab:GetAttribute(DungeonBoard.Attribute))
     if #entries == 0 then

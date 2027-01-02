@@ -90,9 +90,6 @@ local UndercroftBuild = {}
 
 UndercroftBuild.KitName = KIT
 UndercroftBuild.FloorY = -50
--- Beside where the Lion kneels, at the foot of the west wall and looking into the hall: the door
--- down to the dungeon (World/DungeonBuild).
-UndercroftBuild.DoorDown = CFrame.lookAt(Vector3.new(-57, -50, 100), Vector3.new(0, -50, 100))
 
 -- The arena's floor space (temple frame): inside the walls (X -57..57) and from just
 -- past the portcullis (Z 10.5) to the dais (Z 111), up to the ribs.

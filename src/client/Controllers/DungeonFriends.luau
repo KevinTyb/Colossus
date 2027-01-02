@@ -63,7 +63,7 @@ function DungeonFriends.announce(mark: Instance)
     if leader == Players.LocalPlayer.UserId then
         HudFeed.say("The others near you can come along. Press again to go now.", "Info")
     elseif (root.Position - mark.Position).Magnitude <= Party.Near then
-        HudFeed.say(`{mark:GetAttribute(Party.LeaderName)} is going down. Go along at the door.`, "Info")
+        HudFeed.say(`{mark:GetAttribute(Party.LeaderName)} is going down. Go along at the stone in the Camp.`, "Info")
     end
 end
 
