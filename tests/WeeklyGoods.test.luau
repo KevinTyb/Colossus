@@ -101,4 +101,31 @@ test("The save keeps what was bought and throws away what isn't a colour", funct
     assertEqual(next(PlayerDataSchema.sanitize({ SchemaVersion = 8 }).Goods.owned), nil, "an older save has none")
 end)
 
+test("A second mending costs the same every week, and three are as many as you can have", function()
+    local state, items = WeeklyGoods.new(), full()
+    assertEqual(WeeklyGoods.useMending(state), false, "none to use")
+    assertEqual(WeeklyGoods.buyMending(state, Inventory.new()), "NotEnough", "too poor")
+    assertEqual(WeeklyGoods.buyMending(state, items), nil, "bought")
+    local iron = InventoryConfig.BaseStackCapacity - (WeeklyGoods.MendingCost :: any).Iron
+    assertEqual(Inventory.get(items, "Iron"), iron, "paid")
+    assertEqual(WeeklyGoods.buyMending(state, full()), nil, "two")
+    assertEqual(WeeklyGoods.buyMending(state, full()), nil, "three")
+    local rich = full()
+    assertEqual(WeeklyGoods.buyMending(state, rich), "Full", "no more")
+    assertEqual(Inventory.get(rich, "Iron"), InventoryConfig.BaseStackCapacity, "nothing paid for it")
+    assertEqual(WeeklyGoods.useMending(state), true, "used")
+    assertEqual(state.mendings, 2, "one less")
+end)
+
+test("The save keeps the mendings", function()
+    local function kept(mendings: unknown): number
+        return PlayerDataSchema.sanitize({ Goods = { owned = {}, mendings = mendings } }).Goods.mendings
+    end
+    assertEqual(kept(2), 2, "kept")
+    assertEqual(kept(nil), 0, "an older save has none")
+    assertEqual(kept(99), WeeklyGoods.MostMendings, "never more than you can have")
+    assertEqual(kept(-4), 0, "nor less than none")
+    assertEqual(kept(0 / 0), 0, "nonsense")
+end)
+
 TestHelpers.finish("WeeklyGoods")

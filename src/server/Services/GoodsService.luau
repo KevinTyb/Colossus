@@ -47,9 +47,30 @@ local function buy(player: Player, data: PlayerData, colour: BladeColours.Colour
     end
 end
 
+-- (Only for those who know what it is for.)
+local function buyMending(player: Player, data: PlayerData)
+    if not ExpeditionService.atCounter(player) or data.Dungeon.runs == 0 then
+        return
+    end
+    local refusal = WeeklyGoods.buyMending(data.Goods, data.Inventory)
+    if refusal == "NotEnough" then
+        PlayerDataService.notify(player, "You don't have enough for that yet", "Warning")
+    elseif refusal == nil then
+        PlayerDataService.notify(player, "A second mending is yours. It goes down with you by itself", "Success")
+        PlayerDataService.replicate(player)
+    end
+end
+
 local function onRequest(player: Player, action: unknown, choice: unknown)
     local data = PlayerDataService.getData(player)
-    if data == nil or not BladeColours.isChoice(choice) then
+    if data == nil then
+        return
+    end
+    if action == "Buy" and choice == WeeklyGoods.MendingId then
+        buyMending(player, data)
+        return
+    end
+    if not BladeColours.isChoice(choice) then
         return
     end
     if action == "Buy" and choice ~= "Own" then

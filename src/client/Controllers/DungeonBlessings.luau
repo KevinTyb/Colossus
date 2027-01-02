@@ -232,7 +232,7 @@ function DungeonBlessings.show(what: unknown, a: unknown, b: unknown)
         end
     elseif what == "Heal" then
         DungeonFx.mended()
-    elseif what == "NotYet" then
+    elseif what == "NotYet" or what == "Mending" then
         DungeonFx.mended()
         EnemyFxController.shake(0.5, 0.5)
         SoundPlayer.play(Sfx.dungeon.notYet, Vector3.zero)

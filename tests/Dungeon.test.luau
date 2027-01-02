@@ -2,7 +2,9 @@
 
 local Dungeon = require("../src/shared/Dungeon/Dungeon")
 local PlayerDataSchema = require("../src/shared/PlayerData/PlayerDataSchema")
+local RoomPlan = require("../src/shared/Dungeon/RoomPlan")
 local TestHelpers = require("./TestHelpers")
+local Twists = require("../src/shared/Dungeon/Twists")
 
 local test = TestHelpers.test
 local assertEqual = TestHelpers.assertEqual
@@ -112,8 +114,38 @@ test("The best run is saved, and nonsense isn't", function()
     assertEqual(kept.Dungeon.rooms, 9, "kept")
     assertEqual(kept.Dungeon.seconds, 512, "whole seconds")
     assertEqual(kept.Dungeon.runs, 3, "kept")
+    assertEqual(kept.Dungeon.day, 0, "an older save has its first double pay to come")
     local bad = PlayerDataSchema.sanitize({ Dungeon = { rooms = -1, seconds = "x", runs = 0 / 0 } })
     assertEqual(bad.Dungeon.rooms + bad.Dungeon.seconds + bad.Dungeon.runs, 0, "thrown away")
+end)
+
+test("The first run of a day pays double", function()
+    local best = Dungeon.new()
+    assertEqual(Dungeon.paysDouble(best, 20815), true, "never been down")
+    best.day = 20815
+    assertEqual(Dungeon.paysDouble(best, 20815), false, "had it today")
+    assertEqual(Dungeon.paysDouble(best, 20816), true, "tomorrow again")
+end)
+
+test("Champions are weaker than any boss, and have what they need", function()
+    for _, champion in Dungeon.champions do
+        assert(champion.health < Dungeon.bossOf(1).health, champion.name)
+        assert(string.find(champion.twisted, "%%s") ~= nil, champion.name)
+        assert(#champion.moves > 0 and champion.count == 1, champion.name)
+        local size = RoomPlan.size(false)
+        for _, move in champion.moves do
+            assert(move.radius * 4 <= size.free + 1, `{champion.name}: {move.kind} reaches too far`)
+            assert(move.speed * move.activeSeconds < size.free, `{champion.name}: runs into the wall`)
+            local tall = champion.scale * (if champion.body == "Sentinel" then 11 else 4)
+            assert(move.height + tall < size.high, `{champion.name}: jumps through the roof`)
+        end
+        for roll = 0, 0.99, 0.09 do
+            local twist: Twists.TwistId? = Twists.draw(champion, {}, roll)
+            assert(twist ~= nil and Twists.called(twist, champion) ~= champion.name, champion.name)
+        end
+    end
+    assertEqual(Dungeon.champion(0).id, Dungeon.champions[1].id, "the first")
+    assertEqual(Dungeon.champion(0.999).id, Dungeon.champions[#Dungeon.champions].id, "the last")
 end)
 
 TestHelpers.finish("Dungeon")

@@ -11,10 +11,12 @@
 
 local Enemies = require("../Config/Enemies")
 
-export type BossId = "ScrapKing" | "TwinSentinels" | "Swordswoman"
+-- (The last two are champions: they wait behind some of the gates.)
+export type BossId = "ScrapKing" | "TwinSentinels" | "Swordswoman" | "Counter" | "Hoarder"
 
--- A player's best run, as saved, and how many they have made.
-export type Best = { rooms: number, seconds: number, runs: number }
+-- A player's best run, as saved, how many they have made, and the last day (its number,
+-- ExpeditionBoard.dayAt) whose first run has paid double.
+export type Best = { rooms: number, seconds: number, runs: number, day: number }
 export type Result = { rooms: number, seconds: number }
 
 -- `health` and `damage` are shares of what the same machine has in the valley.
@@ -280,6 +282,114 @@ local bosses: { Boss } = {
 
 Dungeon.bosses = table.freeze(bosses)
 
+-- Champions: machines like the others, bigger, each with a twist. They have a room to themselves.
+local champions: { Boss } = {
+    table.freeze({
+        id = "Counter" :: BossId,
+        name = "The Counter",
+        twisted = "The %s Counter",
+        title = "It counts them every night, and some are missing",
+        body = "Sentinel" :: Enemies.EnemyTypeId,
+        minds = nil,
+        scale = 1.45,
+        count = 1,
+        health = 1000,
+        damage = 26,
+        walkSpeed = 12,
+        attackRange = 14,
+        windupSeconds = 0.85,
+        xp = 160,
+        moves = table.freeze({
+            move({
+                kind = "Slam",
+                minRange = 0,
+                maxRange = 60,
+                windupSeconds = 0.8,
+                activeSeconds = 0.9,
+                cooldownSeconds = 6,
+                damage = 34,
+                radius = 12,
+                speed = 0,
+                height = 15,
+            }),
+            move({
+                kind = "Charge",
+                minRange = 14,
+                maxRange = 60,
+                windupSeconds = 0.9,
+                activeSeconds = 0.7,
+                cooldownSeconds = 5,
+                damage = 28,
+                radius = 3.5,
+                speed = 58,
+                height = 0,
+            }),
+        }),
+        calls = table.freeze({}),
+        callCount = 0,
+        words = nil,
+    }),
+    table.freeze({
+        id = "Hoarder" :: BossId,
+        name = "The Hoarder",
+        twisted = "The %s Hoarder",
+        title = "Nobody ever told it that this is enough",
+        body = "Scavenger" :: Enemies.EnemyTypeId,
+        minds = nil,
+        scale = 2.1,
+        count = 1,
+        health = 1000,
+        damage = 22,
+        walkSpeed = 14,
+        attackRange = 11,
+        windupSeconds = 0.7,
+        xp = 160,
+        moves = table.freeze({
+            move({
+                kind = "Charge",
+                minRange = 14,
+                maxRange = 60,
+                windupSeconds = 0.85,
+                activeSeconds = 0.75,
+                cooldownSeconds = 4,
+                damage = 28,
+                radius = 4,
+                speed = 62,
+                height = 0,
+            }),
+            move({
+                kind = "Slam",
+                minRange = 0,
+                maxRange = 50,
+                windupSeconds = 0.85,
+                activeSeconds = 0.9,
+                cooldownSeconds = 5,
+                damage = 32,
+                radius = 13,
+                speed = 0,
+                height = 15,
+            }),
+        }),
+        calls = table.freeze({ 0.5 }),
+        callCount = 3,
+        words = nil,
+    }),
+}
+Dungeon.champions = table.freeze(champions)
+
+-- One of them, from a roll in [0, 1).
+function Dungeon.champion(roll: number): Boss
+    return champions[math.min(math.floor(roll * #champions) + 1, #champions)]
+end
+
+-- What the day's first run pays, against the usual.
+Dungeon.DoublePay = 2
+
+-- Whether this day's double pay is still to be had.
+function Dungeon.paysDouble(best: Best, day: number): boolean
+    return best.day ~= day
+end
+
 -- The mind of a boss's body, the first, the second and so on (nil: it has none of its own).
 function Dungeon.mindOf(boss: Boss, index: number): Mind?
     local minds = boss.minds
@@ -401,10 +511,10 @@ end
 
 -- Which way the path goes out of a room: -1 left, 0 straight on, 1 right, from a roll in
 -- [0, 1). `heading` is how it has turned so far (-1, 0 or 1): it never turns back on itself, so
--- no two rooms of a floor can meet. Out of a boss's room it always turns, because its largest
--- piece of scenery (the foundry's furnace) stands straight ahead there.
-function Dungeon.turn(heading: number, roll: number, isBoss: boolean): number
-    if isBoss then
+-- no two rooms of a floor can meet. Where the largest piece of scenery stands straight ahead, as
+-- in a boss's room, it has to turn (`mustTurn`). Which rooms those are: Ways.turns.
+function Dungeon.turn(heading: number, roll: number, mustTurn: boolean): number
+    if mustTurn then
         return if heading ~= 0 then -heading elseif roll < 0.5 then -1 else 1
     end
     local least, most = math.max(-1 - heading, -1), math.min(1 - heading, 1)
@@ -424,7 +534,7 @@ function Dungeon.isBetter(result: Result, best: Best): boolean
 end
 
 function Dungeon.new(): Best
-    return { rooms = 0, seconds = 0, runs = 0 }
+    return { rooms = 0, seconds = 0, runs = 0, day = 0 }
 end
 
 -- Writes down how far a run has come. True if it is their best.
@@ -464,7 +574,12 @@ function Dungeon.sanitize(raw: unknown): Best
         return Dungeon.new()
     end
     local source = raw :: { [string]: unknown }
-    return { rooms = whole(source.rooms), seconds = whole(source.seconds), runs = whole(source.runs) }
+    return {
+        rooms = whole(source.rooms),
+        seconds = whole(source.seconds),
+        runs = whole(source.runs),
+        day = whole(source.day),
+    }
 end
 
 return Dungeon

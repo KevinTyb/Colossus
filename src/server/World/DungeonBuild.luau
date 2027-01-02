@@ -71,17 +71,18 @@ local SPOT_SIDE, SPOT_DOOR = 9, 14
 
 -- `at` is its doorway, and `mark` the stone over it.
 type Gate = { at: CFrame, parts: { [BasePart]: CFrame }, mark: BasePart?, isOpen: boolean }
+-- A way out: where it leads (-1 left, 0 straight on, 1 right), its gate, and where the next room
+-- begins behind it.
+export type Exit = { turn: number, gate: Gate, nextEntry: CFrame }
 export type Room = {
     folder: Folder,
     plan: RoomPlan.Plan,
     entry: CFrame,
     wide: number,
     deep: number,
-    -- Behind you, and ahead.
+    -- The gate behind you, and the ways on: one, or two to choose from.
     back: Gate,
-    ahead: Gate,
-    -- Where the next room begins.
-    nextEntry: CFrame,
+    exits: { Exit },
 }
 
 local DungeonBuild = {}
@@ -450,23 +451,30 @@ local function skylight(at: CFrame, high: number, parent: Instance)
     CollectionService:AddTag(hole, "DungeonSkylight")
 end
 
+-- The stone over a gate that you may open shows what waits behind it.
+function DungeonBuild.sign(which: Gate, color: Color3)
+    if which.mark ~= nil then
+        which.mark.Color = color
+    end
+end
+
 --[[
-    Builds a room. `turn` is where its way out lies: -1 left, 0 straight on, 1 right. From a boss
-    room it goes down to the next floor. The gate behind you is open, and the one ahead shut.
+    Builds a room. `turns` is where its ways out lie: -1 left, 0 straight on, 1 right. From a boss
+    room it goes down to the next floor. The gate behind you is open, and those ahead are shut.
 ]]
 function DungeonBuild.room(
     entry: CFrame,
     name: string,
     floor: number,
     isBoss: boolean,
-    turn: number,
+    turns: { number },
     random: Random,
     parent: Instance
 ): Room
     local folder = Build.folder(name, parent)
     local place = DungeonPlaces.of(floor)
     local metal, glowing = Color3.fromHex(place.metal), Color3.fromHex(place.glow)
-    local plan = RoomPlan.make(isBoss, turn, place.theme, function()
+    local plan = RoomPlan.make(isBoss, turns, place.theme, function()
         return random:NextNumber()
     end)
     local size = plan.size
@@ -514,12 +522,19 @@ function DungeonBuild.room(
     end
     local marks = dress(plan, entry, glowing, folder)
 
-    -- Out of the door ahead.
-    local side = turn * size.wide / 2
-    local ahead = if turn == 0 then -size.deep else -size.deep / 2
-    local out = entry * CFrame.new(side, 0, ahead) * CFrame.Angles(0, -turn * math.pi / 2, 0)
-    local long = if isBoss then RoomPlan.SteepPassage else RoomPlan.Passage
-    local nextEntry = passage(out, long, if isBoss then RoomPlan.SteepDown else 0, glowing, folder)
+    -- Out of the doors ahead.
+    local exits: { Exit } = {}
+    for _, turn in turns do
+        local side = turn * size.wide / 2
+        local ahead = if turn == 0 then -size.deep else -size.deep / 2
+        local out = entry * CFrame.new(side, 0, ahead) * CFrame.Angles(0, -turn * math.pi / 2, 0)
+        local long = if isBoss then RoomPlan.SteepPassage else RoomPlan.Passage
+        table.insert(exits, {
+            turn = turn,
+            gate = gate(out * CFrame.new(0, 0, -GATE_IN), marks[0 - turn * 90], folder),
+            nextEntry = passage(out, long, if isBoss then RoomPlan.SteepDown else 0, glowing, folder),
+        })
+    end
     -- (The front of a gate looks into the room.)
     local back = gate(entry * CFrame.new(0, 0, GATE_IN) * CFrame.Angles(0, math.pi, 0), marks[180], folder)
     DungeonBuild.move(back, true, 0)
@@ -530,8 +545,7 @@ function DungeonBuild.room(
         wide = size.wide,
         deep = size.deep,
         back = back,
-        ahead = gate(out * CFrame.new(0, 0, -GATE_IN), marks[0 - turn * 90], folder),
-        nextEntry = nextEntry,
+        exits = exits,
     }
 end
 

@@ -131,14 +131,19 @@ type Wall = {
     hasDoor: boolean,
 }
 
+-- Whether one of a room's ways out lies there: -1 left, 0 straight on, 1 right.
+local function leads(turns: { number }, turn: number): boolean
+    return table.find(turns, turn) ~= nil
+end
+
 -- Behind you, left, ahead, right.
-local function walls(size: Size, turn: number): { Wall }
+local function walls(size: Size, turns: { number }): { Wall }
     local half, middle = size.wide / 2, -size.deep / 2
     return {
         { x = 0, z = 0, alongX = -1, alongZ = 0, yaw = 180, length = size.wide, hasDoor = true },
-        { x = -half, z = middle, alongX = 0, alongZ = -1, yaw = 90, length = size.deep, hasDoor = turn == -1 },
-        { x = 0, z = -size.deep, alongX = 1, alongZ = 0, yaw = 0, length = size.wide, hasDoor = turn == 0 },
-        { x = half, z = middle, alongX = 0, alongZ = 1, yaw = -90, length = size.deep, hasDoor = turn == 1 },
+        { x = -half, z = middle, alongX = 0, alongZ = -1, yaw = 90, length = size.deep, hasDoor = leads(turns, -1) },
+        { x = 0, z = -size.deep, alongX = 1, alongZ = 0, yaw = 0, length = size.wide, hasDoor = leads(turns, 0) },
+        { x = half, z = middle, alongX = 0, alongZ = 1, yaw = -90, length = size.deep, hasDoor = leads(turns, 1) },
     }
 end
 
@@ -211,10 +216,10 @@ function RoomPlan.piers(size: Size, isSide: boolean, hasDoor: boolean): { number
 end
 
 --[[
-    The whole room. `turn` is where its way out lies: -1 left, 0 straight on, 1 right. `rolls`
-    gives numbers in [0, 1) for what differs from room to room.
+    The whole room. `turns` is where its ways out lie: -1 left, 0 straight on, 1 right (never both
+    sides: one of them has the largest things). `rolls` gives numbers in [0, 1) for what differs from room to room.
 ]]
-function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () -> number): Plan
+function RoomPlan.make(isBoss: boolean, turns: { number }, theme: Theme, rolls: () -> number): Plan
     local size = RoomPlan.size(isBoss)
     local thick = RoomPlan.Thick
     local pieces: { Piece } = {}
@@ -254,7 +259,7 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
 
     -- The walls ------------------------------------------------------------------------
     local rows = size.high / ROW
-    for _, wall in walls(size, turn) do
+    for _, wall in walls(size, turns) do
         local function at(along: number, out: number): (number, number)
             -- `out` is into the room. Its front points along (sin yaw, cos yaw).
             local yaw = math.rad(wall.yaw)
@@ -365,7 +370,7 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
     -- The strips at the sides ---------------------------------------------------------------
     -- A boss's room has the furnace (or the great face) on the wall across from you, unless the way
     -- out is there.
-    local great = if not isBoss or turn == 0
+    local great = if not isBoss or leads(turns, 0)
         then nil
         elseif theme == "Foundry" then "Furnace"
         elseif theme == "Drowned" then "Weeper"
@@ -374,7 +379,7 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
     -- One side of the drowned halls. The river has it: whatever stands there, stands in the water.
     local function drown(sign: number, hasFace: boolean)
         local inner, wall, yaw = size.free / 2, size.wide / 2, -90 * sign
-        local isDoorSide = turn == sign
+        local isDoorSide = leads(turns, sign)
         local stripAt = sign * (inner + STRIP / 2)
         -- (The bed reaches under the floor and the walls, so that nothing is open down there.)
         box("Bed", stripAt, -BED_UNDER - 1, middle, STRIP + 2, 2, size.deep + 2)
@@ -500,13 +505,13 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
     end
 
     -- The great fallen face lies in every one of the halls, on one side of it.
-    local faceSide = if turn == 1 then -1 elseif turn == -1 then 1 elseif rolls() < 0.5 then -1 else 1
+    local faceSide = if leads(turns, 1) then -1 elseif leads(turns, -1) then 1 elseif rolls() < 0.5 then -1 else 1
     for _, sign in { -1, 1 } do
         if theme == "Drowned" then
             drown(sign, sign == faceSide)
             continue
         end
-        local isDoorSide = turn == sign
+        local isDoorSide = leads(turns, sign)
         local inner, wall = size.free / 2, size.wide / 2
         local channelAt = sign * (inner + CHANNEL / 2)
         local side = STRIP - CHANNEL
@@ -617,7 +622,7 @@ function RoomPlan.make(isBoss: boolean, turn: number, theme: Theme, rolls: () ->
     if theme == "Drowned" then
         -- The dry walls, ahead and behind you: a lamp on each pillar, ivy between them, and where
         -- nothing else is, the carving of the giants who walked into the river.
-        for _, wall in walls(size, turn) do
+        for _, wall in walls(size, turns) do
             if wall.alongX == 0 then
                 continue
             end

@@ -62,7 +62,11 @@ local function dress(player: Player)
 end
 
 -- As much of it as fits.
-local function pay(player: Player, data: PlayerData, resources: Inventory.Cost)
+function ArmourService.pay(player: Player, resources: Inventory.Cost)
+    local data = PlayerDataService.getData(player)
+    if data == nil then
+        return
+    end
     local capacity = PlayerDataService.getCapacity(player)
     local full: { string } = {}
     for _, item: Items.ItemId in Items.order do
@@ -85,8 +89,9 @@ local function tellOthers(finder: Player, piece: Armour.Piece)
     end
 end
 
--- What the boss on this floor leaves for the player who beat it. Nil if their save is gone.
-function ArmourService.drop(player: Player, floor: number): Left?
+-- What the boss on this floor leaves for the player who beat it. Resources come `times` over.
+-- Nil if their save is gone.
+function ArmourService.drop(player: Player, floor: number, times: number): Left?
     local data = PlayerDataService.getData(player)
     if data == nil then
         return nil
@@ -100,7 +105,11 @@ function ArmourService.drop(player: Player, floor: number): Left?
         else Armour.drop(data.Armour, week(), floor, roll)
     local piece = drop.piece
     if drop.resources ~= nil then
-        pay(player, data, drop.resources)
+        local all: Inventory.Cost = {}
+        for item: Items.ItemId, amount in drop.resources do
+            all[item] = amount * times
+        end
+        ArmourService.pay(player, all)
     end
     local key: string?, isWorn, count = nil, false, 0
     if piece ~= nil then
